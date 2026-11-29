@@ -1,49 +1,49 @@
 # textdecode
 
 ## Purpose
-把一批字节解成中文正文：墨读解 TXT、vcp 读字幕都问它同一件事。
-判据是"解出来的是不是那句人话"，不是内部走了哪条分支。
-为什么顺序不能换，见 [../architecture.md](../../../docs/architecture.md) §8.2。
+Decode a byte chunk into Chinese text: the reader decoding TXT and vcp reading subtitles both ask it the same thing.
+The criterion is "does it come out as that human-readable sentence", not which internal branch ran.
+For why the order cannot be swapped, see [../architecture.md](../../../docs/architecture.md) §8.2.
 
-### Requirement: 带 BOM 的一律先按 BOM 判
-BOM 是文件自己申报的编码，先听它申报的。
-把 UTF-16 排到最后兜底是错的：UTF-16 的中文字节常常也能被 UTF-8 严格解"成功"，
-于是交出去的是一串乱码，永远轮不到 UTF-16。
+### Requirement: anything carrying a BOM is judged by the BOM first
+The BOM is the encoding the file declares for itself — listen to that declaration first.
+Leaving UTF-16 as the last fallback is wrong: UTF-16 Chinese bytes often also "succeed" under strict UTF-8,
+so what gets handed out is mojibake and UTF-16 never gets a turn.
 
-#### Scenario: TD-001 带 UTF-16LE BOM 的文件解出中文
-- **WHEN** 解一段开头是 `FF FE` 的 UTF-16LE 中文字节
-- **THEN** 得到的是那句中文（「网络」），不是乱码
-- **AND** 结果里不含替换字符
+#### Scenario: TD-001 a UTF-16LE BOM file decodes to Chinese
+- **WHEN** decoding a UTF-16LE Chinese byte chunk that starts with `FF FE`
+- **THEN** the result is that Chinese sentence (网络), not mojibake
+- **AND** the result contains no replacement character
 
-#### Scenario: TD-002 带 UTF-16BE BOM 的文件同样按 BOM 判
-- **WHEN** 解一段开头是 `FE FF` 的 UTF-16BE 中文字节
-- **THEN** 得到的是同一句中文，字节顺序没有把它绊倒
+#### Scenario: TD-002 a UTF-16BE BOM file is judged by the BOM the same way
+- **WHEN** decoding a UTF-16BE Chinese byte chunk that starts with `FE FF`
+- **THEN** the result is the same Chinese sentence; the byte order does not trip it up
 
-#### Scenario: TD-003 BOM 判在 UTF-8 之前，原缺陷不再复现
-- **WHEN** 同一段 UTF-16LE 中文字节，既能让 UTF-8 解出点什么、也能让 GBK 解出点什么
-- **THEN** 交出来的仍是 UTF-16 那句中文
-- **AND** 不会因为"UTF-8 也解得动"就把乱码交出去
+#### Scenario: TD-003 the BOM is checked before UTF-8, the original defect stays fixed
+- **WHEN** the same UTF-16LE Chinese bytes could be "decoded" into something by both UTF-8 and GBK
+- **THEN** what is handed out is still the UTF-16 Chinese sentence
+- **AND** mojibake is not returned just because "UTF-8 can decode it too"
 
-### Requirement: 没有 BOM 时先试 UTF-8，解不动再回退 GBK
-UTF-8 是"能解就必须是人话"的严格判据：解出替换字符就算解不动，这时才轮到 GBK。
-国内下载的 TXT 绝大多数是 GBK。
+### Requirement: without a BOM, try UTF-8 first and fall back to GBK
+UTF-8 is the strict criterion of "if it decodes, it must be human-readable": a replacement character means it failed,
+and only then does GBK get its turn. Most TXT files downloaded in China are GBK.
 
-#### Scenario: TD-004 正路 UTF-8 的中文直接解
-- **WHEN** 解一段没有 BOM、本身就是合法 UTF-8 的中文
-- **THEN** 得到原文，不含替换字符
+#### Scenario: TD-004 plain UTF-8 Chinese decodes directly
+- **WHEN** decoding a Chinese chunk with no BOM that is itself valid UTF-8
+- **THEN** the original text comes back, without a replacement character
 
-#### Scenario: TD-005 UTF-8 BOM 要剥掉
-- **WHEN** 解一段开头是 `EF BB BF` 的 UTF-8 文本
-- **THEN** 正文第一个字符就是句子的第一个字，开头不带那个不可见的 BOM 字符
+#### Scenario: TD-005 the UTF-8 BOM is stripped
+- **WHEN** decoding a UTF-8 text chunk that starts with `EF BB BF`
+- **THEN** the first character of the body is the first character of the sentence — no invisible BOM character left at the start
 
-#### Scenario: TD-006 GBK 的中文靠回退认出来
-- **WHEN** 解一段没有 BOM 的 GBK 中文（UTF-8 严格解会出替换字符）
-- **THEN** 得到的是那句中文（「中文」），不是带替换字符的 UTF-8 结果
+#### Scenario: TD-006 GBK Chinese is recognized through the fallback
+- **WHEN** decoding a GBK Chinese chunk with no BOM (strict UTF-8 would produce replacement characters)
+- **THEN** the result is that Chinese sentence (中文), not the UTF-8 result littered with replacement characters
 
-### Requirement: 两条都解不出来时交出一份能看的东西，不抛错
-用户手里可能是残缺文件或混合编码的文件，界面不该因此卡住。
+### Requirement: when neither decoding works, hand back something viewable instead of throwing
+Users may hold truncated or mixed-encoding files; the UI should not freeze over them.
 
-#### Scenario: TD-007 UTF-8 与 GBK 都解不动时返回带替换字符的结果
-- **WHEN** 解一段两种编码都对不上的字节
-- **THEN** 拿到一个字符串而不是异常，解不动的位置是替换字符
-- **AND** 长度与顺序仍按原字节走，调用方能把剩下的内容显示出来
+#### Scenario: TD-007 when neither UTF-8 nor GBK decodes, a result with replacement characters is returned
+- **WHEN** decoding a byte chunk that matches neither encoding
+- **THEN** a string comes back rather than an exception, with replacement characters at the positions that failed
+- **AND** length and order still follow the original bytes, so the caller can display whatever remains
