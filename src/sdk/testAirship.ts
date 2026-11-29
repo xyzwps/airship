@@ -51,7 +51,7 @@ export interface TestOptions {
    */
   backend?: (method: string, payload: unknown, ctl: BackendCtl, test: TestAirship) => unknown | Promise<unknown>
   /**
-   * 拖放名 → 本机路径的对照表，喂给 dialog.pathForFile：
+   * 拖放名 → 本机路径的对照表，喂给 files.pathFor：
    * 真 runtime 里这个名字由浏览器在 drop 事件里给（webUtils.getPathForFile），
    * 表里没有的就是空字符串——与"JS 自造的 File 没有盘上真身"同形。
    */
@@ -221,8 +221,11 @@ export class TestAirship implements AirshipBridge {
     saveFile: async (): Promise<string | null> => {
       const hit = this.nextPick()
       return Array.isArray(hit) ? (hit[0] ?? null) : hit
-    },
-    pathForFile: (file: DroppedFile): string => this.opts.dropPaths?.[file.name] ?? ''
+    }
+  }
+
+  readonly files = {
+    pathFor: (file: DroppedFile): string => this.opts.dropPaths?.[file.name] ?? ''
   }
 
   readonly backend = {

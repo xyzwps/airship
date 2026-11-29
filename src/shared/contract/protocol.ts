@@ -181,16 +181,25 @@ export interface AirshipBridge {
     openFiles(options?: OpenFilesOptions): Promise<string[] | null>
     openDirectory(options?: { title?: string }): Promise<string | null>
     saveFile(options?: SaveFileOptions): Promise<string | null>
-    /**
-     * The machine path behind the File object from a drag-drop/pick event; an empty
-     * string when no path can be derived (constructed in JS, no real file on disk).
-     *
-     * The whole thing stays in the renderer: preload computes it in place with Electron's
-     * `webUtils.getPathForFile`, no bridge crossing — it only reads the name of an object
-     * the browser already gave you. The app owns what it does with that path; byte access
-     * to files outside its own data directory is the bundled backend's job (Node side).
-     */
-    pathForFile(file: DroppedFile): string
+  }
+
+  /**
+   * The one file-related call left on the bridge, and it is not a file surface: it only
+   * asks a DOM `File` object what its machine path is.
+   *
+   * The three `dialog` methods above get a path by asking the user through a native
+   * picker. This one covers the other way a file arrives — a drag-drop or a plain
+   * `<input type=file>` — where the browser hands over a `File` and deliberately hides
+   * where it came from.
+   *
+   * The whole thing stays in the renderer: preload computes it in place with Electron's
+   * `webUtils.getPathForFile`, no bridge crossing — it only reads the name of an object
+   * the browser already gave you. It grants nothing and passes no gate. The app owns what
+   * it does with that path; byte access to files outside its own data directory is the
+   * bundled backend's job (Node side).
+   */
+  files: {
+    pathFor(file: DroppedFile): string
   }
 
   /**

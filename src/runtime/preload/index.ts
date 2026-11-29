@@ -85,9 +85,12 @@ const bridge: AirshipBridge = {
     openFiles: (options?: OpenFilesOptions) => call<string[] | null>('dialog:openFiles', needApp(), options ?? {}),
     openDirectory: (options?: { title?: string }) =>
       call<string | null>('dialog:openDirectory', needApp(), options ?? {}),
-    saveFile: (options?: SaveFileOptions) => call<string | null>('dialog:saveFile', needApp(), options ?? {}),
-    // 就地算，不过桥：webUtils 是 Electron 给 sandbox 渲染侧的 API（contextBridge 函数收 File 原对象，见官方用法）
-    pathForFile: (file: File) => webUtils.getPathForFile(file)
+    saveFile: (options?: SaveFileOptions) => call<string | null>('dialog:saveFile', needApp(), options ?? {})
+  },
+
+  // 就地算，不过桥：webUtils 是 Electron 给 sandbox 渲染侧的 API（contextBridge 函数收 File 原对象，见官方用法）
+  files: {
+    pathFor: (file: File) => webUtils.getPathForFile(file)
   },
 
   backend: {

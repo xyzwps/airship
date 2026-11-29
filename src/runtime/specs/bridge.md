@@ -39,7 +39,7 @@
 preload 用 Electron 的 `webUtils.getPathForFile` 读浏览器已经交出来的那个对象，不新增任何授权面。
 
 #### Scenario: BR-012 拖进来的文件能在渲染侧就地换成路径，不占任何授权面
-- **WHEN** 应用窗口把拖放/选择事件里那颗文件交给 `api.dialog.pathForFile`
+- **WHEN** 应用窗口把拖放/选择事件里那颗文件交给 `api.files.pathFor`
 - **THEN** 盘上有真身的文件得到本机绝对路径；JS 自造的（盘上没有对应文件）得到空串
 - **AND** 不碰设置的应用照样换得到——它只是读出浏览器已经给你的那个对象的名字，那份文件的字节归应用随包自带的后端去读
 
@@ -77,7 +77,7 @@ preload 用 Electron 的 `webUtils.getPathForFile` 读浏览器已经交出来�
   二是分层不该在这儿：渲染进程只管渲染，读文件大小、拿字幕开头一截、把副本拷进 cache、清临时文件都不与渲染沾边——
   它们是应用自己的事，落点由 `AIRSHIP_DATA_DIR` 与对话框给的路径决定。于是 `fs` 的 read / write / stat / list /
   copy / remove / ensureDir / resolveInData 整面从桥消失，配套的 readDenied / writeDenied / pathEscape 三句拒绝
-  措辞一起消失；桥面上关于文件只剩 `dialog.pathForFile` 那一句（读的是浏览器已经交出来的对象，不过桥、不占授权面）。
+  措辞一起消失；桥面上关于文件只剩 `files.pathFor` 那一句（读的是浏览器已经交出来的对象，不过桥、不占授权面）。
   用得到盘的 reader / svg-editor / icon 各补一份随包后端，其余应用早就这么办。
   边界收成身份闸 + 包形状那条约定（包里有 `backend.js` 才起后端）。编号不复用。
 -->

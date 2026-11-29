@@ -41,7 +41,7 @@ import './airship-s3.css'
  *
  * 拖进来松手与「上传」那颗键是同一条路：落点都是当前那一层（判据见 `specs/airship-s3.md` OS-041~045）。
  * 拖放听在窗口上而不是某一栏上，因为不接住的话 Electron 会自己去打开那个文件——整扇界面就没了。
- * 那颗 File 只用来换本机路径（`api.dialog.pathForFile`，不过桥），字节由后端自己按路径读。
+ * 那颗 File 只用来换本机路径（`api.files.pathFor`，不过桥），字节由后端自己按路径读。
  *
  * 连接卡与改名模态都是居中模态（盖在三栏之上）：那五个格子摊在栏下会把三栏整体往下推，
  * 而填一次连接是"改设置"那类动作，本来就该跟眼前的对象表隔开。
@@ -490,7 +490,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     }
     await putAll(
       { conn: now.current, bucket: now.bucket, at: now.prefix },
-      files.map((file) => ({ name: file.name, path: api.dialog.pathForFile(file), dropped: true }))
+      files.map((file) => ({ name: file.name, path: api.files.pathFor(file), dropped: true }))
     )
   }
 

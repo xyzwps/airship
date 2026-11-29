@@ -228,8 +228,8 @@ runtime（src/runtime）──依赖──▶ 契约 + SDK（宿主那一份 DOM
               <div class="dg-group">
                 <div class="dg-g">文件</div>
                 <div>
-                  <div class="dg-chips"><span class="dg-chip">dialog.pathForFile</span><span class="dg-chip bypass">桥上没有文件面</span></div>
-                  <p class="dg-why">读字节、写产物、复制删除都在应用随包自带的后端里用 <code>node:fs</code> 做；桥上留的那一个 <code>dialog.pathForFile</code> 只把浏览器已经递来的 <code>File</code> 换成绝对路径交给后端，不过闸也不授予什么。</p>
+                  <div class="dg-chips"><span class="dg-chip">files.pathFor</span><span class="dg-chip bypass">桥上没有文件面</span></div>
+                  <p class="dg-why">读字节、写产物、复制删除都在应用随包自带的后端里用 <code>node:fs</code> 做；桥上留的那一个 <code>files.pathFor</code> 只把浏览器已经递来的 <code>File</code> 换成绝对路径交给后端，不过闸也不授予什么。</p>
                 </div>
               </div>
 
@@ -380,7 +380,7 @@ runtime（src/runtime）──依赖──▶ 契约 + SDK（宿主那一份 DOM
           <h3>文件在哪里读写</h3>
           <p>
             桥上没有文件面：渲染进程只管渲染，读字节、写产物、复制删除都在应用随包自带的后端里用 <code>node:fs</code> 做。对话框选中文件后，绝对路径由 preload 的
-            <code>webUtils.getPathForFile(file)</code> 换出来（<code>api.dialog.pathForFile</code>）交给后端，那份文件的字节归后端去读。
+            <code>webUtils.getPathForFile(file)</code> 换出来（<code>api.files.pathFor</code>）交给后端，那份文件的字节归后端去读。
             落点由 runtime 递进后端进程的环境变量 <code>AIRSHIP_DATA_DIR</code> / <code>AIRSHIP_CACHE_DIR</code>，应用不自己挑——桥上的声明拦不住一段没有约束的 Node 代码，分层上它也不属于渲染。
           </p>
           <h3>外部程序在哪里跑</h3>
