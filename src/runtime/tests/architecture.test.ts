@@ -250,9 +250,9 @@ describe('应用只引 SDK 与契约层（§4 / I-6）', () => {
     )
     expect(cspSource, '放宽外连的那两档已随 net 退场，不该还留在这一份文件里').not.toMatch(/_NET/)
 
-    const injector = readFileSync(join(SRC, 'sdk', 'cspPlugin.ts'), 'utf8')
+    const injector = readFileSync(join(SRC, 'sdk', 'vite', 'cspPlugin.ts'), 'utf8')
     expect(injector, '注入器要从 csp.ts 引选择逻辑，不许自己另选一条').toMatch(
-      /import\s*\{\s*pickCsp\s*\}\s*from\s*'\.\/csp\.ts'/
+      /import\s*\{\s*pickCsp\s*\}\s*from\s*'\.\.\/csp\.ts'/
     )
     expect(injector, '注入器只递交一个依据：构建还是开发').toMatch(
       /pickCsp\(\{ bundle: Boolean\(ctx\.bundle\) \}\)/

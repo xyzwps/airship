@@ -1,13 +1,13 @@
 # @airship/sdk
 
-airship 应用面向的那一面：宿主、观感、CSP、工装钩子与测试替身。
+The surface an airship app faces: the host, the look, the CSP, tooling hooks and the test stand-in.
 
-写一个 airship 应用，前端代码里只需要这一个包——窗口外壳、主题落地、留白与占位都由宿主接管，你的组件只管画自己的内容。
+To write an airship app, your frontend code needs this one package only - the window chrome, theme application, spacing and placeholder are taken over by the host, and your component just draws its own content.
 
-## 起步
+## Getting started
 
 ```tsx
-// src/main.tsx（整个入口就一行）
+// src/main.tsx (the whole entry is this one line)
 import { createAirshipApp } from '@airship/sdk'
 import { app } from './app.ts'
 import App from './App.tsx'
@@ -15,15 +15,15 @@ import App from './App.tsx'
 createAirshipApp({ meta: app, component: App, icon: './icon.png' })
 ```
 
-组件里拿到的 `api` 就是 runtime 的全部通道，随取随用。桥面上只留界面要用的东西：路径、主题、设置、对话框、后端调用、托盘、通知、日志、窗口。文件与外部程序都不在桥面上——应用要动磁盘或跑这台机器上的程序，走随包自带的后端（Node 侧，数据目录经 `AIRSHIP_DATA_DIR` 交给它），runtime 只负责起停它，不认识任何具体工具。剩下的边界只有身份：一个窗口只认自己那个应用，冒充别的一律拒。
+The `api` your component receives is the entire set of channels to the runtime, available wherever you need it. The bridge keeps only what the UI uses: paths, theme, settings, dialogs, backend calls, tray, notifications, log, window. Files and external programs are not on the bridge - when an app needs the disk or a program on this machine, it goes through the backend bundled with the package (Node side; the data directory reaches it via `AIRSHIP_DATA_DIR`). The runtime only starts and stops that process; it knows no tool by name. The only boundary left is identity: a window recognizes its own app and every impersonation is refused.
 
-常用导出：`createAirshipApp`、`useTheme`、`Titlebar` / `IconButton` / `Glyph`、`AIRSHIP_CSP`。
+Common exports: `createAirshipApp`, `useTheme`, `Titlebar` / `IconButton` / `Glyph`, `AIRSHIP_CSP`.
 
-## 子入口
+## Subpath entries
 
-- `@airship/sdk/styles.css` —— 宿主样式（CSS 变量这一族是配色的唯一正源）；
-- `@airship/sdk/testing` —— `TestAirship` 与 `mountUi`，jsdom 里跑组件用例，不需要真 runtime；
-- `@airship/sdk/vite` —— 给 vite 的 CSP 注入插件。
+- `@airship/sdk/styles.css` - the host stylesheet (this family of CSS variables is the one source of the palette);
+- `@airship/sdk/testing` - `TestAirship` and `mountUi`, so component suites run in jsdom without a real runtime;
+- `@airship/sdk/vite` - the CSP injection plugin for vite.
 
 ```tsx
 import { TestAirship, mountUi } from '@airship/sdk/testing'

@@ -1,14 +1,15 @@
 import { useEffect } from 'react'
 
 /**
- * 截图模式辅助。
+ * Shot-mode helpers.
  *
- * 窗口化之后流程变成：主进程开一个窗口 → 等这个窗口报就绪 → capturePage → 关掉 → 下一个。
- * 所以这里只剩两件事：报就绪、以及给应用用的 autotest 钩子（在 shell/autotest.ts）。
+ * Once this went per-window, the flow is: the main process opens a window - waits for that window to
+ * report ready - capturePage - closes it - next one. So only two things remain here: reporting ready,
+ * and the autotest hook for apps (in autotest.ts).
  *
- * 旧版靠 `#shot=<id>` 反复 loadFile 切换应用，那条路在 file:// 下会 ERR_FAILED；
- * 再早一版靠单窗口内切状态，又撞上 lazy chunk 还没挂载事件就发过来了。
- * 现在一个窗口一个应用，反而最简单。
+ * The old design switched apps inside one window by re-running loadFile with `#shot=<id>`, which hits
+ * ERR_FAILED under file://; the design before that switched state inside a single window and ran into
+ * events arriving before the lazy chunk had mounted. One window per app turned out to be the simplest.
  */
 
 interface ShotCtl {
@@ -19,10 +20,10 @@ interface ShotCtl {
 }
 
 /**
- * 打一个性能标记（只在截图模式生效，正常启动是空操作）。
+ * Write one performance mark (only in shot mode; a no-op during a normal start).
  *
- * 主进程按窗口归属收集，算的是"从这个应用窗口打开起"的相对毫秒，
- * 所以应用侧只需要在关键节点喊一声，不用自己算时间。
+ * The main process collects marks per window and computes milliseconds relative to "this app window
+ * opened", so the app side only has to speak up at key points instead of measuring time itself.
  */
 export function markPerf(name: string): void {
   shotCtl()?.mark?.(name)
@@ -34,12 +35,12 @@ export function shotCtl(): ShotCtl | null {
 
 export const isShotMode = (): boolean => shotCtl() !== null
 
-/** 等一个事件循环 + 一帧，确保 DOM 已经画完再截图 */
+/** Wait one event loop turn plus a frame, so the DOM is really painted before the shot is taken */
 export function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 }
 
-/** 本窗口渲染完了就报就绪，主进程收到才截图 */
+/** Report ready once this window has rendered; the main process takes the screenshot when it arrives */
 export function useReportShotReady(deps: unknown[]): void {
   useEffect(() => {
     const ctl = shotCtl()

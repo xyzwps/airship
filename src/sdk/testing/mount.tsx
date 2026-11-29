@@ -5,10 +5,13 @@ import { TestAirship } from './testAirship.ts'
 import type { AirshipBridge } from '@airship/contract'
 
 /**
- * 界面挂载器：把应用真渲染到 jsdom 里，然后按"用户看得见的话"来断言与点击。
+ * The UI mounter: renders the real app into jsdom, then asserts and clicks in terms of
+ * "what the user can see".
  *
- * 故意不引第三方测试库，只留这几个动作——册子要的是
- * "读得到哪句话、点下去变成什么"，不是查询选择器：
+ * It deliberately pulls in no third-party testing library and keeps only these actions -
+ * a spec asks for "which sentence is readable, what a click turns it into", not for query
+ * selectors. The quoted UI strings below are the dago app's own text (its UI is Chinese),
+ * kept verbatim because that is what the app paints:
  *
  *   const m = mountUi(<DagogoApp api={fake.api} />, { fake })
  *   expect(m.text()).toContain('还没有记录。')
@@ -16,8 +19,8 @@ import type { AirshipBridge } from '@airship/contract'
  *   await m.press('添加')
  *   expect(m.text()).toContain('待办 1')
  *
- * React 需要 `IS_REACT_ACT_ENVIRONMENT`；异步链路（应用启动后读设置、探测）
- * 靠 settle() 把微任务与定时器跑干净再断言。
+ * React needs `IS_REACT_ACT_ENVIRONMENT`; asynchronous chains (settings read and probing after
+ * startup) go through settle(), which drains microtasks and timers before an assertion runs.
  */
 
 type AnyWindow = typeof globalThis & {
@@ -30,13 +33,14 @@ const w = globalThis as unknown as AnyWindow
 w.IS_REACT_ACT_ENVIRONMENT = true
 
 /**
- * 剪贴板替身：剪贴板不归桥管（窗口本来就是浏览器），但 jsdom 没有 `navigator.clipboard`，
- * 用例要钉"界面交出去的那句话"就得有个记处。读不出、写不进都留了口子给用例使坏。
+ * The clipboard stand-in: the clipboard is not on the bridge (a window is a browser anyway), but
+ * jsdom has no `navigator.clipboard`, so a suite that wants to pin "the sentence the UI handed
+ * out" needs somewhere that remembers. There is a way to make both the read and the write fail.
  */
 export interface ClipboardRecorder {
-  /** 应用写进来的最后一句话（readText 应答的就是它） */
+  /** The last sentence the app wrote (what readText answers with) */
   text: string
-  /** 设了这句，下一次 writeText / readText 就以它 reject */
+  /** When set, the next writeText / readText rejects with it */
   failWith: string | null
 }
 
@@ -70,38 +74,38 @@ function installClipboard(): ClipboardRecorder {
 }
 
 export interface MountOptions {
-  /** 应用侧契约替身；给了就挂到 window.airship */
+  /** The app-side contract stand-in; when given it is attached to window.airship */
   fake?: TestAirship
-  /** 应用里的"确定要删吗"式确认框，用例直接给定结果 */
+  /** A "really delete this?" confirm dialog in the app; the suite hands back a fixed answer */
   confirm?: boolean
 }
 
 export interface Mount {
   container: HTMLElement
   fake: TestAirship | null
-  /** 浏览器原生剪贴板的替身（应用不走桥读写它） */
+  /** Stand-in for the browser-native clipboard (the app neither reads nor writes it through the bridge) */
   clipboard: ClipboardRecorder
-  /** 整棵树的可见文字 */
+  /** Visible text of the whole tree */
   text(): string
-  /** 按可见文字找元素（去首尾空白后全等，取最里层那个） */
+  /** Find an element by visible text (exact match after trimming, innermost hit first) */
   byText(label: string): HTMLElement
   allByText(label: string): HTMLElement[]
-  /** 有没有这句话（按钮标签、说明文字、错误条都算） */
+  /** Whether this sentence is present (button labels, captions, error bars all count) */
   has(label: string): boolean
   press(label: string): Promise<void>
   pressIn(selector: string): Promise<void>
-  /** 拖到某个区域上还没松手 */
+  /** Dragged over a region, not released yet */
   dragOver(selector: string): Promise<void>
-  /** 松手：把这几个文件"拖进"那个区域 */
+  /** Release: drop these files into that region */
   dropFiles(selector: string, files: File[]): Promise<void>
-  /** 往某个输入框里写字并触发 change（按 placeholder、aria-label 或 id 找） */
+  /** Type into an input and fire change (found by placeholder, aria-label or id) */
   type(where: string, value: string): Promise<void>
-  /** 选下拉的一档 */
+  /** Pick one option of a select */
   select(where: string, value: string): Promise<void>
-  /** 按 name 找控件 */
+  /** Find a control by name */
   field(name: string): HTMLElement | null
   key(keyName: string, target?: HTMLElement): Promise<void>
-  /** 把异步链路（读设置、探测、队列推进）跑干净 */
+  /** Drain the asynchronous chain (settings read, probing, queue progress) */
   settle(rounds?: number): Promise<void>
   html(): string
   unmount(): void
@@ -128,28 +132,28 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
     has: (label) => matches(label).length > 0,
     byText: (label) => {
       const hit = matches(label)
-      if (hit.length === 0) throw new Error(`界面上读不到「${label}」。当前可见文字：\n${trim(container.textContent ?? '')}`)
+      if (hit.length === 0) throw new Error(`the UI does not show "${label}". visible text:\n${trim(container.textContent ?? '')}`)
       return hit[0]!
     },
     allByText: (label) => matches(label),
-    /** 按 CSS 选择器点一颗键：纯图标键没有可见文字，只能这样点 */
+    /** Click by CSS selector: a pure icon button has no visible text, so this is the only way */
     pressIn: async (selector: string) => {
       const el = container.querySelector(selector)
-      if (!el) throw new Error(`界面上没有 ${selector}。当前 HTML：\n${trim(container.innerHTML)}`)
+      if (!el) throw new Error(`no ${selector} in the UI. current HTML:\n${trim(container.innerHTML)}`)
       await act(async () => {
         el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
       })
       await mount.settle()
     },
     /**
-     * 拖进来时那两下：dragover（还没松手）与 drop（松手）。
+     * The two halves of a drag-in: dragover (not released yet) and drop (released).
      *
-     * jsdom 没有 DataTransfer，所以自己造一个只带 files 的挂上去——
-     * 用例要验的是"界面收到拖放之后念什么"，不是浏览器怎么递这个事件。
+     * jsdom has no DataTransfer, so one carrying only files is built and attached - the suite checks
+     * "what the UI says after receiving a drop", not how a browser delivers the event.
      */
     dragOver: async (selector: string) => {
       const el = container.querySelector(selector)
-      if (!el) throw new Error(`界面上没有 ${selector}。当前 HTML：\n${trim(container.innerHTML)}`)
+      if (!el) throw new Error(`no ${selector} in the UI. current HTML:\n${trim(container.innerHTML)}`)
       await act(async () => {
         el.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
       })
@@ -157,7 +161,7 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
     },
     dropFiles: async (selector: string, files: File[]) => {
       const el = container.querySelector(selector)
-      if (!el) throw new Error(`界面上没有 ${selector}。当前 HTML：\n${trim(container.innerHTML)}`)
+      if (!el) throw new Error(`no ${selector} in the UI. current HTML:\n${trim(container.innerHTML)}`)
       await act(async () => {
         const ev = new Event('drop', { bubbles: true, cancelable: true })
         Object.defineProperty(ev, 'dataTransfer', { value: { files } })
@@ -218,7 +222,7 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
     }
   }
 
-  /** 找元素：全等优先，其次包含；同一句话命中多处时取最里层 */
+  /** Find elements: exact match first, then containment; when one sentence hits several places, innermost first */
   function matches(label: string): HTMLElement[] {
     const wanted = label.trim()
     const all = Array.from(container.querySelectorAll<HTMLElement>('*'))
@@ -229,7 +233,7 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
   }
 
   function visibleText(el: HTMLElement): string {
-    // 只算这个节点自己的文字（子节点的重复文本会干扰全等判定）
+    // only this node's own text (repeated text from children would break the exact match)
     return Array.from(el.childNodes)
       .filter((n) => n.nodeType === 3)
       .map((n) => n.textContent ?? '')
@@ -248,17 +252,17 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
       container.querySelector<HTMLElement>(`[placeholder="${where}"]`) ??
       container.querySelector<HTMLElement>(`[aria-label="${where}"]`) ??
       container.querySelector<HTMLElement>(`#${where}`)
-    if (!el) throw new Error(`找不到输入控件「${where}」。当前 HTML：\n${trim(container.innerHTML)}`)
+    if (!el) throw new Error(`no input control found for "${where}". current HTML:\n${trim(container.innerHTML)}`)
     return el
   }
 
   void (node as JSX.Element)
-  // 初次渲染走一趟 async act：effects 里发出的 promise 链在这一趟里冲完，
-  // 后面的状态更新就不会落到 act 之外（React 会为此报警）
+  // The first render goes through one async act: the promise chains started inside effects resolve in
+  // that pass, so later state updates do not land outside act (React warns about that)
   await act(async () => {
     root?.render(node)
   })
-  // effects 里的 promise（读主题、读设置）落在下一趟 act 里，不留 act 警告
+  // Promises in effects (theme read, settings read) land in the next act pass, leaving no act warning
   for (let i = 0; i < 3; i++) {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0))

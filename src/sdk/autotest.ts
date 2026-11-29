@@ -2,19 +2,23 @@ import { useEffect } from 'react'
 import { isShotMode } from './shot.ts'
 
 /**
- * 应用侧的自动化验证钩子。
+ * Automation hook for the app side.
  *
- * 之前这套东西在每个应用里各抄了一遍（类型强转 + 注册时序 + 报就绪），
- * 四个应用 26 行重复代码。约定要求"应用只写业务"，所以把它收下来：
+ * This used to be copied into every app by hand (the casts + the registration
+ * order + the ready signal) - 26 duplicated lines across four apps. The
+ * convention says an app writes business logic only, so it lives here now:
  *
- *   useAppAutotest('airship-ffmpeg', async (path) => { ...打开这个文件... })
+ *   useAppAutotest('airship-ffmpeg', async (path) => { ...open this file... })
  *
- * 帮助函数负责两件事，顺序不能换：
- *   1. 调用应用的处理器（文件路径由主进程推来，读磁盘归应用自己的后台进程）
- *   2. 注册完立刻报 listenerReady —— 主进程等这个才推事件，
- *      否则事件会砸在一个还没挂载的 lazy chunk 上（这个坑踩过，见 shot.ts）
+ * The helper does two things, and the order is not interchangeable:
+ *   1. call the app's handler (the file path is pushed by the main process;
+ *      reading disk belongs to the app's own bundled backend)
+ *   2. report listenerReady immediately after registering - the main process
+ *      waits for that before it pushes events, otherwise an event lands on a
+ *      lazy chunk that has not mounted yet (stepped in before, see shot.ts)
  *
- * 只在截图模式生效：非截图模式下它什么都不做，应用代码里不留分支。
+ * Only active in shot mode: outside it this does nothing at all, so no branch
+ * is left in app code.
  */
 
 interface ShotCtlInternal {
@@ -48,7 +52,7 @@ export function useAppAutotest(
     })
 
     ctl.listenerReady(appId)
-    // 只在挂载时注册一次：handler 闭包里的依赖由调用方保证稳定
+    // Register once on mount: keeping the handler closure's dependencies stable is the caller's job
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appId])
 }

@@ -1,28 +1,31 @@
 /**
- * airship SDK —— 应用唯一该引的那一面。
+ * airship SDK - the only surface an app is supposed to import.
  *
- * 一个 airship 包 = 一个自持的 html 文档，它从宿主拿到的东西全在这里：
+ * An airship package is one self-owned html document, and everything it gets from the host
+ * comes from here:
  *
- *   createAirshipApp({ meta, component, icon })   装进自己的文档（标题栏、主题、留白、占位）
- *   useTheme() · IconButton · Titlebar            宿主的观感，应用不另调一套配色
- *   markPerf() · useAppAutotest()                 验证工装：耗时打点与自动导入
- *   renderTrayIcon()                              托盘徽标的位图怎么出
- *   AIRSHIP_CSP                                   入口 html 里那一条 CSP
+ *   createAirshipApp({ meta, component, icon })   mount into its own document (title bar, theme, spacing, placeholder)
+ *   useTheme() · IconButton · Titlebar            the host's look - an app never picks its own palette
+ *   markPerf() · useAppAutotest()                 verification tooling: timing marks and auto-import
+ *   renderTrayIcon()                              how the tray badge bitmap is produced
+ *   AIRSHIP_CSP                                   that one CSP line in the entry html
  *
- * **应用不许引 `src/runtime/` 下的任何东西**（AP-013 守着）。
- * 这条界线存在的理由：包要能脱离这个仓库被装进另一份 runtime 里跑，
- * 一旦应用直连 runtime 的实现，"包自持"就是假的。
+ * **Apps must not import anything under `src/runtime/`** (AP-013 guards this).
+ * The reason the line is drawn here: a package has to leave this repository and run inside a
+ * different runtime, and the moment an app reaches into the runtime's implementation,
+ * "the package owns itself" is false.
  *
- * 契约本身（能调用什么、拿到什么）住在 `@airship/contract`，SDK 只是把它**接上界面**；
- * 两边都在这个仓库里，将来 SDK 独立发布时这一层就是发布物。
+ * The contract itself (what can be called, what comes back) lives in `@airship/contract`; the SDK only
+ * **wires it to the UI**. Both sides are in this repository today, and when the SDK is published on its
+ * own, this layer is the artifact.
  */
 
-export { createAirshipApp, AirshipRoot, type AirshipAppOptions } from './host.tsx'
+export { createAirshipApp, AirshipRoot, type AirshipAppOptions } from './ui/host.tsx'
 export { createAirshipApi } from './api.ts'
-export { Titlebar } from './Titlebar.tsx'
-export { IconButton, Glyph, type IconName } from './IconButton.tsx'
-export { useTheme, THEME_ORDER, THEME_LABEL, nextThemeMode, type ThemeMode } from './theme.ts'
+export { Titlebar } from './ui/Titlebar.tsx'
+export { IconButton, Glyph, type IconName } from './ui/IconButton.tsx'
+export { useTheme, THEME_ORDER, THEME_LABEL, nextThemeMode, type ThemeMode } from './ui/theme.ts'
 export { markPerf, shotCtl, isShotMode, nextFrame, useReportShotReady } from './shot.ts'
 export { useAppAutotest } from './autotest.ts'
-export { renderTrayIcon } from './trayIcon.ts'
+export { renderTrayIcon } from './ui/trayIcon.ts'
 export { AIRSHIP_CSP } from './csp.ts'

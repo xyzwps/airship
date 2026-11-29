@@ -11,16 +11,16 @@
       "default": "./dist/index.js"
     },
     "./testing": {
-      "types": "./dist/testing.d.ts",
-      "import": "./dist/testing.js",
-      "default": "./dist/testing.js"
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     },
     "./styles.css": "./dist/styles/airship.css",
     "./package.json": "./package.json",
     "./vite": {
-      "types": "./dist/cspPlugin.d.ts",
-      "import": "./dist/cspPlugin.js",
-      "default": "./dist/cspPlugin.js"
+      "types": "./dist/vite/cspPlugin.d.ts",
+      "import": "./dist/vite/cspPlugin.js",
+      "default": "./dist/vite/cspPlugin.js"
     }
   },
   "files": [

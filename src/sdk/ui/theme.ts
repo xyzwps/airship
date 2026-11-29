@@ -2,35 +2,38 @@ import { useEffect, useState } from 'react'
 import type { ThemeSnapshot } from '@airship/contract'
 
 /**
- * 主题。
+ * The theme.
  *
- * 每个应用各记各的档，落在它自己那份设置文件里（runtime 不持有全局主题，
- * 也没有"别的窗口跟着换"这回事——一个应用只有一个窗口）。
- * 渲染侧读 `airship.theme()`，改档走 `airship.setTheme()`；
- * "跟随系统"的实际亮暗由**本窗口**用 matchMedia 算好传进去——主进程没有 matchMedia，不该去猜。
+ * Each app remembers its own mode, in its own settings file (the runtime holds no global theme, and
+ * there is no "other windows follow along" - one app has one window).
+ * The render side reads `airship.theme()` and changes the mode with `airship.setTheme()`; what
+ * "follow the system" actually resolves to is computed by **this window** with matchMedia and passed
+ * in - the main process has no matchMedia and should not guess.
  *
- * 同一个文档里可能有多处 useTheme（宿主一处、应用组件拿 resolved 画布又一处）：
- * 挂载时各读各的，但**改档一次，本文档所有实例一起更新**——靠模块级订阅者表，
- * 不靠 runtime 广播（一个应用只有一个窗口，没有跨窗口同步这回事）。
+ * One document may hold several useTheme instances (one in the host, another in an app component that
+ * paints with resolved): they each read on mount, but **one mode change updates every instance in this
+ * document** - through a module-level subscriber table, not through a runtime broadcast (one app, one
+ * window, so there is no cross-window synchronization).
  *
- * 用 <html data-theme> + CSS 变量落地，应用侧不各自实现配色。
+ * It lands as <html data-theme> plus CSS variables, so apps never implement a palette of their own.
  */
 
 export type ThemeMode = ThemeSnapshot['mode']
 
 /**
- * 三档的名字。标题栏上那颗键按这个顺序循环：跟随系统 → 暗 → 亮 → 跟随系统。
- * 顺序是表现层的决定，写在一处，别散在按钮里。
+ * The three mode names. That key in the title bar cycles in this order: follow system - dark - light -
+ * follow system. The order is a presentation decision written down once instead of scattered through buttons.
  */
 export const THEME_ORDER: ThemeMode[] = ['system', 'dark', 'light']
 
+/** User-visible copy, not code naming: the specs pin these three words, so they stay in the UI language */
 export const THEME_LABEL: Record<ThemeMode, string> = {
   system: '跟随系统',
   dark: '暗色',
   light: '亮色'
 }
 
-/** 点一下之后该落到哪一档 */
+/** Which mode a click lands on */
 export function nextThemeMode(mode: ThemeMode): ThemeMode {
   const i = THEME_ORDER.indexOf(mode)
   return THEME_ORDER[(i + 1) % THEME_ORDER.length]!
@@ -45,17 +48,17 @@ function apply(snapshot: ThemeSnapshot): void {
   document.documentElement.style.colorScheme = snapshot.resolved
 }
 
-/** 首帧兜底：桥还没回话之前先按系统偏好画，避免白闪一下 */
+/** First-frame fallback: paint by the system preference before the bridge answers, so there is no white flash */
 function initial(): ThemeSnapshot {
   const resolved = prefersDark() ? 'dark' : 'light'
   return { mode: 'system', resolved }
 }
 
-/* ---------------- 本文档内的同步 ---------------- */
+/* ---------------- synchronization inside this document ---------------- */
 
 const subscribers = new Set<(s: ThemeSnapshot) => void>()
 
-/** 最近一次落定的快照：只用来判"系统偏好变了要不要跟"，不当挂载初值（各实例自己读桥） */
+/** The last settled snapshot: only used to decide "should a system-preference change be followed", not as the mount value (each instance reads the bridge itself) */
 let latest: ThemeSnapshot | null = null
 
 function publish(snapshot: ThemeSnapshot): void {
@@ -63,9 +66,9 @@ function publish(snapshot: ThemeSnapshot): void {
   for (const fn of [...subscribers]) fn(snapshot)
 }
 
-/** 改本应用的主题档，立刻生效；不走 settings 面（窗口观感族） */
+/** Change this app's theme mode, effective at once; not through the settings surface (window chrome family) */
 function setMode(mode: ThemeMode): void {
-  // 'system' 这一档的实际亮暗由本窗口算：主进程没有 matchMedia，不该去猜
+  // what 'system' resolves to is computed by this window: the main process has no matchMedia and should not guess
   const hint = mode === 'system' ? (prefersDark() ? 'dark' : 'light') : undefined
   void window.airship
     .setTheme(mode, hint)
@@ -73,7 +76,7 @@ function setMode(mode: ThemeMode): void {
     .catch(() => undefined)
 }
 
-/** 系统偏好变了，跟随系统的那一档要重新走一次设置。整个文档只挂一条监听 */
+/** When the system preference changes, the follow-system mode has to run the setting once more. One listener for the whole document */
 let mqWired = false
 function wireSystemPreference(): void {
   if (mqWired || typeof window === 'undefined') return

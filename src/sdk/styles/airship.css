@@ -1,4 +1,4 @@
-/* 飞船 runtime 宿主的全局样式。全部走 CSS 变量，应用侧直接复用，不各自配色。 */
+/* Global styles of the airship runtime host. Everything goes through CSS variables so apps reuse the palette instead of picking their own. */
 
 :root {
   --titlebar-h: 38px;
@@ -65,7 +65,7 @@ body {
   user-select: none;
 }
 
-/* 阅读器正文需要能选中复制 */
+/* reader prose needs selectable text */
 .selectable {
   user-select: text;
 }
@@ -75,7 +75,7 @@ button {
   color: inherit;
 }
 
-/* ---------- 标题栏（每个窗口一条） ---------- */
+/* ---------- title bar (one per window) ---------- */
 
 .titlebar {
   height: var(--titlebar-h);
@@ -86,7 +86,7 @@ button {
   padding-left: 12px;
   background: var(--bg-sidebar);
   border-bottom: 1px solid var(--border);
-  /* 无边框窗口：这一条是可拖拽区 */
+  /* frameless window: this strip is the drag region */
   -webkit-app-region: drag;
   app-region: drag;
 }
@@ -153,7 +153,7 @@ button {
   color: #fff;
 }
 
-/* 动作键是图标：平时无边框无底色，悬停给一块方形反馈，删除那颗用危险色 */
+/* action buttons are icons: no border or fill at rest, a square hover feedback, and the delete one uses the danger color */
 .icon-btn {
   width: 28px;
   height: 28px;
@@ -190,14 +190,14 @@ button {
   color: var(--danger, #b3564e);
 }
 
-/* 页签那两颗：选中态要看得见，用底部一条强调色横线 */
+/* the two tab buttons: the selected state has to be visible, drawn as an accent underline */
 .icon-btn--on {
   color: var(--fg);
   border-bottom: 2px solid var(--accent);
   border-radius: var(--radius) var(--radius) 0 0;
 }
 
-/* ---------- 应用窗口 ---------- */
+/* ---------- app window ---------- */
 
 .app-window {
   height: 100%;
@@ -219,7 +219,7 @@ button {
   overflow: hidden;
 }
 
-/* ---------- 通用控件 ---------- */
+/* ---------- common controls ---------- */
 
 .btn {
   display: inline-flex;
@@ -336,7 +336,7 @@ button {
 
 
 
-/* ---------- 占位 / 加载 ---------- */
+/* ---------- placeholder / loading ---------- */
 
 .placeholder {
   display: grid;
@@ -363,7 +363,7 @@ button {
   }
 }
 
-/* ---------- 滚动条 ---------- */
+/* ---------- scrollbars ---------- */
 
 ::-webkit-scrollbar {
   width: 10px;

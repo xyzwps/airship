@@ -22,13 +22,13 @@ Pure data (`app: AppMeta`). Packing writes it as the package root `manifest.json
 
 ## `index.html`: the entry document
 
-Just `<div id="root">` and a `./main.tsx` reference; all paths relative. Never write a CSP in it — `src/sdk/cspPlugin.ts` injects one at build time, and a hand-written one is a hard error.
+Just `<div id="root">` and a `./main.tsx` reference; all paths relative. Never write a CSP in it — `src/sdk/vite/cspPlugin.ts` injects one at build time, and a hand-written one is a hard error.
 
 How the window loads it (`airship://<id>/<entry>`, `no-store`, the dev-side `AIRSHIP_DEV_URL`) is runtime behavior — see [../architecture.md](../architecture.md).
 
 ## `main.tsx`: the wiring
 
-One line: `createAirshipApp({ meta, component, icon })`. The host pieces live in the SDK: it mounts the host from `src/sdk/host.tsx` into `#root` — title bar, theme application, the `flush` spacing, loading placeholder — identical for every app, so authors never draw them.
+One line: `createAirshipApp({ meta, component, icon })`. The host pieces live in the SDK: it mounts the host from `src/sdk/ui/host.tsx` into `#root` — title bar, theme application, the `flush` spacing, loading placeholder — identical for every app, so authors never draw them.
 
 ## `icon.png` / `icon.ico`: the icons
 

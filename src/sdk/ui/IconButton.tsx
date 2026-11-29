@@ -1,11 +1,13 @@
 import { type JSX, type MouseEvent } from 'react'
 
 /**
- * 图标键（SDK 的渲染侧件，应用直接用）：界面上只画图形，动作名字靠悬停说明与无障碍名称说话。
+ * The icon button (a rendering piece on the SDK side, used directly by apps): the UI draws only the
+ * glyph, and the action name is carried by the hover text and the accessible name.
  *
- * 文字按钮会把行撑满（一列六行各挂一颗"启动"，行里就只剩按钮了），图标换回横向空间。
- * 代价是读屏与键盘用户看不见它是什么，所以 `title` 与 `aria-label` 是**强制项**，
- * 不是可选项——见 `src/apps/specs/app-model.md` 与 wsld 那几本册子里的同一条。
+ * Text buttons fill the row (six rows each with a "start" button leave nothing but buttons), and an
+ * icon gives the horizontal space back. The price is that screen-reader and keyboard users cannot see
+ * what it is, so `title` and `aria-label` are **mandatory**, not optional - see
+ * `src/apps/specs/app-model.md` and the same clause in the wsld specs.
  */
 
 export type IconName = 'back' | 'refresh' | 'start' | 'stop' | 'restart' | 'remove' | 'detail' | 'logs'
@@ -15,14 +17,14 @@ export function Glyph({ name }: { name: IconName }): JSX.Element {
   const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   switch (name) {
     case 'back':
-      // 向左的箭头：回上一级
+      // arrow pointing left: one level up
       return (
         <svg {...box}>
           <path d="M6.6 3.4 2.6 8l4 4.6M3 8h10.2" {...stroke} />
         </svg>
       )
     case 'start':
-      // 播放三角
+      // play triangle
       return (
         <svg {...box}>
           <path d="M5.2 3.1v9.8L13 8Z" {...stroke} />
@@ -35,7 +37,7 @@ export function Glyph({ name }: { name: IconName }): JSX.Element {
         </svg>
       )
     case 'restart':
-      // 一圈带回箭头的弧，顶上那道竖杠把它与"刷新"分开
+      // an arc with an arrowhead; the vertical bar at the top is what separates it from "refresh"
       return (
         <svg {...box}>
           <path d="M13 8a5 5 0 1 1-1.5-3.6" {...stroke} />
@@ -44,7 +46,7 @@ export function Glyph({ name }: { name: IconName }): JSX.Element {
         </svg>
       )
     case 'remove':
-      // 垃圾桶
+      // trash can
       return (
         <svg {...box}>
           <path d="M2.8 4.3h10.4M6.4 4.3V2.8h3.2v1.5" {...stroke} />
@@ -53,7 +55,7 @@ export function Glyph({ name }: { name: IconName }): JSX.Element {
         </svg>
       )
     case 'detail':
-      // 圈里一个 i
+      // an i inside a circle
       return (
         <svg {...box}>
           <circle cx="8" cy="8" r="6.2" {...stroke} />
@@ -62,14 +64,14 @@ export function Glyph({ name }: { name: IconName }): JSX.Element {
         </svg>
       )
     case 'logs':
-      // 三行文字
+      // three lines of text
       return (
         <svg {...box}>
           <path d="M3 4.2h10M3 8h10M3 11.8h7" {...stroke} />
         </svg>
       )
     default:
-      // 刷新：两段弧各带一个箭头
+      // refresh: two arcs, each with an arrowhead
       return (
         <svg {...box}>
           <path d="M13.2 6.2A5.4 5.4 0 0 0 3.4 5.1" {...stroke} />
@@ -82,15 +84,15 @@ export function Glyph({ name }: { name: IconName }): JSX.Element {
 
 export interface IconButtonProps {
   icon: IconName
-  /** 悬停说明与无障碍名称都读它：说清这颗键干什么，必要时带上命令行 */
+  /** Both the hover text and the accessible name read this: say what the button does, including the command line when that matters */
   label: string
-  /** 用例找键用的名字（沿用 data-test，图标化之后它比可见文字更稳） */
+  /** The name a suite uses to find the button (data-test kept: once icons replace labels it is steadier than visible text) */
   testId: string
   danger?: boolean
   disabled?: boolean
-  /** 页签那种"选中态要画出来"的用法 */
+  /** The tab-style usage where the selected state has to be drawn */
   on?: boolean
-  /** 位置相关的修饰（比如行尾那颗不许被压缩） */
+  /** Position-dependent modifier (for instance the one at the end of a row must not shrink) */
   className?: string
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
 }

@@ -2,11 +2,12 @@ import { useEffect, useState, type JSX } from 'react'
 import { THEME_LABEL, nextThemeMode, useTheme, type ThemeMode } from './theme.ts'
 
 /**
- * 自绘标题栏。窗口是 frame:false，所以最小化/最大化/关闭得自己画。
- * 整条是可拖拽区（CSS 里的 -webkit-app-region: drag），按钮那一块显式排除。
+ * The hand-drawn title bar. Windows are frame:false, so minimize / maximize / close have to be drawn here.
+ * The whole strip is draggable (-webkit-app-region: drag in the CSS), with the button group explicitly excluded.
  *
- * 主题键也在这条上：每个应用各改各的档（措辞与三档循环照搬原来启动器那颗），
- * 改完只影响本应用——runtime 不持有全局主题。
+ * The theme key lives on this strip too: each app changes its own mode (the wording and the three-mode
+ * cycle were taken over from the old launcher's key), and a change affects only this app - the runtime
+ * holds no global theme.
  */
 export function Titlebar({ here, center, icon }: { here?: string | null; center?: string | null; icon?: React.ReactNode }): JSX.Element {
   const [maximized, setMaximized] = useState(false)
@@ -38,7 +39,7 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
             <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
           </svg>
         )}
-        {/* 应用窗口只念应用名：这扇窗就是那个应用，"飞船 / "前缀是多余的自我说明 */}
+        {/* an app window reads only the app name: this window is that app, a "飞船 / " prefix would be redundant self-introduction */}
         <span>{here ?? '飞船'}</span>
       </div>
 
@@ -99,11 +100,11 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
   )
 }
 
-/** 三档各一个记号：月牙 / 太阳 / 半实半空的圆（原样搬自启动器那颗键） */
+/** One glyph per mode: crescent / sun / half-filled circle (moved over as-is from the launcher's key) */
 function ThemeGlyph({ mode }: { mode: ThemeMode }): JSX.Element {
   const box = { width: 15, height: 15, viewBox: '0 0 16 16', 'aria-hidden': true } as const
   if (mode === 'dark') {
-    // 月牙
+    // crescent
     return (
       <svg {...box}>
         <path
@@ -117,7 +118,7 @@ function ThemeGlyph({ mode }: { mode: ThemeMode }): JSX.Element {
     )
   }
   if (mode === 'light') {
-    // 太阳：中间一个圆，四周八道光芒
+    // sun: a circle in the middle, eight rays around it
     return (
       <svg {...box}>
         <circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" strokeWidth="1.3" />
@@ -127,7 +128,7 @@ function ThemeGlyph({ mode }: { mode: ThemeMode }): JSX.Element {
       </svg>
     )
   }
-  // 跟随系统：一半实心一半空的圆
+  // follow system: a circle, half filled and half empty
   return (
     <svg {...box}>
       <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.3" />

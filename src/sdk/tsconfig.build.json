@@ -17,5 +17,5 @@
     "esModuleInterop": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "*.tsx", "*.d.ts"]
+  "include": ["*.ts", "*.tsx", "*.d.ts", "vite/*.ts", "ui/*.ts", "ui/*.tsx", "testing/*.ts", "testing/*.tsx"]
 }
