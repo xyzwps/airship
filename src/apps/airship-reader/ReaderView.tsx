@@ -9,14 +9,15 @@ import {
 import 'foliate-js/view.js'
 import { makeBook } from 'foliate-js/view.js'
 import type { AppApi } from '@airship/contract'
-import { bookPath, type BookProgress, type BookRecord } from './library'
+import { type BookProgress, type BookRecord } from './library'
 import { remoteFile } from './remoteFile'
 
 /**
  * foliate-js 阅读器视图。
  *
  * 和 RN 版的差别：RN 版把这套逻辑放在独立 webview 里、靠 base64 消息桥取字节；
- * Electron 里渲染进程本来就有完整 DOM，直接内嵌，取字节走 IPC 返回 Uint8Array。
+ * Electron 里渲染进程本来就有完整 DOM，直接内嵌，取字节走一次后端调用（也是 base64，
+ * 只是通道从消息桥换成 api.backend.invoke）。
  * 翻页输入（方向键 / 空格 / 滚轮）的绑定逻辑原样继承，包括滚轮额度上限那个坑
  * （窗口失焦时滚轮事件会积压，重获焦点一次性倾泻会一路翻回书首）。
  */
@@ -257,10 +258,9 @@ export const ReaderView = forwardRef<ReaderHandle, Props>(function ReaderView(
 
       bindKeys(document)
 
-      const path = await bookPath(api, book)
-
-      // EPUB 与 MOBI 走同一条：交一个"按范围取字节"的文件出去，解析全在渲染库里
-      await view.open(remoteFile(api, path, book.size, book.title))
+      // EPUB 与 MOBI 走同一条：交一个"按范围取字节"的文件出去，解析全在渲染库里。
+      // 书库里那份副本按 id 定位，取字节的活归随包自带的后端。
+      await view.open(remoteFile(api, { id: book.id }, book.size, book.title))
 
       if (cancelled) return
 

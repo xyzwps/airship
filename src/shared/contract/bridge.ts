@@ -3,26 +3,14 @@
  *
  * These sentences go to the user (error bars, logs), and the booklets pin
  * them verbatim (src/runtime/specs/bridge.md). The interface lives here; the
- * two sides that speak it are the main process (ipc.ts, grants.ts, paths.ts,
- * backendHost.ts) and the test double (@airship/sdk's TestAirship). Both must
+ * two sides that speak it are the main process (ipc.ts, backendHost.ts) and
+ * the test double (@airship/sdk's TestAirship). Both must
  * reference this file — written separately, you get "tests green while the
  * real window reads a different sentence". Wording that is not part of this
  * interface lives elsewhere: app.ts / registryRules.ts / packageRules.ts for
  * manifest and registration rules, runtime/main/messages.ts for direct-run,
  * @airship/cli's installer.mjs for the installer.
  */
-
-/** Reading a path that was never granted */
-export const readDenied = (path: string): string =>
-  `No read access: ${path} (only the app's data dir is readable; pick other files with the file dialog first)`
-
-/** Writing to a path that was never granted */
-export const writeDenied = (path: string): string =>
-  `No write access: ${path} (only the app's data dir is writable; pick the target with the save-as dialog)`
-
-/** Joined path escapes its allowed root */
-export const pathEscape = (segments: readonly string[], label: string): string =>
-  `Path escape: ${segments.join('/')} resolves outside ${label}`
 
 /** Claimed identity does not match the window's owner */
 export const identityMismatch = (owner: string, claimed: string): string =>

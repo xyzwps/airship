@@ -9,10 +9,9 @@ import { isShotMode } from './shot.ts'
  *
  *   useAppAutotest('airship-ffmpeg', async (path) => { ...打开这个文件... })
  *
- * 帮助函数负责三件事，顺序不能换：
- *   1. 把 path 授权给本应用读（截图模式下才有这条通道，正常启动时整个钩子不存在）
- *   2. 调用应用的处理器
- *   3. 注册完立刻报 listenerReady —— 主进程等这个才推事件，
+ * 帮助函数负责两件事，顺序不能换：
+ *   1. 调用应用的处理器（文件路径由主进程推来，读磁盘归应用自己的后台进程）
+ *   2. 注册完立刻报 listenerReady —— 主进程等这个才推事件，
  *      否则事件会砸在一个还没挂载的 lazy chunk 上（这个坑踩过，见 shot.ts）
  *
  * 只在截图模式生效：非截图模式下它什么都不做，应用代码里不留分支。
@@ -22,7 +21,6 @@ interface ShotCtlInternal {
   ready(): void
   onGoto(cb: (app: string | null) => void): () => void
   onAutotest?(cb: (payload: { app: string; path: string }) => void): () => void
-  grantRead?(app: string, path: string): Promise<unknown>
   listenerReady?(app: string): void
 }
 
@@ -38,12 +36,11 @@ export function useAppAutotest(
   useEffect(() => {
     if (!isShotMode()) return
     const ctl = internalCtl()
-    if (!ctl?.onAutotest || !ctl.grantRead || !ctl.listenerReady) return
+    if (!ctl?.onAutotest || !ctl.listenerReady) return
 
     ctl.onAutotest((payload) => {
       if (payload.app !== appId) return
       void (async () => {
-        if (payload.path) await ctl.grantRead!(appId, payload.path)
         await handler(payload.path)
       })().catch((err: unknown) => {
         onError?.(err instanceof Error ? err.message : String(err))

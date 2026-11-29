@@ -92,7 +92,6 @@ vi.mock('electron', async () => {
     app: { getPath: () => root, getVersion: () => '0.0.0-test' },
     ipcMain: { handle: (channel: string, fn: unknown) => ipc.set(channel, fn as never), on: () => undefined },
     BrowserWindow: Object.assign(class {}, { fromWebContents: () => null }),
-    clipboard: { writeText: () => undefined, readText: () => '' },
     dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showSaveDialog: async () => ({ canceled: true }) },
     Notification: class {
       static isSupported(): boolean {

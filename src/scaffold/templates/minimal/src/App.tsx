@@ -17,7 +17,7 @@ function reasonOf(e: unknown): string {
  *
  * 配色一律用宿主给的 CSS 变量（`var(--fg)` 那一族），别写死颜色——
  * 主题三档由标题栏那颗键改，`useTheme()` 读到的就是落地后的那一档。
- * 想碰系统就经 `api.` 的对应域，边界是 grants 的文件路径表与身份闸。
+ * 想碰系统就经 `api.` 的对应域，边界是身份闸；要碰盘、联网或跑本机程序，旁边再放一份 backend.ts。
  */
 export default function App({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()

@@ -13,12 +13,17 @@
  * 找 ffmpeg 是这台机器上的知识，按顺序试四份来路：环境变量 `AIRSHIP_FFMPEG_PATH`（工装与开发用）
  *   → PATH 里的 `ffmpeg.exe` → python 的 imageio_ffmpeg 报的路径 → 已知 python 安装根下那张静态 exe。
  * 找不到就返回 null：界面据此念"ffmpeg 不可用"，命令行原样交给用户也是一条能走通的路。
+ *
+ * 除进程那几件事，这份后端还替界面碰盘（`stat` / `head` / `copy` / `remove` / `list`）：
+ * 判据在 `backendStore.ts`，这里只给 node 版的实现——渲染侧不管 fs，路径由这个应用自己拼。
  */
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { existsSync, readdirSync, statSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { copyFile as nodeCopy, mkdir, open, readdir, rm, stat as statPath } from 'node:fs/promises'
+import { delimiter, dirname, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
+import { handleFile, isFileMethod, type BackendIo } from './backendStore'
 
 /** runtime（utilityProcess）给的消息端口——Electron 那份类型不在这里，声明够用的形状 */
 interface ParentPort {
@@ -150,6 +155,49 @@ function argsOf(payload: unknown): string[] {
   return Array.isArray(raw.args) ? raw.args.map((a) => String(a)) : []
 }
 
+/** 真盘上的 io：文件动词的判据在 backendStore.ts，这里只是 node:fs 的实现 */
+const fileIo: BackendIo = {
+  stat: async (path) => {
+    try {
+      const st = await statPath(path)
+      return { size: st.size, isDirectory: st.isDirectory() }
+    } catch {
+      return null
+    }
+  },
+
+  readRange: async (path, start, length) => {
+    try {
+      const fh = await open(path, 'r')
+      try {
+        const buf = Buffer.alloc(length)
+        const { bytesRead } = await fh.read(buf, 0, length, start)
+        return new Uint8Array(buf.buffer, buf.byteOffset, bytesRead)
+      } finally {
+        await fh.close()
+      }
+    } catch {
+      return null
+    }
+  },
+
+  copy: async (source, target) => {
+    await mkdir(dirname(target), { recursive: true })
+    await nodeCopy(source, target)
+  },
+
+  remove: (path) => rm(path, { force: true }),
+
+  list: async (path) => {
+    try {
+      const st = await statPath(path)
+      return st.isDirectory() ? await readdir(path) : null
+    } catch {
+      return null
+    }
+  }
+}
+
 /** 一次性跑完：探测、抽字幕、取 60 秒字幕预览——拿到完整输出才算回话 */
 function run(args: string[]): Promise<RunResult> {
   const exe = needExe()
@@ -227,6 +275,7 @@ function killAll(): number {
 }
 
 function handle(method: string, payload: unknown): unknown {
+  if (isFileMethod(method)) return handleFile(method, payload, fileIo)
   if (method === 'locate') return locate(true)
   if (method === 'run') return run(argsOf(payload))
   if (method === 'start') return start(String((payload as { jobId?: unknown })?.jobId ?? ''), argsOf(payload))

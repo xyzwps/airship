@@ -67,6 +67,7 @@ import {
   type SourceEntryRecord
 } from './svgExport.ts'
 import { svgToPngBytes } from './pngExport.ts'
+import { readBytes, readFont, saveFont, writeBytes, writeText } from './fileBridge.ts'
 import {
   parseFontBuffer,
   fontPostscriptName,
@@ -3529,7 +3530,7 @@ export class AlbedoWorkspace {
     })
     if (!path) return
     try {
-      await this.api.fs.write(path, text)
+      await writeText(this.api, path, text)
       this.toast(this.t('toast.svgExported'))
     } catch (err) {
       this.toast(this.t('toast.exportFailed', { message: err instanceof Error ? err.message : String(err) }))
@@ -3555,11 +3556,18 @@ export class AlbedoWorkspace {
     if (!path) return
     try {
       const bytes = await svgToPngBytes(text, st.doc.width, st.doc.height)
-      await this.api.fs.write(path, bytes)
+      await writeBytes(this.api, path, bytes)
       this.toast(this.t('toast.pngExported'))
     } catch (err) {
       this.toast(this.t('toast.exportFailed', { message: err instanceof Error ? err.message : String(err) }))
     }
+  }
+
+  /** 剪贴板走浏览器原生面（不归桥管）；拿不到就当复制失败说一句 */
+  private static clipboardFace(): Clipboard {
+    const clip = globalThis.navigator?.clipboard
+    if (!clip) throw new Error('no clipboard surface')
+    return clip
   }
 
   async copySvgText(): Promise<void> {
@@ -3570,7 +3578,7 @@ export class AlbedoWorkspace {
     const text = this.buildSvgText()
     if (text === null) return
     try {
-      await this.api.clipboard.writeText(text)
+      await AlbedoWorkspace.clipboardFace().writeText(text)
       this.toast(this.t('toast.svgCopied'))
     } catch {
       this.toast(this.t('toast.copyFailed'))
@@ -3581,7 +3589,7 @@ export class AlbedoWorkspace {
     const single = this.singleSelected()
     if (!single || single.type !== 'path') return
     try {
-      await this.api.clipboard.writeText(commandsToPath(single.commands))
+      await AlbedoWorkspace.clipboardFace().writeText(commandsToPath(single.commands))
       this.toast(this.t('toast.pathCopied'))
     } catch {
       this.toast(this.t('toast.copyFailedGeneric'))
@@ -3744,7 +3752,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 系统对话框挑 SVG 文件（fs.read 由对话框授权） */
+  /** 系统对话框挑 SVG 文件（挑来的是路径，读字节归随包自带的后端） */
   async openSvgPicker(): Promise<void> {
     this.toast(this.t('toast.readingSvg'))
     const paths = await this.api.dialog.openFiles({
@@ -3757,7 +3765,11 @@ export class AlbedoWorkspace {
       return
     }
     try {
-      const bytes = await this.api.fs.read(path)
+      const bytes = await readBytes(this.api, path)
+      if (bytes === null) {
+        this.toast(this.t('toast.svgReadFailed'))
+        return
+      }
       const text = new TextDecoder('utf-8').decode(bytes)
       const name = path.split(/[\\/]/).pop() || 'import.svg'
       this.importSvgText(text, name)
@@ -3796,7 +3808,11 @@ export class AlbedoWorkspace {
       return
     }
     try {
-      const bytes = await this.api.fs.read(path)
+      const bytes = await readBytes(this.api, path)
+      if (bytes === null) {
+        this.toast(this.t('toast.imageReadFailed'))
+        return
+      }
       const name = path.split(/[\\/]/).pop() || ''
       const extOk = /\.(png|jpe?g|jfif|webp|gif|svg|avif|bmp|ico)$/i.test(name)
       await this.importUnderlayFromBytes(bytes, name, extOk ? `image/${(name.split('.').pop() ?? 'png').toLowerCase().replace('jpg', 'jpeg')}` : 'image/png')
@@ -3893,10 +3909,13 @@ export class AlbedoWorkspace {
       })
       const path = paths?.[0]
       if (!path) return
-      const bytes = await this.api.fs.read(path)
-      const buffer = bytesToArrayBuffer(bytes)
       const name = path.split(/[\\/]/).pop() || 'font'
-      await this.applyFontBuffer(buffer, name)
+      const bytes = await readBytes(this.api, path)
+      if (bytes === null) {
+        this.toast(this.t('toast.fontFailed', { name }))
+        return
+      }
+      await this.applyFontBuffer(bytesToArrayBuffer(bytes), name)
     } finally {
       st.fontBusy = false
     }
@@ -3923,8 +3942,7 @@ export class AlbedoWorkspace {
     }
     const file = `font-${ps.replace(/[^A-Za-z0-9_-]/g, '-') || 'face'}.${fileName.split('.').pop()?.toLowerCase() || 'ttf'}`
     try {
-      const abs = await this.api.fs.resolveInData('fonts', file)
-      await this.api.fs.write(abs, new Uint8Array(buffer))
+      await saveFont(this.api, file, new Uint8Array(buffer))
       this.pushRecentFont({ postscriptName: ps, family, style, file })
     } catch {
       /* 存不进数据目录：本次会话仍可用，只是重启后要重新选 */
@@ -3951,8 +3969,8 @@ export class AlbedoWorkspace {
     const recent = st.recentFonts.find((r) => r.postscriptName === ps)
     if (!recent) return false
     try {
-      const abs = await this.api.fs.resolveInData('fonts', recent.file)
-      const bytes = await this.api.fs.read(abs)
+      const bytes = await readFont(this.api, recent.file)
+      if (bytes === null) return false
       const parsed = parseFontBuffer(bytesToArrayBuffer(bytes), ps)
       await this.registerFont(parsed, ps, recent.family)
       const entry = st.fonts.get(ps)

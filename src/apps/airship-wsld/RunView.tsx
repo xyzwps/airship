@@ -144,9 +144,16 @@ export function RunView({ api, runner }: Props): JSX.Element {
 
   /* ---------------- 复制与读回（RB-025~033） ---------------- */
 
+  /** 剪贴板走浏览器原生面（不归桥管）；拿不到就按失败说一句 */
+  const clipboardFace = (): Clipboard => {
+    const clip = globalThis.navigator?.clipboard
+    if (!clip) throw new Error('no clipboard surface')
+    return clip
+  }
+
   const copy = async (): Promise<void> => {
     try {
-      await api.clipboard.writeText(command)
+      await clipboardFace().writeText(command)
       setNotice(COPY_OK)
       setError('')
     } catch {
@@ -159,7 +166,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
     if (busyRef.current) return
     let text = ''
     try {
-      text = await api.clipboard.readText()
+      text = await clipboardFace().readText()
     } catch (err) {
       setError(errorMessage(err))
       return

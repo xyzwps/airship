@@ -112,7 +112,6 @@ vi.mock('electron', async () => {
     BrowserWindow: Object.assign(FakeBrowserWindow, { fromWebContents: () => null }),
     ipcMain: { handle: () => undefined, on: () => undefined },
     dialog: {},
-    clipboard: {},
     shell: {},
     Notification: class {}
   }

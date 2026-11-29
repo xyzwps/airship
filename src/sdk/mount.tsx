@@ -23,10 +23,51 @@ import type { AirshipBridge } from '@airship/contract'
 type AnyWindow = typeof globalThis & {
   airship: AirshipBridge
   IS_REACT_ACT_ENVIRONMENT: boolean
+  navigator: { clipboard: ClipboardRecorder }
 }
 
 const w = globalThis as unknown as AnyWindow
 w.IS_REACT_ACT_ENVIRONMENT = true
+
+/**
+ * 剪贴板替身：剪贴板不归桥管（窗口本来就是浏览器），但 jsdom 没有 `navigator.clipboard`，
+ * 用例要钉"界面交出去的那句话"就得有个记处。读不出、写不进都留了口子给用例使坏。
+ */
+export interface ClipboardRecorder {
+  /** 应用写进来的最后一句话（readText 应答的就是它） */
+  text: string
+  /** 设了这句，下一次 writeText / readText 就以它 reject */
+  failWith: string | null
+}
+
+function installClipboard(): ClipboardRecorder {
+  const clip: ClipboardRecorder = { text: '', failWith: null }
+  const maybeThrow = (): void => {
+    if (clip.failWith !== null) {
+      const why = clip.failWith
+      clip.failWith = null
+      throw new Error(why)
+    }
+  }
+  Object.defineProperty(w, 'navigator', {
+    configurable: true,
+    writable: true,
+    value: {
+      ...w.navigator,
+      clipboard: {
+        writeText: async (text: string) => {
+          maybeThrow()
+          clip.text = text
+        },
+        readText: async () => {
+          maybeThrow()
+          return clip.text
+        }
+      }
+    }
+  })
+  return clip
+}
 
 export interface MountOptions {
   /** 应用侧契约替身；给了就挂到 window.airship */
@@ -38,6 +79,8 @@ export interface MountOptions {
 export interface Mount {
   container: HTMLElement
   fake: TestAirship | null
+  /** 浏览器原生剪贴板的替身（应用不走桥读写它） */
+  clipboard: ClipboardRecorder
   /** 整棵树的可见文字 */
   text(): string
   /** 按可见文字找元素（去首尾空白后全等，取最里层那个） */
@@ -65,6 +108,7 @@ export interface Mount {
 }
 
 export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise<Mount> {
+  const clip = installClipboard()
   if (opts.fake) w.airship = opts.fake
   if (opts.confirm !== undefined) {
     const answer = opts.confirm
@@ -78,6 +122,7 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
   const mount: Mount = {
     container,
     fake: opts.fake ?? null,
+    clipboard: clip,
     text: () => container.textContent ?? '',
     html: () => container.innerHTML,
     has: (label) => matches(label).length > 0,

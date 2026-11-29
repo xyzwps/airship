@@ -15,7 +15,7 @@ import App from './App.tsx'
 createAirshipApp({ meta: app, component: App, icon: './icon.png' })
 ```
 
-组件里拿到的 `api` 就是 runtime 的全部通道，随取随用。runtime 侧的边界只有一张表：文件路径看 grants 的授权表；越界时拒绝你收到的是一句人话。要跑这台机器上的外部程序，走 `api.backend`——进程由应用随包自带的后端去发现和拉起，runtime 不认识任何具体工具。
+组件里拿到的 `api` 就是 runtime 的全部通道，随取随用。桥面上只留界面要用的东西：路径、主题、设置、对话框、后端调用、托盘、通知、日志、窗口。文件与外部程序都不在桥面上——应用要动磁盘或跑这台机器上的程序，走随包自带的后端（Node 侧，数据目录经 `AIRSHIP_DATA_DIR` 交给它），runtime 只负责起停它，不认识任何具体工具。剩下的边界只有身份：一个窗口只认自己那个应用，冒充别的一律拒。
 
 常用导出：`createAirshipApp`、`useTheme`、`Titlebar` / `IconButton` / `Glyph`、`AIRSHIP_CSP`。
 

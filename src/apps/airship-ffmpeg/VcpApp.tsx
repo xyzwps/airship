@@ -17,6 +17,7 @@ import {
 } from './jobs'
 import { parseProbe, subSnippet } from './probe'
 import { decodeText } from '@airship/textdecode'
+import { copyFile, listDir, readHead, removeFile, statFile } from './fileBridge'
 import { Runner } from './runner'
 import {
   createState,
@@ -41,7 +42,7 @@ import './airship-ffmpeg.css'
  *   - 界面从 XAML 换成 React，布局改成"左配置 / 右队列"两栏，宽屏下不用滚来滚去。
  *   - ffmpeg 由应用随包自带的后端进程去发现和拉起（`backend.ts`），渲染侧只剩 `api.backend.invoke`。
  *   - 临时字幕落在应用 cache 目录，不再用系统 %TEMP%，卸载/清缓存就干净了。
- *   - 文件浏览从自绘目录树换成系统对话框 + 父目录授权（grantParentDir），
+ *   - 文件浏览从自绘目录树换成系统对话框挑文件，路径之外的读写交给随包自带的后端，
  *     少一整棵树的代码，代价是不能在界面里翻目录——这点是退步，认。
  */
 export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
@@ -71,7 +72,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       onChange: () => bump(),
       onFinished: (j) => {
         for (const f of j.tempFiles) {
-          void api.fs.remove(f).catch(() => undefined)
+          void removeFile(api, f).catch(() => undefined)
         }
         j.tempFiles = []
       }
@@ -108,8 +109,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       return
     }
     let alive = true
-    api.fs
-      .stat(path)
+    statFile(api, path)
       .then((st) => alive && setOutStat(st && !st.isDirectory ? { size: st.size } : null))
       .catch(() => alive && setOutStat(null))
     return () => {
@@ -127,7 +127,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     async (path: string): Promise<ProbeInfo> => {
       const exe = await runner.init()
       if (!exe) throw new Error('没找到 ffmpeg')
-      const stat = await api.fs.stat(path)
+      const stat = await statFile(api, path)
       if (!stat) throw new Error(`读不到文件：${path}`)
       const res = await runner.run(['-hide_banner', '-i', path])
       const name = path.split(/[\\/]/).pop() ?? path
@@ -163,7 +163,6 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     try {
       const picked = await api.dialog.openFiles({
         title: '选择视频',
-        grantParentDir: true,
         filters: [
           {
             name: '媒体',
@@ -223,7 +222,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     // 外挂字幕直接读文件头预览，不必再开一次 ffmpeg
     const map: Record<string, string> = {}
     for (let i = 0; i < picked.length; i++) {
-      const bytes = await api.fs.read(picked[i]!).catch(() => null)
+      const bytes = await readHead(api, picked[i]!).catch(() => null)
       if (bytes) map[`e${s.extSubs.length + i}`] = subSnippet(decodeText(bytes))
     }
     setSubPreviews((prev) => ({ ...prev, ...map }))
@@ -268,7 +267,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       if (!shared) shared = (await extractSub(sub.rel)) ?? undefined
       if (!shared) return
       const dest = `${cacheDir}/fcb_job_${Date.now()}_${key}.srt`
-      await api.fs.copy(shared, dest)
+      await copyFile(api, shared, dest)
       mine[key] = dest
     }
 
@@ -321,7 +320,6 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       const picked = await api.dialog.openFiles({
         title: '批量：选择要套用当前配置的视频',
         multiple: true,
-        grantParentDir: true,
         filters: [{ name: '媒体', extensions: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'ts', 'm2ts'] }]
       })
       if (!picked) return
@@ -385,24 +383,25 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
   useAppAutotest(
     'airship-ffmpeg',
     async (path) => {
-      const st = await api.fs.stat(path)
+      const st = await statFile(api, path)
 
       // 传目录 = 批量演练：第一个当基准探测，其余按当前配置套用入队。
       // 这里刻意不 pump()：验证的是"流重选、撞名改名、说明写进 note"，
       // 不是再花几十秒真编码——真编码由 e2e 测试覆盖。
       if (st?.isDirectory) {
-        const entries = await api.fs.list(path)
-        const media = entries.filter(
-          (e) => !e.isDirectory && /\.(mp4|mkv|mov|webm|avi|ts|m2ts)$/i.test(e.name)
-        )
+        const names = await listDir(api, path)
+        const sep = path.includes('\\') && !path.includes('/') ? '\\' : '/'
+        const media = (names ?? [])
+          .filter((n) => /\.(mp4|mkv|mov|webm|avi|ts|m2ts)$/i.test(n))
+          .map((n) => `${path.replace(/[\\/]+$/, '')}${sep}${n}`)
         if (media.length < 2) throw new Error(`目录里媒体文件不足两个：${media.length}`)
 
         const base = media[0]!
-        const probe = await probeFile(base.path)
+        const probe = await probeFile(base)
         autoSelect(probe)
         mut((st) => void (st.scale.on = true))
 
-        for (const m of media.slice(1)) await enqueueForTarget(m.path)
+        for (const target of media.slice(1)) await enqueueForTarget(target)
         bump()
         markPerf(`批量入队 ${media.length - 1} 个`)
         return
@@ -614,7 +613,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                 type="button"
                 className="btn"
                 onClick={() => {
-                  void api.clipboard.writeText(cmd)
+                  void navigator.clipboard?.writeText(cmd)
                   setCopied(true)
                   setTimeout(() => setCopied(false), 1500)
                 }}

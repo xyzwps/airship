@@ -8,6 +8,7 @@ import type { AppApi } from '@airship/contract'
 import {
   addBook,
   coverUrl,
+  fileSize,
   loadBooks,
   removeBook,
   setProgress,
@@ -22,7 +23,8 @@ import './airship-reader.css'
 /**
  * Reader（墨读）—— EPUB / MOBI。
  *
- * 书架与阅读器两个视图。书目、封面与进度都存在这个应用自己数据目录的书库里。
+ * 书架与阅读器两个视图。书目、封面与进度都存在这个应用自己数据目录的书库里——
+ * 读写书库的是随包自带的后端进程（`backend.ts`），渲染侧只递意图、拿回记录与封面地址。
  *
  * 导入时元数据和封面用 foliate 的 makeBook 读（EPUB 与 MOBI 都支持 getCover），
  * 读不出来就退化成"文件名当标题、无封面"，不让导入失败。
@@ -55,7 +57,7 @@ interface ImportedMeta {
 
 async function readMeta(api: AppApi, path: string, size: number, fallbackTitle: string): Promise<ImportedMeta> {
   try {
-    const file = remoteFile(api, path, size, fallbackTitle)
+    const file = remoteFile(api, { path }, size, fallbackTitle)
     const book = (await makeBook(file as never)) as {
       metadata?: { title?: unknown; author?: unknown }
       getCover?(): Promise<Blob | null>
@@ -156,14 +158,14 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
 
   const importPath = useCallback(
     async (path: string) => {
-      const stat = await api.fs.stat(path)
-      if (!stat) throw new Error(`读不到文件：${path}`)
+      const size = await fileSize(api, path)
+      if (size === null) throw new Error(`读不到文件：${path}`)
       const name = path.split(/[\\/]/).pop() ?? path
       const fallback = name.replace(/\.[a-z0-9]{1,5}$/i, '')
       const ext = (name.split('.').pop() ?? '').toLowerCase()
       const format: BookFormat = ext === 'mobi' ? 'mobi' : 'epub'
 
-      const meta: ImportedMeta = await readMeta(api, path, stat.size, fallback)
+      const meta: ImportedMeta = await readMeta(api, path, size, fallback)
 
       return addBook(api, {
         sourcePath: path,

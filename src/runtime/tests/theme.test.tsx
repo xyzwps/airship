@@ -35,7 +35,6 @@ vi.mock('electron', async () => {
     },
     BrowserWindow: Object.assign(class {}, { fromWebContents: () => null }),
     screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }] },
-    clipboard: { writeText: () => undefined, readText: () => '' },
     dialog: {},
     Notification: class {
       static isSupported(): boolean {

@@ -5,6 +5,7 @@ import { TestAirship } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import BooksApp from '../BooksApp'
 import { loadBooks } from '../library'
+import { LIB, libraryShelf } from './helpers/fakeLibrary'
 
 /**
  * BK 册子（src/apps/airship-reader/specs/airship-reader.md）。
@@ -118,14 +119,8 @@ vi.mock('foliate-js/view.js', () => {
   }
 })
 
-const LIB = '/fake/.airship/data/airship-reader/library'
-
 function shelf(picks?: Array<string[] | string | null>, files?: Record<string, string>): TestAirship {
-  return new TestAirship({
-    id: 'airship-reader',
-    picks,
-    files
-  })
+  return libraryShelf({ picks, files })
 }
 
 function record(over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -277,10 +272,10 @@ describe('导入把元数据交给书库，读不出来就退化成文件名', (
     expect(book!.author).toBe('书里的作者')
     expect(book!.cover).toBe(`covers/${book!.id}.png`)
     expect(fake.text(`${LIB}/covers/${book!.id}.png`)).toBe('封面字节')
-    // 卡片上真画出了一张封面图：地址必须是应用窗口 CSP 放行图片来源（blob:），
+    // 卡片上真画出了一张封面图：地址必须是应用窗口 CSP 放行的图片来源（封面由后端读成 data: 递回来），
     // 内容就是上面断言过的那个书库文件
     const img = m.container.querySelector('.book-card__cover img') as HTMLImageElement
-    expect(img.src.startsWith('blob:'), `封面地址用的是别的来源：${img.src}`).toBe(true)
+    expect(img.src.startsWith('data:image/png;base64,'), `封面地址用的是别的来源：${img.src}`).toBe(true)
     m.unmount()
   })
 
@@ -471,7 +466,8 @@ describe('交出去的是按范围取字节的文件', () => {
     seed(fake, [record({ cover: 'covers/b1.jpg' })], { 'covers/b1.jpg': 'JPG' })
     const m = await mount(fake)
     const img = m.container.querySelector('.book-card__cover img') as HTMLImageElement
-    expect(img.src.startsWith('blob:')).toBe(true)
+    expect(img.src.startsWith('data:image/jpeg;base64,')).toBe(true)
+    expect(atob(img.src.split(',')[1]!)).toBe('JPG')
     m.unmount()
 
     const bare = shelf()

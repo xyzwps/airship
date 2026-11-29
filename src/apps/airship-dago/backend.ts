@@ -3,12 +3,12 @@
  *
  * 有它靠的是约定，不是清单：产包流水把这份文件（连同它 import 的 `backendStore.ts`）
  * 编成包根那份 `backend.js`，runtime 在包里看到那个条目才起进程。
- * 数据的事全在这里——渲染侧只剩对话框与展示，清单因此不再要 fs.read / fs.write。
+ * 数据的事全在这里——渲染侧只剩对话框与展示，桥面上没有文件这一面。
  *
  * 线与规矩（契约见 airship 文档的 backend 一节）：
  *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
  *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 数据目录从 `AIRSHIP_DATA_DIR` 拿——与从前 `api.fs` 的 data 目录是同一份，老数据原地不动。
+ *   - 数据目录从 `AIRSHIP_DATA_DIR` 拿——与渲染侧说的是同一个目录，老数据原地不动。
  *
  * 它崩了不拖累窗口：在途的调用会听到「后端程序中途退出」，下一次调用拉起新的进程。
  */

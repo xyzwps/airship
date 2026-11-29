@@ -2,6 +2,7 @@ import { useMemo, useState, type JSX } from 'react'
 import { useTheme } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
 import { buildIco, describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from './ico.ts'
+import { readSvg, writeIcon } from './fileBridge.ts'
 import { svgToFrames } from './rasterize.ts'
 import { looksLikeSvg, svgBox } from './svgFit.ts'
 import './airship-icon.css'
@@ -12,7 +13,7 @@ import './airship-icon.css'
  * 三条约束照旧：只引 sdk 与 contract（AP-013）、碰系统只经 `api.`、
  * 配色一律用宿主给的变量。
  *
- * 输入三条来路里，只有「选文件」那条走闸门（`dialog.openFiles` 会把选中路径授一次读）；
+ * 输入三条来路里，「选 SVG 文件」那条拿到的只是路径——读字节是随包自带的后端（Node 侧）的事；
  * 拖进来那个 File 对象能不能直接读出字节，是这台机器上的 Electron 行为，用例里验不了——
  * 读不出来时念原话指回「选 SVG 文件」，不静默当没发生。
  */
@@ -25,6 +26,7 @@ const PNG_MAX = 1024
 const NOT_SVG = '那不是 SVG：根标签里没有 <svg>。'
 const NO_SOURCE = '先给一份 SVG。'
 const NO_PICK = '没选中文件，什么都没改。'
+const READ_FAILED = '那份 SVG 读不出来（不在盘上了，或它是个目录）。'
 const NO_TARGET = '没选落点，文件没写。'
 const DROP_UNREADABLE = '拖进来的那份读不出字节（这个窗口的 File 对象只是张标签）。请改用「选 SVG 文件」，或把源码贴进下面那个框。'
 const RANGE_MESSAGE = `PNG 边长要在 ${PNG_MIN} – ${PNG_MAX} px 之间。`
@@ -69,7 +71,12 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
       setError(NO_PICK)
       return
     }
-    accept(new TextDecoder().decode(await api.fs.read(path)), path.split(/[\\/]/).pop() ?? path)
+    const text = await readSvg(api, path)
+    if (text === null) {
+      setError(READ_FAILED)
+      return
+    }
+    accept(text, path.split(/[\\/]/).pop() ?? path)
   }
 
   async function readDropped(file: File): Promise<void> {
@@ -86,7 +93,7 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     return Number.isFinite(n) && n >= PNG_MIN && n <= PNG_MAX ? n : null
   }
 
-  /** 出图 → 问落点 → 写盘。落点是 saveFile 给的，那条路径同时拿到写授权 */
+  /** 出图 → 问落点 → 交给自己那份后端写盘 */
   async function emit(kind: 'png' | 'ico'): Promise<void> {
     if (!usable) {
       setError(svg.trim() ? NOT_SVG : NO_SOURCE)
@@ -113,7 +120,7 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
         setError(NO_TARGET)
         return
       }
-      await api.fs.write(target, bytes)
+      await writeIcon(api, target, bytes)
       const kb = (bytes.length / 1024).toFixed(1)
       setNote(
         kind === 'png'

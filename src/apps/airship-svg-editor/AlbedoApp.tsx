@@ -14,7 +14,7 @@ import './airship-svg-editor.css'
  * 三处与网页原版的有意差异（各自在册子里钉着）：
  *   1. 字体模态整族删除：文字层点「选择字体」直接开系统文件框挑 .ttf/.otf/.ttc；
  *   2. 隐藏的 <input type=file> 换成系统对话框，拖放导入不受影响；
- *   3. 自动保存走 api.settings，导出/复制走 dialog + fs.write + clipboard。
+ *   3. 自动保存走 api.settings，导出/复制走 dialog + 随包后端落盘 + 浏览器剪贴板。
  */
 export default function AlbedoApp({ api }: { api: AppApi }): JSX.Element {
   const rootRef = useRef<HTMLDivElement | null>(null)

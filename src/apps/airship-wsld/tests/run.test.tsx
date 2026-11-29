@@ -109,7 +109,7 @@ describe('命令边填边长', () => {
     await m.type('镜像', 'nginx')
     await m.type('容器名称 (--name)', 'my web')
     await tap(m, '编排-复制')
-    expect(fake.clipboardText).toBe(cmdLine(m))
+    expect(m.clipboard.text).toBe(cmdLine(m))
     await tap(m, '编排-执行')
     const displayed = tokenize(cmdLine(m))
     expect(['wslc', ...held[0]!.call.args]).toEqual(displayed)
@@ -248,7 +248,7 @@ describe('就地执行', () => {
     const m = await openRun(fake)
     await m.type('镜像', 'nginx')
     await tap(m, '编排-复制')
-    expect(fake.clipboardText).toBe(cmdLine(m))
+    expect(m.clipboard.text).toBe(cmdLine(m))
     expect(m.text()).toContain('命令已复制到剪贴板。')
   })
 
@@ -256,10 +256,7 @@ describe('就地执行', () => {
     const { fake } = stage()
     const m = await openRun(fake)
     await m.type('镜像', 'nginx')
-    const clipboard = fake.api.clipboard as { writeText: (text: string) => Promise<void> }
-    clipboard.writeText = async () => {
-      throw new Error('剪贴板被别的进程占用')
-    }
+    m.clipboard.failWith = '剪贴板被别的进程占用'
     await tap(m, '编排-复制')
     expect(m.text()).toContain('复制到剪贴板失败，请手动选中命令文本。')
   })
@@ -297,7 +294,7 @@ describe('读回一条现成命令', () => {
       'c:\\Tools\\WSLC.EXE container run -d nginx'
     ]
     for (const line of variants) {
-      fake.clipboardText = line
+      m.clipboard.text = line
       await tap(m, '编排-粘贴读回')
       expect(value(m, '镜像')).toBe('nginx')
       expect(m.text()).toContain('已从剪贴板读回命令，可以继续在表单里改。')
@@ -309,7 +306,7 @@ describe('读回一条现成命令', () => {
     const m = await openRun(fake)
     await m.type('镜像', 'keepme')
     for (const line of ['docker run nginx', 'wslc', 'wslc ps -a']) {
-      fake.clipboardText = line
+      m.clipboard.text = line
       await tap(m, '编排-粘贴读回')
       expect(m.text()).toContain('这不是 wslc run 命令，没法读回来。')
       expect(value(m, '镜像')).toBe('keepme')
@@ -319,7 +316,7 @@ describe('读回一条现成命令', () => {
   it('RB-030 剪贴板没文本另说一句', async () => {
     const { fake } = stage()
     const m = await openRun(fake)
-    fake.clipboardText = '   '
+    m.clipboard.text = '   '
     await tap(m, '编排-粘贴读回')
     expect(m.text()).toContain('剪贴板里没有文本，先复制一条 wslc run 命令再来。')
   })
@@ -327,7 +324,7 @@ describe('读回一条现成命令', () => {
   it('RB-031 读回来的字段各归各位，命令立刻跟着变', async () => {
     const { fake } = stage()
     const m = await openRun(fake)
-    fake.clipboardText =
+    m.clipboard.text =
       'wslc run -d --name web -p 8080:80/udp -p 127.0.0.1:53:53 -v C:\\data:/app:ro -e MODE=fast --pull never nginx sleep infinity'
     await tap(m, '编排-粘贴读回')
     expect(value(m, '容器名称 (--name)')).toBe('web')
@@ -343,7 +340,7 @@ describe('读回一条现成命令', () => {
   it('RB-032 认不出的选项连取值整段进「其他参数」', async () => {
     const { fake } = stage()
     const m = await openRun(fake)
-    fake.clipboardText = 'wslc run --gpus all --dns 8.8.8.8 --ulimit nofile=1024:2048 nginx'
+    m.clipboard.text = 'wslc run --gpus all --dns 8.8.8.8 --ulimit nofile=1024:2048 nginx'
     await tap(m, '编排-粘贴读回')
     expect(value(m, '其他参数（原样追加）')).toBe('--gpus all --dns 8.8.8.8 --ulimit nofile=1024:2048')
     expect(cmdLine(m)).toContain('--gpus all')
@@ -352,7 +349,7 @@ describe('读回一条现成命令', () => {
   it('RB-033 盘符带冒号与带空格的值都读得回来', async () => {
     const { fake } = stage()
     const m = await openRun(fake)
-    fake.clipboardText = 'wslc run -e "A=b c" -v C:\\data:/app:ro nginx'
+    m.clipboard.text = 'wslc run -e "A=b c" -v C:\\data:/app:ro nginx'
     await tap(m, '编排-粘贴读回')
     expect(value(m, '来源（主机路径或卷名）')).toBe('C:\\data')
     expect(value(m, '容器内路径')).toBe('/app')
@@ -373,7 +370,7 @@ describe('读回一条现成命令', () => {
     await m.type('容器端口', '80')
     await m.type('参数', 'sleep infinity')
     const before = cmdLine(m)
-    fake.clipboardText = before
+    m.clipboard.text = before
     await tap(m, '编排-粘贴读回')
     expect(cmdLine(m)).toBe(before)
   })
@@ -398,7 +395,7 @@ describe('读回一条现成命令', () => {
   it('RB-037 读回带 --pull missing 的命令，那一格跟着变', async () => {
     const { fake } = stage()
     const m = await openRun(fake)
-    fake.clipboardText = 'wslc run --pull missing nginx'
+    m.clipboard.text = 'wslc run --pull missing nginx'
     await tap(m, '编排-粘贴读回')
     expect(value(m, '拉取策略 (--pull)')).toBe('missing')
     expect(cmdLine(m)).toContain('--pull missing')
@@ -511,7 +508,7 @@ describe('清空与历史', () => {
     expect(cmdLine(m)).toBe(executed)
     expect(m.text()).toContain('已从执行历史读回命令，可以继续在表单里改。')
     // 与把同一条命令贴进剪贴板读回完全一样
-    fake.clipboardText = executed
+    m.clipboard.text = executed
     await tap(m, '编排-粘贴读回')
     expect(cmdLine(m)).toBe(executed)
   })

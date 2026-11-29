@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   addBook,
-  bookPath,
   coverUrl,
   loadBooks,
   removeBook,
@@ -11,16 +10,17 @@ import {
   setProgress,
   type BookRecord
 } from '../index'
+import { LIB, libraryShelf } from '../../tests/helpers/fakeLibrary'
 import { TestAirship } from '@airship/sdk/testing'
 
 /**
  * LB 册子（src/apps/airship-reader/library/specs/library.md）。
  *
- * 拿 TestAirship 当 runtime：书库落在应用数据目录的 `library/` 下，
- * 所有断言读的都是那份内存卷与索引文件的原文，不看内部实现。
+ * 书库的活住在**真后端那份 `handle`** 里（`backendStore.ts`），用例把它接在 TestAirship 的
+ * 内存卷上跑——测的是盘上逻辑本身，不是另抄的一份。渲染侧这一层只剩转发，
+ * 所以断言读的还是那卷内存与索引文件的原文。
  */
 
-const LIB = '/fake/.airship/data/airship-reader/library'
 const INDEX = `${LIB}/library.json`
 
 /**
@@ -41,13 +41,8 @@ function appImgSchemes(): string[] {
     .map((s) => s.replace(/:$/, ''))
 }
 
-function shelf(id: string): TestAirship {
-  return new TestAirship({ id })
-}
-
-/** 源文件在应用数据目录之外：先用对话框"选中"它，才有读的权利 */
-function grant(fake: TestAirship, path: string): void {
-  fake.readGrants.add(path)
+function shelf(): TestAirship {
+  return libraryShelf()
 }
 
 /** 索引读的是内存卷里那份落盘原文 */
@@ -57,15 +52,14 @@ function indexed(fake: TestAirship): { version: number; books: BookRecord[] } {
 
 describe('索引文件自己带版本', () => {
   it('LB-001 书库还空着时读到的是空表', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     expect(await loadBooks(fake.api)).toEqual([])
   })
 
   it('LB-002 v2 的索引按原样读出，落盘也带 version: 2', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const src = '/fake/media/起风了.epub'
     fake.seed(src, 'EPUB'.repeat(8))
-    grant(fake, src)
     const book = await addBook(fake.api, { sourcePath: src, format: 'epub', title: '起风了', author: '堀辰雄' })
 
     const [again] = await loadBooks(fake.api)
@@ -83,7 +77,7 @@ describe('索引文件自己带版本', () => {
   })
 
   it('LB-003 版本对不上时报出该删哪个文件', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     fake.seed(INDEX, '{"version":1,"books":[]}')
     await expect(loadBooks(fake.api)).rejects.toThrow('书库索引是 v1，本包只认 v2。')
     const message = await loadBooks(fake.api).catch((e: unknown) => String(e))
@@ -91,13 +85,13 @@ describe('索引文件自己带版本', () => {
     expect(message).toContain('书本体和封面不用动')
 
     // 没写版本的同样被拒，念出来的是 v?
-    const blank = shelf('airship-reader')
+    const blank = shelf()
     blank.seed(INDEX, '{"books":[]}')
     await expect(loadBooks(blank.api)).rejects.toThrow('书库索引是 v?，本包只认 v2。')
   })
 
   it('LB-004 索引里 books 不是列表时单独报错', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     fake.seed(INDEX, '{"version":2,"books":{"a":1}}')
     await expect(loadBooks(fake.api)).rejects.toThrow('书库索引格式不正确')
   })
@@ -105,17 +99,15 @@ describe('索引文件自己带版本', () => {
 
 describe('判重在拷贝之前', () => {
   it('LB-005 大小与标题都对上就算同一本，不多拷一份', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const first = '/fake/media/书名.epub'
     fake.seed(first, 'A'.repeat(64))
-    grant(fake, first)
     const before = await addBook(fake.api, { sourcePath: first, format: 'epub', title: '同一本', author: '' })
     const filesBefore = [...fake.vol.keys()].filter((p) => p.startsWith(`${LIB}/files/`)).length
 
     // 换个路径再导一次：大小与标题都一样 → 就是同一本
     const again = '/fake/other/同名副本.epub'
     fake.seed(again, 'A'.repeat(64))
-    grant(fake, again)
     const after = await addBook(fake.api, { sourcePath: again, format: 'epub', title: '同一本', author: '' })
 
     expect(after.id).toBe(before.id)
@@ -125,13 +117,11 @@ describe('判重在拷贝之前', () => {
   })
 
   it('LB-006 只有大小对上不是同一本', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const a = '/fake/media/a.epub'
     const b = '/fake/media/b.epub'
     fake.seed(a, 'B'.repeat(50))
     fake.seed(b, 'B'.repeat(50))
-    grant(fake, a)
-    grant(fake, b)
     const one = await addBook(fake.api, { sourcePath: a, format: 'epub', title: '甲', author: '' })
     const two = await addBook(fake.api, { sourcePath: b, format: 'epub', title: '乙', author: '' })
 
@@ -141,34 +131,30 @@ describe('判重在拷贝之前', () => {
   })
 
   it('LB-007 新书排在最前，本体落在 files/<书号>.<扩展名>', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const src = '/fake/media/河上的船.MOBI'
     fake.seed(src, 'mobi-bytes')
-    grant(fake, src)
     const book = await addBook(fake.api, { sourcePath: src, format: 'mobi', title: '河上的船', author: '' })
 
     expect(book.file).toBe(`files/${book.id}.mobi`)
-    const dest = await bookPath(fake.api, book)
-    expect(dest).toBe(`${LIB}/files/${book.id}.mobi`)
+    const dest = `${LIB}/${book.file}`
     expect(fake.text(dest)).toBe('mobi-bytes')
 
     // 源文件删掉后，读的还是书库里那一份副本
     fake.vol.delete(src)
     const [listed] = await loadBooks(fake.api)
     expect(listed!.title).toBe('河上的船')
-    expect(fake.text(await bookPath(fake.api, listed!))).toBe('mobi-bytes')
+    expect(fake.text(`${LIB}/${listed!.file}`)).toBe('mobi-bytes')
   })
 })
 
 describe('封面由导入方交进来', () => {
   it('LB-008 给了封面字节就存，没给也照样导入', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const withCover = '/fake/media/有封面.epub'
     const noCover = '/fake/media/没封面.epub'
     fake.seed(withCover, 'x'.repeat(20))
     fake.seed(noCover, 'y'.repeat(20))
-    grant(fake, withCover)
-    grant(fake, noCover)
 
     const a = await addBook(fake.api, {
       sourcePath: withCover,
@@ -187,10 +173,9 @@ describe('封面由导入方交进来', () => {
   })
 
   it('LB-009 封面地址交给图片就能真画出来，没封面的得到空值', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const src = '/fake/media/c.epub'
     fake.seed(src, 'z'.repeat(9))
-    grant(fake, src)
     const withCover = await addBook(fake.api, {
       sourcePath: src,
       format: 'epub',
@@ -200,6 +185,8 @@ describe('封面由导入方交进来', () => {
     })
     const url = await coverUrl(fake.api, withCover)
     expect(url, '有封面的书该拿得到一个能画出来的地址').not.toBeNull()
+    expect(url!.startsWith('data:image/jpeg;base64,')).toBe(true)
+    expect(atob(url!.split(',')[1]!)).toBe('IMG')
 
     // 判据是"界面画得出来"，不是"地址指得到文件"：
     // 应用窗口那条 CSP 的 img-src 没列上的 scheme，<img> 会被直接拦掉变成破图。
@@ -216,13 +203,11 @@ describe('封面由导入方交进来', () => {
 
 describe('删除连索引带文件一起清', () => {
   it('LB-010 删一本书把本体与封面一起删掉，别的书不动', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const src = '/fake/media/del.epub'
     const keep = '/fake/media/keep.epub'
     fake.seed(src, 'd'.repeat(12))
     fake.seed(keep, 'k'.repeat(13))
-    grant(fake, src)
-    grant(fake, keep)
     const doomed = await addBook(fake.api, {
       sourcePath: src,
       format: 'epub',
@@ -242,10 +227,9 @@ describe('删除连索引带文件一起清', () => {
   })
 
   it('LB-011 删一个没登记过的书号什么都不动', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const src = '/fake/media/e.epub'
     fake.seed(src, 'e'.repeat(7))
-    grant(fake, src)
     const book = await addBook(fake.api, { sourcePath: src, format: 'epub', title: 'e', author: '' })
     const before = [...fake.vol.keys()]
 
@@ -258,10 +242,9 @@ describe('删除连索引带文件一起清', () => {
 
 describe('进度与附加信息都存在记录上', () => {
   it('LB-012 进度四个字段存得下也读得出，也能抹掉', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const src = '/fake/media/p.epub'
     fake.seed(src, 'p'.repeat(11))
-    grant(fake, src)
     const book = await addBook(fake.api, { sourcePath: src, format: 'epub', title: 'p', author: '' })
 
     await setProgress(fake.api, book.id, {
@@ -284,13 +267,11 @@ describe('进度与附加信息都存在记录上', () => {
   })
 
   it('LB-014 附加信息各存各的键，更新一本不动另一本', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const doc = '/fake/media/带页数.mobi'
     const other = '/fake/media/带章名.epub'
     fake.seed(doc, 'q'.repeat(18))
     fake.seed(other, 'r'.repeat(19))
-    grant(fake, doc)
-    grant(fake, other)
     await addBook(fake.api, { sourcePath: doc, format: 'mobi', title: '带页数', author: '', meta: { pages: 7 } })
     const e = await addBook(fake.api, {
       sourcePath: other,
@@ -314,13 +295,11 @@ describe('进度与附加信息都存在记录上', () => {
   })
 
   it('LB-015 连续导入两本，后一次不吞掉前一次', async () => {
-    const fake = shelf('airship-reader')
+    const fake = shelf()
     const a = '/fake/media/f1.epub'
     const b = '/fake/media/f2.epub'
     fake.seed(a, '1'.repeat(21))
     fake.seed(b, '2'.repeat(22))
-    grant(fake, a)
-    grant(fake, b)
 
     // 界面就是一条一条 await 的：前一本登记完才轮到下一本
     await addBook(fake.api, { sourcePath: a, format: 'epub', title: '一本', author: '' })

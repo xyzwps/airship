@@ -10,4 +10,4 @@
  */
 
 export { TestAirship, type BackendCtl } from './testAirship.ts'
-export { mountUi, type Mount, type MountOptions } from './mount.tsx'
+export { mountUi, type ClipboardRecorder, type Mount, type MountOptions } from './mount.tsx'

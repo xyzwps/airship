@@ -27,7 +27,7 @@ interface OpenOptions {
   seed?: Record<string, Record<string, SeedObject>>
   files?: Record<string, Content>
   picks?: Array<string[] | string | null>
-  /** 拖放名 → 本机路径的对照表，喂给 `fs.pathForFile`；表里没有的名字换出来是空串 */
+  /** 拖放名 → 本机路径的对照表，喂给 `dialog.pathForFile`；表里没有的名字换出来是空串 */
   dropPaths?: Record<string, string>
   /** 后端按区间读本地字节前等多久——给"传输还在进行中"那族判据留出窗口 */
   ioDelay?: number
@@ -271,7 +271,7 @@ function cardIsOpen(m: Mount): boolean {
 
 /**
  * 拖进来那一族用的那颗文件：真窗口里 drop 事件交出来的就是它，应用只拿它去换本机路径
- * （`fs.pathForFile`，替身按名字查对照表）——字节由后端按路径自己读，这里的内容只是样子货。
+ * （`dialog.pathForFile`，替身按名字查对照表）——字节由后端按路径自己读，这里的内容只是样子货。
  */
 function droppedFile(name: string, body = 'x'): File {
   return new File([body], name, { type: 'text/plain' })
@@ -923,7 +923,7 @@ describe('破坏性动作先问一句，建桶与链接各说一句人话', () =
     await enter(m, 'demo')
     await tap(m, '[data-test="link:说明.txt"]')
 
-    const link = fake.clipboardText
+    const link = m.clipboard.text
     expect(link).toContain('X-Amz-Signature')
     expect(link).toContain('X-Amz-Expires=3600')
     expect(link).toContain(`${host}/demo/`)

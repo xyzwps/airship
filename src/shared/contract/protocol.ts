@@ -1,43 +1,49 @@
 import type { AppMeta } from './app.ts'
 
 /**
- * runtime 与应用的 API 契约。
+ * The API contract between the runtime and an app.
  *
- * 这是 airship 唯一重要的文件：应用能做什么，全部由这里声明，
- * 其余一概拿不到。preload 只按这张表暴露，主进程只按这张表实现。
+ * This is the one important file in airship: everything an app may touch is declared
+ * here, and nothing else is reachable. preload exposes exactly this table, and the main
+ * process implements exactly this table.
  *
- * 注意边界性质：一个应用一个窗口一个渲染进程，归属由主进程按 event.sender 反查——
- * 应用既看不到 ipcRenderer，也冒充不了别的应用。
- * 加接口就在这一层加，实现（主进程）与桥（preload）都跟着这张表走。
+ * Note the nature of the boundary: one app, one window, one renderer process; ownership
+ * is resolved by the main process from event.sender. An app never sees ipcRenderer and
+ * never impersonates another app. Add an interface at this layer — the implementation
+ * (main process) and the bridge (preload) both follow this table.
  */
 
 /**
- * 应用 id。
+ * The app id.
  *
- * 值来自各应用自己的清单（`apps/<id>/app.ts`），由 runtime 在运行期注册命令行指来的包时读到。
- * 这里刻意**不**维护一份 id 名单——那样每加一个应用就得回来改契约文件，
- * 违反不变量 I-5（加应用不改 runtime 侧任何文件）。
+ * The value comes from each app's own manifest and is read by the runtime when it
+ * registers the package the command line points at. This file deliberately keeps **no
+ * list of ids** — that would mean editing the contract for every new app, violating
+ * invariant I-5 (adding an app changes no file on the runtime side).
  *
- * 代价是 TS 不再穷举 id，改成运行时校验（主进程 `appRegistry.isKnownApp`）。
- * 可以接受：应用代码从不传自己的 id，id 由 runtime 绑定注入（见 preload）。
+ * The cost is that TS no longer enumerates ids; validation moved to runtime (main
+ * process `appRegistry.isKnownApp`). Acceptable: app code never passes its own id — the
+ * runtime binds and injects it (see preload).
  */
 export type AppId = string
 
 /**
- * 设置作用域：应用各自的命名空间，一个应用一份。
- * runtime 自己不持有设置屏：主题这类窗口观感也落在应用自己那份设置文件里
- * （由 theme:set 这条窗口面通道写，不走应用的 settings 面）。
+ * Settings scope: one namespace per app, one copy each.
+ * The runtime holds no settings screen of its own — window appearance such as theme is
+ * stored in the app's own settings file too (written through the `theme:set` window-side
+ * channel, not through the app's settings surface).
  */
 export type SettingsScope = AppId
 
 /**
- * 运行平台。用界面语言里的名字，不把 `win32` 这种 Node 的实现细节写进清单。
- * 对应关系由 `platformIdOf` 一处给出，主进程与测试替身都问它。
+ * Running platform. Uses the names from the UI language rather than Node implementation
+ * details like `win32` in the manifest. The mapping lives in one place, `platformIdOf`,
+ * which both the main process and the test double consult.
  */
 export const PLATFORM_IDS = ['windows', 'macos', 'linux'] as const
 export type PlatformId = (typeof PLATFORM_IDS)[number]
 
-/** Node 的 process.platform → 清单里的平台名；认不出来的算 'unknown' */
+/** Node's process.platform → the manifest platform name; unrecognized values are 'unknown' */
 export function platformIdOf(nodePlatform: string): PlatformId | 'unknown' {
   if (nodePlatform === 'win32') return 'windows'
   if (nodePlatform === 'darwin') return 'macos'
@@ -46,42 +52,36 @@ export function platformIdOf(nodePlatform: string): PlatformId | 'unknown' {
 }
 
 /**
- * 后台程序的界面说法。自带一段 Node 代码是包形状读出来的事实
- * （归档根有没有 `backend.js`，见 packageRules.ts 的 PACKAGE_BACKEND_ENTRY），
- * 安装器欢迎页要念它，措辞只这一处。
+ * How the backend program is described in the UI. Shipping a piece of Node code is a
+ * fact read from the package shape (whether the archive root has `backend.js`, see
+ * PACKAGE_BACKEND_ENTRY in packageRules.ts); the installer welcome page reads this line
+ * aloud, and the wording exists only here.
  */
 export const BACKEND_PHRASE = 'runs its bundled backend program'
 
-/** 安装器欢迎页念的功能句：有后台才念，没有就什么都不用说 */
+/** The capability line the installer welcome page reads: only when a backend exists, otherwise nothing is said */
 export function backendPhrase(hasBackend: boolean): string {
   return hasBackend ? BACKEND_PHRASE : ''
 }
 
 export interface AppPaths {
-  /** 本应用私有数据目录，读写默认落在这里 */
+  /** This app's private data directory; reads and writes land here by default */
   data: string
-  /** 本应用缓存目录，可随时整体删除重建 */
+  /** This app's cache directory, safe to delete and rebuild wholesale at any time */
   cache: string
-  /** airship 的家目录（`~/.airship`）：这一族的数据、日志都在它下面 */
+  /** The airship home directory (`~/.airship`): this family's data and logs live under it */
   root: string
-  /** 平台标识，值同 process.platform */
+  /** Platform identifier, same value as process.platform */
   platform: string
-  /** runtime 版本 */
+  /** Runtime version */
   runtimeVersion: string
 }
 
 export interface OpenFilesOptions {
   title?: string
-  /** Electron 标准过滤器，如 [{ name: '电子书', extensions: ['epub', 'mobi'] }] */
+  /** Standard Electron filters, e.g. [{ name: 'ebooks', extensions: ['epub', 'mobi'] }] */
   filters?: { name: string; extensions: string[] }[]
   multiple?: boolean
-  /**
-   * 同时把选中文件的父目录加入本应用的可读集合。
-   * 给"输出默认落在源文件同目录"这类应用用（vcp）：
-   * 不授权父目录，"输出文件已存在"这类校验就永远查不到。
-   * 默认 false——只授文件本身是最小授权。
-   */
-  grantParentDir?: boolean
 }
 
 export interface SaveFileOptions {
@@ -90,32 +90,20 @@ export interface SaveFileOptions {
   filters?: { name: string; extensions: string[] }[]
 }
 
-export interface FileStat {
-  size: number
-  isDirectory: boolean
-  mtimeMs: number
-}
-
-export interface DirEntry {
-  name: string
-  path: string
-  isDirectory: boolean
-  size: number
-}
-
 export interface TrayState {
-  /** 悬停提示文字 */
+  /** Hover tooltip text */
   tooltip: string
   /**
-   * 徽标文字，如 "3/5"。
-   * 只给 badge 时 runtime 仅更新提示文字，图标保持默认——
-   * Windows 托盘图标是位图，主进程没有画字的能力。
-   * 要真的画出带数字的图标，应用侧用 shell/renderTrayIcon() 生成 dataURL 一起传。
+   * Badge text, e.g. "3/5".
+   * With only a badge, the runtime updates the tooltip text and leaves the icon default —
+   * Windows tray icons are bitmaps and the main process cannot draw glyphs.
+   * To get an icon that really shows the number, the app generates a dataURL with
+   * shell/renderTrayIcon() and passes it along.
    */
   badge?: string
-  /** 16x16 图标的 PNG dataURL，由渲染侧生成后传入 */
+  /** 16x16 icon as a PNG dataURL, generated on the renderer side and passed in */
   iconDataUrl?: string
-  /** 点击托盘时把窗口唤到前台 */
+  /** Bring the window to the foreground when the tray icon is clicked */
   focusOnClick?: boolean
 }
 
@@ -125,30 +113,33 @@ export interface NotifyOptions {
   silent?: boolean
 }
 
-/** 主题快照：mode 是用户选的档，resolved 是实际生效的亮/暗 */
+/** Theme snapshot: mode is the choice the user made, resolved is the light/dark actually in effect */
 export interface ThemeSnapshot {
   mode: 'light' | 'dark' | 'system'
   resolved: 'light' | 'dark'
 }
 
-/** runtime → 渲染进程的事件频道：只投给归属那个窗口，没有全局广播 */
+/** Event channels from the runtime to the renderer: delivered only to the owning window, no global broadcast */
 export type ShellEvent =
   | { kind: 'tray:click' }
   | { kind: 'window:maximized'; value: boolean }
   | { kind: 'backend:event'; method: string; payload?: unknown }
   /**
-   * 应用自带的后台进程没了（崩的，或被 runtime 收掉的）。
-   * 在途的 backend:invoke 会各自收到拒绝那句；但"事件任务"型调用（提交后靠
-   * backend:event 收进度的那种）没有回话可等——这个事件就是让它们就地失败的信号。
+   * The app's own backend process is gone (crashed, or reaped by the runtime).
+   * In-flight backend:invoke calls each get the rejection line; but event-style calls
+   * (submit, then progress arrives over backend:event) have no reply to wait for — this
+   * event is the signal that lets them fail in place.
    */
   | { kind: 'backend:exited' }
 
 export type ShellEventListener = (event: ShellEvent) => void
 
 /**
- * 拖放/选择事件里浏览器交出来的那一颗文件——契约只认换路径用得上的那几个字段。
+ * The file the browser hands over in a drag-drop/pick event — the contract only knows the
+ * fields needed to resolve a path.
  *
- * 真身是 DOM 的 `File`（形状比这个宽）；契约层不引整棵 DOM 类型树，与它不引 Electron 同一个道理。
+ * The real object is a DOM `File` (wider than this shape); the contract layer does not
+ * import the whole DOM type tree, for the same reason it does not import Electron.
  */
 export interface DroppedFile {
   readonly name: string
@@ -156,30 +147,33 @@ export interface DroppedFile {
 }
 
 /**
- * 应用侧看到的表面（`window.airship`）。
+ * The surface an app sees (`window.airship`).
  *
- * **没有 app 参数**：身份由该窗口的 preload 从启动参数里注入，主进程再用
- * `event.sender` 反查归属二次确认。应用既看不到"传 id"这个动作，
- * 也就没法冒充别的应用。
+ * **No app parameter**: identity is injected by that window's preload from the launch
+ * arguments, and the main process confirms ownership by looking up event.sender. An app
+ * never sees the act of "passing an id", so it cannot impersonate another app.
  *
- * 线格式（preload ↔ 主进程）仍然带 id，那是实现细节，不进契约。
+ * The wire format (preload ↔ main process) still carries the id — that is an
+ * implementation detail and stays out of the contract.
  */
 export interface AirshipBridge {
   paths(): Promise<AppPaths>
 
-  /** 读本应用的主题档。每个应用各记各的，落在它自己那份设置文件里 */
+  /** Read this app's theme record. Each app keeps its own, in its own settings file */
   theme(): Promise<ThemeSnapshot>
   /**
-   * 改本应用的主题档并立刻生效。mode 是 'system' 时，实际亮暗由渲染侧用 matchMedia
-   * 算好传进来——主进程没有 matchMedia，不该去猜。
-   * 这是窗口观感的一部分（与最小化/关闭同族），不走应用的 settings 面。
+   * Change this app's theme record and apply it immediately. When mode is 'system', the
+   * renderer computes the effective light/dark with matchMedia and passes it in — the
+   * main process has no matchMedia and should not guess.
+   * This is part of the window's appearance (same family as minimize/close), so it does
+   * not go through the app's settings surface.
    */
   setTheme(mode: ThemeSnapshot['mode'], resolvedHint?: 'light' | 'dark'): Promise<ThemeSnapshot>
 
   settings: {
     get<T>(key: string, fallback: T): Promise<T>
     set<T>(key: string, value: T): Promise<void>
-    /** 一次拿全，避免逐键往返 */
+    /** Fetch everything at once to avoid a round trip per key */
     dump(): Promise<Record<string, unknown>>
   }
 
@@ -187,36 +181,26 @@ export interface AirshipBridge {
     openFiles(options?: OpenFilesOptions): Promise<string[] | null>
     openDirectory(options?: { title?: string }): Promise<string | null>
     saveFile(options?: SaveFileOptions): Promise<string | null>
-  }
-
-  fs: {
-    read(path: string): Promise<Uint8Array>
-    /** 范围读：EPUB/MOBI 的 zip 随机访问走这里，避免整本搬进内存 */
-    readRange(path: string, start: number, length: number): Promise<Uint8Array>
-    write(path: string, data: Uint8Array | string): Promise<void>
-    stat(path: string): Promise<FileStat | null>
-    list(dir: string): Promise<DirEntry[]>
-    ensureDir(dir: string): Promise<void>
-    remove(path: string): Promise<void>
-    copy(src: string, dest: string): Promise<void>
-    /** 把路径解析到应用数据目录下，返回绝对路径；越界直接抛错 */
-    resolveInData(...segments: string[]): Promise<string>
     /**
-     * 拖放/选择事件里那个 File 对象对应的本机路径；换不出路径（JS 自造、没盘上真身）就是空字符串。
+     * The machine path behind the File object from a drag-drop/pick event; an empty
+     * string when no path can be derived (constructed in JS, no real file on disk).
      *
-     * 整件事留在渲染进程内：preload 用 Electron 的 `webUtils.getPathForFile` 就地算，
-     * 不过桥——它只是"读出浏览器已经给你的那个对象的名字"，
-     * 能不能读那份文件仍由 grants 的路径表说了算。
+     * The whole thing stays in the renderer: preload computes it in place with Electron's
+     * `webUtils.getPathForFile`, no bridge crossing — it only reads the name of an object
+     * the browser already gave you. The app owns what it does with that path; byte access
+     * to files outside its own data directory is the bundled backend's job (Node side).
      */
     pathForFile(file: DroppedFile): string
   }
 
   /**
-   * 应用自带的后台程序（包根那份 `backend.js`，runtime 为它单独起进程）。
-   * 包里有那个条目就有它——约定，不是授权。invoke 是一次请求-回话；
-   * 后台主动推的事件走 on() 收 `backend:event`。
-   * 后台没起来时 invoke 会先把它拉起来；它崩了不影响窗口，下一次 invoke 再拉一个新的。
-   * 包里没有 `backend.js` 时 invoke 拒，并念出这条约定。
+   * The app's bundled backend program (`backend.js` at the package root; the runtime
+   * starts a separate process for it). The entry is in the package, so it exists — a
+   * convention, not a permission. invoke is one request/reply; events the backend pushes
+   * on its own arrive through on() as `backend:event`.
+   * invoke starts the backend first if it is not running; a crash does not affect the
+   * window, and the next invoke starts a fresh process.
+   * When the package has no `backend.js`, invoke refuses and states this convention.
    */
   backend: {
     invoke<T>(method: string, payload?: unknown): Promise<T>
@@ -229,38 +213,38 @@ export interface AirshipBridge {
 
   notify: { show(options: NotifyOptions): Promise<void> }
 
-  clipboard: { writeText(text: string): Promise<void>; readText(): Promise<string> }
-
   log: {
     info(message: string, detail?: unknown): Promise<void>
     warn(message: string, detail?: unknown): Promise<void>
     error(message: string, detail?: unknown): Promise<void>
   }
 
-  /** 作用于本窗口 */
+  /** Applies to this window */
   window: {
     minimize(): Promise<void>
     toggleMaximize(): Promise<void>
     close(): Promise<void>
     isMaximized(): Promise<boolean>
     /**
-     * 把"正在看什么"交给标题栏中段（`null` 收回）。
-     * 书名是应用的内容，不是窗口名字：任务栏那侧念的是「墨读 · 书名」，
-     * 窗口里那行中段念的是书名本身。
+     * Hand "what is being read" to the middle of the titlebar (`null` retracts it).
+     * The book title is app content, not the window name: the taskbar side reads
+     * "airship-reader · title", the titlebar's middle segment reads the title alone.
      */
     setTitle(title: string | null): Promise<void>
   }
 
-  /** 订阅 runtime 事件（只收本窗口该收到的），返回退订函数 */
+  /** Subscribe to runtime events (only those belonging to this window); returns the unsubscribe function */
   on(listener: ShellEventListener): () => void
 }
 
 /**
- * 应用拿到的 API：契约 + 自己的 id。
+ * The API an app receives: the contract plus its own id.
  *
- * 放在契约层而不是 runtime 的 UI 层，是因为共享包也要用它——共享包属于依赖图的下层，
- * 反过来依赖 runtime 的界面代码就破了自己定的规则。
- * id 只用于显示与日志，不参与任何权限判定（身份在 preload 与 event.sender 那里）。
+ * It lives in the contract layer rather than the runtime's UI layer because shared
+ * packages need it too — shared packages sit lower in the dependency graph, and depending
+ * back on runtime UI code would break the rule this project set for itself.
+ * The id is used only for display and logging; it takes part in no permission decision
+ * (identity lives in preload and event.sender).
  */
 export type AppApi = AirshipBridge & { id: AppId }
 

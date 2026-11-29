@@ -1,156 +1,28 @@
 import type { AppApi } from '@airship/contract'
 
 /**
- * Reader 自己的书库：索引、导入判重、封面、进度。
+ * Reader 的书库门脸：渲染侧说的那几句话，翻成对后台进程的调用。
+ *
+ * 真活住在 `backendStore.ts`（Node 侧，随包自带的后端进程跑）——
+ * 书目、导入判重、封面、进度都在那里判、在那里落盘。
+ * 桥面上没有文件动词：渲染进程只管渲染，字节的路归后端。
+ * 这里只剩两件事——把参数递过去、把回来的字节地址解成能用的形状。
  *
  * 契约带版本：公开 API 变更要升 `LIBRARY_API_VERSION`；
- * 持久结构自己也有 version（library.json 里那个）。
+ * 持久结构自己也有 version（library.json 里那个，在 `backendStore.ts`）。
  *
  * 数据落在应用数据目录的 library/ 下（`~/.airship/data/airship-reader/library/`）：
  *   library.json        书目索引
  *   files/<id><ext>     书的本体（导入时拷进来，不依赖用户原路径还活着）
  *   covers/<id>.<ext>   封面图
- *
- * 书库只负责"存"和"索引"。元数据和封面由导入方提供：
- * Reader 用 foliate-js 读 EPUB/MOBI 的 metadata 与封面。
- * 这样书库不绑任何渲染库。
  */
 
-export const LIBRARY_API_VERSION = 1
+export { LIBRARY_API_VERSION } from './backendStore'
 
-/** 格式是书库自己的领域概念（它就是个书库） */
-export type BookFormat = 'epub' | 'mobi'
+export type { BookFormat, BookMeta, BookProgress, BookRecord } from './backendStore'
+import type { BookFormat, BookMeta, BookProgress, BookRecord } from './backendStore'
 
-/**
- * 每本书的附加信息。
- *
- * 刻意做成开放键值而不是给每个格式加一个专属字段：
- * foliate 系有 sections，别的格式还有别的。
- * 一旦在 BookRecord 上写某个格式专有的键，书库就开始替一种格式说话了。
- * 键名由调用方自己维护，本模块只保证存得下、读得出。
- */
-export type BookMeta = Record<string, number | string>
-
-export interface BookProgress {
-  /** 节序号（foliate 的 section index） */
-  section: number
-  /** 节内进度 0~1 */
-  fraction: number
-  /** EPUB 的 CFI，续读优先用它；拿不到就退回 section+fraction */
-  cfi: string | null
-  updatedAt: string
-}
-
-export interface BookRecord {
-  id: string
-  title: string
-  author: string
-  format: BookFormat
-  /** 相对书库根目录：files/<id><ext> */
-  file: string
-  /** 相对书库根目录：covers/<id>.<ext>，无封面为 null */
-  cover: string | null
-  size: number
-  addedAt: string
-  progress: BookProgress | null
-  /** 附加信息，见 BookMeta */
-  meta: BookMeta
-}
-
-interface LibraryFile {
-  version: number
-  books: BookRecord[]
-}
-
-/**
- * 持久结构版本。
- *
- * v1 → v2：BookRecord 的 `pages`（格式专有）换成通用 `meta`。
- * 不做静默迁移，也不写兼容字段——版本对不上就明确报错，
- * 让"删掉 library.json 重新导入"成为唯一出路。
- * 迁移代码是长期负债，自用阶段不值得背。
- */
-const DATA_VERSION = 2
-
-const INDEX = 'library.json'
-
-let writeQueue: Promise<void> = Promise.resolve()
-
-function root(api: AppApi): Promise<string> {
-  return api.fs.resolveInData('library')
-}
-
-function indexPath(api: AppApi): Promise<string> {
-  return api.fs.resolveInData('library', INDEX)
-}
-
-export async function loadBooks(api: AppApi): Promise<BookRecord[]> {
-  const path = await indexPath(api)
-  const stat = await api.fs.stat(path)
-  if (!stat) return []
-  const bytes = await api.fs.read(path)
-  const parsed = JSON.parse(new TextDecoder('utf-8').decode(bytes)) as Partial<LibraryFile>
-  if (!parsed || !Array.isArray(parsed.books)) throw new Error('书库索引格式不正确')
-
-  if (parsed.version !== DATA_VERSION) {
-    throw new Error(
-      `书库索引是 v${parsed.version ?? '?'}，本包只认 v${DATA_VERSION}。` +
-        '删掉 ~/.airship/data/airship-reader/library/library.json 后重新导入书籍即可（书本体和封面不用动）。'
-    )
-  }
-
-  return parsed.books.filter((b): b is BookRecord => Boolean(b && typeof b.id === 'string'))
-}
-
-export function saveBooks(api: AppApi, books: BookRecord[]): Promise<void> {
-  const pending = writeQueue
-    .catch(() => undefined)
-    .then(async () => {
-      const path = await indexPath(api)
-      const file: LibraryFile = { version: DATA_VERSION, books }
-      await api.fs.write(path, `${JSON.stringify(file, null, 2)}\n`)
-    })
-  writeQueue = pending.catch(() => undefined)
-  return pending
-}
-
-export function bookPath(api: AppApi, book: BookRecord): Promise<string> {
-  return api.fs.resolveInData('library', book.file)
-}
-
-/**
- * 封面转成能直接给 `<img>` 用的地址。
- *
- * 走"经 runtime 读字节 → blob: URL"而不是拼一个 `file:///` 地址：应用窗口的 CSP 只放行
- * `'self' blob: data:`，而页面本身是 `file://` 加载的——Chromium 不把 `file:` 子资源算作
- * `'self'`，拼出来的地址会被拦下来，书架上就是一座破图。
- * 走 blob 也就不用为了显示封面去放宽渲染侧的文件访问，数据仍然只由 runtime 递出来。
- *
- * 同一张图按书库里的位置缓存：书架每次刷新都重新取一遍地址，不该每次都读盘。
- */
-const coverCache = new Map<string, string>()
-
-const COVER_MIME: Record<string, string> = {
-  png: 'image/png',
-  webp: 'image/webp',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif'
-}
-
-export async function coverUrl(api: AppApi, book: BookRecord): Promise<string | null> {
-  if (!book.cover) return null
-  const cached = coverCache.get(book.cover)
-  if (cached) return cached
-
-  const path = await api.fs.resolveInData('library', book.cover)
-  const bytes = await api.fs.read(path)
-  const ext = book.cover.split('.').pop()?.toLowerCase() ?? 'jpg'
-  const url = URL.createObjectURL(new Blob([bytes.slice()], { type: COVER_MIME[ext] ?? 'image/jpeg' }))
-  coverCache.set(book.cover, url)
-  return url
-}
-
+/** 发给后端的载荷是 base64，渲染侧这一层继续收 Uint8Array：调用方不该关心线上传输的形状 */
 export interface AddBookInput {
   sourcePath: string
   format: BookFormat
@@ -162,85 +34,79 @@ export interface AddBookInput {
   coverExt?: string
 }
 
-export function createBookId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-}
-
-function extOf(path: string, fallback: string): string {
-  const m = /\.([a-z0-9]{1,5})$/i.exec(path)
-  return m?.[1]?.toLowerCase() ?? fallback
-}
-
-/** 把外部文件拷进书库并登记。返回新记录；重复导入返回已有记录。 */
-export async function addBook(api: AppApi, input: AddBookInput): Promise<BookRecord> {
-  const books = await loadBooks(api)
-
-  // 判重放在拷贝之前：先拷再删的话，Windows 偶尔会短暂锁住刚建的文件，
-  // 删不掉就留下一个谁也不认的孤儿副本。不拷就不必删。
-  const sourceStat = await api.fs.stat(input.sourcePath)
-  const size = sourceStat?.size ?? 0
-  const dup = books.find((b) => b.size === size && b.title === input.title)
-  if (dup) return dup
-
-  const id = createBookId()
-  const ext = extOf(input.sourcePath, input.format)
-  const fileRel = `files/${id}.${ext}`
-  const dest = await api.fs.resolveInData('library', fileRel)
-  await api.fs.copy(input.sourcePath, dest)
-
-  let coverRel: string | null = null
-  if (input.coverBytes && input.coverBytes.length > 0) {
-    const cext = input.coverExt ?? 'jpg'
-    coverRel = `covers/${id}.${cext}`
-    const coverDest = await api.fs.resolveInData('library', coverRel)
-    await api.fs.write(coverDest, input.coverBytes)
+/**
+ * 浏览器侧的 base64：没有 Buffer，分片走 btoa，免得超长字符串把栈吃掉。
+ */
+function toB64(bytes: Uint8Array): string {
+  let out = ''
+  const CHUNK = 0x8000
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    out += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
   }
+  return btoa(out)
+}
 
-  const record: BookRecord = {
-    id,
+export function loadBooks(api: AppApi): Promise<BookRecord[]> {
+  return api.backend.invoke<BookRecord[]>('load')
+}
+
+export function saveBooks(api: AppApi, books: BookRecord[]): Promise<void> {
+  return api.backend.invoke<void>('save', { books })
+}
+
+export async function addBook(api: AppApi, input: AddBookInput): Promise<BookRecord> {
+  return api.backend.invoke<BookRecord>('add', {
+    sourcePath: input.sourcePath,
+    format: input.format,
     title: input.title,
     author: input.author,
-    format: input.format,
-    file: fileRel,
-    cover: coverRel,
-    size,
-    addedAt: new Date().toISOString(),
-    progress: null,
-    meta: input.meta ?? {}
-  }
-
-  await saveBooks(api, [record, ...books])
-  return record
+    meta: input.meta,
+    coverB64: input.coverBytes && input.coverBytes.length > 0 ? toB64(input.coverBytes) : undefined,
+    coverExt: input.coverExt
+  })
 }
 
 export async function removeBook(api: AppApi, id: string): Promise<void> {
-  const books = await loadBooks(api)
-  const target = books.find((b) => b.id === id)
-  if (!target) return
-
-  const next = books.filter((b) => b.id !== id)
-  await saveBooks(api, next)
-
-  const fileDest = await api.fs.resolveInData('library', target.file)
-  await api.fs.remove(fileDest).catch(() => undefined)
-  if (target.cover) {
-    const coverDest = await api.fs.resolveInData('library', target.cover)
-    // 地址缓存跟着文件一起作废，否则同名重建的那本会拿到一个指向已释放内容的地址
-    const stale = coverCache.get(target.cover)
-    if (stale) {
-      coverCache.delete(target.cover)
-      URL.revokeObjectURL(stale)
-    }
-    await api.fs.remove(coverDest).catch(() => undefined)
-  }
+  coverCache.delete(id)
+  await api.backend.invoke<void>('remove', { id })
 }
 
-export async function setProgress(
+export async function setProgress(api: AppApi, id: string, progress: BookProgress | null): Promise<void> {
+  await api.backend.invoke<void>('progress', { id, progress })
+}
+
+/** 导入前问一句大小：读不到就是 null，界面据此报错 */
+export function fileSize(api: AppApi, path: string): Promise<number | null> {
+  return api.backend.invoke<number | null>('sizeOf', { path })
+}
+
+/** 一段字节（base64）——foliate 每次只取它那一节用到的范围，整本不进内存 */
+export function readRange(
   api: AppApi,
-  id: string,
-  progress: BookProgress | null
-): Promise<void> {
-  const books = await loadBooks(api)
-  const next = books.map((b) => (b.id === id ? { ...b, progress } : b))
-  await saveBooks(api, next)
+  where: { path?: string; rel?: string; id?: string },
+  start: number,
+  length: number
+): Promise<string> {
+  return api.backend.invoke<string>('range', { ...where, start, length })
+}
+
+/**
+ * 封面转成能直接给 `<img>` 用的地址。
+ *
+ * 后端把图读成 data: URL 递回来：应用窗口的 CSP 放行 `'self' blob: data:`，而页面本身是
+ * `file://` 加载的——Chromium 不把 `file:` 子资源算作 `'self'`，拼出来的地址会被拦下来，
+ * 书架上就是一座破图。data URL 随消息一起到，省掉渲染侧再解一次字节。
+ *
+ * 同一本书按 id 缓存：书架每次刷新都重新取一遍地址，不该每次都让后端读盘。
+ */
+const coverCache = new Map<string, string>()
+
+export async function coverUrl(api: AppApi, book: BookRecord): Promise<string | null> {
+  if (!book.cover) return null
+  const cached = coverCache.get(book.id)
+  if (cached) return cached
+
+  const url = await api.backend.invoke<string | null>('cover', { id: book.id })
+  if (url) coverCache.set(book.id, url)
+  return url
 }

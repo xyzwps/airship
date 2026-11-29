@@ -1,5 +1,3 @@
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -12,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const ipc = vi.hoisted(() => new Map<string, (event: unknown, ...args: unknown[]) => unknown>())
 
-const io = vi.hoisted(() => ({ pick: [] as string[], save: '', clip: '', opened: '' }))
+const io = vi.hoisted(() => ({ pick: [] as string[], save: '', opened: '' }))
 
 const shellState = vi.hoisted(() => ({
   owners: new Map<number, string>()
@@ -29,12 +27,6 @@ vi.mock('electron', async () => {
     app: { getPath: () => root, getVersion: () => '0.0.0-test' },
     ipcMain: { handle: (channel: string, fn: unknown) => ipc.set(channel, fn as never), on: () => undefined },
     BrowserWindow: Object.assign(class {}, { fromWebContents: () => null }),
-    clipboard: {
-      writeText: (t: string) => {
-        store.clip = t
-      },
-      readText: () => store.clip
-    },
     dialog: {
       showOpenDialog: async () => ({ canceled: false, filePaths: store.pick }),
       showSaveDialog: async () => ({ canceled: false, filePath: store.save })
@@ -124,55 +116,29 @@ describe('调用只返回信封，失败必须是中文句子', () => {
   })
 
   it('BR-008 参数不合法时把收到的值原样念出来', async () => {
-    const why = reason(await call('fs:read', VCP, 'airship-ffmpeg', 0))
-    expect(why).toBe('path must be a non-empty string, got 0')
+    const why = reason(await call('settings:set', VCP, 'airship-ffmpeg', 0, 1))
+    expect(why).toBe('key must be a non-empty string, got 0')
   })
 })
 
 describe('身份由 runtime 注入，冒充不了别人', () => {
   it('BR-003 以别的应用名义调用被拒，原因点出归属', async () => {
-    const why = reason(await call('fs:read', VCP, 'airship-s3', '/etc/passwd'))
+    const why = reason(await call('runtime:paths', VCP, 'airship-s3'))
     expect(why).toBe('Identity mismatch: this window belongs to airship-ffmpeg, it cannot call as airship-s3')
   })
 
   it('BR-004 没登记过的来源一律拒', async () => {
-    expect(reason(await call('fs:read', 4242, 'airship-ffmpeg', '/x'))).toBe('Rejected: the caller is not a window registered by the runtime')
+    expect(reason(await call('runtime:paths', 4242, 'airship-ffmpeg'))).toBe('Rejected: the caller is not a window registered by the runtime')
   })
 
-  it('共享区那条频道不再存在（防回流）', () => {
+  it('退场的那几道频道不再存在（防回流）', () => {
+    expect(ipc.has('fs:read')).toBe(false)
+    expect(ipc.has('fs:write')).toBe(false)
+    expect(ipc.has('fs:stat')).toBe(false)
+    expect(ipc.has('fs:list')).toBe(false)
+    expect(ipc.has('fs:resolveInData')).toBe(false)
     expect(ipc.has('fs:resolveInShared')).toBe(false)
-  })
-})
-
-describe('对话框给出去的许可', () => {
-  const dir = join(__dirname, '.tmp', 'picked')
-  const one = join(dir, 'a.mp4')
-  const other = join(dir, 'b.mp4')
-
-  it('GR-005 选中的文件才读得到，它所在目录仍然不给', async () => {
-    io.pick = [one]
-    expect((await call('dialog:openFiles', VCP, 'airship-ffmpeg', {})).ok).toBe(true)
-
-    expect(await call('fs:stat', VCP, 'airship-ffmpeg', one)).toMatchObject({ ok: true })
-    expect(reason(await call('fs:stat', VCP, 'airship-ffmpeg', other))).toContain('No read access')
-    expect(reason(await call('fs:list', VCP, 'airship-ffmpeg', dir))).toContain('No read access')
-  })
-
-  it('GR-007 要父目录授权的应用，得显式带 grantParentDir', async () => {
-    mkdirSync(dir, { recursive: true })
-    io.pick = [join(dir, 'c.mkv')]
-    await call('dialog:openFiles', VCP, 'airship-ffmpeg', { grantParentDir: true })
-    expect((await call('fs:list', VCP, 'airship-ffmpeg', dir)).ok).toBe(true)
-  })
-
-  it('GR-008 另存为只开放那一个写入目标，但同目录可读好回看产物', async () => {
-    io.save = join(dir, 'out.mkv')
-    expect((await call('dialog:saveFile', VCP, 'airship-ffmpeg', {})).ok).toBe(true)
-
-    expect((await call('fs:ensureDir', VCP, 'airship-ffmpeg', join(dir, 'nope'))).ok).toBe(false)
-    expect((await call('fs:stat', VCP, 'airship-ffmpeg', join(dir, 'other.mkv'))).ok).toBe(true)
-
-    const write = await call('fs:write', VCP, 'airship-ffmpeg', join(dir, 'other.mkv'), 'x')
-    expect(reason(write)).toContain('No write access')
+    expect(ipc.has('clipboard:writeText')).toBe(false)
+    expect(ipc.has('clipboard:readText')).toBe(false)
   })
 })

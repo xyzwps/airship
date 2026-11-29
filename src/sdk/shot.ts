@@ -14,7 +14,6 @@ import { useEffect } from 'react'
 interface ShotCtl {
   ready(): void
   onAutotest?(cb: (payload: { app: string; path: string }) => void): () => void
-  grantRead?(app: string, path: string): Promise<unknown>
   listenerReady?(app: string): void
   mark?(name: string): void
 }

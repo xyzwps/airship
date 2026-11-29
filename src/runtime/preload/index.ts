@@ -85,22 +85,7 @@ const bridge: AirshipBridge = {
     openFiles: (options?: OpenFilesOptions) => call<string[] | null>('dialog:openFiles', needApp(), options ?? {}),
     openDirectory: (options?: { title?: string }) =>
       call<string | null>('dialog:openDirectory', needApp(), options ?? {}),
-    saveFile: (options?: SaveFileOptions) => call<string | null>('dialog:saveFile', needApp(), options ?? {})
-  },
-
-  fs: {
-    read: (path: string) => call<Uint8Array>('fs:read', needApp(), path),
-    readRange: (path: string, start: number, length: number) =>
-      call<Uint8Array>('fs:readRange', needApp(), path, start, length),
-    write: (path: string, data: Uint8Array | string) => call<void>('fs:write', needApp(), path, data),
-    stat: (path: string) =>
-      call<{ size: number; isDirectory: boolean; mtimeMs: number } | null>('fs:stat', needApp(), path),
-    list: (dir: string) =>
-      call<{ name: string; path: string; isDirectory: boolean; size: number }[]>('fs:list', needApp(), dir),
-    ensureDir: (dir: string) => call<void>('fs:ensureDir', needApp(), dir),
-    remove: (path: string) => call<void>('fs:remove', needApp(), path),
-    copy: (src: string, dest: string) => call<void>('fs:copy', needApp(), src, dest),
-    resolveInData: (...segments: string[]) => call<string>('fs:resolveInData', needApp(), segments),
+    saveFile: (options?: SaveFileOptions) => call<string | null>('dialog:saveFile', needApp(), options ?? {}),
     // 就地算，不过桥：webUtils 是 Electron 给 sandbox 渲染侧的 API（contextBridge 函数收 File 原对象，见官方用法）
     pathForFile: (file: File) => webUtils.getPathForFile(file)
   },
@@ -116,11 +101,6 @@ const bridge: AirshipBridge = {
 
   notify: {
     show: (options: NotifyOptions) => call<void>('notify:show', needApp(), options)
-  },
-
-  clipboard: {
-    writeText: (text: string) => call<void>('clipboard:writeText', needApp(), text),
-    readText: () => call<string>('clipboard:readText', needApp())
   },
 
   log: {
@@ -163,8 +143,6 @@ if (shotMode) {
       ipcRenderer.on('shot:autotest', handler)
       return () => ipcRenderer.removeListener('shot:autotest', handler)
     },
-    /** 测试钩子：把真实文件授权给本应用读 */
-    grantRead: (app: string, path: string) => ipcRenderer.invoke('shot:grant', app, path),
     /** 应用注册完 autotest 监听后报就绪，主进程等这个才推事件 */
     listenerReady: (app: string) => ipcRenderer.send('shot:listener', app),
     /** 性能标记：主进程按窗口归属换算成"从窗口打开起"的相对毫秒 */

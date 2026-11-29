@@ -2,62 +2,72 @@ import type { AppMeta } from './app.ts'
 import { APP_ID_PATTERN, badAppId } from './app.ts'
 
 /**
- * 一个 airship 包的形状规矩（契约见 `src/apps/specs/package.md`）。
+ * Shape rules for an airship package (contract: `src/apps/specs/package.md`).
  *
- * 这份文件是**唯一的一份实现**：runtime 注册期调它，产包器（`@airship/cli`，仓库内的 `code/pack-app.mjs`
- * 是它的薄适配）也调它。从前两侧各写一份是因为 Node 解不开本仓的 TS，由用例把两份钉成相等；
- * 现在 contract 编译成 dist 的 JS，Node 装的就是这一份——"两侧逐字相同"从用例承诺变成了结构保证。
- * 带 `at` 的函数在原因前面拼"位置: "；产包侧传空串就得到不带头部的那份原话。
+ * This file is the **only implementation**: the runtime calls it at registration
+ * time and the packager (`@airship/cli`, with `code/pack-app.mjs` in this repo as a
+ * thin adapter) calls it too. Both sides used to carry their own copy because Node
+ * could not resolve the extensionless relative imports in this repo's TS, and tests
+ * pinned the two copies equal; now contract compiles to plain JS in `dist/`, which is
+ * what Node loads — "identical on both sides" went from a test promise to a structural
+ * guarantee. Functions taking `at` prepend "location: " before the reason; the
+ * packager passes an empty string and gets the bare message without that header.
  */
 
 /** The archive fails the shape check: every reason listed, none swallowed */
 export const packageRejected = (name: string, reasons: readonly string[]): string =>
   `This package cannot run: ${name}\n${reasons.map((r) => '  · ' + r).join('\n')}`
 
-/** 包目录名的后缀：`<id>` + 这个 */
+/** Suffix of the package directory name: `<id>` + this */
 export const PACKAGE_SUFFIX = '.airship'
 
-/** 包清单的文件名，在包根 */
+/** Manifest file name, at the package root */
 export const MANIFEST_NAME = 'manifest.json'
 
-/** runtime 只认这一档包格式 */
+/** The one package-format version the runtime recognizes */
 export const SCHEMA_VERSION = 1
 
-/** 入口文档的默认名字（清单不写 entry 就是它） */
+/** Default entry document name (used when the manifest omits `entry`) */
 export const DEFAULT_ENTRY = 'index.html'
 
-/** 图标仍是文件约定，不进清单；源图只认 png 一张 */
+/** Icons stay a file convention and never enter the manifest; the source image is png only */
 export const ICON_NAME = 'icon.png'
 export const ICON_PATTERN = /^icon\.png$/
 
 /**
- * 已退场的源图格式（2026-11-26 起不再支持）。
+ * Retired source-image formats (unsupported since 2026-11-26).
  *
- * 包根或应用目录根出现它们要喊出来，不许静默当没看见——否则"只支持 png"这件事
- * 只在缺图时念一句，作者看着自己那张 svg 在包里躺着，以为还能用。
+ * When one appears at the package root or the app directory root it must be called
+ * out, never silently ignored — otherwise "png only" is mentioned just once when the
+ * icon is missing, while the author sees their own svg still sitting in the package
+ * and assumes it works.
  */
 export const RETIRED_ICON_PATTERN = /^icon\.(?:svg|jpe?g|jpeg|webp|gif|bmp)$/
 
 /**
- * 包根那份 Windows 外壳图标（PK-036）。
+ * The Windows shell icon at the package root (PK-036).
  *
- * 它不是第二张图标：外壳（任务栏按钮、固定到任务栏那颗）只读磁盘上的 `.ico`，
- * 不认归档里的路径，也不认包内那张源图的格式。这张多尺寸（16~256）的 ico 由应用作者
- * 备在应用目录里，与源图一起被搬进产物目录、打进包根；产包期只搬不转（PK-039 缺了响亮失败），
- * 装包侧只取不转。
+ * It is not a second icon: the shell (taskbar button, pinned taskbar tile) reads only
+ * a `.ico` from disk — it ignores paths inside the archive and the source-image format.
+ * The app author keeps this multi-size (16~256) ico in the app directory; it is copied
+ * next to the source image into the build output and packed at the package root. The
+ * packager only copies, never converts (missing means a loud failure, PK-039), and the
+ * installer side only extracts, never converts.
  */
 export const WINDOWS_ICON_NAME = 'icon.ico'
 
 /**
- * 后台程序在包根的条目名（约定，不是清单字段）。
+ * Entry name of the backend program at the package root (a convention, not a manifest field).
  *
- * 源项目里放 `src/backend.ts` 或 `src/backend.js`，产包流水按约定编成包根的 `backend.js`；
- * runtime 看到归档根有这个条目就为它起进程，没有就没有——不声明、不配置。
- * utilityProcess.fork 吃的是磁盘上的真文件，所以包里那份必须是编译好的 JS（`.ts` 在产包期编掉）。
+ * The source project keeps `src/backend.ts` or `src/backend.js`; the packaging pipeline
+ * compiles it to `backend.js` at the package root by convention. The runtime starts a
+ * process for it when the archive root has this entry, and does not when it is absent —
+ * no declaration, no configuration. utilityProcess.fork needs a real file on disk, so the
+ * packed copy must be compiled JS (`.ts` is compiled away during packaging).
  */
 export const PACKAGE_BACKEND_ENTRY = 'backend.js'
 
-/** 包清单允许的键 */
+/** Keys allowed in the package manifest */
 export const ALLOWED_KEYS = [
   'id',
   'name',
@@ -71,10 +81,10 @@ export const ALLOWED_KEYS = [
   'entry'
 ] as const
 
-/** 被明确驳回过的表现字段（与 AP-007 同一理由） */
+/** Presentation fields explicitly rejected (same reasoning as AP-007) */
 export const REJECTED_KEYS = ['iconPath', 'icon', 'order'] as const
 
-/** 包清单 = 应用清单 + id（由产包从 package.json name 注入，app.ts 不写）+ 包格式的三个字段 */
+/** Package manifest = app manifest + id (injected by the packager from package.json name, never written in app.ts) + the three package-format fields */
 export interface PackageManifest extends AppMeta {
   /** Unique id; also its data dir name under `~/.airship/data/` */
   id: string
@@ -83,24 +93,25 @@ export interface PackageManifest extends AppMeta {
   entry?: string
 }
 
-/** 一级目录名是不是一个包（暂存与备份目录都不是，见 PK-007） */
+/** Is this top-level directory name a package (staging and backup directories are not, see PK-007) */
 export function isPackageDir(name: string): boolean {
   return name.endsWith(PACKAGE_SUFFIX)
 }
 
-/** 从包目录名取 id：`life.airship` → `life` */
+/** Extract the id from a package directory name: `life.airship` → `life` */
 export function idOfPackageDir(name: string): string {
   return name.slice(0, -PACKAGE_SUFFIX.length)
 }
 
-/** 这份清单要加载哪个入口文档 */
+/** Which entry document this manifest loads */
 export function entryOf(manifest: PackageManifest): string {
   return typeof manifest.entry === 'string' && manifest.entry !== '' ? manifest.entry : DEFAULT_ENTRY
 }
 
 /**
- * 包内相对路径的判据：不许以 `/` 开头、不许含 `..` 段、不许有 Windows 或 URL 里带语义的字符。
- * 入口名会被拼进 `airship://<id>/<entry>` 与磁盘路径，这两侧都经不起越界。
+ * Rules for a package-relative path: no leading `/`, no `..` segment, no characters
+ * carrying meaning in Windows names or URLs. The entry name is concatenated into
+ * `airship://<id>/<entry>` and into a disk path — neither side tolerates an escape.
  */
 export function isInsidePackagePath(value: string): boolean {
   if (value.startsWith('/') || value.startsWith('\\')) return false
@@ -109,11 +120,13 @@ export function isInsidePackagePath(value: string): boolean {
 }
 
 /**
- * PK-001：id 的形状。返回值是要给人读的那一句，合格返回 null。
+ * PK-001: the shape of the id. Returns the human-readable reason, or null when valid.
  *
- * 为什么只挡这一批字符：实测下来 id 进 URL 段与进 Windows 目录名，会坏的就四类——
- * `#`/`?` 截断、`%` 让校验值与落盘值分叉、NTFS 非法字符、空白；全小写顺带把大小写折叠的撞名也消掉了。
- * 那句话的正文住在 `badAppId`（app.ts），这里只判。
+ * Why only this character set is blocked: testing showed four things break when the id
+ * goes into a URL segment or a Windows directory name — `#`/`?` truncate it, `%` makes
+ * the validated value diverge from the one on disk, NTFS-illegal characters, and
+ * whitespace; forcing lowercase also eliminates case-folding collisions. The message
+ * text itself lives in `badAppId` (app.ts); this function only decides.
  */
 export function idShapeProblem(id: unknown): string | null {
   if (typeof id !== 'string' || id === '') return 'The manifest has no id, or the id is not a string'
@@ -121,10 +134,12 @@ export function idShapeProblem(id: unknown): string | null {
 }
 
 /**
- * 包清单的形状判定。返回**人读的原因列表**，空数组就是通过。
+ * Shape check for the package manifest. Returns a **list of human-readable reasons**;
+ * an empty array means it passes.
  *
- * 清单字段的通用规矩住在 `manifestProblems()`（app.ts 与包清单共用的那份），
- * 注册期两边都调；这里判的是包格式独有的那一圈。
+ * The general rules for manifest fields live in `manifestProblems()` (shared by app.ts
+ * and the package manifest) and both sides call it at registration time; what is checked
+ * here is the ring specific to the package format.
  */
 export function packageManifestProblems(manifest: unknown, at = ''): string[] {
   const p = at ? `${at}: ` : ''
@@ -183,11 +198,13 @@ export function packageManifestProblems(manifest: unknown, at = ''): string[] {
 }
 
 /**
- * 包根那层唯一的源图（PK-004）。只看根：条目名里没有斜杠的才算
- * （assets/icon.png 那种是应用自己的素材）。缺与格式不对各念一句人读的原因。
+ * The single source image at the package root (PK-004). Only the root is inspected:
+ * only entry names without a slash count (assets/icon.png is the app's own asset).
+ * A missing icon and a wrong format each get their own human-readable reason.
  *
- * "有多张"那条判据随格式收窄一起退场：源图的名字钉死成 `icon.png`，
- * 同一个目录里不可能出现第二份同名文件，从前那种 svg 与 png 并排的局面已经不存在。
+ * The "more than one icon" rule retired together with the format narrowing: the source
+ * image name is fixed to `icon.png`, so a second file with the same name cannot exist in
+ * the same directory, and the old situation of an svg next to a png no longer occurs.
  */
 export function rootIconName(entryNames: readonly string[]): { name?: string; error?: string } {
   const root = entryNames.filter((n) => !n.includes('/'))
@@ -206,10 +223,13 @@ export function rootIconName(entryNames: readonly string[]): { name?: string; er
 }
 
 /**
- * 清单点名的文件在不在包里（PK-004 落盘版）：入口与图标各念一句原话。
+ * Whether the files the manifest names exist in the package (PK-004, on-disk version):
+ * the entry and the icon each get their own message.
  *
- * 产包侧喂产物目录的文件名，注册侧喂归档条目名——同一份判据，两侧不可能说岔。
- * 后台不在这张判据表里：包根有没有 `backend.js` 是约定，有就有、没有就没有，清单无从点名。
+ * The packager feeds it the file names of the output directory, the registration side
+ * feeds it the archive entry names — one rule set, so the two can never diverge.
+ * The backend is not in this table: whether `backend.js` exists at the package root is a
+ * convention — present means present — and the manifest cannot name it.
  */
 export function packageLayoutProblems(manifest: PackageManifest, entryNames: readonly string[], at = ''): string[] {
   const p = at ? `${at}: ` : ''
@@ -222,17 +242,19 @@ export function packageLayoutProblems(manifest: PackageManifest, entryNames: rea
   return out
 }
 
-/** PK-006：入口 html 里要扫的引用 */
+/** PK-006: references to scan for inside the entry html */
 const REFERENCE_PATTERN = /(?:src|href)\s*=\s*["']([^"']+)["']/g
 
-/** 放行但不需要落在包内的引用前缀 */
+/** Prefixes that are allowed without needing to resolve inside the package */
 const INLINE_PROTOCOLS = /^(data:|blob:)/i
 
 /**
- * 入口文档的引用必须落在包内，一条都不许指到包外（PK-006）。
+ * Every reference in the entry document must resolve inside the package; none may point
+ * outside it (PK-006).
  *
- * 包要能在别人机器上离线跑起来：外部 URL、根绝对路径、越出包根的相对路径都点名；
- * `data:` / `blob:` 与锚点放行。
+ * The package must run offline on someone else's machine: external URLs, root-absolute
+ * paths, and relative paths escaping the package root are each named; `data:` / `blob:`
+ * and plain anchors are allowed.
  */
 export function referenceProblems(html: string): string[] {
   const out: string[] = []

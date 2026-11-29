@@ -90,8 +90,8 @@ flush / defaultWidth / defaultHeight`。**不写** `id`——它的唯一真源�
 的 `name`（本仓就是 `src/apps/<id>` 的目录名），产包期注入 `manifest.json`；清单里再写一遍就有写岔的机会（AP-003）。
 **不写** `iconPath`、`order` 这类表现或关系字段
 （都被驳回过）——图标是文件约定，排序不存在（没有启动器格子要排）。
-剩下的边界只有一张真表——grants 的文件路径表——加上身份闸；
-要跑这台机器上的外部程序，走应用随包自带的后端（`backend.ts`），runtime 不认识任何具体工具。
+剩下的边界只有一道身份闸，加上一条包约定（包里有 `backend.js` 才起后端）；
+碰盘与联网都走应用随包自带的后端（`backend.ts`），要跑这台机器上的外部程序也走它——runtime 不认识任何具体工具，也不代管文件。
 
 包格式（**归档文件名** `<id>.airship`——里面是一个 zip，条目名就是包内路径；`manifest.json` 的字段、id 的形状、引用不许越出包）
 的唯一叙述是 `src/apps/specs/package.md`；**判据只有 `@airship/contract` 那一份**（`packageRules.ts`），

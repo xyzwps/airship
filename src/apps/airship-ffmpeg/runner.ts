@@ -1,4 +1,5 @@
 import type { AppApi } from '@airship/contract'
+import { statFile } from './fileBridge'
 import type { JobQueue, JobSpec } from './jobs'
 
 /**
@@ -142,8 +143,7 @@ export class Runner {
     if (code === 0) {
       j.state = 'done'
       j.pct = 100
-      void this.api.fs
-        .stat(j.outPath)
+      void statFile(this.api, j.outPath)
         .then((s) => {
           j.outSize = s?.size ?? 0
           this.onChange()

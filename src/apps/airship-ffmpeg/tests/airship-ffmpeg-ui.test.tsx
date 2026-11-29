@@ -4,13 +4,15 @@ import { act } from 'react'
 import { TestAirship, type BackendCtl } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import VcpApp from '../VcpApp'
+import { answerFileCall } from './helpers/fakeFiles'
 import { placeCard } from '../HelpTip'
 import { ACODECS, HELP, VCODECS, type HelpKey } from '../help'
 import type { AppApi, ShellEventListener } from '@airship/contract'
 
 /**
  * VC 册子（src/apps/airship-ffmpeg/specs/airship-ffmpeg.md）里"界面看得见什么"那几条：真挂载、真点、真喂输出流。
- * ffmpeg 由 TestAirship 的后端替身顶上：命令行记在 backendCalls，流式输出由用例经 ctl.event 往里推。
+ * ffmpeg 由 TestAirship 的后端替身顶上：命令行记在 backendCalls，流式输出由用例经 ctl.event 往里推；
+ * 盘上那几件事（stat / head / copy / remove / list）走 `backendStore.ts` 那份真判据，代盘是替身的内存卷。
  *
  * TestAirship.api 是展开装配的，展开只带自有属性；paths / theme / on 这三个原型方法
  * 要补回去，应用拿到的才是完整的一张面。
@@ -60,7 +62,10 @@ function rig(opts: Options = {}): { fake: TestAirship; api: AppApi; calls: strin
     id: 'airship-ffmpeg',
     picks: opts.picks ?? [[SOURCE]],
     files: { [SOURCE]: 'k'.repeat(2 * 1048576), ...(opts.files ?? {}) },
-    backend: (method, payload, ctl: BackendCtl) => {
+    backend: (method, payload, ctl: BackendCtl, test: TestAirship) => {
+      // 盘上那五件事走真 handle（内存卷代盘），进程那一路由下面这张应答表接管
+      const file = answerFileCall(method, payload, test)
+      if (file) return file
       const args = ((payload ?? {}) as { args?: unknown }).args
       const list = Array.isArray(args) ? (args as string[]) : []
       if (method === 'locate') return exe
@@ -364,7 +369,7 @@ describe('命令、检查与修正都在同一屏上', () => {
     const cmd = command(m)
 
     await m.press('复制命令')
-    expect(fake.clipboardText).toBe(cmd)
+    expect(m.clipboard.text).toBe(cmd)
     expect(m.text()).toContain('已复制')
     m.unmount()
   })

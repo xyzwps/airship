@@ -4,6 +4,7 @@ import { TestAirship, mountUi } from '@airship/sdk/testing'
 import AirshipIconApp from '../AirshipIconApp.tsx'
 import { app } from '../app.ts'
 import { describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from '../ico.ts'
+import { handle } from '../backendStore'
 import { PNG_SIGNATURE } from './helpers/png.ts'
 import { squarePng } from './helpers/png.ts'
 
@@ -44,7 +45,23 @@ const FOREIGN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
 const UNCLOSED_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24"/>'
 
 function makeFake(picks: Array<string[] | string | null> = [], files: Record<string, string> = {}) {
-  return new TestAirship({ id: app.id, picks, files })
+  return new TestAirship({
+    id: app.id,
+    picks,
+    files,
+    // 盘上的事接到替身那卷内存：跑的是 backendStore 那份真 handle
+    backend: (method, payload, _ctl, test) =>
+      handle(method, payload, {
+        readBytes: async (path) => {
+          const hit = test.vol.get(path)
+          if (hit === undefined) return null
+          return typeof hit === 'string' ? new TextEncoder().encode(hit) : hit
+        },
+        writeBytes: async (path, data) => {
+          test.vol.set(path, data)
+        }
+      })
+  })
 }
 
 async function open(picks: Array<string[] | string | null> = [], files: Record<string, string> = {}) {
@@ -101,8 +118,17 @@ describe('Icon Helper 的输入', () => {
     m.unmount()
   })
 
-  it('IC-006 有 viewBox 就读它', async () => {
-    const { m } = await open()
+  it('IC-022 选中那份读不出来时念得出原话', async () => {
+    // 对话框给了路径，盘上却没有这个文件（选完就被移走 / 选中的是个目录）
+    const { m } = await open(['/in/没了.svg'])
+    await m.press('选 SVG 文件')
+    await m.settle()
+    expect(m.text()).toContain('那份 SVG 读不出来（不在盘上了，或它是个目录）。')
+    expect(m.text()).toContain('来源：还没有')
+    m.unmount()
+  })
+
+  it('IC-006 有 viewBox 就读它', async () => {    const { m } = await open()
     await m.type('SVG 源码', GOOD_SVG)
     await m.settle()
     expect(m.text()).toContain('原始比例 24 : 24（来自 viewBox）')

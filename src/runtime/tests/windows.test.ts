@@ -18,7 +18,6 @@ vi.mock('electron', async () => {
     BrowserWindow: class {},
     ipcMain: { handle: () => undefined, on: () => undefined },
     dialog: {},
-    clipboard: {},
     shell: {},
     Notification: class {}
   }

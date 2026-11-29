@@ -9,7 +9,7 @@ import type { AppMeta } from '@airship/contract'
 export const app: AppMeta = {
   name: 'Icon Helper',
   description: '给一份 SVG，出符合 docs/apps/icons.md 的 icon.png 与 7 帧 icon.ico',
-  // dialog 问落点与选文件，fs.read 读那份 SVG，fs.write 写这两张产物（落点由 saveFile 给）
+  // dialog 问落点与选文件，读写那份 SVG 与这两张产物归随包自带的后端（落点由 saveFile 给）
   defaultWidth: 720,
   defaultHeight: 780
 }

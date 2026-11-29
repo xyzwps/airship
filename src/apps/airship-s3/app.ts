@@ -8,7 +8,7 @@ import type { AppMeta } from '@airship/contract'
  * 那一族连同它的 CSP 档与同源豁免整族退场（注记见 app-model.md 与 bridge.md 末尾）。
  *
  * `dialog` 只服务于"让用户挑一个本机路径"（上传来源、下载落点、建目录的选图没有）；
- * 字节由后端进程自己按那个路径读写。`clipboard` 服务于复制临时链接，
+ * 字节由后端进程自己按那个路径读写。复制临时链接走浏览器原生剪贴板（不经桥），
  * `settings` 存那一份源列表。
  */
 export const app: AppMeta = {

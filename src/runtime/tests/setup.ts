@@ -12,7 +12,7 @@ import { packageArchivesIn, packageFixtureRoot, writeFixturePackages } from './h
  *      不用碰产品代码。
  *   2. **一张装着真清单的活动包表**。runtime 只跑命令行指来的包（不扫磁盘），
  *      用例也就照着注册来喂：把仓库真清单落成归档，再逐个注册进表。
- *      没有这一步，`grants`、`paths`、`windows` 这些直接问注册表的用例全会空。
+ *      没有这一步，`paths`、`windows` 这些直接问注册表的用例全会空。
  *
  * 落包的做法只在 `helpers/packages.ts` 一处。这里曾经也留过一份内联实现，
  * 两份并存时包根里是目录、用例读的是归档——注册表"安静地空着"，

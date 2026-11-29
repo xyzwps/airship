@@ -1,20 +1,10 @@
-import {
-  backendAbsent,
-  needString,
-  pathEscape,
-  readDenied,
-  writeDenied
-} from '@airship/contract'
+import { backendAbsent, needString } from '@airship/contract'
 import type {
   AirshipBridge,
   AppApi,
   AppPaths,
-  DirEntry,
   DroppedFile,
-  FileStat,
   NotifyOptions,
-  OpenFilesOptions,
-  SaveFileOptions,
   ShellEvent,
   ShellEventListener,
   ThemeSnapshot,
@@ -26,13 +16,14 @@ import type {
  *
  * 它按契约把 `window.airship` 装成一个内存里的小 runtime：
  *   - 拒绝措辞**直接从 @airship/contract 的 bridge.ts 取**（那条接口与它的措辞同处一份文件，是唯一的真源），
- *     所以越界这类场景里用户看到的那句中文，在测试里就是真实界面里的那句；
- *   - 文件走一个内存卷，授权规则与 runtime 一致：自己的 data/cache 自由读写，
- *     别的路径必须先用对话框"选中"；
+ *     所以身份不符这类场景里用户看到的那句话，在测试里就是真实界面里的那句；
+ *   - 磁盘不在桥面上：文件与外部程序归应用随包自带的后端进程（Node 侧）。
+ *     替身这边留一卷内存当"盘"（`vol` / `seed` / `text`），用例把它接进 `backend` 应答里，
+ *     应用的渲染侧代码走的就是真机那条 `api.backend.invoke` 路；
  *   - 后端程序由 `backend` 那条替身应答，命令行与 payload 全记下来供断言，
  *     它主动推的事件经 `ctl.event` 走真实订阅通道。
  *
- * 它**不是**主进程的复刻：runtime 自己的规则（授权、越界、路由）另有对真实模块跑的用例
+ * 它**不是**主进程的复刻：runtime 自己的规则（身份、路由）另有对真实模块跑的用例
  * （tests/runtime/*）。这里只求给应用一个可信的 runtime，让应用的册子能钉住"用户看得见什么"。
  *
  * 路径一律用正斜杠的假路径（`/fake/.airship/...`，与真布局同形状：家目录 = `~/.airship`），大小写敏感——
@@ -56,10 +47,11 @@ export interface TestOptions {
    * 假后端的应答：按 method 给值（可异步）。不装的话 invoke 会喊出来——
    * 缺什么要响亮，别把"没装后端"吞成"后端回了 undefined"。
    * ctl.event 模拟后端主动推事件（backend:event 只给本窗口，与 backendHost 同一条通道）。
+   * 第四参数是给用例的替身本体：应用要把文件动词搬到后端，用例就拿这份 `vol` 当代盘。
    */
-  backend?: (method: string, payload: unknown, ctl: BackendCtl) => unknown | Promise<unknown>
+  backend?: (method: string, payload: unknown, ctl: BackendCtl, test: TestAirship) => unknown | Promise<unknown>
   /**
-   * 拖放名 → 本机路径的对照表，喂给 fs.pathForFile：
+   * 拖放名 → 本机路径的对照表，喂给 dialog.pathForFile：
    * 真 runtime 里这个名字由浏览器在 drop 事件里给（webUtils.getPathForFile），
    * 表里没有的就是空字符串——与"JS 自造的 File 没有盘上真身"同形。
    */
@@ -74,12 +66,9 @@ export interface BackendCtl {
 export class TestAirship implements AirshipBridge {
   readonly id: string
 
-  /** 内存卷 */
+  /** 内存卷：用例的代盘，应用的渲染侧经 api.backend 那条应答读写它 */
   readonly vol = new Map<string, Content>()
   readonly dirSet = new Set<string>()
-  /** 用户经对话框给出去的授权 */
-  readonly readGrants = new Set<string>()
-  readonly writeGrants = new Set<string>()
 
   /** 记录与断言用的账本 */
   readonly backendCalls: Array<{ method: string; payload: unknown }> = []
@@ -90,8 +79,6 @@ export class TestAirship implements AirshipBridge {
   /** 应用交给标题栏中段的标题（null = 收回） */
   readonly windowTitles: Array<string | null> = []
   trayState: TrayState | null = null
-  /** 应用写进假剪贴板的最后一句话（桥上的 clipboard 是方法对象，两者不能同名） */
-  clipboardText = ''
   settingsStore: Record<string, unknown> = {}
 
   private readonly picks: Array<string[] | string | null>
@@ -128,48 +115,32 @@ export class TestAirship implements AirshipBridge {
     return typeof hit === 'string' ? hit : Buffer.from(hit).toString('utf8')
   }
 
-  /** 有没有这条授权（授权只在本次"进程生命周期"内有效） */
-  hasReadGrant(path: string): boolean {
-    return this.readGrants.has(path)
-  }
-
   /** 把事件推给应用（后端主动推的、托盘点击、窗口最大化…） */
   emit(event: ShellEvent): void {
     for (const fn of [...this.listeners]) fn(event)
   }
-
-  /* ---------------- 闸门 ---------------- */
 
   private needString(value: unknown, label: string): string {
     if (typeof value !== 'string' || value.length === 0) throw new Error(needString(label, value))
     return value
   }
 
+  /** 假路径归一：反斜杠换正斜杠、去掉尾斜杠 */
   static norm(p: string): string {
     return p.replace(/\\/g, '/').replace(/\/+$/, '')
   }
 
-  private static inside(base: string, target: string): boolean {
-    const b = TestAirship.norm(base)
-    const t = TestAirship.norm(target)
-    return t === b || t.startsWith(`${b}/`)
+  /** 假路径的父目录 */
+  static parentOf(p: string): string {
+    const clean = TestAirship.norm(p)
+    const i = clean.lastIndexOf('/')
+    return i <= 0 ? '/' : clean.slice(0, i)
   }
 
-  private ownSpace(p: string): boolean {
-    return TestAirship.inside(this.dataDir, p) || TestAirship.inside(this.cacheDir, p)
-  }
-
-  private granted(set: Set<string>, p: string): boolean {
-    for (const g of set) if (TestAirship.inside(g, p)) return true
-    return false
-  }
-
-  private assertRead(p: string): void {
-    if (!this.ownSpace(p) && !this.granted(this.readGrants, p)) throw new Error(readDenied(p))
-  }
-
-  private assertWrite(p: string): void {
-    if (!this.ownSpace(p) && !this.granted(this.writeGrants, p)) throw new Error(writeDenied(p))
+  /** 假路径的文件名 */
+  static baseOf(p: string): string {
+    const clean = TestAirship.norm(p)
+    return clean.slice(clean.lastIndexOf('/') + 1)
   }
 
   /* ---------------- 契约实现 ---------------- */
@@ -238,110 +209,18 @@ export class TestAirship implements AirshipBridge {
   }
 
   readonly dialog = {
-    openFiles: async (options?: OpenFilesOptions): Promise<string[] | null> => {
+    openFiles: async (): Promise<string[] | null> => {
       const hit = this.nextPick()
       if (hit === null) return null
-      const picked = Array.isArray(hit) ? hit : [hit]
-      for (const p of picked) {
-        this.readGrants.add(p)
-        if (options?.grantParentDir) this.readGrants.add(parentOf(p))
-      }
-      return picked
+      return Array.isArray(hit) ? hit : [hit]
     },
-    openDirectory: async (options?: { title?: string }): Promise<string | null> => {
+    openDirectory: async (): Promise<string | null> => {
       const hit = this.nextPick()
-      const dir = Array.isArray(hit) ? (hit[0] ?? null) : hit
-      if (dir) this.readGrants.add(dir)
-      return dir
+      return Array.isArray(hit) ? (hit[0] ?? null) : hit
     },
-    saveFile: async (options?: SaveFileOptions): Promise<string | null> => {
+    saveFile: async (): Promise<string | null> => {
       const hit = this.nextPick()
-      const target = Array.isArray(hit) ? (hit[0] ?? null) : hit
-      if (target) {
-        this.writeGrants.add(target)
-        this.readGrants.add(parentOf(target))
-      }
-      return target
-    }
-  }
-
-  readonly fs = {
-    read: async (path: string): Promise<Uint8Array> => {
-      const p = this.needString(path, 'path')
-      this.assertRead(p)
-      const hit = this.vol.get(p)
-      if (hit === undefined) throw new Error(`读不到文件：${p}`)
-      return typeof hit === 'string' ? Buffer.from(hit, 'utf8') : Buffer.from(hit)
-    },
-    readRange: async (path: string, start: number, length: number): Promise<Uint8Array> => {
-      const p = this.needString(path, 'path')
-      this.assertRead(p)
-      const hit = this.vol.get(p)
-      if (hit === undefined) throw new Error(`读不到文件：${p}`)
-      const buf = typeof hit === 'string' ? Buffer.from(hit, 'utf8') : Buffer.from(hit)
-      if (!Number.isInteger(start) || start < 0) throw new Error(`start 必须是非负整数，收到 ${start}`)
-      if (!Number.isInteger(length) || length < 0) throw new Error(`length 必须是非负整数，收到 ${length}`)
-      const readable = Math.max(0, Math.min(length, buf.length - start))
-      return new Uint8Array(buf.subarray(start, start + readable))
-    },
-    write: async (path: string, data: Uint8Array | string): Promise<void> => {
-      const p = this.needString(path, 'path')
-      this.assertWrite(p)
-      this.vol.set(p, typeof data === 'string' ? data : new Uint8Array(data))
-      this.dirSet.add(parentOf(p))
-    },
-    stat: async (path: string): Promise<FileStat | null> => {
-      const p = this.needString(path, 'path')
-      this.assertRead(p)
-      if (this.dirSet.has(TestAirship.norm(p))) return { size: 0, isDirectory: true, mtimeMs: 0 }
-      const hit = this.vol.get(p)
-      if (hit === undefined) return null
-      const size = typeof hit === 'string' ? Buffer.byteLength(hit, 'utf8') : hit.length
-      return { size, isDirectory: false, mtimeMs: 0 }
-    },
-    list: async (dir: string): Promise<DirEntry[]> => {
-      const d = TestAirship.norm(this.needString(dir, 'dir'))
-      this.assertRead(d)
-      const out: DirEntry[] = []
-      for (const [p, c] of this.vol) {
-        if (parentOf(p) !== d) continue
-        out.push({
-          name: baseOf(p),
-          path: p,
-          isDirectory: false,
-          size: typeof c === 'string' ? Buffer.byteLength(c, 'utf8') : c.length
-        })
-      }
-      for (const sub of this.dirSet) {
-        if (parentOf(sub) === d && sub !== d) out.push({ name: baseOf(sub), path: sub, isDirectory: true, size: 0 })
-      }
-      return out.sort((a, b) => a.name.localeCompare(b.name))
-    },
-    ensureDir: async (dir: string): Promise<void> => {
-      const d = this.needString(dir, 'dir')
-      this.assertWrite(d)
-      this.dirSet.add(TestAirship.norm(d))
-    },
-    remove: async (path: string): Promise<void> => {
-      const p = this.needString(path, 'path')
-      this.assertWrite(p)
-      this.vol.delete(p)
-      this.dirSet.delete(TestAirship.norm(p))
-    },
-    copy: async (src: string, dest: string): Promise<void> => {
-      const s = this.needString(src, 'src')
-      const d = this.needString(dest, 'dest')
-      this.assertRead(s)
-      this.assertWrite(d)
-      const hit = this.vol.get(s)
-      if (hit === undefined) throw new Error(`读不到文件：${s}`)
-      this.vol.set(TestAirship.norm(d), hit)
-    },
-    resolveInData: async (...segments: string[]): Promise<string> => {
-      const clean = segments.map((s) => this.needString(s, 'segment'))
-      const target = [this.dataDir, ...clean].join('/')
-      if (!TestAirship.inside(this.dataDir, target)) throw new Error(pathEscape(clean, `${this.id} 的数据目录`))
-      return target
+      return Array.isArray(hit) ? (hit[0] ?? null) : hit
     },
     pathForFile: (file: DroppedFile): string => this.opts.dropPaths?.[file.name] ?? ''
   }
@@ -355,7 +234,7 @@ export class TestAirship implements AirshipBridge {
       const ctl: BackendCtl = {
         event: (em, ep) => this.emit({ kind: 'backend:event', method: em, payload: ep })
       }
-      return (await this.opts.backend(m, payload, ctl)) as T
+      return (await this.opts.backend(m, payload, ctl, this)) as T
     }
   }
 
@@ -371,15 +250,6 @@ export class TestAirship implements AirshipBridge {
   readonly notify = {
     show: async (options: NotifyOptions): Promise<void> => {
       this.notifications.push(options)
-    }
-  }
-
-  readonly clipboard = {
-    writeText: async (text: string): Promise<void> => {
-      this.clipboardText = text
-    },
-    readText: async (): Promise<string> => {
-      return this.clipboardText
     }
   }
 
@@ -425,15 +295,4 @@ export class TestAirship implements AirshipBridge {
     const hit = this.picks[this.pickIndex++]
     return hit === undefined ? null : hit
   }
-}
-
-function parentOf(p: string): string {
-  const clean = TestAirship.norm(p)
-  const i = clean.lastIndexOf('/')
-  return i <= 0 ? '/' : clean.slice(0, i)
-}
-
-function baseOf(p: string): string {
-  const clean = TestAirship.norm(p)
-  return clean.slice(clean.lastIndexOf('/') + 1)
 }

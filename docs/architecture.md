@@ -30,7 +30,8 @@ runtime 装一次，钉死在 `~\.airship\runtime`（每用户，不要管理员
 注册一份、开一个窗口；没带包路径就念一句用法退出，不存在"开一个空启动器等人挑"这条路。
 安装包的产物里没有一行应用代码，runtime 自己也没有渲染目标。加 / 更新 / 卸一个应用都不动 runtime。
 
-一个应用一个窗口一个渲染进程。应用只能通过 `window.airship` 碰系统，能碰什么由 grants 的路径表与身份闸守着。
+一个应用一个窗口一个渲染进程。应用只能通过 `window.airship` 碰系统，能碰什么由身份闸守着；
+碰盘与联网都不在这面上，归应用随包自带的那份后端。
 多个应用共用**一个 runtime 进程**：第二次启动把包路径转发给已在跑的那一份（见 §3）。
 
 代码分五个区，方向不许反（见 §4）：
@@ -49,9 +50,9 @@ runtime 装一次，钉死在 `~\.airship\runtime`（每用户，不要管理员
 
 - **I-1 一个应用一个窗口一个渲染进程。** 隔离是窗口化真正买到的东西：一个应用崩了不带崩别人，
   改一个应用不用管其余七个。
-- **I-2 应用只能通过 `window.airship` 碰系统。** 看不到 `ipcRenderer`，也拿不到绝对路径以外的系统面；
-  越界的调用一律拒绝并给出读得懂的原因（措辞在 `@airship/contract`）。边界是 grants 的路径表，
-  再由身份闸守着归属。
+- **I-2 应用只能通过 `window.airship` 碰系统。** 看不到 `ipcRenderer`，也不在桥上拿文件句柄；
+  冒充别人的调用一律拒绝并给出读得懂的原因（措辞在 `@airship/contract`）。边界只剩身份闸——
+  归属由主进程按来源窗口反查，不是应用自己报的。
 - **I-3 身份由 runtime 绑定注入，应用冒充不了别人。** preload 从启动参数注入 id，
   主进程再用 `event.sender` 反查归属二次确认。应用代码从不传自己的 id。
 - **I-4 数据由 runtime 统一托管。** 各应用的数据落在 `~\.airship\data\<id>\` 下它自己那一族，
@@ -178,7 +179,7 @@ runtime（src/runtime）──依赖──▶ 契约 + SDK（宿主那一份 DOM
 ### 5.1 契约（`src/shared/contract/protocol.ts`）
 
 `AirshipBridge` 声明应用能碰的全部面：`paths` / `theme` / `setTheme` / `settings` / `dialog` /
-`fs` / `backend` / `tray` / `notify` / `clipboard` / `log` / `window` / `on`。
+`backend` / `tray` / `notify` / `log` / `window` / `on`。
 **没有 app 参数**：身份由该窗口的 preload 从启动参数注入，主进程再用 `event.sender` 反查归属二次确认。
 应用既看不到"传 id"这个动作，也就没法冒充别的应用。线格式（preload ↔ 主进程）仍然带 id，
 那是实现细节，不进契约。
@@ -200,8 +201,7 @@ runtime 只搬运不解释。
 
 ### 5.3 主进程 IPC（`src/runtime/main/ipc.ts`）
 
-按契约表实现每个方法，按 `event.sender` 反查归属，再过 grants 的路径表。
-越界的调用一律拒绝，
+按契约表实现每个方法，按 `event.sender` 反查归属。冒充别人的调用一律拒绝，
 错误措辞跟着它守的接口走：`AirshipBridge` 的拒绝句在 `@airship/contract` 的 `bridge.ts`，
 包与注册的在 `packageRules.ts` / `registryRules.ts`，直跑与后端入口的话在 `runtime/main/messages.ts`，
 安装器找不到 runtime 那句在 `@airship/cli` 的 `installer.mjs`（中文句子原文，不出现 "Error invoking remote method"
@@ -218,16 +218,17 @@ runtime 只搬运不解释。
 "这个包不是由 airship runtime 打开的，或 preload 没加载成功"，而不是静默空操作。
 正常入口是 runtime 按 `airship://<id>/index.html` 开窗口。
 
-## 6. 边界与授权
+## 6. 边界与放行
 
 渲染进程没有沙箱，任何位图式的声明都拦不住真想绕的人，所以授权面立不起来；settings / log / tray / notify
-是个个要用的基础功能，clipboard 不加治理——窗口本来就是浏览器，读写剪贴板走浏览器原生面。
-真正的边界是一张路径表加一道身份闸：
+是个个要用的基础功能，剪贴板干脆不进桥——窗口本来就是浏览器，读写走 `navigator.clipboard` 原生面，
+runtime 不代管也不另立闸门。文件也不进桥：渲染进程只管渲染，读字节、写产物、拷贝与删除都与渲染不沾边，
+归应用随包自带的那份后端（`node:fs` 就在它手边）。于是真正的边界只剩一道身份闸，加上一条包约定：
 
 | 边界 | 管什么 | 在哪判 |
 |---|---|---|
-| grants 路径表 | 本应用数据目录内随便读写；目录外只认本次会话对话框显式选中的路径 | `grants.ts`（GR 册） |
-| 身份 | 调用只认 preload 注入、主进程按 `event.sender` 反查的归属 | I-3，`ipc.ts` 的 `assertApp` |
+| 身份 | 调用只认 preload 注入、主进程按 `event.sender` 反查的归属 | I-3，`ipc.ts` 的 `assertSender` + `assertApp` |
+| 包形状 | 包里见到 `backend.js` 才起后端进程，没有它就没有这条通道 | PK-040/041，`backend.md` |
 
 **窗口不发请求**：端点响应里没有跨源许可，runtime 代发就得伪造响应头，所以网络活整段搬出窗口——
 应用随包自带后端进程（下面一段），SDK 的流式上传与分块下载在后端进程的 HTTPS 模块上照跑，
@@ -239,12 +240,16 @@ runtime 只搬运不解释。
 （PK-040/041）；runtime 在包里见到那个条目才起进程（`backend.md`）。
 该让人知道的是安装期的那一眼：带后台的包，安装器欢迎页念一句「runs its bundled backend program」，措辞从包形状读（PK-033）。
 
-### 6.1 路径授权（`grants.ts`，GR 册）
+### 6.1 文件（归应用随包自带的后端）
 
-三条规则，会话内有效：应用数据目录（含它自己的 `cache\`）内随便读写；数据目录外只读用户本次会话
-通过对话框显式选中的路径（`dialog` 选中的文件自动进入可读集合，`grantParentDir` 可连父目录一起授，
-给 airship-ffmpeg 那种"输出落在源文件同目录"用）；写目录外只认"另存为"选定的那一个目标。越界直接拒。
-授权是会话级的，进程退出就没了。
+桥面上与文件有关的只剩一句：`dialog.pathForFile` 把拖放/选择事件里那颗 File 换成本机路径——
+它读的是浏览器已经交出来的那个对象，不过桥，也就不占任何授权面。其余读写都在后端进程里做：
+路径由这个应用自己拼（数据目录从 `AIRSHIP_DATA_DIR` 拿，目录外的落点由对话框给），字节过消息面用 base64，
+要给 `<img>` 直接画的（书库封面）回 `data:` URL。
+
+写法是三段，用得到盘的应用都照这一个形状：判据写在 `backendStore.ts`（读不到给 null、写失败抛人话），
+`backend.ts` 只给 node 版的盘上实现与消息循环，渲染侧那一份（`fileBridge.ts`、reader 的 `library/index.ts`）
+只剩转发。用例把同一份 store 接在替身的内存卷上跑——测的是真后端那份逻辑，不是另抄的一份。
 
 ### 6.2 外部程序（归应用随包自带的后端）
 
@@ -319,17 +324,19 @@ runtime 侧不再有扫包、拖装、启动器卸载的代码。
 
 | id | 名称 | backend | 平台 | flush | 默认尺寸 |
 |---|---|---|---|---|---|
-| `airship-reader` | Reader | — | 全 | 是 | 600×800 |
+| `airship-reader` | Reader | 有 | 全 | 是 | 600×800 |
 | `airship-dago` | Dago | 有 | 全 | 是 | 600×800 |
 | `airship-life-game` | Life Game | — | 全 | 是 | 1000×720 |
 | `airship-ffmpeg` | FFmpeg | 有 | 全 | 是 | 默认 |
 | `airship-wsld` | WSLD | 有 | windows | 是 | 默认 |
-| `airship-svg-editor` | SVG Editor | — | 全 | 是 | 1440×900 |
+| `airship-svg-editor` | SVG Editor | 有 | 全 | 是 | 1440×900 |
 | `airship-s3` | S3 | 有 | 全 | 是 | 1180×760 |
-| `airship-icon` | Icon Helper | — | 全 | 否 | 720×780 |
+| `airship-icon` | Icon Helper | 有 | 全 | 否 | 720×780 |
 
-`airship-dago` 与 `airship-s3` 各带一份 `backend.ts` 干盘的活与网络活，`airship-ffmpeg` 与 `airship-wsld`
-那两份负责发现并拉起这台机器上的命令行程序（§6.2）——窗口的清单不再为它们要 fs 或外连的口子（§6 末尾与 `backend.md`）。
+八个应用里七个各带一份 `backend.ts`：dago 与 s3 干盘的活与网络活，ffmpeg 与 wsld 负责发现并拉起这台机器上的
+命令行程序（§6.2），reader / svg-editor / icon 那三份干的是自己那摊读写——书库的索引与本体、导出与字体副本、
+SVG 与两张图标产物。窗口的清单不为它们要 fs 或外连的口子（§6 与 `backend.md`）。
+`airship-life-game` 没有后端：它没有要碰盘或联网的活。
 Reader 的书库存在它自己数据目录的 `library/` 下，整份索引归这一个入口。
 "默认"尺寸 = runtime 的 1100×740。`flush` 是 SDK 宿主给不留白（应用自己铺满整窗）。
 
@@ -391,7 +398,7 @@ runtime 自己没有界面。应用窗口的 DOM 只有 SDK 那一份宿主：�
 
 日志按天分文件、按应用分命名空间（LG 册），行形状固定，写失败不致命。
 启动第一份日志里念：版本、是否截图模式、平台、userData、跑着的包。
-没有启动器设置屏那个诊断入口了（随启动器退场）；`grants.stats` 供诊断与用例用。主进程未捕获异常 / 未处理拒绝写日志。
+没有启动器设置屏那个诊断入口了（随启动器退场）。主进程未捕获异常 / 未处理拒绝写日志。
 
 ## 12. 构建与出包
 
@@ -462,7 +469,7 @@ Electron 与 electron-builder 的二进制走 npmmirror（`.npmrc` 与 `build-ru
 用例标题以编号开头，`just casecov` 做双向差集：册里有号没用例 = 未实现，用例挂了号册里没有 = 私测（禁止）。
 界面观感不进册子，那是 `just shot` 截图走查的事。写不出可执行判据的期望别进册子，记到本文档对应小节。
 
-册子共 **23 本**：runtime 7 本（bridge / grants / logging / runtime / storage / theme / tray）
+册子共 **23 本**：runtime 7 本（backend / bridge / logging / runtime / storage / theme / tray）
 + 应用区 2 本（app-model / package）+ 共享 1 本（textdecode）+ 应用 13 本
 （ffmpeg / dago / life-game / svg-editor / s3 / icon 各一，reader 两本〈书架与阅读器 + 书库〉，wsld 五本）。索引见 [specs/index.md](specs/index.md)。
 

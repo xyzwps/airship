@@ -3,7 +3,7 @@
  *   1. 撤销/重做/复制那四句里的 ⌘ 换成 Ctrl——包只在 Windows 上跑，措辞得念真能按的键；
  *   2. 「选择本机字体」模态整族退场（font.title/desc/search/searchAria/listAria/empty/loading/denied/retry/recent
  *      与 toast.fontUnsupported/toast.fontDenied），换 font.pickTitle：字体从系统对话框选文件；
- *   3. 新增 toast.exportFailed：导出走 dialog + fs.write，落盘失败要有原话可念。
+ *   3. 新增 toast.exportFailed：导出走 dialog + 随包后端落盘，写失败要有原话可念。
  * zh/en 键集相等由用例钉住；取词回落与复数规则在文件尾部，与单文件版一致。
  */
 

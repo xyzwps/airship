@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { pathEscape, type AppId } from '@airship/contract'
+import { type AppId } from '@airship/contract'
 
 /**
  * 目录布局（全在用户主目录下的 `~/.airship`，安装落点见 PK-032/PK-035）：
@@ -110,29 +110,4 @@ export function taskbarIconFile(id: AppId): string {
   const dir = join(paths().root, 'icons')
   mkdirSync(dir, { recursive: true })
   return join(dir, `${id}.ico`)
-}
-
-/** 把若干段拼到应用数据目录下，并挡住 ../ 越界 */
-export function resolveInData(id: AppId, segments: string[]): string {
-  return resolveUnder(appDataDir(id), segments, `${id} data dir`)
-}
-
-function resolveUnder(base: string, segments: string[], label: string): string {
-  const target = join(base, ...segments)
-  if (!isInside(base, target)) {
-    throw new Error(pathEscape(segments, label))
-  }
-  return target
-}
-
-export function isInside(base: string, target: string): boolean {
-  const b = normalize(base)
-  const t = normalize(target)
-  return t === b || t.startsWith(b.endsWith('\\') ? b : b + '\\')
-}
-
-/** Windows 上大小写不敏感，统一小写比较；同时把 / 归一成 \ */
-function normalize(p: string): string {
-  const s = p.replace(/\//g, '\\')
-  return process.platform === 'win32' ? s.toLowerCase() : s
 }

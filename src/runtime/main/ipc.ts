@@ -1,25 +1,13 @@
 import {
   app,
   BrowserWindow,
-  clipboard,
   dialog,
   ipcMain,
   Notification,
   type IpcMainInvokeEvent
 } from 'electron'
-import {
-  copyFileSync,
-  mkdirSync,
-  openSync,
-  closeSync,
-  readSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync
-} from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   type AppId,
   type ThemeSnapshot
@@ -38,18 +26,14 @@ import {
 import {
   appCacheDir,
   appDataDir,
-  paths,
-  resolveInData
+  paths
 } from './services/paths'
 import { settings } from './services/settings'
-import { grants } from './services/grants'
 import { log } from './services/logging'
 import { backendHost } from './services/backendHost'
 import { trayService } from './services/tray'
 import { bringAppToFront, ownerOfContents } from './windows'
 import type {
-  DirEntry,
-  FileStat,
   NotifyOptions,
   OpenFilesOptions,
   SaveFileOptions,
@@ -64,10 +48,8 @@ import type {
  *   2. `assertApp`    —— 调用方传来的 app 必须等于归属。**身份由 preload 注入，
  *      应用改不了；就算改了，这里也对不上。**
  *
- * 边界只有一张表：grants 的路径表（文件），加上身份与归属那两道闸。
- * 外部程序不归这层管——要跑外部命令的应用自带后台进程（Node 侧），runtime 只负责起停它。
- *
- * 顺序是刻意的：先确认"你是谁"，再判"这份路径你授权过没有"。
+ * 文件与外部程序都不归这层管：应用要动磁盘就交给随包自带的后台进程（Node 侧，
+ * `backend.js` 那条约定），runtime 只负责起停它。
  */
 
 function senderOwner(event: IpcMainInvokeEvent): string {
@@ -191,7 +173,7 @@ export function registerIpc(options: { shotMode?: boolean } = {}): void {
   /* ---------- 对话框 ---------- */
 
   handle('dialog:openFiles', async (event, appArg: unknown, options: unknown) => {
-    const id = assertApp(event, appArg)
+    assertApp(event, appArg)
     const win = ownWindow(event)
     const opts = (options ?? {}) as OpenFilesOptions
     const result = await dialog.showOpenDialog(win!, {
@@ -200,15 +182,11 @@ export function registerIpc(options: { shotMode?: boolean } = {}): void {
       properties: opts.multiple === false ? ['openFile'] : ['openFile', 'multiSelections']
     })
     if (result.canceled) return null
-    for (const p of result.filePaths) {
-      grants.grantRead(id, p)
-      if (opts.grantParentDir) grants.grantRead(id, dirname(p))
-    }
     return result.filePaths
   })
 
   handle('dialog:openDirectory', async (event, appArg: unknown, options: unknown) => {
-    const id = assertApp(event, appArg)
+    assertApp(event, appArg)
     const win = ownWindow(event)
     const opts = (options ?? {}) as { title?: string }
     const result = await dialog.showOpenDialog(win!, {
@@ -216,13 +194,11 @@ export function registerIpc(options: { shotMode?: boolean } = {}): void {
       properties: ['openDirectory']
     })
     if (result.canceled) return null
-    const picked = result.filePaths[0]
-    if (picked) grants.grantRead(id, picked)
-    return picked ?? null
+    return result.filePaths[0] ?? null
   })
 
   handle('dialog:saveFile', async (event, appArg: unknown, options: unknown) => {
-    const id = assertApp(event, appArg)
+    assertApp(event, appArg)
     const win = ownWindow(event)
     const opts = (options ?? {}) as SaveFileOptions
     const result = await dialog.showSaveDialog(win!, {
@@ -231,133 +207,7 @@ export function registerIpc(options: { shotMode?: boolean } = {}): void {
       filters: opts.filters
     })
     if (result.canceled) return null
-    const target = result.filePath
-    if (target) {
-      grants.grantWrite(id, target)
-      // 输出目录也要能读，否则 ffmpeg 写完无法回读校验
-      grants.grantRead(id, dirname(target))
-    }
-    return target ?? null
-  })
-
-  /* ---------- 文件 ---------- */
-
-  handle('fs:read', async (event, appArg: unknown, path: unknown) => {
-    const id = assertApp(event, appArg)
-    const p = assertNonEmptyString(path, 'path')
-    grants.assertRead(id, p)
-    return readFile(p)
-  })
-
-  handle('fs:readRange', async (event, appArg: unknown, path: unknown, start: unknown, length: unknown) => {
-    const id = assertApp(event, appArg)
-    const p = assertNonEmptyString(path, 'path')
-    grants.assertRead(id, p)
-
-    const offset = Number(start)
-    const size = Number(length)
-    if (!Number.isInteger(offset) || offset < 0) throw new Error(`start 必须是非负整数，收到 ${start}`)
-    if (!Number.isInteger(size) || size < 0) throw new Error(`length 必须是非负整数，收到 ${length}`)
-
-    const buf = Buffer.alloc(size)
-    const fd = openSync(p, 'r')
-    try {
-      const total = statSync(p).size
-      const readable = Math.max(0, Math.min(size, total - offset))
-      if (readable === 0) return new Uint8Array(0)
-      let done = 0
-      while (done < readable) {
-        const n = readSync(fd, buf, done, readable - done, offset + done)
-        if (n <= 0) break
-        done += n
-      }
-      return new Uint8Array(buf.subarray(0, done))
-    } finally {
-      closeSync(fd)
-    }
-  })
-
-  handle('fs:write', (event, appArg: unknown, path: unknown, data: unknown) => {
-    const id = assertApp(event, appArg)
-    const p = assertNonEmptyString(path, 'path')
-    grants.assertWrite(id, p)
-    mkdirSync(dirname(p), { recursive: true })
-
-    if (typeof data === 'string') {
-      writeFileSync(p, data, 'utf8')
-    } else if (data instanceof Uint8Array) {
-      writeFileSync(p, Buffer.from(data))
-    } else if (Buffer.isBuffer(data)) {
-      writeFileSync(p, data)
-    } else {
-      throw new Error(`不支持的写入数据类型：${typeof data}`)
-    }
-  })
-
-  handle('fs:stat', (event, appArg: unknown, path: unknown): FileStat | null => {
-    const id = assertApp(event, appArg)
-    const p = assertNonEmptyString(path, 'path')
-    grants.assertRead(id, p)
-    try {
-      const s = statSync(p)
-      return { size: s.size, isDirectory: s.isDirectory(), mtimeMs: s.mtimeMs }
-    } catch {
-      return null
-    }
-  })
-
-  handle('fs:list', (event, appArg: unknown, dir: unknown): DirEntry[] => {
-    const id = assertApp(event, appArg)
-    const d = assertNonEmptyString(dir, 'dir')
-    grants.assertRead(id, d)
-    const out: DirEntry[] = []
-    for (const name of readdirSync(d)) {
-      const full = join(d, name)
-      let isDirectory = false
-      let size = 0
-      try {
-        const s = statSync(full)
-        isDirectory = s.isDirectory()
-        size = s.size
-      } catch {
-        /* 读不了的条目跳过，不让整个列表失败 */
-      }
-      out.push({ name, path: full, isDirectory, size })
-    }
-    return out
-  })
-
-  handle('fs:ensureDir', (event, appArg: unknown, dir: unknown) => {
-    const id = assertApp(event, appArg)
-    const d = assertNonEmptyString(dir, 'dir')
-    grants.assertWrite(id, d)
-    mkdirSync(d, { recursive: true })
-  })
-
-  handle('fs:remove', (event, appArg: unknown, path: unknown) => {
-    const id = assertApp(event, appArg)
-    const p = assertNonEmptyString(path, 'path')
-    grants.assertWrite(id, p)
-    rmSync(p, { recursive: true, force: true })
-  })
-
-  handle('fs:copy', (event, appArg: unknown, src: unknown, dest: unknown) => {
-    const id = assertApp(event, appArg)
-    const s = assertNonEmptyString(src, 'src')
-    const d = assertNonEmptyString(dest, 'dest')
-    grants.assertRead(id, s)
-    grants.assertWrite(id, d)
-    mkdirSync(dirname(d), { recursive: true })
-    copyFileSync(s, d)
-  })
-
-  handle('fs:resolveInData', (event, appArg: unknown, segments: unknown) => {
-    const id = assertApp(event, appArg)
-    if (!Array.isArray(segments)) throw new Error('segments 必须是数组')
-    return resolveInData(
-      id,
-      segments.map((s) => assertNonEmptyString(s, 'segment'))
-    )
+    return result.filePath ?? null
   })
 
   /* ---------- 后端程序：进程随窗口走，事件只回归属窗口 ---------- */
@@ -395,7 +245,7 @@ export function registerIpc(options: { shotMode?: boolean } = {}): void {
     trayService.clear(assertApp(event, appArg))
   })
 
-  /* ---------- 通知 / 剪贴板 ---------- */
+  /* ---------- 通知 ---------- */
 
   handle('notify:show', (event, appArg: unknown, options: unknown) => {
     const id = assertApp(event, appArg)
@@ -403,16 +253,6 @@ export function registerIpc(options: { shotMode?: boolean } = {}): void {
     if (!o || typeof o.title !== 'string') throw new Error('options.title 必须是字符串')
     if (!Notification.isSupported()) return
     new Notification({ title: o.title, body: o.body ?? '', silent: o.silent ?? false }).show()
-  })
-
-  handle('clipboard:writeText', (event, appArg: unknown, text: unknown) => {
-    const id = assertApp(event, appArg)
-    clipboard.writeText(typeof text === 'string' ? text : String(text ?? ''))
-  })
-
-  handle('clipboard:readText', (event, appArg: unknown) => {
-    const id = assertApp(event, appArg)
-    return clipboard.readText()
   })
 
   /* ---------- 日志 ---------- */
@@ -461,15 +301,10 @@ export function registerIpc(options: { shotMode?: boolean } = {}): void {
 
   /* ---------- 截图模式专用：测试钩子 ----------
    *
-   * 只在 AIRSHIP_SHOT 下注册。正常启动时这两个频道不存在，
+   * 只在 AIRSHIP_SHOT 下注册。正常启动时这个频道不存在，
    * 渲染侧调了会直接拿到"没有这个 handler"的错，不会静默放行。
    */
   if (options.shotMode) {
-    handle('shot:grant', (event, appArg: unknown, path: unknown) => {
-      const id = assertApp(event, appArg)
-      grants.grantRead(id, assertNonEmptyString(path, 'path'))
-    })
-
     ipcMain.on('shot:dbg', (_e, message: unknown) => {
       log.info('runtime', `dbg: ${String(message)}`)
     })

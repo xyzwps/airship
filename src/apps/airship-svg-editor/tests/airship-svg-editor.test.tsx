@@ -7,6 +7,7 @@ import { TestAirship, mountUi, type Mount } from '@airship/sdk/testing'
 import AlbedoApp from '../AlbedoApp.tsx'
 import { app } from '../app.ts'
 import { STORE_KEY_DOC, STORE_KEY_LANG, STORE_KEY_SOURCE } from '../svgEditorWorkspace.ts'
+import { albedoFake } from './helpers/fakeBackend'
 
 /**
  * 位图化替身：jsdom 没有 2D canvas，"PNG 真画得对不对"归 just shot；
@@ -78,7 +79,7 @@ async function openAlbedo(fake: TestAirship): Promise<Mount> {
 }
 
 function freshFake(overrides: Partial<{ doc: string }> = {}): TestAirship {
-  const fake = new TestAirship({
+  const fake = albedoFake({
     id: app.id,
     theme: { mode: 'light', resolved: 'light' }
   })
@@ -522,7 +523,7 @@ describe('路径命令栈', () => {
       el(m, 'inspector').querySelector('[data-copy-path]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     await m.settle()
-    expect(fake.clipboardText).toBe(svgEl(m, '#shapeLayer path:not(.shape-hit)')!.getAttribute('d'))
+    expect(m.clipboard.text).toBe(svgEl(m, '#shapeLayer path:not(.shape-hit)')!.getAttribute('d'))
     expect(toastText(m)).toBe('path d 已复制')
     m.unmount()
   })
@@ -873,7 +874,7 @@ describe('多选、对齐与布尔', () => {
 
 describe('导出与复制', () => {
   it('AL-029 导出走系统另存为并把串写进去', async () => {
-    const fake = new TestAirship({
+    const fake = albedoFake({
       id: app.id,
       picks: ['C:/fake/Downloads/画稿.svg']
     })
@@ -887,7 +888,7 @@ describe('导出与复制', () => {
     await wait(50)
     const written = [...fake.vol.entries()].find(([path]) => path.replace(/\\/g, '/').endsWith('画稿.svg'))
     expect(written, `卷里应有画稿.svg，实际：${[...fake.vol.keys()].join(', ')}`).toBeTruthy()
-    const text = String(written![1])
+    const text = fake.text(written![0])
     expect(text.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true)
     expect(text).toContain('<rect')
     expect(text).not.toContain('<title>')
@@ -896,7 +897,7 @@ describe('导出与复制', () => {
   })
 
   it('AL-031 没选字体的文字层拦住导出', async () => {
-    const fake = new TestAirship({ id: app.id, picks: ['never.svg'] })
+    const fake = albedoFake({ id: app.id, picks: ['never.svg'] })
     const m = await openAlbedo(fake)
     hook().load({ width: 400, height: 300, shapes: [{ type: 'text', id: 't1', name: '文字 1', x: 10, y: 10, text: '你好', fontSize: 40 }] })
     await m.settle()
@@ -918,7 +919,7 @@ describe('导出与复制', () => {
       el(m, 'copyBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     await m.settle()
-    expect(fake.clipboardText.startsWith('<?xml')).toBe(true)
+    expect(m.clipboard.text.startsWith('<?xml')).toBe(true)
     expect(toastText(m)).toBe('SVG 代码已复制')
     m.unmount()
   })
@@ -954,7 +955,7 @@ describe('导出与复制', () => {
 
   it('AL-050 导出 PNG 走系统另存为并写出位图字节', async () => {
     pngCalls.length = 0
-    const fake = new TestAirship({
+    const fake = albedoFake({
       id: app.id,
       picks: ['C:/fake/Downloads/画稿.png']
     })
@@ -978,7 +979,7 @@ describe('导出与复制', () => {
 
   it('AL-051 没选字体的文字层同样拦住 PNG 导出', async () => {
     pngCalls.length = 0
-    const fake = new TestAirship({ id: app.id, picks: ['never.png'] })
+    const fake = albedoFake({ id: app.id, picks: ['never.png'] })
     const m = await openAlbedo(fake)
     hook().load({ width: 400, height: 300, shapes: [{ type: 'text', id: 't1', name: '文字 1', x: 10, y: 10, text: '你好', fontSize: 40 }] })
     await m.settle()

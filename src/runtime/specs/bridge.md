@@ -32,16 +32,16 @@
 契约方法的入参先验形状，拒的时候把收到的值原样念出来，不让人对着 "undefined" 猜。
 
 #### Scenario: BR-008 参数不合法要把收到的值念出来
-- **WHEN** 应用传的 path 或 key 是空串、非字符串
-- **THEN** 原因读得到「path must be a non-empty string, got 0」这种形状，把收到的值原样念出来
+- **WHEN** 应用传的 key、method 这类入参是空串或非字符串
+- **THEN** 原因读得到「key must be a non-empty string, got 0」这种形状，把收到的值原样念出来
 
 ### Requirement: 拖放文件换本机路径是渲染侧就地算的，不过桥
 preload 用 Electron 的 `webUtils.getPathForFile` 读浏览器已经交出来的那个对象，不新增任何授权面。
 
 #### Scenario: BR-012 拖进来的文件能在渲染侧就地换成路径，不占任何授权面
-- **WHEN** 应用窗口把拖放/选择事件里那颗文件交给 `api.fs.pathForFile`
+- **WHEN** 应用窗口把拖放/选择事件里那颗文件交给 `api.dialog.pathForFile`
 - **THEN** 盘上有真身的文件得到本机绝对路径；JS 自造的（盘上没有对应文件）得到空串
-- **AND** 不碰设置的空清单应用照样换得到——它只是读出浏览器已经给你的那个对象的名字，能不能读那份文件仍由 grants 的路径表说了算
+- **AND** 不碰设置的应用照样换得到——它只是读出浏览器已经给你的那个对象的名字，那份文件的字节归应用随包自带的后端去读
 
 ### Requirement: 事件只回到该收的那个窗口
 单一频道，按归属投递；一个监听器抛错不影响其他监听器。
@@ -70,5 +70,14 @@ preload 用 Electron 的 `webUtils.getPathForFile` 读浏览器已经交出来�
   这台机器的知识，不该由发布出去的契约代管。外部命令改由应用自己的后端进程负责（backend.md）。
   BR-007 于 2026-11-28 显式删除：共享命名空间整族退场——书库唯一的消费者是 Reader，
   "共享"早已没有第二个对象；数据落点改到 Reader 自己的数据目录（data/airship-reader/library/），
-  runtime 不再托管任何共享区。边界只剩 grants 路径表与身份闸。编号不复用。
+  runtime 不再托管任何共享区。编号不复用。
+  grants.md 整本册子（GR-001~GR-008）连同契约里的 `fs` 那一面于 2026-11-29 显式删除，理由有两层。
+  一是这张路径表形同虚设：它只管走桥的调用，而应用随包自带的后端是份无限制的 Node 进程，node:fs 就在手边，
+  表上那些规则它可以一行都不理；愿意绕的应用本来也绕得过去（自己起进程、自己读盘）。
+  二是分层不该在这儿：渲染进程只管渲染，读文件大小、拿字幕开头一截、把副本拷进 cache、清临时文件都不与渲染沾边——
+  它们是应用自己的事，落点由 `AIRSHIP_DATA_DIR` 与对话框给的路径决定。于是 `fs` 的 read / write / stat / list /
+  copy / remove / ensureDir / resolveInData 整面从桥消失，配套的 readDenied / writeDenied / pathEscape 三句拒绝
+  措辞一起消失；桥面上关于文件只剩 `dialog.pathForFile` 那一句（读的是浏览器已经交出来的对象，不过桥、不占授权面）。
+  用得到盘的 reader / svg-editor / icon 各补一份随包后端，其余应用早就这么办。
+  边界收成身份闸 + 包形状那条约定（包里有 `backend.js` 才起后端）。编号不复用。
 -->
