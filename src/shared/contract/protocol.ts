@@ -157,6 +157,10 @@ export interface DroppedFile {
  * implementation detail and stays out of the contract.
  */
 export interface AirshipBridge {
+  /**
+   * Where this app lives on disk: data / cache / home directories, platform, runtime version.
+   * Typical use: hand a real path to the bundled backend, or branch on the platform.
+   */
   paths(): Promise<AppPaths>
 
   /** Read this app's theme record. Each app keeps its own, in its own settings file */
@@ -170,6 +174,10 @@ export interface AirshipBridge {
    */
   setTheme(mode: ThemeSnapshot['mode'], resolvedHint?: 'light' | 'dark'): Promise<ThemeSnapshot>
 
+  /**
+   * This app's persistent key-value settings, one namespace per app.
+   * Typical use: user preferences that survive restarts — font size, last opened shelf, etc.
+   */
   settings: {
     get<T>(key: string, fallback: T): Promise<T>
     set<T>(key: string, value: T): Promise<void>
@@ -177,9 +185,17 @@ export interface AirshipBridge {
     dump(): Promise<Record<string, unknown>>
   }
 
+  /**
+   * Native pickers — the only way to learn a path the user consciously chose.
+   * All resolve to absolute paths (or `null` on cancel); the app is free to do with them
+   * whatever its backend can, but nothing here grants read/write access by itself.
+   */
   dialog: {
+    /** e.g. "open a book": pick one or more files to work on */
     openFiles(options?: OpenFilesOptions): Promise<string[] | null>
+    /** e.g. "pick a library / output folder": a whole directory */
     openDirectory(options?: { title?: string }): Promise<string | null>
+    /** e.g. "export / save as": where to write a product */
     saveFile(options?: SaveFileOptions): Promise<string | null>
   }
 
@@ -215,24 +231,39 @@ export interface AirshipBridge {
     invoke<T>(method: string, payload?: unknown): Promise<T>
   }
 
+  /**
+   * The system-tray icon for this app: set shows/updates it, clear removes it.
+   * Typical use: a background task keeps running with the window closed — badge the
+   * progress there, and click brings the window back (arrives as `tray:click` on on()).
+   */
   tray: {
     set(state: TrayState): Promise<void>
     clear(): Promise<void>
   }
 
+  /** A desktop notification, e.g. "conversion finished" when the window is not in front */
   notify: { show(options: NotifyOptions): Promise<void> }
 
+  /**
+   * Writes to the runtime log under the airship home, tagged with this app — the place to
+   * look when a packaged app misbehaves. Typical use: record a failure the UI also shows.
+   */
   log: {
     info(message: string, detail?: unknown): Promise<void>
     warn(message: string, detail?: unknown): Promise<void>
     error(message: string, detail?: unknown): Promise<void>
   }
 
-  /** Applies to this window */
+  /**
+   * Window controls, applied to this app's own window.
+   * Typical use: the SDK host draws the titlebar and wires these to its buttons.
+   */
   window: {
     minimize(): Promise<void>
+    /** Maximize / restore — the pair for a titlebar's middle button */
     toggleMaximize(): Promise<void>
     close(): Promise<void>
+    /** Read the current state, e.g. to pick the right titlebar icon; changes arrive as `window:maximized` on on() */
     isMaximized(): Promise<boolean>
     /**
      * Hand "what is being read" to the middle of the titlebar (`null` retracts it).
