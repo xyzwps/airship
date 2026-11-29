@@ -19,7 +19,7 @@ import {
   type JobCall,
   type JobCtl,
 } from './support'
-import type { FakeAirship } from '@airship/sdk/testing'
+import type { TestAirship } from '@airship/sdk/testing'
 import type { Mount } from '@airship/sdk/testing'
 import type { WslcResult } from '../cli'
 
@@ -67,7 +67,7 @@ function stage(setup: { images?: () => Partial<WslcResult>; list?: string } = {}
 }
 
 /** 打开应用并停在「镜像」页 */
-async function openImages(fake: FakeAirship): Promise<Mount> {
+async function openImages(fake: TestAirship): Promise<Mount> {
   const m = await mountWsld(fake)
   await m.settle()
   await m.press('镜像')
@@ -95,7 +95,7 @@ const pullBox = (m: Mount): HTMLElement => {
 
 const errorBar = (m: Mount): string => m.container.querySelector('.wsld__bar--error')?.textContent ?? ''
 const okBar = (m: Mount): string => m.container.querySelector('.wsld__bar--ok')?.textContent ?? ''
-const imagesCalls = (fake: FakeAirship): string[] =>
+const imagesCalls = (fake: TestAirship): string[] =>
   commands(fake).filter((line) => line.includes('images --format json'))
 
 // 每条用例都从干净的界面开始：失败的用例不会把带重复标识的残骸留给下一条
@@ -427,7 +427,7 @@ describe('拉取进行时看得见一张卡片，时间真的在走', () => {
     Array.from(m.container.querySelectorAll('[data-test="镜像-卡片-输出"] p')).map((p) => p.textContent ?? '')
 
   /** 停在"拉取正在进行"那一拍：引用已填、进程已起、卡片已开 */
-  async function pulling(): Promise<{ fake: FakeAirship; m: Mount; ctl: JobCtl }> {
+  async function pulling(): Promise<{ fake: TestAirship; m: Mount; ctl: JobCtl }> {
     const { fake, held } = stage()
     const m = await openImages(fake)
     await m.type('镜像引用，例如 docker.1ms.run/library/redis:7', BUSY)
@@ -439,7 +439,7 @@ describe('拉取进行时看得见一张卡片，时间真的在走', () => {
    * 同上，但秒表要在伪时钟之下创建——定时器一旦按真时钟挂上，
    * 之后再切伪时钟就推不动它，所以切表赶在点「拉取」之前，点完只用微任务收尾。
    */
-  async function pullingOnFakeClock(): Promise<{ fake: FakeAirship; m: Mount; ctl: JobCtl }> {
+  async function pullingOnFakeClock(): Promise<{ fake: TestAirship; m: Mount; ctl: JobCtl }> {
     const { fake, held } = stage()
     const m = await openImages(fake)
     await m.type('镜像引用，例如 docker.1ms.run/library/redis:7', BUSY)

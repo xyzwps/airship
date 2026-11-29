@@ -7,6 +7,6 @@
  */
 export * from './protocol.ts'
 export * from './app.ts'
-export * from './errors.ts'
+export * from './bridge.ts'
 export * from './registryRules.ts'
 export * from './packageRules.ts'

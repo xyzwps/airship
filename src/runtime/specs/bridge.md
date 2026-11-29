@@ -21,19 +21,19 @@
 
 #### Scenario: BR-003 以别的应用名义调用被拒
 - **WHEN** airship-ffmpeg 的窗口拿 airship-s3 的名义调一条应用接口
-- **THEN** 拒，原因读得到「身份不匹配：这个窗口属于 airship-ffmpeg，不能以 airship-s3 的名义调用」
+- **THEN** 拒，原因读得到「Identity mismatch: this window belongs to airship-ffmpeg, it cannot call as airship-s3」
 - **AND** 这一笔被记进日志（身份不匹配，已拒绝）
 
 #### Scenario: BR-004 没登记过的来源一律拒
 - **WHEN** 一个不是 runtime 开出来的窗口（或已销毁的窗口）来调
-- **THEN** 拒，原因读得到「调用来源不是 runtime 注册的窗口，拒绝」
+- **THEN** 拒，原因读得到「Rejected: the caller is not a window registered by the runtime」
 
 ### Requirement: 参数不合法要把收到的值念出来
 契约方法的入参先验形状，拒的时候把收到的值原样念出来，不让人对着 "undefined" 猜。
 
 #### Scenario: BR-008 参数不合法要把收到的值念出来
 - **WHEN** 应用传的 path 或 key 是空串、非字符串
-- **THEN** 原因读得到「path 必须是非空字符串，收到 0」这种形状，把收到的值原样念出来
+- **THEN** 原因读得到「path must be a non-empty string, got 0」这种形状，把收到的值原样念出来
 
 ### Requirement: 拖放文件换本机路径是渲染侧就地算的，不过桥
 preload 用 Electron 的 `webUtils.getPathForFile` 读浏览器已经交出来的那个对象，不新增任何授权面。

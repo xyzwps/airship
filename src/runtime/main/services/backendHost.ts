@@ -5,12 +5,12 @@ import { StringDecoder } from 'node:string_decoder'
 import {
   PACKAGE_BACKEND_ENTRY,
   backendAbsent,
-  backendEntryUnreadable,
   backendExited,
   backendNoAnswer,
   backendNotReady,
   notRegistered
 } from '@airship/contract'
+import { backendEntryUnreadable } from '../messages'
 import type { AppId, ShellEvent } from '@airship/contract'
 import { packageFor } from './packageRegistry'
 import { archiveEntryNames, readArchiveEntry } from './packageArchive'

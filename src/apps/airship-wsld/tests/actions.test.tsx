@@ -13,7 +13,7 @@ import {
   type JobCall,
   type JobCtl,
 } from './support'
-import type { FakeAirship } from '@airship/sdk/testing'
+import type { TestAirship } from '@airship/sdk/testing'
 import type { Mount } from '@airship/sdk/testing'
 
 /**
@@ -32,7 +32,7 @@ interface Held {
   ctl: JobCtl
 }
 
-function stage(stdout = twoContainers()): { fake: FakeAirship; held: Held[] } {
+function stage(stdout = twoContainers()): { fake: TestAirship; held: Held[] } {
   const held: Held[] = []
   const fake = makeFake({
     run: (args) => (args[0] === 'list' ? { stdout } : {}),
@@ -43,7 +43,7 @@ function stage(stdout = twoContainers()): { fake: FakeAirship; held: Held[] } {
   return { fake, held }
 }
 
-async function open(fake: FakeAirship, name = 'zeta'): Promise<Mount> {
+async function open(fake: TestAirship, name = 'zeta'): Promise<Mount> {
   const m = await mountWsld(fake)
   await m.settle()
   await m.press(name)

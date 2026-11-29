@@ -48,12 +48,12 @@ describe('缺一件就在注册期说清', () => {
   })
 
   it('AP-002 源图只认 icon.png，留着退场格式点名拒绝', () => {
-    expect(iconProblems('foo', [])[0]).toContain('缺图标 apps/foo/icon.png')
+    expect(iconProblems('foo', [])[0]).toContain('missing icon apps/foo/icon.png')
 
     // svg / jpg / jpeg / webp 于 2026-11-26 退场：不是"缺"，是点名拒
     const stale = iconProblems('foo', ['./foo/icon.svg'])
-    expect(stale[0]).toContain('源图格式 runtime 不认：./foo/icon.svg')
-    expect(stale[0]).toContain('只留一张 apps/foo/icon.png')
+    expect(stale[0]).toContain('unrecognized source-image format: ./foo/icon.svg')
+    expect(stale[0]).toContain('keep exactly one apps/foo/icon.png')
     // 名字钉死 icon.png 之后，同一层不可能有第二张——"多张"那条判据随格式收窄一起退场
     expect(iconProblems('foo', ['./foo/icon.png'])).toEqual([])
 
@@ -99,9 +99,9 @@ describe('缺一件就在注册期说清', () => {
 
   it('AP-004 id 重复被拒', () => {
     const dup = manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A' }), ['a'])
-    expect(dup).toEqual(['apps/a/app.ts: id 重复 "a"'])
+    expect(dup).toEqual(['apps/a/app.ts: duplicate id "a"'])
     expect(manifestProblems('apps/b/app.ts', meta({ id: 'a', name: 'B' }), ['a'])).toEqual([
-      'apps/b/app.ts: id 重复 "a"'
+      'apps/b/app.ts: duplicate id "a"'
     ])
 
     // 仓库里真没有两个清单撞同一个 id
@@ -113,7 +113,7 @@ describe('缺一件就在注册期说清', () => {
 describe('清单只写应用自己的事实', () => {
   it('AP-006 平台字段只用认识的名字，不写就是全平台', () => {
     expect(manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A', platforms: ['win'] as never }), [])).toEqual(
-      ['apps/a/app.ts: 不认识的平台 "win"（清单 platforms 只认 windows / macos / linux）']
+      ['apps/a/app.ts: unrecognized platform "win" (manifest platforms only accepts windows / macos / linux)']
     )
 
     expect(platformIssue(meta({ id: 'a', name: 'A' }), 'linux')).toBeNull()
@@ -121,8 +121,8 @@ describe('清单只写应用自己的事实', () => {
 
     const only = meta({ id: 'airship-wsld', name: 'WSLD', platforms: ['windows'] })
     expect(platformIssue(only, 'windows')).toBeNull()
-    expect(platformIssue(only, 'macos')).toBe('它只在 windows 上可用，这台机器是 macos')
-    expect(platformIssue(only, 'unknown')).toContain('这台机器是 unknown')
+    expect(platformIssue(only, 'macos')).toBe('It is only available on windows; this machine is macos')
+    expect(platformIssue(only, 'unknown')).toContain('this machine is unknown')
 
     for (const m of REAL_APPS) {
       for (const p of m.platforms ?? []) expect(PLATFORM_IDS).toContain(p)
@@ -155,16 +155,16 @@ describe('清单只写应用自己的事实', () => {
     ).toEqual([])
     expect(manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A', defaultWidth: 1280 }), [])).toEqual([])
     expect(manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A', defaultWidth: 0 }), [])).toEqual([
-      'apps/a/app.ts: 清单 defaultWidth 必须是正整数像素值，收到 0'
+      'apps/a/app.ts: manifest defaultWidth must be a positive integer of pixels, got 0'
     ])
     expect(manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A', defaultHeight: -1 }), [])).toEqual([
-      'apps/a/app.ts: 清单 defaultHeight 必须是正整数像素值，收到 -1'
+      'apps/a/app.ts: manifest defaultHeight must be a positive integer of pixels, got -1'
     ])
     expect(manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A', defaultWidth: 900.5 }), [])).toEqual([
-      'apps/a/app.ts: 清单 defaultWidth 必须是正整数像素值，收到 900.5'
+      'apps/a/app.ts: manifest defaultWidth must be a positive integer of pixels, got 900.5'
     ])
     expect(manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A', defaultWidth: 'wide' as never }), [])).toEqual(
-      ['apps/a/app.ts: 清单 defaultWidth 必须是正整数像素值，收到 "wide"']
+      ['apps/a/app.ts: manifest defaultWidth must be a positive integer of pixels, got "wide"']
     )
 
     for (const m of REAL_APPS) {

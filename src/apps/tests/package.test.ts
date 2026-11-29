@@ -96,7 +96,7 @@ beforeEach(() => {
 })
 
 describe('包是一个自带清单的归档，名字由 id 定', () => {
-  it('PK-001 id 不合形状时把规则念出来，且产包器与 runtime 侧判的是同一条', () => {
+  it('PK-001 an id failing the shape check gets the rule read back; packer and runtime judge the same one', () => {
     for (const bad of ['墨读', 'Life', 'a b', 'a%20b', 'a#b', '-demo', 'demo.v2', 'x'.repeat(33)]) {
       expect(manifestProblems({ ...goodManifest, id: bad }), `id ${JSON.stringify(bad)} 该被拒`).not.toEqual([])
     }
@@ -127,10 +127,10 @@ describe('包是一个自带清单的归档，名字由 id 定', () => {
     const before = readdirSync(out)
     const beforeHtml = readArchiveText(first.file, DEFAULT_ENTRY)
     expect(() => pack({ srcDir: fixture(), outRoot: out, manifestText: json({ entry: 'page.html' }) })).toThrow(
-      /包里没有入口文件 page\.html/
+      /the package has no entry file page\.html/
     )
     const bad = fixture({ html: '<script src="https://cdn.example/app.js"></script>' })
-    expect(() => pack({ srcDir: bad, outRoot: out, manifestText: json() })).toThrow(/包不合格/)
+    expect(() => pack({ srcDir: bad, outRoot: out, manifestText: json() })).toThrow(/package failed the shape check/)
     expect(readdirSync(out), '包根只剩那个旧包').toEqual(before)
     expect(readArchiveText(first.file, DEFAULT_ENTRY), '旧包的入口文档一个字节都没变').toBe(beforeHtml)
     expect(readdirSync(out).some((n) => /\.airship\.(tmp|prev)-/.test(n)), '不许留半成品').toBe(false)
@@ -138,7 +138,7 @@ describe('包是一个自带清单的归档，名字由 id 定', () => {
 
   it('PK-003 包格式对不上 runtime 认的那一档就拒，sdkVersion 缺了也拒', () => {
     expect(manifestProblems({ ...goodManifest, schemaVersion: 2 })).toContain(
-      `包清单 schemaVersion 只认 ${SCHEMA_VERSION}，收到 2（包格式与 runtime 不同档时别硬装，先对齐 runtime 的版本）`
+      `manifest schemaVersion: only ${SCHEMA_VERSION} is recognized, got 2 (if the package format is out of step with the runtime, align the runtime first instead of forcing the install)`
     )
 
     const noSdk = manifestProblems(JSON.parse(json(undefined, ['sdkVersion'])))
@@ -148,17 +148,17 @@ describe('包是一个自带清单的归档，名字由 id 定', () => {
 
 describe('包清单只写应用自己的事实', () => {
   it('PK-004 图标是文件不是字段：字段被拒，缺源图或留着退场格式也被拒', () => {
-    expect(manifestProblems({ ...goodManifest, iconPath: 'icon.png' })[0]).toContain('图标是包根那一张文件')
-    expect(manifestProblems({ ...goodManifest, order: 3 })[0]).toContain('顺序由 runtime 按名字典序定')
+    expect(manifestProblems({ ...goodManifest, iconPath: 'icon.png' })[0]).toContain('the icon is the file at the package root')
+    expect(manifestProblems({ ...goodManifest, order: 3 })[0]).toContain('display order is the runtime')
 
     const none = layoutProblems({ fileNames: ['index.html'], manifest: goodManifest })
-    expect(none[0]).toBe('包里缺图标 icon.png：包根的源图只认那一张 png')
+    expect(none[0]).toBe('the package is missing its icon icon.png: the root source image is that one png')
 
     // 源图名字钉死 icon.png，"多张"不再可能；退场格式（svg 那一批）点名拒绝
     const stale = layoutProblems({ fileNames: ['index.html', 'icon.png', 'icon.svg'], manifest: goodManifest })
-    expect(stale[0]).toBe('包里的源图格式 runtime 不认：icon.svg——源图只认 icon.png（icon.ico 是外壳图标，不算源图）')
+    expect(stale[0]).toBe('the package carries an unrecognized source-image format: icon.svg — the source image is icon.png only (icon.ico is the shell icon, not a source image)')
     expect(layoutProblems({ fileNames: ['index.html', 'icon.webp'], manifest: goodManifest })[0]).toContain(
-      '源图格式 runtime 不认：icon.webp'
+      'unrecognized source-image format: icon.webp'
     )
 
     // 随包备好的 icon.ico（PK-036）不算源图：与 icon.png 同放包根是正常形状
@@ -167,11 +167,11 @@ describe('包清单只写应用自己的事实', () => {
 
   it('PK-005 runtime 不认的键、不像话的值，都点名到字段与收到的东西', () => {
     expect(manifestProblems({ ...goodManifest, author: 'someone' })).toContain(
-      '包清单有 runtime 不认的键 "author"（要么拼错，要么包格式与 runtime 不同档）'
+      'the manifest has a key the runtime does not recognize: "author" (typo, or the package format is out of step with the runtime)'
     )
-    expect(manifestProblems({ ...goodManifest, name: '  ' })).toContain('包清单 name 必须是非空字符串，收到 "  "')
+    expect(manifestProblems({ ...goodManifest, name: '  ' })).toContain('manifest name must be a non-empty string, got "  "')
     expect(manifestProblems({ ...goodManifest, defaultWidth: 'wide' })).toContain(
-      '包清单 defaultWidth 必须是正整数像素值，收到 "wide"'
+      'manifest defaultWidth must be a positive integer of pixels, got "wide"'
     )
   })
 })
@@ -219,7 +219,7 @@ describe('随包自带的后台程序按约定进包', () => {
     expect(archiveEntryNames(plainPacked.file), '没有后端入口，包根不该多出条目').not.toContain(PACKAGE_BACKEND_ENTRY)
 
     // 清单再写 backend 键：它已不在允许字段里，按未知键拒
-    expect(manifestProblems({ ...goodManifest, backend: 'backend.js' })[0]).toContain('不认的键')
+    expect(manifestProblems({ ...goodManifest, backend: 'backend.js' })[0]).toContain('does not recognize')
   })
 
   it('PK-041 backend.ts 与 backend.js 都在，产期响亮失败', async () => {
@@ -227,7 +227,7 @@ describe('随包自带的后台程序按约定进包', () => {
     writeFileSync(join(appDir, 'backend.ts'), 'x', 'utf8')
     writeFileSync(join(appDir, 'backend.js'), 'x', 'utf8')
     await expect(compileBackend(appDir, mkdtempSync(join(work, 'built-')))).rejects.toThrow(
-      '后端入口只能有一份：backend.ts 与 backend.js 都在——留一个，复杂应用的目录归这个文件自己组织'
+      'exactly one backend entry: both backend.ts and backend.js exist — keep one; this file organizes its own directory'
     )
   })
 })
@@ -283,7 +283,7 @@ describe('包里的东西只能在包内互相引用', () => {
     expect(first.problems.join('\n')).toContain('解析失败')
     const second = registerPackageAt(missingEntry)
     expect(second.pkg).toBeUndefined()
-    expect(second.problems.join('\n')).toContain('包里没有入口文件 page.html')
+    expect(second.problems.join('\n')).toContain('the package has no entry file page.html')
 
     // 再拒一次：还是什么都不写
     registerPackageAt(broken)
@@ -339,7 +339,7 @@ describe('包根那份随包备好的 Windows 外壳图标', () => {
     const src = fixture({ windowsIcon: false })
     const out = outRoot()
     expect(() => packPackage({ srcDir: src, outRoot: out, manifestText: json() })).toThrow(
-      '包根没有 icon.ico：任务栏与快捷方式那颗外壳图标只认磁盘上的 .ico'
+      'no icon.ico at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico'
     )
     expect(readdirSync(out), '缺图标产包不留任何归档').toEqual([])
 

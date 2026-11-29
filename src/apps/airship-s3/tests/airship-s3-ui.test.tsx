@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FakeAirship, mountUi, type Mount } from '@airship/sdk/testing'
+import { TestAirship, mountUi, type Mount } from '@airship/sdk/testing'
 import S3App from '../s3App.tsx'
 import { app } from '../app.ts'
 import { CURRENT_KEY, SOURCES_KEY, type Source } from '../connection.ts'
@@ -12,7 +12,7 @@ import { FakeS3, type Content, type SeedObject } from './helpers/fakeS3.ts'
  * OS 册子的影子：界面读得到哪句话、点下去变成什么。
  *
  * 2026-11-24 传输整族搬进随包后端之后，这里的地基是同一份 `backendStore.handle`
- * 接在 `FakeAirship` 的 backend 替身上——应用侧调的 `backend.invoke` 走的就是
+ * 接在 `TestAirship` 的 backend 替身上——应用侧调的 `backend.invoke` 走的就是
  * 真业务代码，网络那一边仍是 `helpers/fakeS3.ts` 那个真起在 127.0.0.1 上的假端点
  * （签名、分段、XML 解析这一整条链原样跑过；换 `globalThis.fetch` 拦不到：
  * 测试里 SDK 挑的是 Node 那一档传输），盘那一边是替身的内存卷（`volumeIo`）。
@@ -40,7 +40,7 @@ interface OpenOptions {
 
 interface Opened {
   m: Mount
-  fake: FakeAirship
+  fake: TestAirship
   s3: FakeS3
   /** 假端点的地址，界面上顶栏念的就是它 */
   endpoint: string
@@ -59,7 +59,7 @@ const mounts: Mount[] = []
  * 超过 4 MB 的只数字节不存（演 300 MB 的下载不真分配那 300 MB，OS-064 判的是数）；
  * 断线撤单时落点清零——与真后端那份"半份文件都不留"同形（OS-063）。
  */
-function volumeIo(fake: FakeAirship, written: Map<string, number>, ioDelay = 0): BackendIo {
+function volumeIo(fake: TestAirship, written: Map<string, number>, ioDelay = 0): BackendIo {
   const bytesOf = (p: string): Uint8Array | null => {
     const hit = fake.vol.get(p)
     if (hit === undefined) return null
@@ -106,10 +106,10 @@ function volumeIo(fake: FakeAirship, written: Map<string, number>, ioDelay = 0):
 /** 替身 runtime 与真业务后端的接线：网络在假端点，盘在内存卷 */
 function newFake(
   options: { files?: Record<string, Content>; picks?: Array<string[] | string | null>; dropPaths?: Record<string, string>; ioDelay?: number } = {}
-): { fake: FakeAirship; written: Map<string, number> } {
+): { fake: TestAirship; written: Map<string, number> } {
   const written = new Map<string, number>()
   let io!: BackendIo
-  const fake = new FakeAirship({
+  const fake = new TestAirship({
     id: app.id,
     files: options.files,
     picks: options.picks,

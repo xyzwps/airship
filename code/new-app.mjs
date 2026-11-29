@@ -35,7 +35,7 @@ const pattern = readFileSync(join(ROOT, 'src', 'shared', 'contract', 'app.ts'), 
 )?.[1]
 const APP_ID_PATTERN = pattern ? new RegExp(pattern.slice(1, -2)) : /^[a-z][a-z0-9-]{0,31}$/
 if (!APP_ID_PATTERN.test(id)) {
-  console.error(`id "${id}" 不合形状：只能是 1 到 32 位，小写字母开头，其后只用小写字母、数字与连字符`)
+  console.error(`id "${id}" has a bad shape: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only`)
   process.exit(1)
 }
 

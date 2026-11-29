@@ -40,7 +40,34 @@ export interface AppMeta {
   /**
    * Platforms where the app works; omitted = all platforms.
    * The runtime refuses to open a window otherwise (wording: `platformIssue`
-   * in src/shared/contract/errors.ts).
+   * in this file).
    */
   platforms?: PlatformId[]
+}
+
+/**
+ * Shown when an id fails APP_ID_PATTERN (the check above). code/pack-app.mjs
+ * carries one copy of the same sentence; src/apps/tests/package.test.ts pins
+ * the two equal.
+ */
+export const badAppId = (id: string): string =>
+  `id "${id}" has a bad shape: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only ` +
+  `(the id doubles as the package dir name, the data dir name and a segment of the airship:// URL — all three are strict about characters; ` +
+  `the display name goes in the name field, which is unrestricted)`
+
+/** The app cannot run on this platform (per the manifest's platforms field) */
+export const platformUnsupported = (name: string, reason: string): string =>
+  `${name} cannot run on this machine: ${reason}`
+
+/**
+ * Check a manifest's platforms declaration: a human-readable reason when the
+ * app cannot run here, null when it can. A pure function — registration,
+ * window opening and the test double all ask it the same question, so one
+ * declaration can never be read as two different refusals.
+ */
+export function platformIssue(meta: Pick<AppMeta, 'name' | 'platforms'>, current: PlatformId | 'unknown'): string | null {
+  const wanted = meta.platforms
+  if (!wanted || wanted.length === 0) return null
+  if ((wanted as string[]).includes(current)) return null
+  return `It is only available on ${wanted.join(' / ')}; this machine is ${current}`
 }

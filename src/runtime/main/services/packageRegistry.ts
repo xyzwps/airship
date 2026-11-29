@@ -7,9 +7,9 @@ import {
   packageLayoutProblems,
   packageManifestProblems,
   rootIconName,
-  sameIdDifferentArchive,
   type PackageManifest
 } from '@airship/contract'
+import { sameIdDifferentArchive } from '../messages'
 import type { AppMeta } from '@airship/contract'
 import type { PlatformId } from '@airship/contract'
 import { platformIssue } from '@airship/contract'

@@ -159,7 +159,7 @@ Node 脚本走软链读的就是那份 JS；这两区**源码里**的相对 impo
 
 ## 写用例的规矩
 
-替身（`@airship/sdk/testing` 的 `FakeAirship` 与 `mountUi`）**只能实现真 API 面上存在的方法**。
+替身（`@airship/sdk/testing` 的 `TestAirship` 与 `mountUi`）**只能实现真 API 面上存在的方法**。
 它住在 SDK 而不是 runtime 的测试目录：应用不许引 runtime，用例也不能——否则"包自持"在测试里是假的，
 而且外部作者复制范本出去后拿不到同一个替身。
 教训有两条：替身窗口写过 `setAppUserModelId`（BrowserWindow 上根本没有这个方法），用例绿着而真机没生效（TD-001）；

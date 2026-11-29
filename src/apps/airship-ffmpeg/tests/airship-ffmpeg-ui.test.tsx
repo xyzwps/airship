@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { act } from 'react'
-import { FakeAirship, type BackendCtl } from '@airship/sdk/testing'
+import { TestAirship, type BackendCtl } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import VcpApp from '../VcpApp'
 import { placeCard } from '../HelpTip'
@@ -10,12 +10,12 @@ import type { AppApi, ShellEventListener } from '@airship/contract'
 
 /**
  * VC 册子（src/apps/airship-ffmpeg/specs/airship-ffmpeg.md）里"界面看得见什么"那几条：真挂载、真点、真喂输出流。
- * ffmpeg 由 FakeAirship 的后端替身顶上：命令行记在 backendCalls，流式输出由用例经 ctl.event 往里推。
+ * ffmpeg 由 TestAirship 的后端替身顶上：命令行记在 backendCalls，流式输出由用例经 ctl.event 往里推。
  *
- * FakeAirship.api 是展开装配的，展开只带自有属性；paths / theme / on 这三个原型方法
+ * TestAirship.api 是展开装配的，展开只带自有属性；paths / theme / on 这三个原型方法
  * 要补回去，应用拿到的才是完整的一张面。
  */
-function appApi(fake: FakeAirship): AppApi {
+function appApi(fake: TestAirship): AppApi {
   return Object.assign(fake.api, {
     paths: () => fake.paths(),
     theme: () => fake.theme(),
@@ -52,11 +52,11 @@ interface JobCtl {
   exit(result?: { code?: number | null; signal?: string | null }): void
 }
 
-function rig(opts: Options = {}): { fake: FakeAirship; api: AppApi; calls: string[][]; jobs: Map<string, JobCtl> } {
+function rig(opts: Options = {}): { fake: TestAirship; api: AppApi; calls: string[][]; jobs: Map<string, JobCtl> } {
   const jobs = new Map<string, JobCtl>()
   const calls: string[][] = []
   const exe = 'ffmpeg' in opts ? (opts.ffmpeg ?? null) : FFMPEG
-  const fake = new FakeAirship({
+  const fake = new TestAirship({
     id: 'airship-ffmpeg',
     picks: opts.picks ?? [[SOURCE]],
     files: { [SOURCE]: 'k'.repeat(2 * 1048576), ...(opts.files ?? {}) },
@@ -93,7 +93,7 @@ function rig(opts: Options = {}): { fake: FakeAirship; api: AppApi; calls: strin
   return { fake, api: appApi(fake), calls, jobs }
 }
 
-async function mount(api: AppApi, fake: FakeAirship): Promise<Mount> {
+async function mount(api: AppApi, fake: TestAirship): Promise<Mount> {
   return mountUi(<VcpApp api={api} />, { fake })
 }
 

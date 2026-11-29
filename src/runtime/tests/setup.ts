@@ -16,7 +16,7 @@ import { packageArchivesIn, packageFixtureRoot, writeFixturePackages } from './h
  *
  * 落包的做法只在 `helpers/packages.ts` 一处。这里曾经也留过一份内联实现，
  * 两份并存时包根里是目录、用例读的是归档——注册表"安静地空着"，
- * 报出来的是一句"未知的应用 id"，看不出工装坏在哪一侧。这种空不是失败，是最难查的那种红。
+ * the reported line becomes "Unknown app id: ..."，看不出工装坏在哪一侧。这种空不是失败，是最难查的那种红。
  *
  * 这里只 import packageRegistry（不碰 electron）：setup 跑在测试文件的 vi.mock('electron')
  * 生效之前，引到 appRegistry 那条链（logging → paths → electron）就会拿到真 electron 而炸。

@@ -2,7 +2,7 @@
 import { lazy, useEffect, type ComponentType, type JSX } from 'react'
 import { describe, expect, it } from 'vitest'
 import { AirshipRoot } from '@airship/sdk'
-import { FakeAirship } from '@airship/sdk/testing'
+import { TestAirship } from '@airship/sdk/testing'
 import { mountUi } from '@airship/sdk/testing'
 import type { AppApi, AppMeta } from '@airship/contract'
 
@@ -25,7 +25,7 @@ function meta(name: string, over: Partial<AppMeta> = {}): AppMeta {
 
 /** 宿主自己从 `window.airship` 造 api，所以这里只需要把替身挂上去；id 走宿主显式参数（用例没有构建期注入） */
 function mountSdkHost(id: string, manifest: AppMeta, component: ComponentType<{ api: AppApi }>, icon: string | undefined = ICON) {
-  const fake = new FakeAirship({ id })
+  const fake = new TestAirship({ id })
   return mountUi(<AirshipRoot id={id} meta={manifest} component={component} icon={icon} />, { fake })
 }
 

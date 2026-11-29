@@ -96,28 +96,28 @@ export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestI
   }
 
   const problems = packageManifestProblems(manifest)
-  if (problems.length > 0) throw new Error(`包清单不合格：\n${problems.join('\n')}`)
+  if (problems.length > 0) throw new Error(`the manifest failed the shape check:\n${problems.join('\n')}`)
 
   const entries = collectEntries(source)
 
   // PK-004 / PK-038：入口、图标、后端入口都要真在产物里
   const layout = packageLayoutProblems(manifest, Object.keys(entries))
-  if (layout.length > 0) throw new Error(`包不合格：\n${layout.join('\n')}`)
+  if (layout.length > 0) throw new Error(`the package failed the shape check:\n${layout.join('\n')}`)
 
   // PK-036 / PK-039：包根那份外壳图标由应用作者备好，产包期只搬不转。判在写盘之前——
   // 拿不到图标时旧包一个字节都没动，包根里也不留半成品（与 PK-007 同一条纪律）。
   if (!(WINDOWS_ICON_NAME in entries)) {
     throw new Error(
-      `包根没有 ${WINDOWS_ICON_NAME}：任务栏与快捷方式那颗外壳图标只认磁盘上的 .ico。` +
-        `请把一张多尺寸（16~256）的 icon.ico 放进产物目录再产包——` +
-        `它不算第二张图标，包根那张源图（${ICON_NAME}）仍要在`
+      `no ${WINDOWS_ICON_NAME} at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico. ` +
+        `Put a multi-size (16~256) icon.ico into the build output before packing — ` +
+        `it is not a second icon; the root source image (${ICON_NAME}) is still required`
     )
   }
 
   // PK-006：入口文档的引用一条都不许指到包外
   const entry = entryOf(manifest)
   const refs = referenceProblems(readFileSync(join(source, entry), 'utf8'))
-  if (refs.length > 0) throw new Error(`包不合格：\n${refs.join('\n')}`)
+  if (refs.length > 0) throw new Error(`the package failed the shape check:\n${refs.join('\n')}`)
 
   const id = manifest.id
   const finalFile = join(root, `${id}${PACKAGE_SUFFIX}`)

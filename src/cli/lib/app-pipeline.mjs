@@ -96,7 +96,7 @@ export async function compileBackend(appDir, outDir) {
   const hasJs = existsSync(js)
   if (hasTs && hasJs) {
     throw new Error(
-      '后端入口只能有一份：backend.ts 与 backend.js 都在——留一个，复杂应用的目录归这个文件自己组织'
+      'exactly one backend entry: both backend.ts and backend.js exist — keep one; this file organizes its own directory'
     )
   }
   const entry = hasTs ? ts : hasJs ? js : null

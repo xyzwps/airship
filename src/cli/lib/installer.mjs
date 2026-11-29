@@ -4,7 +4,8 @@
  * 从产物视角看它只做四件事：读包里的清单、抽包根那份 icon.ico（取，不转——
  * 全仓没有任何地方转图标，那张 ico 与应用目录里的源图一起随包走，PK-036/PK-039）、
  * 生成 NSIS 脚本、跑 makensis。
- * 措辞（后台那句、找不到 runtime 那句）全部从 @airship/contract 烘进脚本。
+ * 措辞（后台那句）从 @airship/contract 烘进脚本；找不到 runtime 那句住在本文件——
+ * 它是安装器自己的话，不跨接口面，契约层没有它的第二份。
  *
  * makensis 的来源是**注入的**：这台机器上 `just installers` 用 electron-builder 缓存里那份
  * （仓库的 code/make-app-installer.mjs 负责找）；外部作者按 `--makensis` > `AIRSHIP_MAKENSIS`
@@ -22,9 +23,13 @@ import {
   PACKAGE_BACKEND_ENTRY,
   PACKAGE_SUFFIX,
   WINDOWS_ICON_NAME,
-  BACKEND_PHRASE,
-  runtimeNotFound
+  BACKEND_PHRASE
 } from '@airship/contract'
+
+/** No runtime found: say where it installs and how to point at it, then abort without writing a single file */
+export const runtimeNotFound = () =>
+  'airship runtime not found: install the runtime first (it lives at %USERPROFILE%\\.airship\\runtime), ' +
+  'or point AIRSHIP_PATH at its directory.'
 
 /** NSIS 字符串转义：$ → $$、双引号 → $"、换行 → $\n（先转 $，后两条引入的 $ 不再回转） */
 export function nsisText(text) {
@@ -33,7 +38,7 @@ export function nsisText(text) {
 
 /**
  * 生成安装脚本（纯函数，用例钉的就是这份文本）。
- * 措辞在这里烘进去：BACKEND_PHRASE / runtimeNotFound 全部来自契约层，脚本里不另写一份人话。
+ * 措辞在这里烘进去：BACKEND_PHRASE 来自契约层，runtimeNotFound 是本文件那份——脚本里不另写人话。
  * 后台那句念的是**包形状**（hasBackend 由调用方从归档条目读出来）。
  * 界面走 MUI2 向导（欢迎 / 进度 / 完成 + 卸载三页，简中+英文）：欢迎页念安装目录，带后台的念一句功能，
  * 进度页不刷日志，完成页点「完成」直接关窗。

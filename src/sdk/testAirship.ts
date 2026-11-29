@@ -25,7 +25,7 @@ import type {
  * runtime 的测试替身 —— 应用侧用例的地基，地位等同 wslc-desktop 里的 FakeWslcCli。
  *
  * 它按契约把 `window.airship` 装成一个内存里的小 runtime：
- *   - 拒绝措辞**直接从 shared/errors 取**（那里是唯一的措辞真源），
+ *   - 拒绝措辞**直接从 @airship/contract 的 bridge.ts 取**（那条接口与它的措辞同处一份文件，是唯一的真源），
  *     所以越界这类场景里用户看到的那句中文，在测试里就是真实界面里的那句；
  *   - 文件走一个内存卷，授权规则与 runtime 一致：自己的 data/cache 自由读写，
  *     别的路径必须先用对话框"选中"；
@@ -43,7 +43,7 @@ const ROOT = '/fake/.airship'
 
 type Content = string | Uint8Array
 
-export interface FakeOptions {
+export interface TestOptions {
   id: string
   /** 预置文件：假路径 → 内容 */
   files?: Record<string, Content>
@@ -71,7 +71,7 @@ export interface BackendCtl {
   event(method: string, payload?: unknown): void
 }
 
-export class FakeAirship implements AirshipBridge {
+export class TestAirship implements AirshipBridge {
   readonly id: string
 
   /** 内存卷 */
@@ -98,7 +98,7 @@ export class FakeAirship implements AirshipBridge {
   private readonly listeners = new Set<ShellEventListener>()
   private pickIndex = 0
 
-  constructor(private readonly opts: FakeOptions) {
+  constructor(private readonly opts: TestOptions) {
     this.id = opts.id
     this.picks = [...(opts.picks ?? [])]
     for (const [p, c] of Object.entries(opts.files ?? {})) this.vol.set(p, c)
@@ -150,17 +150,17 @@ export class FakeAirship implements AirshipBridge {
   }
 
   private static inside(base: string, target: string): boolean {
-    const b = FakeAirship.norm(base)
-    const t = FakeAirship.norm(target)
+    const b = TestAirship.norm(base)
+    const t = TestAirship.norm(target)
     return t === b || t.startsWith(`${b}/`)
   }
 
   private ownSpace(p: string): boolean {
-    return FakeAirship.inside(this.dataDir, p) || FakeAirship.inside(this.cacheDir, p)
+    return TestAirship.inside(this.dataDir, p) || TestAirship.inside(this.cacheDir, p)
   }
 
   private granted(set: Set<string>, p: string): boolean {
-    for (const g of set) if (FakeAirship.inside(g, p)) return true
+    for (const g of set) if (TestAirship.inside(g, p)) return true
     return false
   }
 
@@ -293,14 +293,14 @@ export class FakeAirship implements AirshipBridge {
     stat: async (path: string): Promise<FileStat | null> => {
       const p = this.needString(path, 'path')
       this.assertRead(p)
-      if (this.dirSet.has(FakeAirship.norm(p))) return { size: 0, isDirectory: true, mtimeMs: 0 }
+      if (this.dirSet.has(TestAirship.norm(p))) return { size: 0, isDirectory: true, mtimeMs: 0 }
       const hit = this.vol.get(p)
       if (hit === undefined) return null
       const size = typeof hit === 'string' ? Buffer.byteLength(hit, 'utf8') : hit.length
       return { size, isDirectory: false, mtimeMs: 0 }
     },
     list: async (dir: string): Promise<DirEntry[]> => {
-      const d = FakeAirship.norm(this.needString(dir, 'dir'))
+      const d = TestAirship.norm(this.needString(dir, 'dir'))
       this.assertRead(d)
       const out: DirEntry[] = []
       for (const [p, c] of this.vol) {
@@ -320,13 +320,13 @@ export class FakeAirship implements AirshipBridge {
     ensureDir: async (dir: string): Promise<void> => {
       const d = this.needString(dir, 'dir')
       this.assertWrite(d)
-      this.dirSet.add(FakeAirship.norm(d))
+      this.dirSet.add(TestAirship.norm(d))
     },
     remove: async (path: string): Promise<void> => {
       const p = this.needString(path, 'path')
       this.assertWrite(p)
       this.vol.delete(p)
-      this.dirSet.delete(FakeAirship.norm(p))
+      this.dirSet.delete(TestAirship.norm(p))
     },
     copy: async (src: string, dest: string): Promise<void> => {
       const s = this.needString(src, 'src')
@@ -335,12 +335,12 @@ export class FakeAirship implements AirshipBridge {
       this.assertWrite(d)
       const hit = this.vol.get(s)
       if (hit === undefined) throw new Error(`读不到文件：${s}`)
-      this.vol.set(FakeAirship.norm(d), hit)
+      this.vol.set(TestAirship.norm(d), hit)
     },
     resolveInData: async (...segments: string[]): Promise<string> => {
       const clean = segments.map((s) => this.needString(s, 'segment'))
       const target = [this.dataDir, ...clean].join('/')
-      if (!FakeAirship.inside(this.dataDir, target)) throw new Error(pathEscape(clean, `${this.id} 的数据目录`))
+      if (!TestAirship.inside(this.dataDir, target)) throw new Error(pathEscape(clean, `${this.id} 的数据目录`))
       return target
     },
     pathForFile: (file: DroppedFile): string => this.opts.dropPaths?.[file.name] ?? ''
@@ -428,12 +428,12 @@ export class FakeAirship implements AirshipBridge {
 }
 
 function parentOf(p: string): string {
-  const clean = FakeAirship.norm(p)
+  const clean = TestAirship.norm(p)
   const i = clean.lastIndexOf('/')
   return i <= 0 ? '/' : clean.slice(0, i)
 }
 
 function baseOf(p: string): string {
-  const clean = FakeAirship.norm(p)
+  const clean = TestAirship.norm(p)
   return clean.slice(clean.lastIndexOf('/') + 1)
 }

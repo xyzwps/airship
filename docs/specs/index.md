@@ -35,7 +35,7 @@ src/<区>/<名>/tests/fixtures/   真样本跟着用它的用例走（wslc 的�
 
 #### Scenario: BR-003 以别的应用名义调用被拒
 - **WHEN** airship-ffmpeg 的窗口拿 airship-s3 的名义调一条应用接口
-- **THEN** 拒，原因读得到「身份不匹配：这个窗口属于 airship-ffmpeg，不能以 airship-s3 的名义调用」
+- **THEN** 拒，原因读得到「Identity mismatch: this window belongs to airship-ffmpeg, it cannot call as airship-s3」
 - **AND** 这一笔被记进日志（身份不匹配，已拒绝）
 ```
 

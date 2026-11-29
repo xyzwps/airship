@@ -2,14 +2,14 @@
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FakeAirship, mountUi } from '@airship/sdk/testing'
+import { TestAirship, mountUi } from '@airship/sdk/testing'
 import { Titlebar, useTheme } from '@airship/sdk'
 import type { ThemeSnapshot } from '@airship/contract'
 
 /**
  * TH-002 ~ TH-015：每个应用各改各的主题档。
  *
- * 渲染侧对着真 SDK（Titlebar + useTheme）与 FakeAirship 验；
+ * 渲染侧对着真 SDK（Titlebar + useTheme）与 TestAirship 验；
  * 主进程侧对着真 ipc.ts 的 theme:set / readThemeFor，配一个每次清空的临时 userData——
  * "改一个应用的档不许碰另一个应用的文件"只能对着真实文件系统验。
  * 窗口归属用一张固定的 sender.id → 应用映射替掉台账（theme:set 只问归属，不开窗口）。
@@ -75,7 +75,7 @@ function fileOf(app: string): string {
 }
 
 /** 记下主题键发给 runtime 的每一次请求 */
-function spyTheme(fake: FakeAirship): Array<[string, string | undefined]> {
+function spyTheme(fake: TestAirship): Array<[string, string | undefined]> {
   const calls: Array<[string, string | undefined]> = []
   const orig = fake.setTheme.bind(fake)
   fake.setTheme = async (mode, hint) => {
@@ -88,8 +88,8 @@ function spyTheme(fake: FakeAirship): Array<[string, string | undefined]> {
 /** 标题栏控制区的第一颗键就是主题键 */
 const THEME_BTN = '.titlebar__controls button:first-child'
 
-async function mountTitlebar(theme: ThemeSnapshot): Promise<{ m: Awaited<ReturnType<typeof mountUi>>; fake: FakeAirship; calls: Array<[string, string | undefined]> }> {
-  const fake = new FakeAirship({ id: 'airship-ffmpeg', theme })
+async function mountTitlebar(theme: ThemeSnapshot): Promise<{ m: Awaited<ReturnType<typeof mountUi>>; fake: TestAirship; calls: Array<[string, string | undefined]> }> {
+  const fake = new TestAirship({ id: 'airship-ffmpeg', theme })
   const calls = spyTheme(fake)
   const m = await mountUi(<Titlebar here="用例" />, { fake })
   return { m, fake, calls }
@@ -114,7 +114,7 @@ describe('每个应用改自己的主题档', () => {
     // 渲染侧：窗口拿得到 setter，不存在"只读"的答复
     const seen: boolean[] = []
     const m = await mountUi(<Probe onResult={(c) => seen.push(c)} />, {
-      fake: new FakeAirship({ id: 'airship-life-game' })
+      fake: new TestAirship({ id: 'airship-life-game' })
     })
     expect(seen.at(-1)).toBe(true)
     m.unmount()
@@ -212,7 +212,7 @@ describe('每个窗口自己把主题落到文档上', () => {
 
   it('TH-006 桥还没回话时先按系统偏好画', async () => {
     prefs.__prefersDark = true
-    const fake = new FakeAirship({ id: 'airship-ffmpeg' })
+    const fake = new TestAirship({ id: 'airship-ffmpeg' })
     fake.theme = () => new Promise<ThemeSnapshot>(() => undefined)
     const m = await mountUi(<Probe onResult={() => undefined} />, { fake })
     expect(document.documentElement.dataset.theme).toBe('dark')

@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { JSX, ReactNode } from 'react'
-import { FakeAirship } from './fakeAirship.ts'
+import { TestAirship } from './testAirship.ts'
 import type { AirshipBridge } from '@airship/contract'
 
 /**
@@ -30,14 +30,14 @@ w.IS_REACT_ACT_ENVIRONMENT = true
 
 export interface MountOptions {
   /** 应用侧契约替身；给了就挂到 window.airship */
-  fake?: FakeAirship
+  fake?: TestAirship
   /** 应用里的"确定要删吗"式确认框，用例直接给定结果 */
   confirm?: boolean
 }
 
 export interface Mount {
   container: HTMLElement
-  fake: FakeAirship | null
+  fake: TestAirship | null
   /** 整棵树的可见文字 */
   text(): string
   /** 按可见文字找元素（去首尾空白后全等，取最里层那个） */

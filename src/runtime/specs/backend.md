@@ -11,15 +11,15 @@
 ### Requirement: 后端有没有由包形状判，身份与来源照旧过同一道闸
 #### Scenario: BE-001 包根没有 backend.js，调用被拒并念出这条约定
 - **WHEN** 一个归档根里没有 `backend.js` 条目的应用调 `api.backend.invoke`
-- **THEN** 拒，原因原样读得到「<id> 没有自带后台程序：包根要有 backend.js——源项目里放一个 src/backend.ts 或 src/backend.js，产包就会带上」
+- **THEN** 拒，原因原样读得到「<id> ships no backend program: the package root needs backend.js — put a src/backend.ts or src/backend.js in the source project and packing will include it」
 
 #### Scenario: BE-002 冒充别的应用名义调用被拒
 - **WHEN** airship-ffmpeg 的窗口以 `airship-s3` 的名义发起后端调用
-- **THEN** 拒，原因读得到「身份不匹配：这个窗口属于 airship-ffmpeg，不能以 airship-s3 的名义调用」
+- **THEN** 拒，原因读得到「Identity mismatch: this window belongs to airship-ffmpeg, it cannot call as airship-s3」
 
 #### Scenario: BE-003 method 不合法时把收到的值原样念出来
 - **WHEN** 调用传的 method 是空串或数字
-- **THEN** 拒，原因读得到「method 必须是非空字符串，收到 <原样值>」
+- **THEN** 拒，原因读得到「method must be a non-empty string, got <原样值>」
 
 ### Requirement: 一次调用是一次请求-回话，只把结果交回来
 #### Scenario: BE-004 办成了只把值交给应用
@@ -38,13 +38,13 @@
 
 #### Scenario: BE-008 迟迟不报就绪，起动作废且进程不留
 - **WHEN** 后端入口起了但始终没发第一条就绪握手
-- **THEN** 调用被拒，原因读得到「<id> 的后端程序没在 10 秒内报就绪：后端入口启动后要最先给 runtime 发一条 { ready: true }」
+- **THEN** 调用被拒，原因读得到「<id>'s backend never reported ready within 10s: the backend entry must first send the runtime { ready: true }」
 - **AND** 那个进程被收掉，不留一个"半起"的摊子
 
 ### Requirement: 生命周期跟着窗口走
 #### Scenario: BE-009 后端中途退出，在途调用被拒并点名方法
 - **WHEN** 一次调用还在等回话，后端进程先退出了
-- **THEN** 这次调用被拒，原因读得到「后端程序中途退出，没等到 <method> 的回话（下一次调用会再拉起一个新的）」
+- **THEN** 这次调用被拒，原因读得到「The backend exited mid-flight; <method> never got an answer (the next call starts a fresh one)」
 
 #### Scenario: BE-010 退出之后再调用，会重新起一个并办成
 - **WHEN** 后端退过出，前端再发起一次调用
@@ -57,7 +57,7 @@
 
 #### Scenario: BE-012 一次调用超时不回，只拒这一条调用
 - **WHEN** 后端对某条调用迟迟不回话（过了 30 秒）
-- **THEN** 这条调用被拒，原因读得到「后端程序没在 30 秒内回话：<method>（调用取消了，后端进程还留着——它要是之后回了话会被丢弃）」
+- **THEN** 这条调用被拒，原因读得到「The backend never answered within 30s: <method> (the call was cancelled; the backend process stays up — a late answer is dropped)」
 - **AND** 后端进程没有被收，随后别的调用照常能通
 
 ### Requirement: 后端主动推的东西只回它自己那扇窗

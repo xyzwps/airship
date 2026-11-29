@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { FakeAirship, mountUi } from '@airship/sdk/testing'
+import { TestAirship, mountUi } from '@airship/sdk/testing'
 import ChangeMeApp from '../CHANGE_MEApp.tsx'
 import { app } from '../app.ts'
 
@@ -13,7 +13,7 @@ import { app } from '../app.ts'
  */
 describe('显示名的第一屏', () => {
   it('CHANGE_ME-001 打开应用，界面上读得到那一句话', async () => {
-    const fake = new FakeAirship({ id: app.id })
+    const fake = new TestAirship({ id: app.id })
     const m = await mountUi(<ChangeMeApp api={fake.api} />, { fake })
     await m.settle()
 

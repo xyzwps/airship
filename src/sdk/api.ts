@@ -20,8 +20,8 @@ export function createAirshipApi(
   const bridge = (globalThis as { airship?: AirshipBridge }).airship
   if (!bridge) {
     throw new Error(
-      `window.airship 不存在（应用 ${id}）：这个包不是由 airship runtime 打开的，或 preload 没加载成功。` +
-        '正常入口是 runtime 按 `airship://<id>/index.html` 开窗口；直接在浏览器里打开这份 html 是跑不起来的。'
+      `window.airship is missing (app ${id}): this package was not opened by the airship runtime, or preload failed to load. ` +
+        'The normal entry is the runtime opening a window at `airship://<id>/index.html`; opening this html in a browser directly cannot work.'
     )
   }
   const api = { id, ...bridge } as AppApi

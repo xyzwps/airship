@@ -43,13 +43,13 @@ describe('应用自己的地盘', () => {
     expect(grants.canWrite('airship-ffmpeg', other)).toBe(false)
 
     expect(() => grants.assertRead('airship-ffmpeg', other)).toThrowError(
-      `没有读取权限：${other}（只能读应用数据目录，或先用文件对话框选中它）`
+      `No read access: ${other} (only the app's data dir is readable; pick other files with the file dialog first)`
     )
-    expect(() => grants.assertWrite('airship-ffmpeg', other)).toThrowError(/^没有写入权限：/)
+    expect(() => grants.assertWrite('airship-ffmpeg', other)).toThrowError(/^No write access: /)
   })
 
   it('GR-003 越界拼路径在解析这一步就挡住', () => {
-    expect(() => resolveInData('airship-ffmpeg', ['..', 'airship-s3', 'secret.txt'])).toThrowError(/^路径越界：/)
+    expect(() => resolveInData('airship-ffmpeg', ['..', 'airship-s3', 'secret.txt'])).toThrowError(/^Path escape: /)
     const why = (() => {
       try {
         resolveInData('airship-ffmpeg', ['..', 'x'])
@@ -58,7 +58,7 @@ describe('应用自己的地盘', () => {
         return (err as Error).message
       }
     })()
-    expect(why).toContain('不在airship-ffmpeg 的数据目录内')
+    expect(why).toContain('resolves outside airship-ffmpeg data dir')
   })
 })
 

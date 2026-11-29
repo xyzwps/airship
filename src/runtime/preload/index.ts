@@ -9,6 +9,7 @@ import type {
   ShellEventListener,
   TrayState
 } from '@airship/contract'
+import { noResult } from '@airship/contract'
 
 /**
  * preload —— runtime 暴露给渲染进程的唯一入口。
@@ -35,7 +36,7 @@ interface Envelope<T> {
 async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   const res = (await ipcRenderer.invoke(channel, ...args)) as Envelope<T>
   if (!res || res.ok !== true) {
-    throw new Error(res?.error ?? `${channel} 调用失败（主进程没有返回结果）`)
+    throw new Error(res?.error ?? noResult(channel))
   }
   return res.value as T
 }

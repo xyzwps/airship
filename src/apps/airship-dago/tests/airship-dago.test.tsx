@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
-import { FakeAirship } from '@airship/sdk/testing'
+import { TestAirship } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import DagogoApp from '../DagogoApp'
 import { isToday } from '../time'
@@ -14,8 +14,8 @@ import type { Task } from '../types'
  * DG 册子（src/apps/airship-dago/specs/airship-dago.md）。
  *
  * 打勾勾的全部数据都在应用自己的 data 目录里（dagogo.json），写它的是应用自带的后端。
- * 用例把**真后端的那份 `handle`** 接在 FakeAirship 的卷上跑——测的是盘上逻辑本身，
- * 不是另抄的一份；导出文件与手机版互读，托盘徽标与提示文字交给 runtime——都拿 FakeAirship 断言。
+ * 用例把**真后端的那份 `handle`** 接在 TestAirship 的卷上跑——测的是盘上逻辑本身，
+ * 不是另抄的一份；导出文件与手机版互读，托盘徽标与提示文字交给 runtime——都拿 TestAirship 断言。
  *
  * 托盘那张图是渲染侧用 canvas 画的（jsdom 没有 2D 上下文，图上的字归 `just shot`），
  * 所以只把它换成一张假图，断言仍落在假 runtime 收到的 `tray.set` 入参上。
@@ -31,7 +31,7 @@ const DATA_DIR = '/fake/.airship/data/airship-dago'
 const DATA = `${DATA_DIR}/dagogo.json`
 
 /** 后端的盘上事接到替身的卷上：同一份 vol，用例的 seed/text 断言照旧好使 */
-function fakeIo(fake: FakeAirship): BackendIo {
+function fakeIo(fake: TestAirship): BackendIo {
   return {
     dataPath: (name) => `${DATA_DIR}/${name}`,
     readText: async (path) => {
@@ -53,8 +53,8 @@ function fakeIo(fake: FakeAirship): BackendIo {
   }
 }
 
-function shell(files?: Record<string, string>, picks?: Array<string[] | string | null>): FakeAirship {
-  const fake = new FakeAirship({
+function shell(files?: Record<string, string>, picks?: Array<string[] | string | null>): TestAirship {
+  const fake = new TestAirship({
     id: 'airship-dago',
     files,
     picks,
@@ -81,11 +81,11 @@ function seedTasks(tasks: Array<Partial<Task>>): string {
   return `${JSON.stringify({ version: 1, tasks: full }, null, 2)}\n`
 }
 
-function storedTasks(fake: FakeAirship): Task[] {
+function storedTasks(fake: TestAirship): Task[] {
   return (JSON.parse(fake.text(DATA)) as { tasks: Task[] }).tasks
 }
 
-async function mount(fake: FakeAirship, confirm?: boolean): Promise<Mount> {
+async function mount(fake: TestAirship, confirm?: boolean): Promise<Mount> {
   return mountUi(<DagogoApp api={fake.api} />, { fake, confirm })
 }
 

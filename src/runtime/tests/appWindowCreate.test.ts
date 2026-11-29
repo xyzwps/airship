@@ -15,7 +15,7 @@ import { SCHEMA_VERSION, WINDOWS_ICON_NAME, notRegistered } from '@airship/contr
  * BrowserWindow 上**没有** `setAppUserModelId`，任务栏身份走 `setAppDetails`。
  */
 
-interface FakeOptions {
+interface TestOptions {
   width?: number
   height?: number
   x?: number
@@ -41,7 +41,7 @@ const FAKE_AIRSHIP = join(FAKE_HOME, '.airship')
 
 class FakeBrowserWindow {
   static created: FakeBrowserWindow[] = []
-  options: FakeOptions
+  options: TestOptions
   appDetails: FakeAppDetails | null = null
   bounds = { width: 1100, height: 740, x: 0, y: 0 }
   handlers: Record<string, Array<() => void>> = {}
@@ -56,7 +56,7 @@ class FakeBrowserWindow {
     getOSProcessId: (): number => 1234
   }
 
-  constructor(options: FakeOptions) {
+  constructor(options: TestOptions) {
     this.options = options
     FakeBrowserWindow.created.push(this)
   }
@@ -221,7 +221,7 @@ describe('硬开一个没注册的应用', () => {
         if (name === 'node_modules' || name === 'tests') continue
         const p = join(dir, name)
         if (statSync(p).isDirectory()) walk(p)
-        else if (/\.tsx?$/.test(name) && readFileSync(p, 'utf8').includes('没有注册这个应用')) hits.push(p)
+        else if (/\.tsx?$/.test(name) && readFileSync(p, 'utf8').includes('No such registered app')) hits.push(p)
       }
     }
     walk(sdkDir)

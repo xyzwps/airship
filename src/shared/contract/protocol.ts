@@ -50,7 +50,7 @@ export function platformIdOf(nodePlatform: string): PlatformId | 'unknown' {
  * （归档根有没有 `backend.js`，见 packageRules.ts 的 PACKAGE_BACKEND_ENTRY），
  * 安装器欢迎页要念它，措辞只这一处。
  */
-export const BACKEND_PHRASE = '跑它自带的后台程序'
+export const BACKEND_PHRASE = 'runs its bundled backend program'
 
 /** 安装器欢迎页念的功能句：有后台才念，没有就什么都不用说 */
 export function backendPhrase(hasBackend: boolean): string {

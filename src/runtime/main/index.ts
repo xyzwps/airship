@@ -9,7 +9,7 @@ import { backendHost, setBackendEmitter } from './services/backendHost'
 import { trayService } from './services/tray'
 import { appsAvailableOn, registerPackage, type InstalledPackage } from './services/appRegistry'
 import { archivesFromArgv } from './services/runArgs'
-import { usageLine } from '@airship/contract'
+import { usageLine } from './messages'
 import {
   currentPlatform,
   openAppWindow,

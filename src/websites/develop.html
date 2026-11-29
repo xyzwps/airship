@@ -135,7 +135,7 @@ $ npm run pack
             之后双击快捷方式跑装好的应用，走的就是这同一条路。
           </p>
           <div class="note">
-            <b>这一屏要装好的 runtime 带 backend 通道。</b>停在更早版本的机器上，界面会念「后端程序中途退出，没等到 <code>get</code> 的回话（下一次调用会再拉起一个新的）」——装最新安装包即可，不是包坏了。
+            <b>这一屏要装好的 runtime 带 backend 通道。</b>停在更早版本的机器上，界面会念「The backend exited mid-flight; <code>get</code> never got an answer (the next call starts a fresh one)」——装最新安装包即可，不是包坏了。
           </div>
 
           <h2 class="sub" id="minimal">读一读这个起点</h2>
@@ -559,7 +559,7 @@ SHA256 26bf86dab56782fcf170c4c25286b30fe2fe2b417caae3045b3917b05cb701f9
             任务栏与快捷方式那颗外壳图标只认磁盘上的 <code>.ico</code>——runtime 不会现场转格式。模板各带一张占位 <code>icon.ico</code>，发版前换成你自己的<strong>多尺寸</strong>
             <code>.ico</code>（16 / 32 / 48 / 256 齐）。源图只认那张 <code>icon.png</code>（svg / jpg / webp 那批 2026-11-26 起退场，留着产包会点名拒绝），<code>.ico</code> 不算源图、与它同放包根是正常形状。缺了它，产包响亮失败：
           </p>
-          <pre><code>包根没有 icon.ico：任务栏与快捷方式那颗外壳图标只认磁盘上的 .ico</code></pre>
+          <pre><code>no icon.ico at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico</code></pre>
 
           <h2 class="sub" id="installer">安装器都干了什么</h2>
           <ul>
@@ -568,7 +568,7 @@ SHA256 26bf86dab56782fcf170c4c25286b30fe2fe2b417caae3045b3917b05cb701f9
               它先找 runtime，找不到就中止念出来——装应用不重新送 runtime。
             </li>
             <li>
-              <strong>运行期没有任何确认闸门</strong>：欢迎页念安装落点；归档根带 <code>backend.js</code> 的多念一句「跑它自带的后台程序」（<code>BACKEND_PHRASE</code>，从包形状读，措辞在契约层）。装完双击快捷方式直接开窗口。
+              <strong>运行期没有任何确认闸门</strong>：欢迎页念安装落点；归档根带 <code>backend.js</code> 的多念一句「runs its bundled backend program」（<code>BACKEND_PHRASE</code>，从包形状读，措辞在契约层）。装完双击快捷方式直接开窗口。
             </li>
             <li>
               版本号读项目根 <code>package.json</code> 的 <code>version</code>（要盖一次给 <code>--version</code>）；<code>.exe</code> 旁落同名 <code>.sha256</code>；旧包先删再产——<strong>宁可报错没有，不许旧包冒充新包</strong>。
@@ -585,7 +585,7 @@ SHA256 26bf86dab56782fcf170c4c25286b30fe2fe2b417caae3045b3917b05cb701f9
             <thead><tr><th>念出来的话</th><th>为什么</th><th>怎么办</th></tr></thead>
             <tbody>
               <tr>
-                <td><code>这个包跑不起来：&lt;文件名&gt;</code>，下面逐条「哪个归档：为什么」</td>
+                <td><code>This package cannot run: &lt;文件名&gt;</code>，下面逐条「哪个归档：为什么」</td>
                 <td>注册判据不合格的统一报法（缺清单、坏 JSON、引用越出包…都从这句出）。</td>
                 <td>逐条原因就写在下面，照着改清单或产物；改完重跑 <code>pack</code>。</td>
               </tr>
@@ -595,17 +595,17 @@ SHA256 26bf86dab56782fcf170c4c25286b30fe2fe2b417caae3045b3917b05cb701f9
                 <td>三条路见第四步：winget 装、<code>AIRSHIP_MAKENSIS</code>、<code>--makensis</code>。</td>
               </tr>
               <tr>
-                <td><code>包根没有 icon.ico：任务栏与快捷方式那颗外壳图标只认磁盘上的 .ico</code></td>
+                <td><code>no icon.ico at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico</code></td>
                 <td>产包期查（外部作者的包不会替你现转格式）。</td>
                 <td>应用目录放一张多尺寸 <code>icon.ico</code> 再产包；<code>.ico</code> 是产物，不算第二张图标。</td>
               </tr>
               <tr>
-                <td><code>后端入口只能有一份：backend.ts 与 backend.js 都在——留一个，复杂应用的目录归这个文件自己组织</code></td>
+                <td><code>exactly one backend entry: both backend.ts and backend.js exist — keep one; this file organizes its own directory</code></td>
                 <td><code>src/</code> 下同时放了两份后端入口，产包流水不知道该编哪一份——有它靠约定，约定只认一处。</td>
                 <td>留一份（模板那份叫 <code>backend.ts</code>），删掉另一份再产包。</td>
               </tr>
               <tr>
-                <td><code>后端程序中途退出，没等到 &lt;method&gt; 的回话（下一次调用会再拉起一个新的）</code></td>
+                <td><code>The backend exited mid-flight; &lt;method&gt; never got an answer (the next call starts a fresh one)</code></td>
                 <td>后端进程在回话之前没了：自己崩了，或装好的 runtime 还停在带 backend 通道之前的版本。</td>
                 <td>先看 <code>backend.ts</code> 有没有在报就绪之前抛；runtime 旧就装最新安装包。</td>
               </tr>

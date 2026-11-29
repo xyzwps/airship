@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act } from 'react'
 import WsldApp from '../WsldApp'
-import { FakeAirship, type BackendCtl } from '@airship/sdk/testing'
+import { TestAirship, type BackendCtl } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import type { AppApi } from '@airship/contract'
 import type { WslcResult } from '../cli'
@@ -10,7 +10,7 @@ import type { WslcResult } from '../cli'
 /**
  * wsld 用例的公共工装。
  *
- * 一切外部事实都由 FakeAirship 的后端替身编排：`locate` 决定"这台机器上有没有 wslc"，
+ * 一切外部事实都由 TestAirship 的后端替身编排：`locate` 决定"这台机器上有没有 wslc"，
  * `run` 决定一次性调用的应答，`start` + `ctl` 决定流式任务什么时候结束、吐出什么。
  * 断言只落在可观察结果上：界面文字、`commands(fake)` 里真实发出的命令行、事件流。
  */
@@ -39,11 +39,11 @@ export interface FakeSetup {
   confirm?: boolean
 }
 
-export function makeFake(setup: FakeSetup = {}): FakeAirship {
+export function makeFake(setup: FakeSetup = {}): TestAirship {
   const exe = setup.wslc === undefined ? WSLC_EXE : setup.wslc
   /** 还在跑的流式任务：kill 要像真后端那样把它结算掉，界面那句"已取消/已停止"才说得出 */
   const live = new Map<string, JobCtl>()
-  return new FakeAirship({
+  return new TestAirship({
     id: 'airship-wsld',
     backend: (method, payload, ctl: BackendCtl) => {
       const call = (payload ?? {}) as { jobId?: unknown; args?: unknown }
@@ -85,7 +85,7 @@ export function makeFake(setup: FakeSetup = {}): FakeAirship {
 
 const mounted: Mount[] = []
 
-export async function mountWsld(fake: FakeAirship, confirm = true): Promise<Mount> {
+export async function mountWsld(fake: TestAirship, confirm = true): Promise<Mount> {
   const m = await mountUi(<WsldApp api={appApiOf(fake)} />, { fake, confirm })
   mounted.push(m)
   return m
@@ -102,7 +102,7 @@ export function unmountAll(): void {
  * 替身的 `.api` 是把实例摊开成一个对象，原型上的方法（on / paths / theme）跟着丢了，
  * 而 wsld 要订阅后端推来的事件——所以这里把这三颗补回来，语义仍然由替身自己判。
  */
-export function appApiOf(fake: FakeAirship): AppApi {
+export function appApiOf(fake: TestAirship): AppApi {
   return {
     ...fake.api,
     on: (listener) => fake.on(listener),
@@ -136,13 +136,13 @@ export function askConfirm(answer: boolean): string[] {
 }
 
 /** 真发出的命令行，形如 `wslc list -a --format json`；册子里允许出现命令行，那是系统边界 */
-export function commands(fake: FakeAirship): string[] {
+export function commands(fake: TestAirship): string[] {
   return fake.backendCalls
     .filter((call) => call.method === 'run' || call.method === 'start')
     .map((call) => `wslc ${((call.payload as { args?: string[] })?.args ?? []).join(' ')}`)
 }
 
-export function countOf(fake: FakeAirship, needle: string): number {
+export function countOf(fake: TestAirship, needle: string): number {
   return commands(fake).filter((line) => line.includes(needle)).length
 }
 

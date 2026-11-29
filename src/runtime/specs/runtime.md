@@ -14,7 +14,7 @@ runtime 没有启动器、没有格子：`airship.exe <id>.airship` 注册一份
 
 #### Scenario: SH-030 没带包路径启动，念用法，不开界面
 - **WHEN** 命令行里没有一个以 `.airship` 结尾的参数
-- **THEN** 念出「airship runtime 不自己开界面：把一个包的路径交给它（airship.exe <id>.airship），或装一个应用后用它的快捷方式。」
+- **THEN** 念出「airship runtime opens no window of its own: hand it a package path (airship.exe <id>.airship), or install an app and use its shortcut.」
 - **AND** 解出来的包路径列表是空的，一个开窗请求都不发
 
 #### Scenario: SH-031 相对包路径按交来那一侧的 cwd 解
@@ -24,13 +24,13 @@ runtime 没有启动器、没有格子：`airship.exe <id>.airship` 注册一份
 
 #### Scenario: SH-032 不合格的包逐条拒，不静默少一个窗口
 - **WHEN** 命令行指来的归档清单读不出来，或缺入口文件
-- **THEN** 读得到「这个包跑不起来：<文件名>」，下面逐条「哪个归档：为什么」
+- **THEN** 读得到「This package cannot run: <文件名>」，下面逐条「哪个归档：为什么」
 - **AND** 判定与产包期是同一份，不存在"直跑判得松一点"
 
 #### Scenario: SH-033 同 id 同归档是聚焦，异归档拒
 - **WHEN** airship-life-game 已在活动包表里，再交来同一份归档
 - **THEN** 返回的还是表里那一份，窗口动作是"聚焦已有窗口"，活着的 airship-life-game 窗口始终只有一个
-- **AND** 同 id 交来另一份归档时拒，念「同一个 id 已经跑着另一份包：airship-life-game 现在用的是 <旧路径>，这次交来的是 <新路径>。先关掉它的窗口再跑这一份。」
+- **AND** 同 id 交来另一份归档时拒，念「Another archive already runs under this id: airship-life-game is using <旧路径>, this one handed in <新路径>. Close its window first, then run this one.」
 
 ### Requirement: 一个应用一个窗口，窗口之间各过各的
 窗口是隔离单位：同一个应用只开一个，关窗要把它名下的摊子收干净。
@@ -99,7 +99,7 @@ runtime 没有启动器、没有格子：`airship.exe <id>.airship` 注册一份
 
 #### Scenario: SH-014 硬开一个没注册的应用，念的是主进程那一句
 - **WHEN** 有人请求打开一个活动包表里没有的应用 id
-- **THEN** 读得到「没有注册这个应用：<id>」，不出现 Electron 的内部措辞
+- **THEN** 读得到「No such registered app: <id>」，不出现 Electron 的内部措辞
 - **AND** 这句由主进程说，渲染侧不再自己拼一套
 
 <!--

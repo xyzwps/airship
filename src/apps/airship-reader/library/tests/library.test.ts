@@ -11,12 +11,12 @@ import {
   setProgress,
   type BookRecord
 } from '../index'
-import { FakeAirship } from '@airship/sdk/testing'
+import { TestAirship } from '@airship/sdk/testing'
 
 /**
  * LB 册子（src/apps/airship-reader/library/specs/library.md）。
  *
- * 拿 FakeAirship 当 runtime：书库落在应用数据目录的 `library/` 下，
+ * 拿 TestAirship 当 runtime：书库落在应用数据目录的 `library/` 下，
  * 所有断言读的都是那份内存卷与索引文件的原文，不看内部实现。
  */
 
@@ -41,17 +41,17 @@ function appImgSchemes(): string[] {
     .map((s) => s.replace(/:$/, ''))
 }
 
-function shelf(id: string): FakeAirship {
-  return new FakeAirship({ id })
+function shelf(id: string): TestAirship {
+  return new TestAirship({ id })
 }
 
 /** 源文件在应用数据目录之外：先用对话框"选中"它，才有读的权利 */
-function grant(fake: FakeAirship, path: string): void {
+function grant(fake: TestAirship, path: string): void {
   fake.readGrants.add(path)
 }
 
 /** 索引读的是内存卷里那份落盘原文 */
-function indexed(fake: FakeAirship): { version: number; books: BookRecord[] } {
+function indexed(fake: TestAirship): { version: number; books: BookRecord[] } {
   return JSON.parse(fake.text(INDEX)) as { version: number; books: BookRecord[] }
 }
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { act } from 'react'
-import { FakeAirship } from '@airship/sdk/testing'
+import { TestAirship } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import LifeApp from '../LifeApp'
 import { GROUPS, PATTERNS } from '../patterns'
@@ -16,7 +16,7 @@ import { GROUPS, PATTERNS } from '../patterns'
  */
 
 async function open(): Promise<Mount> {
-  const fake = new FakeAirship({ id: 'airship-life-game' })
+  const fake = new TestAirship({ id: 'airship-life-game' })
   const m = await mountUi(<LifeApp />, { fake })
   await m.settle()
   return m

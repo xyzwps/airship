@@ -12,7 +12,7 @@ import {
   type JobCtl,
 } from './support'
 import type { Mount } from '@airship/sdk/testing'
-import type { FakeAirship } from '@airship/sdk/testing'
+import type { TestAirship } from '@airship/sdk/testing'
 import { imageReference, imageIsTagged } from '../model'
 import { parseImages } from '../parse'
 import { tokenize } from '../run'
@@ -46,7 +46,7 @@ function stage(setup: { wslc?: string | null } = {}) {
 }
 
 /** 打开应用并停在「命令编排」页 */
-async function openRun(fake: FakeAirship): Promise<Mount> {
+async function openRun(fake: TestAirship): Promise<Mount> {
   const m = await mountWsld(fake)
   await m.settle()
   await tap(m, '页签-命令编排')
@@ -560,6 +560,6 @@ describe('清空与历史', () => {
   })
 })
 
-function countRuns(fake: FakeAirship): number {
+function countRuns(fake: TestAirship): number {
   return commands(fake).filter((line) => line.startsWith('wslc run ')).length
 }

@@ -7,9 +7,7 @@ import {
   MANIFEST_NAME,
   PACKAGE_SUFFIX,
   notRegistered,
-  packageRejected,
-  sameIdDifferentArchive,
-  usageLine
+  packageRejected
 } from '@airship/contract'
 import type { AppMeta } from '@airship/contract'
 import { installPackageAt, packageFixtureRoot, writeArchive } from './helpers/packages'
@@ -43,6 +41,7 @@ const { archivesFromArgv } = await import('../main/services/runArgs')
 const { registerPackage } = await import('../main/services/appRegistry')
 const { packageFor, registerPackageAt, validateArchive } = await import('../main/services/packageRegistry')
 const { resolvePackageEntry } = await import('../main/services/packageProtocol')
+const { sameIdDifferentArchive, usageLine } = await import('../main/messages')
 
 const life = REAL_APPS.find((m) => m.id === 'airship-life-game')!
 
@@ -58,7 +57,7 @@ describe('命令行里挑包', () => {
     expect(archivesFromArgv(['airship.exe', '--no-sandbox', 'notes.txt', '--shot'], 'C:/anywhere')).toEqual([])
     expect(archivesFromArgv(['airship.exe'], 'C:/anywhere')).toEqual([])
     expect(usageLine()).toBe(
-      'airship runtime 不自己开界面：把一个包的路径交给它（airship.exe <id>.airship），或装一个应用后用它的快捷方式。'
+      'airship runtime opens no window of its own: hand it a package path (airship.exe <id>.airship), or install an app and use its shortcut.'
     )
   })
 
@@ -97,7 +96,7 @@ describe('注册失败的包逐条拒', () => {
         message = err instanceof Error ? err.message : String(err)
       }
       expect(message).toBe(packageRejected(basename(archive), problems))
-      expect(message).toContain(`这个包跑不起来：${basename(archive)}`)
+      expect(message).toContain(`This package cannot run: ${basename(archive)}`)
       for (const problem of problems) expect(message).toContain(`  · ${problem}`)
     }
   })
@@ -117,7 +116,7 @@ describe('注册失败的包逐条拒', () => {
     const res = registerPackageAt(other)
     expect(res.pkg).toBeUndefined()
     expect(res.problems).toEqual([sameIdDifferentArchive('airship-life-game', active, other)])
-    expect(res.problems[0]).toContain('先关掉它的窗口再跑这一份。')
+    expect(res.problems[0]).toContain('Close its window first, then run this one.')
     expect(packageFor('airship-life-game')?.archive, '旧归档不许被顶替').toBe(active)
   })
 })

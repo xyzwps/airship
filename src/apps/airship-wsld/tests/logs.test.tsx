@@ -19,7 +19,7 @@ import {
   type JobCall,
   type JobCtl,
 } from './support'
-import type { FakeAirship } from '@airship/sdk/testing'
+import type { TestAirship } from '@airship/sdk/testing'
 import type { Mount } from '@airship/sdk/testing'
 import type { WslcResult } from '../cli'
 
@@ -53,7 +53,7 @@ function stage(setup: { list?: () => string; logs?: () => Partial<WslcResult> } 
 }
 
 /** 停在某个容器的「日志」这一档 */
-async function openLogs(fake: FakeAirship, name = 'zeta'): Promise<Mount> {
+async function openLogs(fake: TestAirship, name = 'zeta'): Promise<Mount> {
   const m = await mountWsld(fake)
   await m.settle()
   await m.press(name)
@@ -65,7 +65,7 @@ async function openLogs(fake: FakeAirship, name = 'zeta'): Promise<Mount> {
 const logText = (m: Mount): string => m.container.querySelector('.wsld__logs')?.textContent ?? ''
 const logFoot = (m: Mount): string => m.container.querySelector('.wsld__logfoot')?.textContent ?? ''
 const notice = (m: Mount): string => m.container.querySelector('.wsld__notice')?.textContent ?? ''
-const logCalls = (fake: FakeAirship): string[] =>
+const logCalls = (fake: TestAirship): string[] =>
   commands(fake).filter((line) => line.startsWith('wslc logs') || line.includes(' logs '))
 
 async function check(m: Mount, name: string): Promise<void> {

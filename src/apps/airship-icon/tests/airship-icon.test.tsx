@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FakeAirship, mountUi } from '@airship/sdk/testing'
+import { TestAirship, mountUi } from '@airship/sdk/testing'
 import AirshipIconApp from '../AirshipIconApp.tsx'
 import { app } from '../app.ts'
 import { describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from '../ico.ts'
@@ -44,7 +44,7 @@ const FOREIGN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
 const UNCLOSED_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24"/>'
 
 function makeFake(picks: Array<string[] | string | null> = [], files: Record<string, string> = {}) {
-  return new FakeAirship({ id: app.id, picks, files })
+  return new TestAirship({ id: app.id, picks, files })
 }
 
 async function open(picks: Array<string[] | string | null> = [], files: Record<string, string> = {}) {

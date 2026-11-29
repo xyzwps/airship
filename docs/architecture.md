@@ -202,12 +202,15 @@ runtime 只搬运不解释。
 
 按契约表实现每个方法，按 `event.sender` 反查归属，再过 grants 的路径表。
 越界的调用一律拒绝，
-错误措辞由 `@airship/contract` 的 `errors.ts` 供（中文句子原文，不出现 "Error invoking remote method"
+错误措辞跟着它守的接口走：`AirshipBridge` 的拒绝句在 `@airship/contract` 的 `bridge.ts`，
+包与注册的在 `packageRules.ts` / `registryRules.ts`，直跑与后端入口的话在 `runtime/main/messages.ts`，
+安装器找不到 runtime 那句在 `@airship/cli` 的 `installer.mjs`（中文句子原文，不出现 "Error invoking remote method"
 这类 Electron 内部措辞）。
 
 ### 5.4 拒绝措辞单一真源
 
-安装器欢迎页那句功能的界面说法（`BACKEND_PHRASE`）在契约层——**界面上不许再抄一遍**。
+措辞与它所描述的接口/规矩同处一份文件，各处只引用不另写。**界面上不许再抄一遍**——
+安装器欢迎页那句功能的界面说法（`BACKEND_PHRASE`）在契约层，就是这条的一个实例。
 
 ### 5.5 SDK 的 API 钩子
 
@@ -234,7 +237,7 @@ runtime 只搬运不解释。
 **后台程序不进清单**：有没有它由包形状判，不是向外求的授权。
 有它靠约定：源项目在应用目录平铺一份 `backend.ts` 或 `backend.js`，产包流水编成包根 `backend.js`
 （PK-040/041）；runtime 在包里见到那个条目才起进程（`backend.md`）。
-该让人知道的是安装期的那一眼：带后台的包，安装器欢迎页念一句「跑它自带的后台程序」，措辞从包形状读（PK-033）。
+该让人知道的是安装期的那一眼：带后台的包，安装器欢迎页念一句「runs its bundled backend program」，措辞从包形状读（PK-033）。
 
 ### 6.1 路径授权（`grants.ts`，GR 册）
 
@@ -296,7 +299,7 @@ flush / defaultWidth / defaultHeight`（`id` 由产包期注入，清单里写�
 - 落点 `$PROFILE\.airship\apps\<id>`，把那份 `<id>.airship` 放进去（runtime 与应用同在一棵 `~\.airship` 树下）。
 - `.onInit` 先找 runtime：`AIRSHIP_PATH` 环境变量优先，否则 `$PROFILE\.airship\runtime`；
   找不到就念一句"没找到 airship runtime"（`runtimeNotFound`，措辞在契约层）中止，不装。
-- 欢迎页念落点，归档根带 `backend.js` 的多念一句「跑它自带的后台程序」（`BACKEND_PHRASE`，契约层单一真源）。
+- 欢迎页念落点，归档根带 `backend.js` 的多念一句「runs its bundled backend program」（`BACKEND_PHRASE`，契约层单一真源）。
 - `CreateShortcut` 桌面 + 开始菜单各一枚：目标 runtime 的 `airship.exe` + 引号包路径 + 应用的 `icon.ico`。
 - HKCU 卸载项。`Section Uninstall` 删安装目录、两处快捷方式、注册表，**不碰**同一棵树里 `~\.airship\data\<id>` 的数据。
 - 界面走 MUI2 向导（欢迎 / 进度 / 完成 + 卸载三页，简中+英文）：欢迎页念安装目录，进度页不刷日志，
@@ -463,7 +466,7 @@ Electron 与 electron-builder 的二进制走 npmmirror（`.npmrc` 与 `build-ru
 + 应用区 2 本（app-model / package）+ 共享 1 本（textdecode）+ 应用 13 本
 （ffmpeg / dago / life-game / svg-editor / s3 / icon 各一，reader 两本〈书架与阅读器 + 书库〉，wsld 五本）。索引见 [specs/index.md](specs/index.md)。
 
-**替身住 SDK**（`@airship/sdk/testing` 的 `FakeAirship` 与 `mountUi`），不住 runtime 的测试目录：
+**替身住 SDK**（`@airship/sdk/testing` 的 `TestAirship` 与 `mountUi`），不住 runtime 的测试目录：
 应用不许引 runtime，用例也不能——否则"包自持"在测试里是假的，外部作者复制范本出去后拿不到同一个替身。
 替身**只能实现真 API 面上存在的方法**。教训有两条：替身窗口写过 `setAppUserModelId`
 （BrowserWindow 上根本没有这个方法），用例绿着而真机没生效（TD-001 那处假绿就是这么来的）；

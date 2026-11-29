@@ -22,12 +22,12 @@ createAirshipApp({ meta: app, component: App, icon: './icon.png' })
 ## 子入口
 
 - `@airship/sdk/styles.css` —— 宿主样式（CSS 变量这一族是配色的唯一正源）；
-- `@airship/sdk/testing` —— `FakeAirship` 与 `mountUi`，jsdom 里跑组件用例，不需要真 runtime；
+- `@airship/sdk/testing` —— `TestAirship` 与 `mountUi`，jsdom 里跑组件用例，不需要真 runtime；
 - `@airship/sdk/vite` —— 给 vite 的 CSP 注入插件。
 
 ```tsx
-import { FakeAirship, mountUi } from '@airship/sdk/testing'
+import { TestAirship, mountUi } from '@airship/sdk/testing'
 
-const fake = new FakeAirship({ id: 'hello' })
+const fake = new TestAirship({ id: 'hello' })
 const m = await mountUi(<MyApp api={fake.api} />, { fake })
 ```

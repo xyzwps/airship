@@ -16,6 +16,6 @@ export function findRuntime() {
   const fixed = join(homedir(), '.airship', 'runtime')
   if (existsSync(join(fixed, RUNTIME_EXE))) return join(fixed, RUNTIME_EXE)
   throw new Error(
-    `找不到 airship runtime：先装 runtime（固定装在 ${fixed}），` + `或把 AIRSHIP_PATH 指到它所在的目录。`
+    `airship runtime not found: install the runtime first (it lives at ${fixed}), or point AIRSHIP_PATH at its directory.`
   )
 }

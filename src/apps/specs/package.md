@@ -12,9 +12,9 @@
 以及 `relaunchCommand` 里的一个命令行 token——这几处对字符的硬性要求叠在一起，
 就是下面这条形状（实测的四类坏法见 `src/shared/app.ts` 的注释）。
 
-#### Scenario: PK-001 id 不合形状，产包期就把规则念出来
+#### Scenario: PK-001 an id failing the shape check gets the rule read back at pack time
 - **WHEN** 包清单写 `id: "墨读"`，或写 `"Life"`、`"a b"`、`"a%20b"`
-- **THEN** 产包失败，原因原样读得到「id "墨读" 不合形状：只能是 1 到 32 位，小写字母开头，其后只用小写字母、数字与连字符」
+- **THEN** 产包失败，原因原样读得到「id "墨读" has a bad shape: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only」
 - **AND** 同一句里说明界面显示名写在 `name` 字段、那里不限字符
 - **AND** runtime 侧读清单走的是同一份判定，产出的原因与产包器那句逐字相同
 
@@ -25,7 +25,7 @@
 
 #### Scenario: PK-003 包格式只对得上 runtime 认的那一档
 - **WHEN** 包清单 `schemaVersion` 写成 `2`
-- **THEN** 产包失败，原因念出「包清单 schemaVersion 只认 1，收到 2」并说明先对齐 runtime 的版本
+- **THEN** 产包失败，原因念出「manifest schemaVersion: only 1 is recognized, got 2」并说明先对齐 runtime 的版本
 - **AND** `sdkVersion` 缺失或非空字符串时同样在产包期失败，点名 sdkVersion
 
 ### Requirement: 包清单只写应用自己的事实
@@ -34,13 +34,13 @@
 #### Scenario: PK-004 包清单里没有图标字段，也没有顺序字段
 - **WHEN** 包清单出现 `iconPath`、`icon` 或 `order`
 - **THEN** 产包失败，原因说清图标是包根那一张文件、顺序由 runtime 按名字典序定
-- **AND** 归档根上没有 `icon.png` 时念「包里缺图标 icon.png：包根的源图只认那一张 png」
+- **AND** 归档根上没有 `icon.png` 时念「the package is missing its icon icon.png: the root source image is that one png」
 - **AND** 根上出现已退场的源图格式（`icon.svg` / `icon.jpg` / `icon.jpeg` / `icon.webp` / `icon.gif` / `icon.bmp`）时点名那些条目名并拒绝
 - **AND** `icon.ico` 是 PK-036 那份外壳图标，不算源图，与 `icon.png` 同放包根是正常形状
 
 #### Scenario: PK-005 清单里不许有 runtime 不认的键
 - **WHEN** 包清单写了一个允许字段之外的键，例如 `author`
-- **THEN** 产包失败，原因点出「包清单有 runtime 不认的键 "author"」
+- **THEN** 产包失败，原因点出「the manifest has a key the runtime does not recognize: "author"」
 - **AND** `name`、`description` 缺或为空、
   `defaultWidth` 不是正整数，各自在产包期点名是哪个字段与收到了什么
 
@@ -56,7 +56,7 @@ runtime 见到那个条目才起进程（通道侧契约见 `src/runtime/specs/b
 
 #### Scenario: PK-041 `backend.ts` 与 `backend.js` 都在，产期响亮失败
 - **WHEN** 应用目录里两份后端入口同时存在
-- **THEN** 产包失败，原因原样读得到「后端入口只能有一份：backend.ts 与 backend.js 都在——留一个，复杂应用的目录归这个文件自己组织」
+- **THEN** 产包失败，原因原样读得到「exactly one backend entry: both backend.ts and backend.js exist — keep one; this file organizes its own directory」
 
 ### Requirement: 包根另带一份 Windows 外壳认得的图标
 依据：外壳（任务栏按钮、固定到任务栏那颗）读图标只认文件系统路径，既不认 asar 也不认 `airship://`，
@@ -70,7 +70,7 @@ runtime 见到那个条目才起进程（通道侧契约见 `src/runtime/specs/b
 
 #### Scenario: PK-039 `icon.ico` 由应用作者自备，缺了响亮失败
 - **WHEN** 产物目录里有源图但没有 `icon.ico`
-- **THEN** 产包失败，原因原样读得到「包根没有 icon.ico：任务栏与快捷方式那颗外壳图标只认磁盘上的 .ico」
+- **THEN** 产包失败，原因原样读得到「no icon.ico at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico」
 - **AND** 补进一张多尺寸的 `icon.ico` 后产包成功，包根就有它，且它不算第二张图标
 
 ### Requirement: 包里的东西只能在包内互相引用
@@ -92,7 +92,7 @@ runtime 见到那个条目才起进程（通道侧契约见 `src/runtime/specs/b
 
 #### Scenario: PK-014 越界与没注册的读取各有各的原话
 - **WHEN** 有人请求 `airship://airship-life-game/../../windows/win.ini`，或请求一个没注册的 id
-- **THEN** 前者解不出任何包外条目（`..`、`%2e%2e`、反斜杠三种写法都验过），后者念「没有注册这个应用：<id>」
+- **THEN** 前者解不出任何包外条目（`..`、`%2e%2e`、反斜杠三种写法都验过），后者念「No such registered app: <id>」
 - **AND** 两种都拿不到包外的内容，也不回落到入口文档
 
 ### Requirement: 应用安装器自己找 runtime，装完留一个快捷方式
@@ -103,7 +103,7 @@ runtime 见到那个条目才起进程（通道侧契约见 `src/runtime/specs/b
 
 #### Scenario: PK-031 找 runtime 按顺序，找不到念原话不装
 - **WHEN** 安装器启动，`AIRSHIP_PATH` 指着一个有 `airship.exe` 的目录，或没设它但固定目录里有
-- **THEN** 用先找到的那一个；两处都没有时念「找不到 airship runtime：先装 runtime（固定装在 %USERPROFILE%\.airship\runtime），或把 AIRSHIP_PATH 指到它所在的目录。」
+- **THEN** 用先找到的那一个；两处都没有时念「airship runtime not found: install the runtime first (it lives at %USERPROFILE%\.airship\runtime), or point AIRSHIP_PATH at its directory.」
 - **AND** 念完就中止，一个文件都不写
 
 #### Scenario: PK-032 落点与快捷方式的命令行
@@ -115,7 +115,7 @@ runtime 见到那个条目才起进程（通道侧契约见 `src/runtime/specs/b
 - **WHEN** 安装器启动
 - **THEN** 欢迎页念出应用名与安装目录，点下一页才开装
 - **AND** 页面上读不到「它要的能力」这句，欢迎页只有落点与后台两句
-- **AND** 归档根带 `backend.js`（PK-040）的，欢迎页念一句「跑它自带的后台程序」（措辞与 `BACKEND_PHRASE` 逐字一致，生成时烘进脚本）
+- **AND** 归档根带 `backend.js`（PK-040）的，欢迎页念一句「runs its bundled backend program」（措辞与 `BACKEND_PHRASE` 逐字一致，生成时烘进脚本）
 
 #### Scenario: PK-034 卸载删归档留数据
 - **WHEN** 走控制面板的卸载项或安装目录里的卸载器

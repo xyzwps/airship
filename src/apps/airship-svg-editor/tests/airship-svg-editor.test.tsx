@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act } from 'react'
-import { FakeAirship, mountUi, type Mount } from '@airship/sdk/testing'
+import { TestAirship, mountUi, type Mount } from '@airship/sdk/testing'
 import AlbedoApp from '../AlbedoApp.tsx'
 import { app } from '../app.ts'
 import { STORE_KEY_DOC, STORE_KEY_LANG, STORE_KEY_SOURCE } from '../svgEditorWorkspace.ts'
@@ -68,7 +68,7 @@ afterEach(async () => {
   }
 })
 
-async function openAlbedo(fake: FakeAirship): Promise<Mount> {
+async function openAlbedo(fake: TestAirship): Promise<Mount> {
   const m = await mountUi(<AlbedoApp api={fake.api} />, { fake })
   liveMounts.push(m)
   await m.settle()
@@ -77,8 +77,8 @@ async function openAlbedo(fake: FakeAirship): Promise<Mount> {
   return m
 }
 
-function freshFake(overrides: Partial<{ doc: string }> = {}): FakeAirship {
-  const fake = new FakeAirship({
+function freshFake(overrides: Partial<{ doc: string }> = {}): TestAirship {
+  const fake = new TestAirship({
     id: app.id,
     theme: { mode: 'light', resolved: 'light' }
   })
@@ -873,7 +873,7 @@ describe('多选、对齐与布尔', () => {
 
 describe('导出与复制', () => {
   it('AL-029 导出走系统另存为并把串写进去', async () => {
-    const fake = new FakeAirship({
+    const fake = new TestAirship({
       id: app.id,
       picks: ['C:/fake/Downloads/画稿.svg']
     })
@@ -896,7 +896,7 @@ describe('导出与复制', () => {
   })
 
   it('AL-031 没选字体的文字层拦住导出', async () => {
-    const fake = new FakeAirship({ id: app.id, picks: ['never.svg'] })
+    const fake = new TestAirship({ id: app.id, picks: ['never.svg'] })
     const m = await openAlbedo(fake)
     hook().load({ width: 400, height: 300, shapes: [{ type: 'text', id: 't1', name: '文字 1', x: 10, y: 10, text: '你好', fontSize: 40 }] })
     await m.settle()
@@ -954,7 +954,7 @@ describe('导出与复制', () => {
 
   it('AL-050 导出 PNG 走系统另存为并写出位图字节', async () => {
     pngCalls.length = 0
-    const fake = new FakeAirship({
+    const fake = new TestAirship({
       id: app.id,
       picks: ['C:/fake/Downloads/画稿.png']
     })
@@ -978,7 +978,7 @@ describe('导出与复制', () => {
 
   it('AL-051 没选字体的文字层同样拦住 PNG 导出', async () => {
     pngCalls.length = 0
-    const fake = new FakeAirship({ id: app.id, picks: ['never.png'] })
+    const fake = new TestAirship({ id: app.id, picks: ['never.png'] })
     const m = await openAlbedo(fake)
     hook().load({ width: 400, height: 300, shapes: [{ type: 'text', id: 't1', name: '文字 1', x: 10, y: 10, text: '你好', fontSize: 40 }] })
     await m.settle()

@@ -1,6 +1,5 @@
 import type { AppMeta } from './app.ts'
-import { APP_ID_PATTERN } from './app.ts'
-import { badAppId } from './errors.ts'
+import { APP_ID_PATTERN, badAppId } from './app.ts'
 import { ICON_NAME, RETIRED_ICON_PATTERN } from './packageRules.ts'
 import { PLATFORM_IDS } from './protocol.ts'
 
@@ -12,6 +11,9 @@ import { PLATFORM_IDS } from './protocol.ts'
  * 返回值是**人读的原因列表**——注册期直接炸，比运行到一半才报"工具查不到"好解释得多。
  */
 
+/** The id was never registered; the runtime does not know it */
+export const notRegistered = (id: string): string => `No such registered app: ${id}`
+
 /** 清单本身的规矩：id 合形状、id 不重复、字段合法。id 由产包注入，这里不再与目录名对账 */
 export function manifestProblems(
   file: string,
@@ -20,16 +22,16 @@ export function manifestProblems(
 ): string[] {
   const out: string[] = []
   if (!APP_ID_PATTERN.test(meta.id)) out.push(`${file}: ${badAppId(meta.id)}`)
-  if (seen.includes(meta.id)) out.push(`${file}: id 重复 "${meta.id}"`)
+  if (seen.includes(meta.id)) out.push(`${file}: duplicate id "${meta.id}"`)
   for (const p of meta.platforms ?? []) {
     if (!(PLATFORM_IDS as readonly string[]).includes(p)) {
-      out.push(`${file}: 不认识的平台 "${p}"（清单 platforms 只认 ${PLATFORM_IDS.join(' / ')}）`)
+      out.push(`${file}: unrecognized platform "${p}" (manifest platforms only accepts ${PLATFORM_IDS.join(' / ')})`)
     }
   }
   for (const key of ['defaultWidth', 'defaultHeight'] as const) {
     const v = meta[key]
     if (v !== undefined && (!Number.isInteger(v) || v <= 0)) {
-      out.push(`${file}: 清单 ${key} 必须是正整数像素值，收到 ${JSON.stringify(v)}`)
+      out.push(`${file}: manifest ${key} must be a positive integer of pixels, got ${JSON.stringify(v)}`)
     }
   }
   return out
@@ -45,11 +47,11 @@ export function manifestProblems(
  */
 export function iconProblems(id: string, iconKeys: readonly string[]): string[] {
   if (iconKeys.length === 0) {
-    return [`${id}: 缺图标 apps/${id}/${ICON_NAME}（源图只认 png，svg / jpg / jpeg / webp 已退场）`]
+    return [`${id}: missing icon apps/${id}/${ICON_NAME} (the source image is png only)`]
   }
   const stale = iconKeys.filter((k) => RETIRED_ICON_PATTERN.test(k.split('/').pop()!))
   if (stale.length > 0) {
-    return [`${id}: 源图格式 runtime 不认：${stale.join(', ')}——只留一张 apps/${id}/${ICON_NAME}`]
+    return [`${id}: unrecognized source-image format: ${stale.join(', ')} — keep exactly one apps/${id}/${ICON_NAME}`]
   }
   return []
 }

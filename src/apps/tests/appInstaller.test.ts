@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { installerScript, nsisText } from '../../../code/make-app-installer.mjs'
-import { BACKEND_PHRASE, runtimeNotFound } from '@airship/contract'
+import { BACKEND_PHRASE } from '@airship/contract'
+import { runtimeNotFound } from '../../cli/lib/installer.mjs'
 import { REAL_APPS } from '../../runtime/tests/helpers/realApps'
 
 /**

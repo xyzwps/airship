@@ -14,12 +14,12 @@
 
 #### Scenario: GR-002 别的应用的地盘读不到也写不进
 - **WHEN** airship-ffmpeg 试着读写 `~\.airship\data\airship-s3\` 下的路径
-- **THEN** 拒，原因读得到「没有读取权限：<路径>（只能读应用数据目录，或先用文件对话框选中它）」
-- **AND** 写同样被拒，原因是「没有写入权限：<路径>（只能写应用数据目录，或用另存为对话框选定目标）」
+- **THEN** 拒，原因读得到「No read access: <路径> (only the app's data dir is readable; pick other files with the file dialog first)」
+- **AND** 写同样被拒，原因是「No write access: <路径> (only the app's data dir is writable; pick the target with the save-as dialog)」
 
 #### Scenario: GR-003 越界拼路径在解析这一步就挡住
 - **WHEN** 应用把 `..` 拼进 `resolveInData` 的段里，想跳出自己目录
-- **THEN** 拒，原因读得到「路径越界：../x 不在<id> 的数据目录内」
+- **THEN** 拒，原因读得到「Path escape: ../x resolves outside <id> 的数据目录」
 
 ### Requirement: 其余路径必须本次会话里用户显式选中
 #### Scenario: GR-005 对话框选中的文件才读得到

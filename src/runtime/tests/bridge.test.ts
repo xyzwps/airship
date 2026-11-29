@@ -119,24 +119,24 @@ describe('调用只返回信封，失败必须是中文句子', () => {
 
     const bad = await call('settings:set', DAGOGO, 'airship-dago', '', 1)
     const why = reason(bad)
-    expect(why).toContain('必须是非空字符串')
+    expect(why).toContain('must be a non-empty string')
     expect(why).not.toContain('Error invoking remote method')
   })
 
   it('BR-008 参数不合法时把收到的值原样念出来', async () => {
     const why = reason(await call('fs:read', VCP, 'airship-ffmpeg', 0))
-    expect(why).toBe('path 必须是非空字符串，收到 0')
+    expect(why).toBe('path must be a non-empty string, got 0')
   })
 })
 
 describe('身份由 runtime 注入，冒充不了别人', () => {
   it('BR-003 以别的应用名义调用被拒，原因点出归属', async () => {
     const why = reason(await call('fs:read', VCP, 'airship-s3', '/etc/passwd'))
-    expect(why).toBe('身份不匹配：这个窗口属于 airship-ffmpeg，不能以 airship-s3 的名义调用')
+    expect(why).toBe('Identity mismatch: this window belongs to airship-ffmpeg, it cannot call as airship-s3')
   })
 
   it('BR-004 没登记过的来源一律拒', async () => {
-    expect(reason(await call('fs:read', 4242, 'airship-ffmpeg', '/x'))).toBe('调用来源不是 runtime 注册的窗口，拒绝')
+    expect(reason(await call('fs:read', 4242, 'airship-ffmpeg', '/x'))).toBe('Rejected: the caller is not a window registered by the runtime')
   })
 
   it('共享区那条频道不再存在（防回流）', () => {
@@ -154,8 +154,8 @@ describe('对话框给出去的许可', () => {
     expect((await call('dialog:openFiles', VCP, 'airship-ffmpeg', {})).ok).toBe(true)
 
     expect(await call('fs:stat', VCP, 'airship-ffmpeg', one)).toMatchObject({ ok: true })
-    expect(reason(await call('fs:stat', VCP, 'airship-ffmpeg', other))).toContain('没有读取权限')
-    expect(reason(await call('fs:list', VCP, 'airship-ffmpeg', dir))).toContain('没有读取权限')
+    expect(reason(await call('fs:stat', VCP, 'airship-ffmpeg', other))).toContain('No read access')
+    expect(reason(await call('fs:list', VCP, 'airship-ffmpeg', dir))).toContain('No read access')
   })
 
   it('GR-007 要父目录授权的应用，得显式带 grantParentDir', async () => {
@@ -173,6 +173,6 @@ describe('对话框给出去的许可', () => {
     expect((await call('fs:stat', VCP, 'airship-ffmpeg', join(dir, 'other.mkv'))).ok).toBe(true)
 
     const write = await call('fs:write', VCP, 'airship-ffmpeg', join(dir, 'other.mkv'), 'x')
-    expect(reason(write)).toContain('没有写入权限')
+    expect(reason(write)).toContain('No write access')
   })
 })

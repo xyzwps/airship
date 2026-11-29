@@ -1,6 +1,5 @@
 import type { AppMeta } from './app.ts'
-import { APP_ID_PATTERN } from './app.ts'
-import { badAppId } from './errors.ts'
+import { APP_ID_PATTERN, badAppId } from './app.ts'
 
 /**
  * 一个 airship 包的形状规矩（契约见 `src/apps/specs/package.md`）。
@@ -10,6 +9,10 @@ import { badAppId } from './errors.ts'
  * 现在 contract 编译成 dist 的 JS，Node 装的就是这一份——"两侧逐字相同"从用例承诺变成了结构保证。
  * 带 `at` 的函数在原因前面拼"位置: "；产包侧传空串就得到不带头部的那份原话。
  */
+
+/** The archive fails the shape check: every reason listed, none swallowed */
+export const packageRejected = (name: string, reasons: readonly string[]): string =>
+  `This package cannot run: ${name}\n${reasons.map((r) => '  · ' + r).join('\n')}`
 
 /** 包目录名的后缀：`<id>` + 这个 */
 export const PACKAGE_SUFFIX = '.airship'
@@ -110,10 +113,10 @@ export function isInsidePackagePath(value: string): boolean {
  *
  * 为什么只挡这一批字符：实测下来 id 进 URL 段与进 Windows 目录名，会坏的就四类——
  * `#`/`?` 截断、`%` 让校验值与落盘值分叉、NTFS 非法字符、空白；全小写顺带把大小写折叠的撞名也消掉了。
- * 那句话的正文住在 `badAppId`（errors.ts），这里只判。
+ * 那句话的正文住在 `badAppId`（app.ts），这里只判。
  */
 export function idShapeProblem(id: unknown): string | null {
-  if (typeof id !== 'string' || id === '') return '包清单缺 id，或 id 不是字符串'
+  if (typeof id !== 'string' || id === '') return 'The manifest has no id, or the id is not a string'
   return APP_ID_PATTERN.test(id) ? null : badAppId(id)
 }
 
@@ -126,7 +129,7 @@ export function idShapeProblem(id: unknown): string | null {
 export function packageManifestProblems(manifest: unknown, at = ''): string[] {
   const p = at ? `${at}: ` : ''
   if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) {
-    return [`${p}包清单必须是一个 JSON 对象`]
+    return [`${p}The manifest must be a JSON object`]
   }
   const m = manifest as Record<string, unknown>
   const out: string[] = []
@@ -136,44 +139,44 @@ export function packageManifestProblems(manifest: unknown, at = ''): string[] {
 
   if (m.schemaVersion !== SCHEMA_VERSION) {
     out.push(
-      `${p}包清单 schemaVersion 只认 ${SCHEMA_VERSION}，收到 ${JSON.stringify(m.schemaVersion)}` +
-        `（包格式与 runtime 不同档时别硬装，先对齐 runtime 的版本）`
+      `${p}manifest schemaVersion: only ${SCHEMA_VERSION} is recognized, got ${JSON.stringify(m.schemaVersion)} ` +
+        `(if the package format is out of step with the runtime, align the runtime first instead of forcing the install)`
     )
   }
   if (typeof m.sdkVersion !== 'string' || m.sdkVersion.trim() === '') {
-    out.push(`${p}包清单缺 sdkVersion：写构建这个包时用的 SDK 版本，例如 "1.0.0"`)
+    out.push(`${p}the manifest has no sdkVersion: put the SDK version this package was built against, e.g. "1.0.0"`)
   }
   for (const key of ['name', 'description'] as const) {
     const v = m[key]
     if (typeof v !== 'string' || v.trim() === '') {
-      out.push(`${p}包清单 ${key} 必须是非空字符串，收到 ${JSON.stringify(v)}`)
+      out.push(`${p}manifest ${key} must be a non-empty string, got ${JSON.stringify(v)}`)
     }
   }
   if (m.entry !== undefined && typeof m.entry !== 'string') {
     out.push(
-      `${p}包清单 entry 不写就等于 ${DEFAULT_ENTRY}，写了必须是字符串，收到 ${JSON.stringify(m.entry)}`
+      `${p}manifest entry: omitting it means ${DEFAULT_ENTRY}; if present it must be a string, got ${JSON.stringify(m.entry)}`
     )
   }
   if (typeof m.entry === 'string' && m.entry !== '' && !isInsidePackagePath(m.entry)) {
-    out.push(`${p}包清单 entry 必须是包内的相对路径，收到 ${JSON.stringify(m.entry)}`)
+    out.push(`${p}manifest entry must be a package-relative path, got ${JSON.stringify(m.entry)}`)
   }
   for (const key of ['defaultWidth', 'defaultHeight'] as const) {
     const v = m[key]
     if (v !== undefined && (typeof v !== 'number' || !Number.isInteger(v) || v <= 0)) {
-      out.push(`${p}包清单 ${key} 必须是正整数像素值，收到 ${JSON.stringify(v)}`)
+      out.push(`${p}manifest ${key} must be a positive integer of pixels, got ${JSON.stringify(v)}`)
     }
   }
   for (const key of REJECTED_KEYS) {
     if (key in m) {
       out.push(
-        `${p}包清单里不写 ${key}：图标是包根那一张文件（源图 ${ICON_NAME}，外壳图标 icon.ico），` +
-          `显示顺序由 runtime 按名字典序定，两者都不是应用自己能决定的`
+        `${p}the manifest does not carry ${key}: the icon is the file at the package root ` +
+          `(source ${ICON_NAME}, shell icon ${WINDOWS_ICON_NAME}), and display order is the runtime's sorting by name — neither is the app's to decide`
       )
     }
   }
   for (const key of Object.keys(m)) {
     if (!(ALLOWED_KEYS as readonly string[]).includes(key)) {
-      out.push(`${p}包清单有 runtime 不认的键 "${key}"（要么拼错，要么包格式与 runtime 不同档）`)
+      out.push(`${p}the manifest has a key the runtime does not recognize: "${key}" (typo, or the package format is out of step with the runtime)`)
     }
   }
   return out
@@ -192,12 +195,12 @@ export function rootIconName(entryNames: readonly string[]): { name?: string; er
   if (stale.length > 0) {
     return {
       error:
-        `包里的源图格式 runtime 不认：${stale.join(', ')}——源图只认 ${ICON_NAME}` +
-        `（${WINDOWS_ICON_NAME} 是外壳图标，不算源图）`
+        `the package carries an unrecognized source-image format: ${stale.join(', ')} — the source image is ${ICON_NAME} only ` +
+        `(${WINDOWS_ICON_NAME} is the shell icon, not a source image)`
     }
   }
   if (!root.some((n) => ICON_PATTERN.test(n))) {
-    return { error: `包里缺图标 ${ICON_NAME}：包根的源图只认那一张 png` }
+    return { error: `the package is missing its icon ${ICON_NAME}: the root source image is that one png` }
   }
   return { name: ICON_NAME }
 }
@@ -212,7 +215,7 @@ export function packageLayoutProblems(manifest: PackageManifest, entryNames: rea
   const p = at ? `${at}: ` : ''
   const out: string[] = []
   if (!entryNames.includes(entryOf(manifest))) {
-    out.push(`${p}包里没有入口文件 ${entryOf(manifest)}（清单 entry 指的就是它在包根的名字）`)
+    out.push(`${p}the package has no entry file ${entryOf(manifest)} (manifest entry names it at the package root)`)
   }
   const icon = rootIconName(entryNames)
   if (icon.error) out.push(`${p}${icon.error}`)
@@ -240,15 +243,15 @@ export function referenceProblems(html: string): string[] {
     if (value === '' || value.startsWith('#')) continue
     if (INLINE_PROTOCOLS.test(value)) continue
     if (/^\/\//.test(value)) {
-      out.push(`入口里有一条协议相对的外部引用 ${value}：包必须自带全部东西，装到机器上不能依赖网络`)
+      out.push(`the entry document has a protocol-relative external reference ${value}: the package must carry everything and cannot depend on the network`)
       continue
     }
     if (/^[a-z][a-z0-9+.-]*:/i.test(value)) {
-      out.push(`入口里有一条外部引用 ${value}：包必须自带全部东西，装到机器上不能依赖网络`)
+      out.push(`the entry document has an external reference ${value}: the package must carry everything and cannot depend on the network`)
       continue
     }
     if (value.startsWith('/')) {
-      out.push(`入口里有一条绝对路径引用 ${value}：它相对的是盘符而不是包，换成包内的相对路径`)
+      out.push(`the entry document has an absolute-path reference ${value}: it resolves against the drive, not the package — use a package-relative path`)
       continue
     }
     let depth = 0
@@ -258,7 +261,7 @@ export function referenceProblems(html: string): string[] {
       if (depth < 0) break
     }
     if (depth < 0) {
-      out.push(`入口里有一条越出包根的引用 ${value}：包里的东西只能在包内互相引用`)
+      out.push(`the entry document has a reference escaping the package root ${value}: package files may only reference each other inside the package`)
     }
   }
   return out

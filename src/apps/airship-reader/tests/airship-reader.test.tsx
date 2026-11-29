@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
-import { FakeAirship } from '@airship/sdk/testing'
+import { TestAirship } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import BooksApp from '../BooksApp'
 import { loadBooks } from '../library'
@@ -120,8 +120,8 @@ vi.mock('foliate-js/view.js', () => {
 
 const LIB = '/fake/.airship/data/airship-reader/library'
 
-function shelf(picks?: Array<string[] | string | null>, files?: Record<string, string>): FakeAirship {
-  return new FakeAirship({
+function shelf(picks?: Array<string[] | string | null>, files?: Record<string, string>): TestAirship {
+  return new TestAirship({
     id: 'airship-reader',
     picks,
     files
@@ -146,17 +146,17 @@ function record(over: Record<string, unknown> = {}): Record<string, unknown> {
 
 const BOOK_BODY = '第一章 起风了\n风从河面上过来。\n\n第二章 河上的船\n船是半夜来的。'
 
-function seed(fake: FakeAirship, books: unknown[], files: Record<string, string> = {}): void {
+function seed(fake: TestAirship, books: unknown[], files: Record<string, string> = {}): void {
   fake.seed(`${LIB}/library.json`, `${JSON.stringify({ version: 2, books }, null, 2)}\n`)
   for (const [name, body] of Object.entries(files)) fake.seed(`${LIB}/${name}`, body)
 }
 
-async function mount(fake: FakeAirship, confirm?: boolean): Promise<Mount> {
+async function mount(fake: TestAirship, confirm?: boolean): Promise<Mount> {
   return mountUi(<BooksApp api={fake.api} />, { fake, confirm })
 }
 
 /** 书库里就一本 EPUB 的状态 */
-function bookShelf(progress: unknown = null): FakeAirship {
+function bookShelf(progress: unknown = null): TestAirship {
   const fake = shelf()
   seed(fake, [record({ progress })], { 'files/b1.epub': BOOK_BODY })
   return fake

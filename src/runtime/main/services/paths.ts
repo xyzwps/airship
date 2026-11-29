@@ -114,7 +114,7 @@ export function taskbarIconFile(id: AppId): string {
 
 /** 把若干段拼到应用数据目录下，并挡住 ../ 越界 */
 export function resolveInData(id: AppId, segments: string[]): string {
-  return resolveUnder(appDataDir(id), segments, `${id} 的数据目录`)
+  return resolveUnder(appDataDir(id), segments, `${id} data dir`)
 }
 
 function resolveUnder(base: string, segments: string[], label: string): string {

@@ -353,7 +353,7 @@ runtime（src/runtime）──依赖──▶ 契约 + SDK（宿主那一份 DOM
           <ul>
             <li><code>AppApi = AirshipBridge &amp; { id }</code>：id 只用于显示与日志，不参与任何权限判定。</li>
             <li>preload 只暴露 <code>window.airship</code> 这一面。渲染侧拿不到 <code>ipcRenderer</code>，也拿不到绝对路径——路径只能由 preload 的 <code>webUtils.getPathForFile(file)</code> 换出来（拖文件进窗口时用）。</li>
-            <li>主进程按契约表实现每个方法，按 <code>event.sender</code> 反查归属，再过 grants 的路径表。拒绝的措辞由 <code>@airship/contract</code> 的 <code>errors.ts</code> 供（中文句子原文，不出现 "Error invoking remote method" 这类 Electron 内部措辞）。</li>
+            <li>主进程按契约表实现每个方法，按 <code>event.sender</code> 反查归属，再过 grants 的路径表。拒绝的措辞跟着接口走：<code>@airship/contract</code> 的 <code>bridge.ts</code> 供 <code>AirshipBridge</code> 那一面的拒绝句，包与注册的规矩句在同包的 <code>packageRules.ts</code> / <code>registryRules.ts</code>（中文句子原文，不出现 "Error invoking remote method" 这类 Electron 内部措辞）。</li>
             <li>安装页要念的话都在契约层——找到 runtime 那句 <code>runtimeNotFound</code>、带后台应用的多念一句的 <code>BACKEND_PHRASE</code>——<strong>界面上与 NSI 里不许再抄一遍</strong>。</li>
             <li>事件频道 <code>ShellEvent</code>：<code>tray:click</code> / <code>window:maximized</code> / <code>backend:event</code> / <code>backend:exited</code>。后端主动推的东西装在 <code>backend:event</code> 里，里面的 method 名由应用与它的后端约好，runtime 只搬运不解释。<strong>没有 <code>theme:changed</code> 全局广播</strong>——主题按应用各记各的，不需要广播。</li>
           </ul>
@@ -657,7 +657,7 @@ just app-installer hello   <span class="c"># 产 release/apps/hello-Setup-&lt;�
 it('BE-011 收掉一个应用的后端，别的应用的一条不碰', async () =&gt; { … })</code></pre>
           <ul>
             <li>
-              <strong>替身住 SDK，不住 runtime 的测试目录</strong>：<code>@airship/sdk/testing</code> 的 <code>FakeAirship</code> 与
+              <strong>替身住 SDK，不住 runtime 的测试目录</strong>：<code>@airship/sdk/testing</code> 的 <code>TestAirship</code> 与
               <code>mountUi</code>。应用不许引 runtime，用例也不能——否则"包自持"在测试里是假的；而且外部作者复制范本出去后要拿到同一个替身。
             </li>
             <li>
