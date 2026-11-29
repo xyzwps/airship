@@ -4,17 +4,22 @@ import { ICON_NAME, RETIRED_ICON_PATTERN } from './packageRules.ts'
 import { PLATFORM_IDS } from './protocol.ts'
 
 /**
- * 应用注册表的规矩（产包器与 runtime 注册共用一份）。
+ * The rules of the app registry (one copy shared by the packer and the runtime
+ * registration).
  *
- * 产包器与运行期注册各自校验同一份清单，如果各写一套校验，就会出现
- * "一侧收下了、另一侧炸了"的分裂。规矩只有这些条，写在一处，测在一处。
- * 返回值是**人读的原因列表**——注册期直接炸，比运行到一半才报"工具查不到"好解释得多。
+ * The packer and the runtime registration validate the same manifest. If each
+ * side wrote its own checks, you would get the split
+ * "one side accepted it, the other blew up". There are only these few rules —
+ * write them in one place, test them in one place.
+ * The return value is a list of **human-readable reasons** — failing loudly at
+ * registration time is far easier to explain than reporting "tool not found"
+ * halfway through a run.
  */
 
 /** The id was never registered; the runtime does not know it */
 export const notRegistered = (id: string): string => `No such registered app: ${id}`
 
-/** 清单本身的规矩：id 合形状、id 不重复、字段合法。id 由产包注入，这里不再与目录名对账 */
+/** Rules for the manifest itself: the id matches the shape, ids are unique, fields are legal. The id is injected by the packer, so it is no longer reconciled against the directory name here */
 export function manifestProblems(
   file: string,
   meta: { id: string } & AppMeta,
@@ -38,12 +43,16 @@ export function manifestProblems(
 }
 
 /**
- * 图标是文件约定：源图就那一张 `icon.png`，也不能没有。
+ * The icon is a file convention: there is exactly one source image `icon.png`,
+ * and it may not be missing.
  *
- * 组件入口那一条判据原来也在这里（"缺 index.tsx"），随着构建期 glob 一起退场了：
- * 现在入口文档是包的一部分，缺不缺由产包器与运行期注册各自喊一次
- * （`code/pack-app.mjs` 的 `layoutProblems`、`services/packageRegistry.ts`）。
- * "有多张"那一条随格式收窄（2026-11-26 起只认 png）一起退场：名字钉死就不存在第二张。
+ * The component-entry check ("missing index.tsx") used to live here too and
+ * retired along with the build-time glob: the entry document is now part of the
+ * package, so its absence is called out once each by the packer and by runtime
+ * registration (`layoutProblems` in `code/pack-app.mjs`,
+ * `services/packageRegistry.ts`). The "more than one icon" check retired along
+ * with the format narrowing (png only since 2026-11-26): with the name pinned,
+ * a second image cannot exist.
  */
 export function iconProblems(id: string, iconKeys: readonly string[]): string[] {
   if (iconKeys.length === 0) {
