@@ -1,16 +1,20 @@
 import type { AppMeta } from '@airship/contract'
 
 /**
- * 应用清单：这个应用对外形状的全部。
+ * The app manifest: everything this app looks like from the outside.
  *
- * 只写"这个应用自己的事实"。id 不在这里——真源是 package.json 的 name，产包注入清单；
- * 图标是包根那一张文件（不进清单），显示顺序由 runtime 按名字典序定（也不是应用自己能决定的）。
+ * Write only "facts about this app itself". The id is not here — its single source of truth is
+ * package.json's name, injected into the manifest at packing time; the icon is the one source
+ * file at the package root (never in the manifest), and display order is decided by the runtime
+ * lexicographically by name (also not the app's call).
  *
- * `name` 是标题栏念的显示名，手脚架先落成 id——改成你要念的话，中文随便。
+ * `name` is the display name shown in the title bar. The scaffold lands it as the id — change it
+ * to whatever you want shown; any language works.
  *
- * 后台程序不在这里——旁边放一份 src/backend.ts 就有后台（约定）。
+ * The backend program is not here either — putting a src/backend.ts alongside is what gives the
+ * app a backend (convention).
  */
 export const app: AppMeta = {
   name: '__APP_NAME__',
-  description: '一句话说清这个应用是干什么的'
+  description: 'One sentence saying what this app does'
 }

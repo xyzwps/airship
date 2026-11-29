@@ -1,28 +1,28 @@
 # create-airship-app
 
-airship 应用项目的手脚架：一条命令落出一个能直接跑起来的普通项目。
+The scaffold for airship app projects: one command drops out a plain project you can run immediately.
 
 ```
-npx create-airship-app my-todo                 # 最小起点：一扇窗口、一个组件
-npx create-airship-app my-todo --template todo # 前端 + 随包自带的后端：数据落磁盘 JSON 的待办清单
+npx create-airship-app my-todo                 # smallest start: one window, one component
+npx create-airship-app my-todo --template todo # frontend + bundled backend: a to-do list persisted to a JSON file on disk
 ```
 
-目录名就是应用 id（小写字母开头，1~32 位小写字母、数字与连字符），同时写进项目根 `package.json` 的 `name`——之后 `npx airship` 的每条命令认的都是它，命令行不再传 id。
+The directory name becomes the app id (starts with a lowercase letter, 1-32 characters of lowercase letters, digits and hyphens) and is written into the project root `package.json`'s `name` — every `npx airship` command reads it from there, the command line no longer takes an id.
 
-落下来的项目是常规形状：
+The project that lands has the ordinary shape:
 
 ```
 my-todo/
   package.json
   src/
-    app.ts      纯数据清单（name / description）
-    App.tsx     组件本体，宿主把 api 当 prop 递进来
-    app.css     版心：配色只用宿主给的 CSS 变量
-    index.html  入口文档
-    main.tsx    一行 createAirshipApp({ meta, component, icon })
-    icon.png    包根那张源图（只认 png）
-    icon.ico    外壳图标（发版前换成你自己的多尺寸 .ico）
-    backend.ts  仅 todo 模板：随包自带的后端程序（约定：有这文件就有后台，产包编成包根 backend.js）
+    app.ts      pure-data manifest (name / description)
+    App.tsx     the component itself; the host passes api in as a prop
+    app.css     layout: colors use only the CSS variables the host provides
+    index.html  entry document
+    main.tsx    one line: createAirshipApp({ meta, component, icon })
+    icon.png    the source image at the package root (png only)
+    icon.ico    shell icon (replace with your own multi-size .ico before releasing)
+    backend.ts  todo template only: the bundled backend program (convention: this file means a background process; packing compiles it into backend.js at the package root)
 ```
 
-起完项目三步走：`npm install` → `npm run dev`（热更起窗）→ `npm run pack`（产包）。`dev` / `start` / `pack` / `installer` 四个动词都已包在项目的 `scripts` 里。
+Three steps after scaffolding: `npm install` → `npm run dev` (hot-reload window) → `npm run pack` (produce the package). `dev` / `start` / `pack` / `installer` are all wired into the project's `scripts` already.

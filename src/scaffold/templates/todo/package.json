@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "一个带后端的 airship 应用（create-airship-app 的 todo 模板）",
+  "description": "An airship app with a backend (todo template from create-airship-app)",
   "scripts": {
     "dev": "airship dev",
     "start": "airship start",

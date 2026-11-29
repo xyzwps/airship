@@ -3,9 +3,10 @@ import { app } from './app.ts'
 import App from './App.tsx'
 
 /**
- * 包的入口脚本：把清单与组件交给 SDK 宿主，宿主画出标题栏、落主题、留白边。
+ * The package's entry script: hands the manifest and the component to the SDK host, which draws
+ * the title bar, applies the theme and leaves the margins.
  *
- * `icon` 是包根那张源图的相对路径。应用侧除了这一行不需要知道 runtime 的存在——
- * 这就是"包自持"的意思。
+ * `icon` is the relative path of the source image at the package root. Beyond this one line the
+ * app side never needs to know the runtime exists — that is what "the package is self-contained" means.
  */
 createAirshipApp({ meta: app, component: App, icon: './icon.png' })

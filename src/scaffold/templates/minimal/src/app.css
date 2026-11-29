@@ -1,4 +1,4 @@
-/* 应用自己的版心。配色一律用宿主给的变量，别在这里写死颜色（主题三档由标题栏那颗键改）。 */
+/* The app's own layout. Colors come from the host's CSS variables — never hardcode them here (the three theme levels switch via the title bar's theme key). */
 
 .app {
   display: flex;

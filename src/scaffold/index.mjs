@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 /**
- * create-airship-app —— airship 应用项目的手脚架。
+ * create-airship-app — the scaffold for airship app projects.
  *
  *   npx create-airship-app my-todo --template todo
  *
- * 它只做一件事：把模板复制成一个**仓库外的普通项目**，把 __APP_ID__ / __APP_NAME__ 两处
- * 占位换成真名。装依赖、起窗口都是后面的事，它会打出来。
+ * It does exactly one thing: copy a template into a plain project **outside this repo**,
+ * replacing the __APP_ID__ / __APP_NAME__ placeholders with the real names. Installing
+ * dependencies and opening a window come later — it prints the next steps.
  *
- * 模板两种：
- *   minimal  只有前端：一扇窗口、一个组件，什么都不碰；
- *   todo     前端 + 随包自带的后端程序：数据由后端写进 AIRSHIP_DATA_DIR 下的 todos.json。
+ * Two templates:
+ *   minimal  frontend only: one window, one component, touches nothing;
+ *   todo     frontend + a bundled backend process: the backend writes data into
+ *            todos.json under AIRSHIP_DATA_DIR.
  *
- * id 的形状这里判一次只是为了**早失败**——判据就是 @airship/contract 的 APP_ID_PATTERN 那一条，
- * 手脚架直接引它（npx 会连这条小依赖一起装，契约层不引任何东西，也就几 KB）。
+ * The id shape is checked here once only to **fail early** — the rule is APP_ID_PATTERN from
+ * @airship/contract, which the scaffold imports directly (npx installs this small dependency
+ * too; the contract layer imports nothing, so it is a few KB).
  */
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -23,14 +26,14 @@ import { APP_ID_PATTERN } from '@airship/contract'
 const HERE = resolve(fileURLToPath(import.meta.url), '..')
 const TEMPLATES = join(HERE, 'templates')
 
-const USAGE = `用法：npx create-airship-app <目录> [--template minimal|todo]
+const USAGE = `Usage: npx create-airship-app <dir> [--template minimal|todo]
 
-  目录名就是应用 id：小写字母开头，1~32 位小写字母、数字与连字符。
-  --template minimal  最小起点：一扇窗 + 一份内存计数的后端（默认）
-  --template todo     前端 + 后端：数据落磁盘 JSON 的待办清单
-  界面显示名写在 src/app.ts 的 name 里，起完项目自己改，中文随便。`
+  The directory name becomes the app id: starts with a lowercase letter, 1-32 characters of lowercase letters, digits and hyphens.
+  --template minimal  smallest start: one window + an in-memory counter backend (default)
+  --template todo     frontend + backend: a to-do list persisted to a JSON file on disk
+  The display name lives in src/app.ts (name) — edit it after scaffolding; any language works.`
 
-/** 文本占位替换只给文本文件做：icon.ico 那种二进制直接拷字节 */
+/** Placeholder replacement runs on text files only: binaries like icon.ico are copied byte-for-byte */
 const TEXT_EXT = new Set(['.json', '.md', '.ts', '.tsx', '.js', '.mjs', '.css', '.html', '.txt'])
 function isTextFile(name) {
   if (name === 'gitignore') return true
@@ -42,12 +45,13 @@ function render(text, { id, name }) {
   return text.replaceAll('__APP_ID__', id).replaceAll('__APP_NAME__', name)
 }
 
-/** 递归落模板：文本文件换占位，二进制（icon.ico）直接拷字节 */
+/** Recursively copy the template: text files get placeholders replaced, binaries (icon.ico) byte-for-byte */
 function copyTree(src, dest, vars) {
   mkdirSync(dest, { recursive: true })
   for (const entry of readdirSync(src)) {
     const from = join(src, entry)
-    // 模板里那份叫 gitignore：npm pack 永远不把 .gitignore 打进发布物，落项目时才改回点开头
+    // In the template it is named gitignore: npm pack never ships a .gitignore in the tarball;
+    // the dot prefix is restored when the project lands
     const toName = entry === 'gitignore' ? '.gitignore' : entry.replaceAll('__APP_ID__', vars.id)
     const to = join(dest, toName)
     if (statSync(from).isDirectory()) {
@@ -71,35 +75,36 @@ function cli(argv) {
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i]
     if (arg === '--template') template = rest[++i]
-    else throw new Error(`不认识的参数：${arg}\n${USAGE}`)
+    else throw new Error(`Unrecognized argument: ${arg}\n${USAGE}`)
   }
   if (!['minimal', 'todo'].includes(template)) {
-    throw new Error(`没有这种模板：${template}（现在只有 minimal 与 todo）\n${USAGE}`)
+    throw new Error(`No such template: ${template} (only minimal and todo exist today)\n${USAGE}`)
   }
 
   const target = resolve(process.cwd(), dir)
   const id = basename(target)
   if (!APP_ID_PATTERN.test(id)) {
     throw new Error(
-      `目录名 "${id}" 当不了应用 id：只能是 1 到 32 位，小写字母开头，其后只用小写字母、数字与连字符。` +
-        `界面显示名不限字符——起个合规的目录名，显示名到 src/app.ts 的 name 里改。`
+      `Directory name "${id}" cannot be the app id: 1 to 32 characters, starting with a lowercase letter, ` +
+        `then lowercase letters, digits and hyphens only. The display name accepts any characters — ` +
+        `pick a compliant directory name and change name in src/app.ts.`
     )
   }
   if (existsSync(target) && readdirSync(target).length > 0) {
-    throw new Error(`${target} 已经存在且不是空目录，手脚架不往里盖东西`)
+    throw new Error(`${target} already exists and is not an empty directory; the scaffold will not write into it`)
   }
 
-  const displayName = template === 'todo' ? '待办清单' : id
+  const displayName = template === 'todo' ? 'Todo List' : id
   copyTree(join(TEMPLATES, template), target, { id, name: displayName })
 
-  console.log(`已建 ${template} 项目：${target}`)
+  console.log(`Created ${template} project at ${target}`)
   console.log(`
-下一步（都在 ${basename(target)} 里跑）：
-  npm install       装上 @airship/sdk、@airship/cli 与 react/vite
-  npm run dev       开发模式起窗——改 src 下的源码，窗口里刷新即见
-  npm run start     直跑构建好的产物，与装好后双击快捷方式同一条路
-  npm run pack      产 dist-apps/${id}.airship
-  npm run installer 产每用户安装器（这台机器要先有 NSIS：winget install nsis.nsis）`)
+Next steps (all run inside ${basename(target)}):
+  npm install       install @airship/sdk, @airship/cli and react/vite
+  npm run dev       open a window in dev mode — edit sources under src, refresh to see changes
+  npm run start     run the built artifact directly, the same path as double-clicking the installed shortcut
+  npm run pack      produce dist-apps/${id}.airship
+  npm run installer produce the per-user installer (this machine needs NSIS first: winget install nsis.nsis)`)
   return 0
 }
 

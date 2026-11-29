@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "一个 airship 应用（create-airship-app 的 minimal 模板）",
+  "description": "An airship app (minimal template from create-airship-app)",
   "scripts": {
     "dev": "airship dev",
     "start": "airship start",

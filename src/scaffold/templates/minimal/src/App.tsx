@@ -3,21 +3,24 @@ import { useTheme } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
 import './app.css'
 
-/** 把 invoke 的失败收成那句人话：后端回的 error 原样就是给用户的 */
+/** Collapse an invoke failure into the plain-language sentence: the error the backend replies with is meant for the user as-is */
 function reasonOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
 /**
- * 应用本体：宿主把 `api` 当 prop 递进来，组件只管画与算。
+ * The app itself: the host passes `api` in as a prop, and the component only draws and computes.
  *
- * 计数不在这里——它住在随包自带的后端进程（`src/backend.ts`）的内存里：
- * 开窗时 `get` 一次拿现值，点一下是一次 `inc` 请求-回话。
- * 有没有后台由包形状说了算（旁边那份 backend.ts 就是），不进清单。
+ * The counter does not live here — it lives in the memory of the bundled backend process
+ * (`src/backend.ts`): one `get` at window open reads the current value, each click is one
+ * `inc` request/reply round trip. Whether there is a backend is decided by the package shape
+ * (that backend.ts sitting alongside), not by the manifest.
  *
- * 配色一律用宿主给的 CSS 变量（`var(--fg)` 那一族），别写死颜色——
- * 主题三档由标题栏那颗键改，`useTheme()` 读到的就是落地后的那一档。
- * 想碰系统就经 `api.` 的对应域，边界是身份闸；要碰盘、联网或跑本机程序，旁边再放一份 backend.ts。
+ * Colors come from the host's CSS variables (the `var(--fg)` family) — never hardcode them.
+ * The three theme levels are switched by the title bar's theme key, and `useTheme()` reads
+ * whichever one has landed.
+ * To touch the system, go through the matching `api.` domain — the boundary is the identity
+ * gate. To touch disk, the network or a local program, add a backend.ts alongside.
  */
 export default function App({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
@@ -52,11 +55,11 @@ export default function App({ api }: { api: AppApi }): JSX.Element {
     <div className="app">
       <h2>__APP_NAME__</h2>
       <p className="hint">
-        现在亮的是{resolved === 'dark' ? '暗色' : '亮色'}那一档，配色跟着标题栏那颗主题键走。
+        {resolved === 'dark' ? 'Dark' : 'Light'} mode is active; colors follow the title bar's theme key.
       </p>
-      <p>{count === null ? '从后端取计数…' : `按了 ${count} 次。`}</p>
+      <p>{count === null ? 'Loading the counter from the backend…' : `Clicked ${count} time${count === 1 ? '' : 's'}.`}</p>
       <button type="button" onClick={() => void bump()}>
-        点我
+        Click me
       </button>
       {error !== null && <p className="error">{error}</p>}
     </div>

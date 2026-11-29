@@ -4,16 +4,16 @@ import './app.css'
 
 type Item = { id: number; text: string; done: boolean }
 
-/** 把 invoke 的失败收成那句人话：后端回的 error 原样就是给用户的 */
+/** Collapse an invoke failure into the plain-language sentence: the error the backend replies with is meant for the user as-is */
 function reasonOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
 /**
- * 前端这一半：只渲染状态、只发调用，不碰磁盘。
+ * The frontend half: renders state and issues calls only — never touches disk.
  *
- * 每一次 `api.backend.invoke(method, payload)` 是一次请求-回话：
- * await 到的就是后端 handler 的返回值；后端回的失败会原样 reject 成那句人话。
+ * Every `api.backend.invoke(method, payload)` is one request/reply round trip:
+ * the awaited value is the backend handler's return; a backend failure rejects with that same plain-language sentence.
  */
 export default function App({ api }: { api: AppApi }): JSX.Element {
   const [items, setItems] = useState<Item[]>([])
@@ -77,10 +77,10 @@ export default function App({ api }: { api: AppApi }): JSX.Element {
       >
         <input
           value={text}
-          placeholder="想做点什么？"
+          placeholder="What needs doing?"
           onChange={(e) => setText(e.target.value)}
         />
-        <button type="submit">加上</button>
+        <button type="submit">Add</button>
       </form>
       {error && <p className="error">{error}</p>}
       <ul className="list">
@@ -91,11 +91,11 @@ export default function App({ api }: { api: AppApi }): JSX.Element {
               <span>{item.text}</span>
             </label>
             <button type="button" className="del" onClick={() => void remove(item.id)}>
-              删掉
+              Delete
             </button>
           </li>
         ))}
-        {items.length === 0 && <li className="empty">还没有待办，加一条。</li>}
+        {items.length === 0 && <li className="empty">No todos yet — add one.</li>}
       </ul>
     </div>
   )

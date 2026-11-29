@@ -1,16 +1,18 @@
 /**
- * __APP_NAME__ 的后端：随包自带、由 runtime 起成它自己的一份进程。
+ * The backend of __APP_NAME__: shipped inside the package, started by the runtime as its own process.
  *
- * 有它靠的是约定，不是清单：这个文件由产包流水编成包根那份 `backend.js`，
- * runtime 在包里看到那个条目才起进程。删掉这个文件，应用就没有后台。
- * 复杂应用在这份文件之下自己组织目录——import 都会被编进同一条文件。
+ * Its presence is convention, not manifest: the packing pipeline compiles this file into
+ * backend.js at the package root, and the runtime starts a process only when that entry is in
+ * the package. Delete this file and the app has no backend.
+ * A complex app may organize directories underneath this file — all imports compile into the same one.
  *
- * 线与规矩（契约见 airship 文档的 backend 一节）：
- *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
- *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 数据目录从 `AIRSHIP_DATA_DIR` 拿——只有这个应用那一族碰得到，卸载也不跟着删。
+ * The wire and the rules (contract: the backend section of the airship docs):
+ *   - as the **very first thing** after startup, send `{ ready: true }`; only then does the runtime feed calls in;
+ *   - the runtime sends `{ seq, method, payload }`; reply `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ *   - the data directory comes from `AIRSHIP_DATA_DIR` — only this app's own corner of disk, and uninstalling does not delete it.
  *
- * 它崩了不拖累窗口：在途的调用会听到「后端程序中途退出」，下一次调用拉起新的进程。
+ * A crash never drags the window down: in-flight calls hear "the backend process exited mid-flight",
+ * and the next call starts a fresh process.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -22,7 +24,7 @@ interface Item {
   done: boolean
 }
 
-/** runtime（utilityProcess）给的消息端口——Electron 那份类型不在模板依赖里，这里自己声明够用的形状 */
+/** The message port given by the runtime (utilityProcess) — Electron's typings are not a template dependency, so declare just enough shape here */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: { text?: string; id?: number } } }) => void): void
   postMessage(message: unknown): void
@@ -45,7 +47,7 @@ const handlers: Record<string, (payload?: { text?: string; id?: number }) => unk
   list: () => load(),
   add: (payload) => {
     const text = String(payload?.text ?? '').trim()
-    if (text === '') throw new Error('不能加一条空待办')
+    if (text === '') throw new Error('Cannot add an empty todo')
     const items = load()
     const item: Item = { id: items.reduce((max, t) => Math.max(max, t.id), 0) + 1, text, done: false }
     items.push(item)
@@ -55,7 +57,7 @@ const handlers: Record<string, (payload?: { text?: string; id?: number }) => unk
   toggle: (payload) => {
     const items = load()
     const item = items.find((t) => t.id === payload?.id)
-    if (!item) throw new Error('没有这条待办')
+    if (!item) throw new Error('No such todo')
     item.done = !item.done
     save(items)
     return item
@@ -63,7 +65,7 @@ const handlers: Record<string, (payload?: { text?: string; id?: number }) => unk
   remove: (payload) => {
     const items = load()
     const kept = items.filter((t) => t.id !== payload?.id)
-    if (kept.length === items.length) throw new Error('没有这条待办')
+    if (kept.length === items.length) throw new Error('No such todo')
     save(kept)
     return kept
   }
@@ -73,10 +75,10 @@ parent.on('message', (event) => {
   const { seq, method, payload } = event.data ?? {}
   try {
     const handler = method ? handlers[method] : undefined
-    if (!handler) throw new Error(`后端不认的方法：${method}`)
+    if (!handler) throw new Error(`Method the backend does not know: ${method}`)
     parent.postMessage({ seq, ok: true, value: handler(payload) })
   } catch (e) {
-    // 回给前端的 error 就是要念给用户听的人话——别回堆栈
+    // The error sent back to the frontend is the plain-language sentence the user will hear — never a stack trace
     parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
   }
 })

@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { fileURLToPath } from 'node:url'
 
 /**
- * 手脚架产出来的必须是一个能直接 npm install 的项目骨架：
- * 占位换干净、目录按真 id 落、坏目录名响亮拒。真装真跑（要网络）归教程的实测，这里只判落盘形状。
+ * The scaffold must produce a project skeleton that runs straight through npm install:
+ * placeholders fully replaced, files landing under the real id, bad directory names rejected loudly.
+ * A real install and run (needs network) belongs to the tutorial's field test; this only checks the shape on disk.
  */
 
 const REPO = resolve(fileURLToPath(import.meta.url), '..', '..', '..', '..')
@@ -28,69 +29,69 @@ function walk(dir: string): string[] {
 }
 
 describe('create-airship-app', () => {
-  it('todo 模板：常规形状 src/、占位全换、icon.ico 随模板就位', () => {
+  it('todo template: ordinary src/ shape, placeholders fully replaced, icon.ico in place with the template', () => {
     const work = mkdtempSync(join(tmpdir(), 'airship-scaffold-'))
     const res = run(['my-todo', '--template', 'todo'], work)
     expect(res.status, res.stderr).toBe(0)
 
     const srcDir = join(work, 'my-todo', 'src')
-    expect(existsSync(srcDir), '应用文件该落在 src/').toBe(true)
+    expect(existsSync(srcDir), 'app files should land in src/').toBe(true)
     const appTs = readFileSync(join(srcDir, 'app.ts'), 'utf8')
-    expect(appTs, 'app.ts 不写 id：真源是根 package.json 的 name，产包注入 manifest.json').not.toMatch(/^\s*id:/m)
-    expect(appTs).toContain("name: '待办清单'")
-    expect(appTs, '清单不写它').not.toMatch(/capabilities/)
-    expect(existsSync(join(srcDir, 'backend.ts')), '后端入口按约定平铺在 src/backend.ts').toBe(true)
-    expect(existsSync(join(srcDir, 'backend')), '后端不再是目录').toBe(false)
-    expect(statSync(join(srcDir, 'icon.ico')).size, '自备的外壳图标随模板在（PK-039）').toBeGreaterThan(1000)
-    expect(existsSync(join(srcDir, 'icon.png')), '源图随模板在（PK-004 只认 icon.png）').toBe(true)
-    expect(existsSync(join(srcDir, 'icon.svg')), '模板不留已退场的 svg 源图').toBe(false)
+    expect(appTs, 'app.ts writes no id: the source of truth is the root package.json name, injected into manifest.json at packing time').not.toMatch(/^\s*id:/m)
+    expect(appTs).toContain("name: 'Todo List'")
+    expect(appTs, 'not in the manifest').not.toMatch(/capabilities/)
+    expect(existsSync(join(srcDir, 'backend.ts')), 'the backend entry lies flat at src/backend.ts by convention').toBe(true)
+    expect(existsSync(join(srcDir, 'backend')), 'the backend is no longer a directory').toBe(false)
+    expect(statSync(join(srcDir, 'icon.ico')).size, 'the bring-your-own shell icon ships with the template (PK-039)').toBeGreaterThan(1000)
+    expect(existsSync(join(srcDir, 'icon.png')), 'the source image ships with the template (PK-004: icon.png only)').toBe(true)
+    expect(existsSync(join(srcDir, 'icon.svg')), 'the template keeps no retired svg source image').toBe(false)
 
-    // id 的真源：根 package.json 的 name 就是 id，版本也只有这一份
+    // The id's source of truth: the root package.json name IS the id, and the version lives only there
     const pkg = JSON.parse(readFileSync(join(work, 'my-todo', 'package.json'), 'utf8'))
     expect(pkg.name).toBe('my-todo')
     expect(typeof pkg.version).toBe('string')
-    // 四个动词包进 scripts：作者跑的是 npm run，不是 npx
+    // The four verbs are wrapped in scripts: authors run npm run, not npx
     expect(pkg.scripts).toMatchObject({ dev: 'airship dev', start: 'airship start', pack: 'airship pack', installer: 'airship installer' })
-    expect(existsSync(join(srcDir, 'package.json')), 'src/ 下不该再有第二份 package.json').toBe(false)
+    expect(existsSync(join(srcDir, 'package.json')), 'no second package.json under src/').toBe(false)
     for (const file of walk(join(work, 'my-todo'))) {
       if (/\.(json|md|ts|tsx|js|css|html)$/.test(file)) {
-        expect(readFileSync(file, 'utf8'), `${file} 里不许留占位`).not.toMatch(/__APP_(ID|NAME)__/)
+        expect(readFileSync(file, 'utf8'), `no placeholder may remain in ${file}`).not.toMatch(/__APP_(ID|NAME)__/)
       }
     }
   })
 
-  it('minimal 模板：显示名落成 id（改不改归 src/app.ts 里用户自己），带一份最小后端', () => {
+  it('minimal template: the display name lands as the id (whether to change it is up to the user in src/app.ts), with a minimal backend', () => {
     const work = mkdtempSync(join(tmpdir(), 'airship-scaffold-'))
     const res = run(['ping'], work)
     expect(res.status, res.stderr).toBe(0)
     const appTs = readFileSync(join(work, 'ping', 'src', 'app.ts'), 'utf8')
     expect(appTs).toContain("name: 'ping'")
-    expect(appTs, '清单不写它').not.toMatch(/capabilities/)
-    expect(existsSync(join(work, 'ping', 'src', 'backend.ts')), 'minimal 也带后端——计数就在它内存里').toBe(true)
-    expect(existsSync(join(work, 'ping', 'src', 'backend.js')), '后端入口只有一份 ts 源').toBe(false)
-    expect(existsSync(join(work, 'ping', 'src', 'icon.png')), 'minimal 也带那张源图 icon.png').toBe(true)
-    // 模板里那份叫 gitignore（npm pack 不收 .gitignore），落项目时必须改名就位
+    expect(appTs, 'not in the manifest').not.toMatch(/capabilities/)
+    expect(existsSync(join(work, 'ping', 'src', 'backend.ts')), 'minimal ships a backend too — the counter lives in its memory').toBe(true)
+    expect(existsSync(join(work, 'ping', 'src', 'backend.js')), 'the backend entry has exactly one ts source').toBe(false)
+    expect(existsSync(join(work, 'ping', 'src', 'icon.png')), 'minimal also carries the icon.png source image').toBe(true)
+    // In the template it is named gitignore (npm pack never ships .gitignore); it must be renamed into place when the project lands
     const ignore = readFileSync(join(work, 'ping', '.gitignore'), 'utf8')
     const lines = new Set(ignore.split('\n').map((s) => s.trim().replace(/\/$/, '')))
     for (const entry of ['node_modules', 'dist-apps', 'release', '.airship-dev']) {
-      expect(lines.has(entry), `.gitignore 该忽略 ${entry}`).toBe(true)
+      expect(lines.has(entry), `.gitignore should ignore ${entry}`).toBe(true)
     }
   })
 
-  it('目录名当不了 id 就拒并念规则；非空目录不往里盖', () => {
+  it('a directory name that cannot be an id is rejected with the rule read back; a non-empty directory is not written into', () => {
     const work = mkdtempSync(join(tmpdir(), 'airship-scaffold-'))
     const bad = run(['我的应用'], work)
     expect(bad.status).toBe(1)
-    expect(bad.stderr).toContain('当不了应用 id')
+    expect(bad.stderr).toContain('cannot be the app id')
 
     mkdirSync(join(work, 'taken'))
-    writeFileSync(join(work, 'taken', 'note.txt'), '有东西', 'utf8')
+    writeFileSync(join(work, 'taken', 'note.txt'), 'content', 'utf8')
     const taken = run(['taken'], work)
     expect(taken.status).toBe(1)
-    expect(taken.stderr).toContain('不是空目录')
+    expect(taken.stderr).toContain('not an empty directory')
 
-    const oldFlag = run(['x1', '--name', '某名'], work)
-    expect(oldFlag.status, '显示名不再是命令行参数').toBe(1)
-    expect(oldFlag.stderr).toContain('不认识的参数：--name')
+    const oldFlag = run(['x1', '--name', 'some-name'], work)
+    expect(oldFlag.status, 'the display name is no longer a command-line flag').toBe(1)
+    expect(oldFlag.stderr).toContain('Unrecognized argument: --name')
   })
 })
