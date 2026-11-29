@@ -1,9 +1,9 @@
 /**
- * 事件投递路由。
+ * Event-delivery routing.
  *
- * 抽成纯函数是为了能被测试：窗口化真正买到的东西是隔离，
- * 而隔离的最后一环就是"后端推来的事件、托盘点击这类事件只回到归属那个窗口"。
- * 这条规则埋在 BrowserWindow 调用里就没法验证，拎出来就能。
+ * Extracted as a pure function so it can be tested: what windowing really buys is isolation, and
+ * the last link of that isolation is "backend pushes and tray clicks travel only to the owning
+ * window". Buried inside BrowserWindow calls this rule cannot be verified; pulled out it can.
  */
 
 export interface WindowRef {
@@ -11,7 +11,7 @@ export interface WindowRef {
   owner: string
 }
 
-/** 某个归属的窗口；没有（应用没开）就返回空数组——事件被丢弃，不广播 */
+/** The windows of one owner; none (app not open) → empty array — events are dropped, never broadcast */
 export function targetsFor(owner: string, windows: WindowRef[]): number[] {
   return windows.filter((w) => w.owner === owner).map((w) => w.contentsId)
 }

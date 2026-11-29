@@ -3,26 +3,29 @@ import { basename, dirname, join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * 规格册与用例的绑定检查（`just casecov`，对应 wslc-desktop 的 `just casecov`）。
+ * Binding check between spec books and test cases (`just casecov`, mirroring wslc-desktop's `just casecov`).
  *
- * 册子与用例都**跟着它们管的代码走**：
+ * Books and cases both **live next to the code they govern**:
  *
  *   src/runtime/specs/runtime.md ↔  src/runtime/tests/*.test.ts
  *   src/apps/airship-ffmpeg/specs/airship-ffmpeg.md  ↔  src/apps/airship-ffmpeg/tests/*.test.ts
  *   src/shared/library/specs/… ↔  src/shared/library/tests/*.test.ts
  *
- * 所以这里不写死任何一个区的路径，递归找 `specs/*.md` 与 `*.test.ts(x)`。
- * 钉住三件事：
- *   1. 册里的编号一个都不能没有用例；
- *   2. 用例的编号一个都不能不在册里（私测禁止）；
- *   3. 册子本身的写法规矩（四档结构、编号升序、一条场景不超过五行、索引登记齐全）。
+ * So no area path is hardcoded here: `specs/*.md` and `*.test.ts(x)` are found recursively.
+ * Three things are pinned:
+ *   1. no id in a book may lack a test case;
+ *   2. no id in a test case may be missing from a book (private tests are forbidden);
+ *   3. the book format itself (four-tier structure, ascending ids, one scenario no longer
+ *      than five lines, complete index registration).
  *
- * 门控用例（要真环境才跑）标题里照样带编号，静态扫描就算它已实现——跑没跑由那档环境变量决定。
+ * Gated cases (needing a real environment) still carry their id in the title, and the
+ * static scan counts them as implemented — whether they run is that env var's call.
  */
 
 const ROOT = join(__dirname, '..', '..', '..')
-// templates/ 是给别人复制的范本：那里的册子与用例都还没落到某个真实应用上，
-// 拿双向差集去套它只会红一片。复制进 src/apps/<id>/ 之后才归这套规矩管。
+// templates/ is the sample for others to copy: its books and cases are not yet attached to
+// any real app, and applying the two-way diff to it would only light up red. Only after
+// being copied into src/apps/<id>/ do they fall under these rules.
 const SKIP = new Set(['node_modules', 'out', 'dist', 'dist-apps', 'shots', 'fixtures', '.git', '.tmp', 'bin', 'obj', 'templates'])
 
 interface Scenario {
@@ -34,9 +37,9 @@ interface Scenario {
 }
 
 interface Book {
-  /** 文件名去掉 .md */
+  /** File name without .md */
   name: string
-  /** 相对仓库根的路径，报错时说清是哪一本 */
+  /** Path relative to the repo root, so errors can name the exact book */
   at: string
   prefix: string
   scenarios: Scenario[]
@@ -60,7 +63,7 @@ function walk(dir: string, out: string[] = []): string[] {
 
 const allFiles = walk(ROOT)
 
-/** 所有区的册子：路径里有一段叫 `specs` 的 .md（索引 index.md 除外） */
+/** All area books: a .md whose path has a `specs` segment (the index index.md is excluded) */
 function findBooks(): Book[] {
   return allFiles
     .filter((p) => p.endsWith('.md') && basename(dirname(p)) === 'specs' && basename(p) !== 'index.md')
@@ -76,8 +79,8 @@ function findBooks(): Book[] {
         problems: []
       }
 
-      if (!lines[0]?.startsWith('# ')) book.problems.push('第一行必须是 `# <册子名>`')
-      if (!lines.some((l) => l.startsWith('## Purpose'))) book.problems.push('缺 `## Purpose` 一节')
+      if (!lines[0]?.startsWith('# ')) book.problems.push('first line must be `# <book name>`')
+      if (!lines.some((l) => l.startsWith('## Purpose'))) book.problems.push('missing the `## Purpose` section')
 
       let requirement = ''
       let collecting = false
@@ -92,7 +95,7 @@ function findBooks(): Book[] {
         if (!hasWhen) missing.push('WHEN')
         if (!hasThen) missing.push('THEN')
         if (missing.length) pending.missing = missing
-        if (pending.lines > 5) book.problems.push(`${pending.id} 写了 ${pending.lines} 行，一条场景不许超过 5 行`)
+        if (pending.lines > 5) book.problems.push(`${pending.id} has ${pending.lines} lines; one scenario must not exceed 5 lines`)
         book.scenarios.push(pending)
         pending = null
         hasWhen = false
@@ -114,7 +117,7 @@ function findBooks(): Book[] {
           const id = hit[1]!
           const prefix = id.split('-')[0]!
           if (!book.prefix) book.prefix = prefix
-          else if (prefix !== book.prefix) book.problems.push(`${id} 的前缀与这本册子的 ${book.prefix} 不一致`)
+          else if (prefix !== book.prefix) book.problems.push(`${id}'s prefix differs from this book's ${book.prefix}`)
           pending = { id, title: hit[2] ?? '', lines: 0, requirement, missing: [] }
           continue
         }
@@ -135,12 +138,12 @@ function findBooks(): Book[] {
       }
       flush()
 
-      if (!book.prefix) book.problems.push('一条 Scenario 都没有，这本册子是空的')
+      if (!book.prefix) book.problems.push('not a single Scenario — this book is empty')
       return book
     })
 }
 
-/** 测试文件：路径里有一段叫 `tests`（或旧的 __tests__）的 *.test.ts(x) */
+/** Test files: *.test.ts(x) under a directory named `tests` (or the legacy __tests__) */
 function findTestFiles(): string[] {
   return allFiles.filter(
     (p) =>
@@ -153,7 +156,7 @@ function boundIds(): Map<string, string[]> {
   const out = new Map<string, string[]>()
   for (const file of findTestFiles()) {
     const text = readFileSync(file, 'utf8')
-    // 只看 it/test 的第一个参数（标题字符串），注释里提编号不算绑定
+    // Only the first argument of it/test (the title string) counts; ids mentioned in comments are not bindings
     const titleRe = /(?:^|\s)(?:it|test)(?:\.\w+)*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g
     for (let m = titleRe.exec(text); m !== null; m = titleRe.exec(text)) {
       for (const id of m[2]!.match(/\b[A-Z]{2,3}-\d{3}\b/g) ?? []) {
@@ -180,27 +183,27 @@ function indexRows(): Array<{ prefix: string; book: string }> {
 const books = findBooks()
 const bound = boundIds()
 
-describe('规格册本身的规矩', () => {
-  it('每本册子都写得像册子：标题、Purpose、四档结构、一条场景不超过五行', () => {
-    const problems = books.flatMap((b) => b.problems.map((p) => `${b.at}：${p}`))
+describe('the spec books follow their own format rules', () => {
+  it('every book is well-formed: title, Purpose, four-tier structure, one scenario no longer than five lines', () => {
+    const problems = books.flatMap((b) => b.problems.map((p) => `${b.at}: ${p}`))
     expect(problems, problems.join('\n')).toEqual([])
   })
 
-  it('每条 Scenario 都有 WHEN 与 THEN', () => {
+  it('every Scenario has WHEN and THEN', () => {
     const bad = books.flatMap((b) =>
-      b.scenarios.filter((s) => s.missing.length > 0).map((s) => `${b.at} ${s.id} 缺 ${s.missing.join(' 与 ')}`)
+      b.scenarios.filter((s) => s.missing.length > 0).map((s) => `${b.at} ${s.id} missing ${s.missing.join(' and ')}`)
     )
     expect(bad, bad.join('\n')).toEqual([])
   })
 
-  it('同一 Requirement 内的编号按升序，全库编号不重复', () => {
+  it('ids ascend within each Requirement and are unique across the repo', () => {
     const seen = new Map<string, string>()
     const problems: string[] = []
     for (const book of books) {
       const byRequirement = new Map<string, string[]>()
       for (const s of book.scenarios) {
         const dup = seen.get(s.id)
-        if (dup) problems.push(`${s.id} 在 ${dup} 和 ${book.at} 各出现一次`)
+        if (dup) problems.push(`${s.id} appears once in each of ${dup} and ${book.at}`)
         seen.set(s.id, book.at)
         const list = byRequirement.get(s.requirement) ?? []
         list.push(s.id)
@@ -209,43 +212,43 @@ describe('规格册本身的规矩', () => {
       for (const [req, ids] of byRequirement) {
         const nums = ids.map((id) => Number(id.split('-')[1]))
         for (let i = 1; i < nums.length; i++) {
-          if (nums[i]! <= nums[i - 1]!) problems.push(`${book.at}「${req}」里 ${ids[i]} 没有比 ${ids[i - 1]} 大`)
+          if (nums[i]! <= nums[i - 1]!) problems.push(`${ids[i]} is not greater than ${ids[i - 1]} under "${req}" in ${book.at}`)
         }
       }
     }
     expect(problems, problems.join('\n')).toEqual([])
   })
 
-  it('索引表登记的册子与实际存在的册子一一对应', () => {
+  it('the index table lists exactly the books that exist, one to one', () => {
     const rows = indexRows()
     const onDisk = books.map((b) => b.name).sort()
     const listed = rows.map((r) => r.book).sort()
-    expect(onDisk.filter((n) => !listed.includes(n)), '磁盘上有但索引没登记').toEqual([])
+    expect(onDisk.filter((n) => !listed.includes(n)), 'on disk but not registered in the index').toEqual([])
     const notWritten = listed.filter((n) => !onDisk.includes(n))
-    expect(notWritten, `索引登记了但还没有这本册子（还没写=未实现，别挂在索引里）：${notWritten.join(', ')}`).toEqual([])
+    expect(notWritten, `registered in the index but the book does not exist yet (not written = not implemented, keep it out of the index): ${notWritten.join(', ')}`).toEqual([])
     const mismatch = rows
       .map((r) => {
         const book = books.find((b) => b.name === r.book)
-        return book && book.prefix && book.prefix !== r.prefix ? `索引写 ${r.prefix} → ${r.book}.md，册子里是 ${book.prefix}` : ''
+        return book && book.prefix && book.prefix !== r.prefix ? `the index says ${r.prefix} → ${r.book}.md, the book uses ${book.prefix}` : ''
       })
       .filter(Boolean)
     expect(mismatch, mismatch.join('\n')).toEqual([])
   })
 })
 
-describe('册子与用例的双向差集', () => {
-  it('册里每一条 Scenario 都挂得上用例（没有未实现的契约）', () => {
+describe('two-way diff between books and cases', () => {
+  it('every Scenario in a book has a case bound to it (no unimplemented contracts)', () => {
     const unbound = books.flatMap((b) =>
       b.scenarios.filter((s) => !bound.has(s.id)).map((s) => `${b.at} ${s.id} ${s.title}`)
     )
-    expect(unbound, `这些契约还没有用例：\n${unbound.join('\n')}`).toEqual([])
+    expect(unbound, `these contracts have no test case yet:\n${unbound.join('\n')}`).toEqual([])
   })
 
-  it('用例里出现的编号都在册子里（没有私测）', () => {
+  it('every id used in a case exists in a book (no private tests)', () => {
     const all = new Set(books.flatMap((b) => b.scenarios.map((s) => s.id)))
     const orphans = [...bound.keys()]
       .filter((id) => !all.has(id))
-      .map((id) => `${id}（${bound.get(id)!.join(', ')}）`)
-    expect(orphans, `这些编号在用例里但册子里没有：\n${orphans.join('\n')}`).toEqual([])
+      .map((id) => `${id} (${bound.get(id)!.join(', ')})`)
+    expect(orphans, `these ids appear in cases but in no book:\n${orphans.join('\n')}`).toEqual([])
   })
 })

@@ -24,7 +24,7 @@ function write(level: Level, source: AppId | typeof SHELL, message: string, deta
   if (detail !== undefined) {
     try {
       const text = typeof detail === 'string' ? detail : JSON.stringify(detail)
-      // 单行化，避免日志里出现断行的 JSON
+      // Single-line it, so no JSON ever wraps across lines in the log
       line += ' ' + text.replace(/\r?\n/g, ' ⏎ ').slice(0, 4000)
     } catch {
       line += ' [unserializable detail]'
@@ -34,7 +34,7 @@ function write(level: Level, source: AppId | typeof SHELL, message: string, deta
     mkdirSync(logDir(), { recursive: true })
     appendFileSync(dayFile(), line + '\n', 'utf8')
   } catch {
-    // 日志写不进去不能把应用带崩
+    // A failed log write must never take the app down with it
   }
   if (level === 'error') console.error(line)
   else if (level === 'warn') console.warn(line)

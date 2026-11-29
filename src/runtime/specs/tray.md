@@ -1,41 +1,41 @@
 # tray
 
 ## Purpose
-系统托盘：全局只有一个图标，多个应用可能都想要它，所以"谁占着"是一条用户可见的规矩。
+The system tray: there is exactly one icon globally while several apps may all want it, so "who holds it" is a user-visible rule.
 
-### Requirement: 一个托盘图标，占用者唯一
-#### Scenario: TR-001 谁设置的就是谁占着
-- **WHEN** 某应用设了一个带提示文字的托盘状态
-- **THEN** runtime 记下这个应用是占用者，提示文字与图标按它给的来
+### Requirement: One tray icon, one holder
+#### Scenario: TR-001 Whoever sets it holds it
+- **WHEN** an app sets a tray state carrying tooltip text
+- **THEN** the runtime records that app as the holder, and the tooltip and icon follow what it gave
 
-#### Scenario: TR-002 只有占用者能清掉托盘
-- **WHEN** 另一个应用（或占用者自己）调清理
-- **THEN** 别人调是空操作——图标仍在、占用者不变；占用者调才真的把图标撤掉
+#### Scenario: TR-002 Only the holder can clear the tray
+- **WHEN** another app (or the holder itself) calls clear
+- **THEN** anyone else's call is a no-op — the icon stays, the holder is unchanged; only the holder's call actually removes the icon
 
-#### Scenario: TR-003 退出时不分归属一律清掉
-- **WHEN** 应用要退出
-- **THEN** 托盘图标被销毁，占用关系清空
+#### Scenario: TR-003 On shutdown everything is cleared, owner or not
+- **WHEN** the app is about to quit
+- **THEN** the tray icon is destroyed and the holding relationship is cleared
 
-### Requirement: 提示文字与图标
-#### Scenario: TR-004 提示文字过长被截到 120 字
-- **WHEN** 应用给一句很长的提示文字
-- **THEN** 托盘上显示的是前 120 字，不是一整段灌进系统提示
+### Requirement: Tooltip text and icon
+#### Scenario: TR-004 Overlong tooltip text is truncated to 120 characters
+- **WHEN** an app passes a very long tooltip
+- **THEN** the tray shows the first 120 characters, not a whole paragraph poured into a system notification
 
-#### Scenario: TR-005 带数字的图标由应用画好交上来，画不了就用 runtime 默认的
-- **WHEN** 应用给了 16×16 的 PNG dataURL
-- **THEN** 托盘用它；没给（或给的是空图）就用 runtime 自带的默认图标，提示文字仍然更新
-- **AND** 只给徽标文字（如 `3/5`）时不报错，图标保持默认——位图上的字得渲染侧画
+#### Scenario: TR-005 The badged icon is drawn by the app and handed over; if it cannot, the runtime default is used
+- **WHEN** the app gives a 16×16 PNG dataURL
+- **THEN** the tray uses it; when none is given (or it is an empty image) the runtime's own default icon is used, and the tooltip still updates
+- **AND** passing only badge text (e.g. `3/5`) does not error — the icon stays default; text on a bitmap must be drawn renderer-side
 
-#### Scenario: TR-006 右键菜单里有点得动的两项
-- **WHEN** 打开托盘右键菜单
-- **THEN** 读得到「打开应用」与「退出」两项，第一行是占用者那句提示且点不动（只是说明）
+#### Scenario: TR-006 The context menu has two clickable items
+- **WHEN** the tray context menu is opened
+- **THEN** 「Open app」 and 「Quit」 are readable, and the first line is the holder's tooltip, unclickable (explanatory only)
 
-### Requirement: 点击只回到占用那个应用
-#### Scenario: TR-007 点托盘 → 事件只投占用窗口
-- **WHEN** 用户点托盘图标
-- **THEN** 只有占用那个应用的窗口收到 `tray:click`，其他应用一条都收不到
+### Requirement: Clicks travel only to the holding app
+#### Scenario: TR-007 Clicking the tray → the event goes only to the holder's window
+- **WHEN** the user clicks the tray icon
+- **THEN** only the holding app's window receives `tray:click`; no other app receives a single copy
 
-#### Scenario: TR-008 默认把占用应用的窗口唤到前台，应用可以自己不要
-- **WHEN** 用户点托盘
-- **THEN** 没写 `focusOnClick: false` 时占用者自己的窗口被唤到前台；写了 false 就不动它
-- **AND** 占用者自己已经不在（没设过托盘）时点它什么也不发生
+#### Scenario: TR-008 By default the holder's window is brought to front; an app can opt out
+- **WHEN** the user clicks the tray
+- **THEN** without `focusOnClick: false` the holder's own window is brought to front; with false it is left alone
+- **AND** when the holder itself is gone (no tray was ever set), clicking does nothing at all

@@ -3,16 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 
 /**
- * BE-001 ~ BE-014：应用自带后台程序的通道与生命周期。
+ * BE-001 ~ BE-014: the channel and lifecycle of an app's own backend program.
  *
- * 与 bridge.test.ts 同一套路：跑**真的 ipc.ts 与真的后端宿主**，只把两端换掉——
- * electron 的 `utilityProcess.fork` 换成一个可编程的假进程（桥的形状照 d.ts：
- * 父侧 `on('message', payload)` 收裸消息、`postMessage`/`kill`/`stdout`/`stderr`，别的一个方法不多），
- * 窗口归属照旧用替身台账。假进程默认"报就绪 + 回声"，个别方法的行为按名字改写：
- * `fail` 回失败句、`hang` 永不回话——被测代码感知不到对面是假的。
+ * Same playbook as bridge.test.ts: the **real ipc.ts and the real backend
+ * host** run, only the two ends are swapped — electron's `utilityProcess.fork`
+ * becomes a programmable fake process (bridge shape per the d.ts: the parent
+ * side receives bare messages via `on('message', payload)`, plus
+ * `postMessage`/`kill`/`stdout`/`stderr`, not one method more), and window
+ * ownership stays on the stand-in ledger. The fake process defaults to
+ * "reports ready + echoes", with per-method behavior rewritten by name:
+ * `fail` answers with a failure, `hang` never answers — the code under test
+ * cannot tell the other side is fake.
  *
- * 崩溃隔离本身（真进程 abort 不拖垮主进程）是实测记进架构文档的那一档，
- * 这里钉的是"进程没了之后调用听到哪句、之后还能不能再来"。
+ * Crash isolation itself (a real process aborting without dragging the main
+ * process down) is the measured tier recorded in the architecture doc;
+ * what this pins is "which sentence in-flight calls hear after the process is
+ * gone, and whether you can call again afterwards".
  */
 
 const ipc = vi.hoisted(() => new Map<string, (event: unknown, ...args: unknown[]) => unknown>())
@@ -28,14 +34,14 @@ const fake = vi.hoisted(() => ({
   nextPid: 9100
 }))
 
-/** 后端进程在父侧的替身：只实现 utilityProcess 真有的那几样 */
+/** Parent-side stand-in for the backend process: implements only what utilityProcess really has */
 class FakeBackendChild extends EventEmitter {
   killed = false
   readonly stdout = null
   readonly stderr = null
   readonly pid: number
   received: unknown[] = []
-  /** "后端逻辑"：每条父→子消息怎么处理，用例可按需改写 */
+  /** "Backend logic": how each parent→child message is handled; test cases may rewrite it */
   handle: (msg: { seq?: number; method?: string; payload?: unknown }) => void
 
   constructor(
@@ -63,12 +69,12 @@ class FakeBackendChild extends EventEmitter {
 
   kill(): boolean {
     this.killed = true
-    // 真进程被杀之后会补一条 exit：假的要是不补，宿主里等收尾的链条就永远不落
+    // A real killed process follows up with an exit: if the fake doesn't, the host's teardown chain never lands
     queueMicrotask(() => this.die(null))
     return true
   }
 
-  /** 子 → 父的一条消息（父侧收到的就是裸 payload，实测的形状） */
+  /** One child → parent message (what the parent receives is the bare payload — the measured shape) */
   send(message: unknown): void {
     this.emit('message', message)
   }
@@ -135,15 +141,15 @@ const { backendAbsent, backendExited, backendNoAnswer, backendNotReady, identity
   await import('@airship/contract')
 
 registerIpc()
-// 后端事件的路由接线与主进程 index.ts 同一份语义：emit 只贴归属标签，投哪扇窗由 windows 侧定
-// （windows 已是替身，sendTo 落进同一本台账）
+// Backend event routing has the same semantics as main index.ts: emit only tags the owner; which window receives it is decided on the windows side
+// (windows is already a stand-in here; sendTo lands in the same ledger)
 setBackendEmitter((owner, event) => shellState.sent.push({ owner, event }))
 
 type Envelope<T> = { ok: true; value: T } | { ok: false; error: string }
 
 async function call<T>(channel: string, contentsId: number, ...args: unknown[]): Promise<Envelope<T>> {
   const fn = ipc.get(channel)
-  if (!fn) throw new Error(`主进程没登记这条通道：${channel}`)
+  if (!fn) throw new Error(`the main process registered no such channel: ${channel}`)
   return (await fn({ sender: { id: contentsId } }, ...args)) as Envelope<T>
 }
 
@@ -154,11 +160,11 @@ function reason<T>(res: Envelope<T>): string {
 
 function lastChild(): FakeBackendChild {
   const child = fake.children[fake.children.length - 1]
-  if (!child) throw new Error('没有起出任何后端进程')
+  if (!child) throw new Error('no backend process was started')
   return child
 }
 
-/** 一个宏任务：fork 是同步的，就绪握手与消息投递只隔几个微任务，转一圈就都落地了 */
+/** One macrotask: fork is synchronous, and the ready handshake plus message delivery are only a few microtasks apart — one spin settles them all */
 function tick(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
@@ -170,15 +176,15 @@ const NOTE = 106
 
 const base = { description: '带后端的示例应用' }
 
-// 两份额外夹具：todo / note 的包根带 backend.js（有后台由包形状判）；
-// dagogo 用真清单那份——夹具本就不往归档里放应用代码，包根没有那个条目，正是 BE-001 要念约定的对象。
+// Two extra fixtures: the todo / note package roots carry backend.js (presence of a backend is judged by package shape);
+// dagogo uses the real-manifest one — fixtures never put app code into the archive, so its package root lacks that entry, which is exactly what BE-001 makes you read back.
 const root = packageFixtureRoot()
 for (const [id, name] of [
   ['todo', '待办'],
   ['note', '便签']
 ] as const) {
   const { problems } = registerPackageAt(installPackageAt(root, { ...base, id, name }, { backend: true }))
-  if (problems.length > 0) throw new Error(`后端夹具注册失败 ${id}：${problems.join('；')}`)
+  if (problems.length > 0) throw new Error(`backend fixture failed to register ${id}: ${problems.join(';')}`)
 }
 
 beforeEach(async () => {
@@ -190,8 +196,8 @@ beforeEach(async () => {
   fake.children.length = 0
   fake.autoReady = true
   backendHost.resetForTests()
-  // reset 收掉的进程会补一条 exit（BE-014：被收的也念 backend:exited）——
-  // 让那条微任务先落地再清台账，否则上一轮留着的活后端会漏进下一条用例的 sent
+  // A process reaped by reset follows up with an exit (BE-014: even a reaped one speaks backend:exited) —
+  // let that microtask land before clearing the ledger, or a live backend left from the last round leaks into the next case's sent
   await tick()
   shellState.sent.length = 0
 })
@@ -200,24 +206,24 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('后端有没有由包形状判，身份与来源照旧过同一道闸', () => {
-  it('BE-001 包根没有 backend.js，调用被拒并念出这条约定', async () => {
+describe('backend presence is judged by package shape; identity and origin pass the same gate', () => {
+  it('BE-001 no backend.js at the package root: the call is refused and the convention is spoken', async () => {
     expect(reason(await call('backend:invoke', DAGOGO, 'airship-dago', 'echo'))).toBe(backendAbsent('airship-dago'))
-    expect(fake.children.length, '没有那个条目就不该起进程').toBe(0)
+    expect(fake.children.length, 'without that entry no process should start').toBe(0)
   })
 
-  it('BE-002 冒充别的应用名义调用被拒', async () => {
+  it('BE-002 calling under another app name is refused', async () => {
     expect(reason(await call('backend:invoke', VCP, 'todo', 'echo'))).toBe(identityMismatch('airship-ffmpeg', 'todo'))
   })
 
-  it('BE-003 method 不合法时把收到的值原样念出来', async () => {
+  it('BE-003 an illegal method is read back verbatim', async () => {
     expect(reason(await call('backend:invoke', TODO, 'todo', 0))).toBe(needString('method', 0))
-    expect(fake.children.length, '参数不合法的调用不该起进程').toBe(0)
+    expect(fake.children.length, 'a call with illegal arguments should not start a process').toBe(0)
   })
 })
 
-describe('一次调用是一次请求-回话', () => {
-  it('BE-004 办成了只把值交给应用，后端收到的与前端发出的一致', async () => {
+describe('one call is one request-answer round', () => {
+  it('BE-004 on success only the value comes back, and the backend received what the frontend sent', async () => {
     const res = await call<{ t: number }>('backend:invoke', TODO, 'todo', 'echo', { t: 1 })
     expect(res.ok ? res.value : res).toEqual({ t: 1 })
     const msg = lastChild().received[0] as { seq: number; method: string; payload: unknown }
@@ -226,45 +232,45 @@ describe('一次调用是一次请求-回话', () => {
     expect(typeof msg.seq).toBe('number')
   })
 
-  it('BE-005 后端回的失败原样读得到，不被套第二层话', async () => {
+  it('BE-005 a failure from the backend reads through verbatim, wrapped in no second layer', async () => {
     const p = call('backend:invoke', TODO, 'todo', 'fail')
     expect(reason(await p)).toBe('没有这条待办')
   })
 })
 
-describe('后端是自己的一份进程，拿到的目录只有它应用那一族', () => {
-  it('BE-007 起后端时把三个位置原样交给它，入口在磁盘上摊平落好', async () => {
+describe('the backend is its own process; it gets only its app\'s directory family', () => {
+  it('BE-007 starting it hands over the three locations verbatim, entry flattened on disk', async () => {
     await call('backend:invoke', TODO, 'todo', 'echo', 1)
     const child = lastChild()
     expect(child.options.env?.AIRSHIP_APP_ID).toBe('todo')
     expect(child.options.env?.AIRSHIP_DATA_DIR.replace(/\\/g, '/')).toMatch(/\.airship\/data\/todo$/)
     expect(child.options.env?.AIRSHIP_CACHE_DIR.replace(/\\/g, '/')).toMatch(/\.airship\/data\/todo\/cache$/)
     expect(child.file.replace(/\\/g, '/')).toMatch(/\.airship\/data\/todo\/backend\/backend\.cjs$/)
-    expect(existsSync(child.file), 'fork 吃的是落盘的真文件').toBe(true)
-    expect(readFileSync(child.file, 'utf8'), '落的就是包里那份后端入口').toContain('ready')
+    expect(existsSync(child.file), 'fork eats a real file landed on disk').toBe(true)
+    expect(readFileSync(child.file, 'utf8'), 'it is the backend entry from the package').toContain('ready')
   })
 
-  it('BE-008 迟迟不报就绪，起动作废且进程不留', async () => {
+  it('BE-008 never reporting ready voids the start and leaves no process', async () => {
     fake.autoReady = false
     vi.useFakeTimers()
     const p = call('backend:invoke', TODO, 'todo', 'echo')
     await vi.advanceTimersByTimeAsync(READY_TIMEOUT_SECONDS * 1000 + 50)
     expect(reason(await p)).toBe(backendNotReady('todo', READY_TIMEOUT_SECONDS))
-    expect(lastChild().killed, '半起的摊子不能留').toBe(true)
+    expect(lastChild().killed, 'a half-started mess must not stay').toBe(true)
   })
 })
 
-describe('生命周期跟着窗口走', () => {
-  it('BE-009 后端中途退出，在途调用被拒并点名方法', async () => {
+describe('the lifecycle follows the window', () => {
+  it('BE-009 backend exits mid-flight; the in-flight call is refused with the method named', async () => {
     const p = call('backend:invoke', TODO, 'todo', 'hang')
     await tick()
     const child = lastChild()
-    expect(child.received.length, '这条调用已经交到后端手里').toBe(1)
+    expect(child.received.length, 'the call was already handed to the backend').toBe(1)
     child.die(134)
     expect(reason(await p)).toBe(backendExited('hang'))
   })
 
-  it('BE-010 退出之后再调用，会重新起一个并办成', async () => {
+  it('BE-010 calling again after an exit starts a fresh one and succeeds', async () => {
     const p = call('backend:invoke', TODO, 'todo', 'hang')
     await tick()
     const dead = lastChild()
@@ -273,42 +279,42 @@ describe('生命周期跟着窗口走', () => {
 
     const again = await call('backend:invoke', TODO, 'todo', 'echo', 'second')
     expect(again.ok ? again.value : again).toBe('second')
-    expect(fake.children.length, '用的是新进程').toBe(2)
+    expect(fake.children.length, 'it is a new process').toBe(2)
     expect(lastChild()).not.toBe(dead)
   })
 
-  it('BE-011 收掉一个应用的后端，别的应用的一条不碰', async () => {
+  it('BE-011 reaping one app\'s backend leaves every other app\'s untouched', async () => {
     await call('backend:invoke', NOTE, 'note', 'echo', 1)
     const noteChild = lastChild()
     const hanging = call('backend:invoke', TODO, 'todo', 'hang')
     await tick()
     const todoChild = lastChild()
-    expect(todoChild.received.length, '在途的那条已在 todo 的后端手里').toBe(1)
+    expect(todoChild.received.length, 'the in-flight call is already in todo\'s backend').toBe(1)
 
     backendHost.kill('todo')
     expect(reason(await hanging)).toBe(backendExited('hang'))
     expect(todoChild.killed).toBe(true)
-    expect(noteChild.killed, 'note 的后端不归 todo 管').toBe(false)
+    expect(noteChild.killed, 'note\'s backend is not todo\'s to manage').toBe(false)
     expect(backendHost.isRunning('note')).toBe(true)
     expect(backendHost.isRunning('todo')).toBe(false)
   })
 
-  it('BE-012 一次调用超时不回，只拒这一条调用，进程留着', async () => {
+  it('BE-012 a call that times out is refused alone; the process stays up', async () => {
     vi.useFakeTimers()
     const p = call('backend:invoke', TODO, 'todo', 'hang')
     await vi.advanceTimersByTimeAsync(INVOKE_TIMEOUT_SECONDS * 1000 + 50)
     expect(reason(await p)).toBe(backendNoAnswer('hang', INVOKE_TIMEOUT_SECONDS))
     const child = lastChild()
-    expect(child.killed, '超时的只是这一条调用，进程没被收').toBe(false)
+    expect(child.killed, 'only this one call timed out; the process was not reaped').toBe(false)
 
     vi.useRealTimers()
     const later = await call('backend:invoke', TODO, 'todo', 'echo', 'ok?')
     expect(later.ok ? later.value : later).toBe('ok?')
-    expect(fake.children.length, '用的还是原来那个进程').toBe(1)
+    expect(fake.children.length, 'it is still the original process').toBe(1)
   })
 })
-describe('后端主动推的东西只回它自己那扇窗', () => {
-  it('BE-013 后端推事件，事件按归属路由且不夹带别人的窗口', async () => {
+describe('what the backend pushes goes only to its own window', () => {
+  it('BE-013 a backend push routes by ownership and carries no other window', async () => {
     await call('backend:invoke', TODO, 'todo', 'echo', 1)
     lastChild().send({ event: true, method: 'changed', payload: { n: 1 } })
     expect(shellState.sent).toEqual([
@@ -316,16 +322,16 @@ describe('后端主动推的东西只回它自己那扇窗', () => {
     ])
   })
 
-  it('BE-014 后端进程退出，归属窗口收到 backend:exited', async () => {
+  it('BE-014 the backend process exiting makes the owning window receive backend:exited', async () => {
     const p = call('backend:invoke', TODO, 'todo', 'hang')
     await tick()
-    // 事件任务型调用的结局只从事件来——先让窗口确实收到过一条，证明这扇窗在听
+    // The only outcome channel for event-task calls is the event — first let the window genuinely receive one, proving it is listening
     lastChild().send({ event: true, method: 'upload:part', payload: { job: 'j1', name: 'a.txt', done: 1, total: 3 } })
     shellState.sent.length = 0
 
     lastChild().die(137)
     expect(reason(await p)).toBe(backendExited('hang'))
-    expect(shellState.sent, '在途的事件任务要靠这一条就地判死').toEqual([
+    expect(shellState.sent, 'in-flight event tasks must be killed on the spot via this event').toEqual([
       { owner: 'todo', event: { kind: 'backend:exited' } }
     ])
   })

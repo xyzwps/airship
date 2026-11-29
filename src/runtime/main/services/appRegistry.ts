@@ -5,25 +5,29 @@ import { packageFor, registerPackageAt, type InstalledPackage } from './packageR
 import type { AppMeta } from '@airship/contract'
 
 /**
- * 主进程侧的应用注册表门面。
+ * Main-process facade over the app registry.
  *
- * 表本身住在 packageRegistry.ts（这次进程跑着的包）；这里只加一件事：
- * **注册失败要响亮**——命令行指来的包不合格就把原因抛出去，由入口念给人听，
- * 不存在"静默少一个应用"这条路。
+ * The table itself lives in packageRegistry.ts (packages running in this
+ * process); this facade adds exactly one thing: **registration fails loudly** —
+ * a package handed in by the command line that fails the check throws its
+ * reason for the entry point to read to the user. There is no "silently one app
+ * short" path.
  *
- * 边界照旧由"谁调用（event.sender 反查 + preload 注入的身份）"决定，
- * 读法全部直接转给 packageRegistry：表是进程级的，没有"扫没扫过"这种时序问题。
+ * Boundaries are still decided by "who is calling" (event.sender reverse-
+ * lookup + the identity preload injects); all reads forward straight to
+ * packageRegistry: the table is process-level, so there is no "has it been
+ * scanned yet" ordering question.
  */
 
-/** 注册一份命令行指来的归档；不合格或同 id 撞另一份归档时抛人读的原因 */
+/** Register one archive handed in by the command line; throws a human-readable reason when it fails the check or its id collides with another archive */
 export function registerPackage(archive: string): InstalledPackage {
   const { pkg, problems } = registerPackageAt(archive)
   if (!pkg) throw new Error(packageRejected(basename(archive), problems))
-  log.info('runtime', '命令行指来的包', { id: pkg.meta.id, archive })
+  log.info('runtime', 'package handed in by the command line', { id: pkg.meta.id, archive })
   return pkg
 }
 
-/** id → 应用清单（窗口尺寸与标题按它定）；没注册就是 null */
+/** id → app manifest (window size and title are set from it); null when not registered */
 export function metaOf(id: string): AppMeta | null {
   return packageFor(id)?.meta ?? null
 }

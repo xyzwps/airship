@@ -7,26 +7,32 @@ import { entryOf } from '@airship/contract'
 import { notRegistered } from '@airship/contract'
 
 /**
- * `airship://<id>/<包内相对路径>` —— 把一个归档里的条目当文档根下的文件供出去。
+ * `airship://<id>/<package-relative path>` — serves entries of one archive as files
+ * under a document root.
  *
- * 一个包就是一个 zip 归档 `<id>.airship`，所以这里没有"目录"可指：
- * 请求解成（哪个归档，哪个条目），条目字节由 `packageArchive.ts` 单独解出来。
+ * A package is a zip archive `<id>.airship`, so there is no "directory" to point at:
+ * each request resolves to (which archive, which entry), and the entry's bytes are
+ * decompressed separately by `packageArchive.ts`.
  *
- * 为什么用自定义协议而不是 `file://` 指解包目录：那条路要么把整个 userData 暴露给渲染进程，
- * 要么每个窗口换一条 CSP 白名单；协议这一条把可达范围钉死在**这一个包**里。
+ * Why a custom scheme instead of `file://` at an unpacked directory: that route either
+ * exposes the whole userData to the renderer or needs a per-window CSP allowlist; this
+ * scheme pins the reachable scope to **exactly this one package**.
  *
- * 三条硬规矩：
- *   1. 只认已注册的 id——查不到包就是 `notRegistered` 那句原话（与窗口侧同一份措辞）。
- *   2. 条目名必须是包内相对路径：`..`、绝对路径、反斜杠一律拒（PK-014）。
- *   3. 只读，不接受任何写请求。
+ * Three hard rules:
+ *   1. Only registered ids resolve — an unknown package answers with the verbatim
+ *      `notRegistered` sentence (same wording as the window side).
+ *   2. Entry names must be package-relative: `..`, absolute paths and backslashes are
+ *      always refused (PK-014).
+ *   3. Read-only; no write request is accepted.
  *
- * 方案属性必须在 `app.whenReady()` 之前注册（Electron 的硬性时序），
- * 所以这里拆成两个函数，由 `main/index.ts` 在两个时点各调一次。
+ * Scheme privileges must be registered before `app.whenReady()` (a hard ordering rule
+ * in Electron), so this splits into two functions, each called once from `main/index.ts`
+ * at its respective point.
  */
 
 export const AIRSHIP_SCHEME = 'airship'
 
-/** 当"文本"发的类型；其余按扩展名补，认不出的一律 octet-stream */
+/** Types sent as "text"; the rest fall back by extension, unknown ones always octet-stream */
 const TEXT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -46,16 +52,16 @@ const TEXT_TYPES: Record<string, string> = {
   '.map': 'application/json; charset=utf-8'
 }
 
-/** 注册方案属性——必须在 app ready 之前 */
+/** Register scheme privileges — must happen before app ready */
 export function registerAirshipScheme(): void {
   protocol.registerSchemesAsPrivileged([
     {
       scheme: AIRSHIP_SCHEME,
       privileges: {
-        // standard：URL 有 host 段，`airship://life/index.html` 的 origin 才算得出来，
-        // 包里的相对引用与 CSP 的 'self' 才有意义
+        // standard: the URL gets a host segment, so the origin of `airship://life/index.html`
+        // is computable — only then do the package's relative references and CSP 'self' mean anything
         standard: true,
-        // secure：这个 origin 算安全上下文，crypto.subtle 与 blob worker 这类 API 才肯放行
+        // secure: this origin counts as a secure context, so APIs like crypto.subtle and blob workers are allowed
         secure: true,
         supportFetchAPI: true,
         stream: true,
@@ -66,11 +72,12 @@ export function registerAirshipScheme(): void {
 }
 
 /**
- * 把一个 `airship://<id>/<相对路径>` 解成（哪个归档，哪个条目），或者给出拒绝的原话。
+ * Resolve one `airship://<id>/<relative path>` into (which archive, which entry), or
+ * produce the refusal verbatim.
  *
- * 单独拆出来是为了这条判据能测（PK-014）：这一步不需要 Electron，
- * 而"越界与没装进来各有各的原话"正是它的契约。
- * `lookup` 就是"id → 包"的查法，产品里用注册表，用例里给一张表。
+ * Split out so this judgement is testable (PK-014): the step needs no Electron, and
+ * "out-of-bounds and not-installed each have their own sentence" is exactly its contract.
+ * `lookup` is the id → package accessor: production passes the registry, tests pass a table.
  */
 export function resolvePackageEntry(
   requestUrl: string,
@@ -84,16 +91,20 @@ export function resolvePackageEntry(
   const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '')
   const name = normalizeEntryName(rel === '' ? pkg.entry : rel)
   if (name === null) {
-    return { reason: `请求的条目不在包里：${rel || pkg.entry}（${id} 的归档只认包内相对路径）` }
+    return {
+      reason:
+        `The requested entry is not in the package: ${rel || pkg.entry} ` +
+        `(${id} accepts package-relative paths only)`
+    }
   }
   return { archive: pkg.archive, name }
 }
 
-/** 挂处理器——在 app ready 之后调 */
+/** Attach the handler — call after app ready */
 export function serveAirshipPackages(): void {
   protocol.handle(AIRSHIP_SCHEME, async (request) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return new Response(`${AIRSHIP_SCHEME}: 只读，不接受 ${request.method}`, { status: 405 })
+      return new Response(`${AIRSHIP_SCHEME}: read-only, ${request.method} is not accepted`, { status: 405 })
     }
 
     const resolved = resolvePackageEntry(request.url, (id) => {
@@ -104,14 +115,14 @@ export function serveAirshipPackages(): void {
 
     const body = readArchiveEntry(resolved.archive, resolved.name)
     if (body === null) {
-      return fail(404, `这个包里没有：${resolved.name}（${basename(resolved.archive)}）`)
+      return fail(404, `This package has no entry ${resolved.name} (${basename(resolved.archive)})`)
     }
     return new Response(request.method === 'HEAD' ? null : body, {
       status: 200,
       headers: {
         'content-type': contentTypeOf(resolved.name),
         'content-length': String(body.byteLength),
-        // 装包是整档替换，归档的 mtime 就是版本；不给缓存机会，改了包立刻生效
+        // Installing replaces the whole archive, so its mtime is the version; no caching chances — edit the package and it takes effect at once
         'cache-control': 'no-store'
       }
     })

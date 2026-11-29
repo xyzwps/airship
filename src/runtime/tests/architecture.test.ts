@@ -3,14 +3,16 @@ import { join, posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * 架构不变量的可执行版本（docs/architecture.md §2、§4、§8）。
+ * Executable version of the architecture invariants (docs/architecture.md §2, §4, §8).
  *
- * 这些规则平时靠自觉，自觉会退化，所以做成测试：谁破坏了"改一个应用不用管其他应用"，
- * 测试直接红，而不是等下次重构才发现到处都在互相摸。
+ * These rules otherwise rely on discipline, and discipline decays, so they are tests:
+ * whoever breaks "changing one app requires touching nothing about the others" sees a red
+ * test immediately, instead of discovering at the next refactor that everything pokes everything.
  *
- * 目录按角色分：src/runtime（运行时）/ src/apps（应用）/ src/shared（契约与共享包）。
- * 应用 id 一律从目录扫出来，测试本身不写死任何应用——
- * 否则这个测试就成了又一处"加应用要改 runtime 侧文件"。
+ * Directories are split by role: src/runtime (the runtime) / src/apps (the apps) /
+ * src/shared (contract and shared packages). App ids are always discovered by scanning
+ * directories — the test itself hardcodes no app, otherwise this test would become yet
+ * another "adding an app means editing runtime-side files".
  */
 
 const SRC = join(__dirname, '..', '..')
@@ -18,7 +20,7 @@ const APPS_DIR = join(SRC, 'apps')
 const RUNTIME_DIR = join(SRC, 'runtime')
 const SHARED_DIR = join(SRC, 'shared')
 
-/** 扫出当前所有应用 id（有 app.ts 清单的目录才算注册了） */
+/** Scan out all current app ids (only directories with an app.ts manifest count as registered) */
 function discoveredAppIds(): string[] {
   return readdirSync(APPS_DIR)
     .filter((name) => {
@@ -28,7 +30,7 @@ function discoveredAppIds(): string[] {
     .sort()
 }
 
-/** 收集某棵目录下的源码文件 */
+/** Collect the source files under a directory tree */
 function sources(dir: string, exts = ['.ts', '.tsx']): string[] {
   if (!existsSync(dir)) return []
   const out: string[] = []
@@ -36,22 +38,22 @@ function sources(dir: string, exts = ['.ts', '.tsx']): string[] {
     const p = join(dir, name)
     const st = statSync(p)
     if (st.isDirectory()) {
-      // 册子与用例跟着代码放在区域里，但它们不是被扫描的产品源码
+      // Spec books and test cases live next to the code in each area, but they are not scanned product source
       if (name === 'node_modules' || name === 'out' || name === 'tests' || name === 'specs' || name === '__tests__') continue
       out.push(...sources(p, exts))
     } else if (exts.some((e) => name.endsWith(e))) {
-      // 测试文件允许为了断言而提到应用名
+      // Test files are allowed to mention app names for the sake of assertions
       if (!name.endsWith('.test.ts') && !name.endsWith('.test.tsx')) out.push(p)
     }
   }
   return out
 }
 
-// 仓库根（src 的上一层）：包声明与构建工装都在这一层看
+// Repo root (one level above src): package manifests and build tooling are checked at this level
 const REPO = join(__dirname, '..', '..', '..')
 const ROOT = REPO
 
-/** 一棵目录下的全部源码文件（含测试工装自己） */
+/** All source files under a directory tree (including the test tooling itself) */
 function files(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || name === 'out' || name === '.tmp') continue
@@ -62,7 +64,7 @@ function files(dir: string, out: string[] = []): string[] {
   return out
 }
 
-/** 只取某目录顶层的文件 */
+/** Only the files at the top level of a directory */
 function topLevelSources(dir: string): string[] {
   if (!existsSync(dir)) return []
   return readdirSync(dir)
@@ -71,14 +73,14 @@ function topLevelSources(dir: string): string[] {
 }
 
 /**
- * 粗剥注释：够挡住"文档里提到某个应用"造成的误报。
- * 保护 `file://` 和 `https://`——冒号后的 // 不是注释起点。
+ * Crude comment stripping: enough to stop false positives from "a doc mentioning some app".
+ * Protects `file://` and `https://` — the // after a colon is not a comment start.
  */
 function stripComments(code: string): string {
   return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
 }
 
-/** 取出一个文件里所有 import 说明符 */
+/** Extract all import specifiers in a file */
 function importSpecifiers(file: string): string[] {
   const code = stripComments(readFileSync(file, 'utf8'))
   const re = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
@@ -87,7 +89,7 @@ function importSpecifiers(file: string): string[] {
   return out
 }
 
-/** 把相对说明符归一成绝对 posix 路径；别名说明符返回 null（另行判定） */
+/** Normalize a relative specifier to an absolute posix path; alias specifiers return null (judged separately) */
 function resolveSpec(file: string, spec: string): string | null {
   if (!spec.startsWith('.')) return null
   const base = posix.dirname(file.replace(/\\/g, '/'))
@@ -100,15 +102,16 @@ const SHARED_P = srcPosix(SHARED_DIR)
 const RUNTIME_P = srcPosix(RUNTIME_DIR)
 
 /**
- * 包名 → 目录。npm workspaces 之后，边界不再只写在注释里：
- * 引 `@airship/<包>` 就是引那个包，摸它的内部文件要么被 exports 挡掉，要么被这里挡掉。
+ * Package name → directory. After npm workspaces, boundaries are no longer written only in
+ * comments: importing `@airship/<pkg>` means importing that package, and touching its
+ * internal files is blocked either by exports or by this test.
  */
 const APP_NAMES = new Set(discoveredAppIds().map((id) => `@airship/${id}`))
-/** 允许被外部摸到内部路径的导出（SDK 的两个子入口） */
-// SDK 的三个公开子入口：测试替身、基线样式、给构建配置用的 CSP 注入插件
+/** Subpaths outsiders are allowed to reach into (the SDK's public sub-entries) */
+// The SDK's three public sub-entries: the test double, the baseline styles, the CSP injection plugin for build configs
 const ALLOWED_SUBPATHS = ['@airship/sdk/testing', '@airship/sdk/styles.css', '@airship/sdk/vite']
 
-/** 说明符指向哪个应用包（npm 名或相对路径都算） */
+/** Which app package a specifier points at (npm name or relative path both count) */
 function appTarget(file: string, spec: string): string | null {
   if (spec.startsWith('@airship/')) {
     const name = spec.slice('@airship/'.length).split('/')[0]!
@@ -119,7 +122,7 @@ function appTarget(file: string, spec: string): string | null {
   return resolved.slice(APPS_P.length + 1).split('/')[0] ?? null
 }
 
-/** 说明符指向哪个区（runtime / sdk / shared / apps / 其他） */
+/** Which area a specifier points at (runtime / sdk / shared / apps / none) */
 function areaTarget(file: string, spec: string): string | null {
   if (spec.startsWith('@airship/runtime')) return 'runtime'
   if (spec.startsWith('@airship/sdk')) return 'sdk'
@@ -133,45 +136,48 @@ function areaTarget(file: string, spec: string): string | null {
   return null
 }
 
-describe('应用注册', () => {
-  it('每个应用目录都有 app.ts、index.html、main.tsx 与一张图标，且 app.ts 不写 id', () => {
+describe('app registration', () => {
+  it('every app directory has app.ts, index.html, main.tsx and an icon, and app.ts does not write id', () => {
     const dirs = readdirSync(APPS_DIR).filter(
       (n) => statSync(join(APPS_DIR, n)).isDirectory() && n !== 'specs' && n !== 'tests'
     )
     for (const dir of dirs) {
-      expect(existsSync(join(APPS_DIR, dir, 'app.ts')), `${dir}/app.ts 必须存在`).toBe(true)
-      // 包自持：入口文档与装组件的那份脚本各一份，缺一样这个包就开不出窗口
-      expect(existsSync(join(APPS_DIR, dir, 'index.html')), `${dir}/index.html 必须存在`).toBe(true)
-      expect(existsSync(join(APPS_DIR, dir, 'main.tsx')), `${dir}/main.tsx 必须存在`).toBe(true)
-      // CSP 由 src/sdk/csp.ts 在构建时注入，应用不许自己抄一条
+      expect(existsSync(join(APPS_DIR, dir, 'app.ts')), `${dir}/app.ts must exist`).toBe(true)
+      // The package carries itself: one entry document plus the script that mounts the component — without either the package cannot open a window
+      expect(existsSync(join(APPS_DIR, dir, 'index.html')), `${dir}/index.html must exist`).toBe(true)
+      expect(existsSync(join(APPS_DIR, dir, 'main.tsx')), `${dir}/main.tsx must exist`).toBe(true)
+      // CSP is injected at build time by src/sdk/csp.ts; apps must not copy one themselves
       const html = readFileSync(join(APPS_DIR, dir, 'index.html'), 'utf8')
-      expect(html, `${dir}/index.html 里不许自己写 CSP`).not.toMatch(/Content-Security-Policy/)
-      expect(html, `${dir}/index.html 的入口脚本必须是相对路径（dev 与包里指的不是同一层）`).toContain(
+      expect(html, `${dir}/index.html must not declare its own CSP`).not.toMatch(/Content-Security-Policy/)
+      expect(html, `${dir}/index.html entry script must be a relative path (dev and the package resolve different levels)`).toContain(
         'src="./main.tsx"'
       )
-      // 图标是文件约定：源图就是 apps/<id>/icon.png 那一张（svg / jpg / webp 已于 2026-11-26 退场）
-      // 外加作者自备的那张外壳图标 icon.ico（PK-036），它不算源图
-      expect(existsSync(join(APPS_DIR, dir, 'icon.png')), `${dir}/icon.png 必须是那张源图`).toBe(true)
+      // Icons are file conventions: the source image is the single apps/<id>/icon.png (svg / jpg / webp retired on 2026-11-26)
+      // plus the author's own shell icon icon.ico (PK-036), which does not count as a source image
+      expect(existsSync(join(APPS_DIR, dir, 'icon.png')), `${dir}/icon.png must be that source image`).toBe(true)
       const stale = readdirSync(join(APPS_DIR, dir)).filter((n) => /^icon\.(svg|jpe?g|jpeg|webp|gif|bmp)$/.test(n))
-      expect(stale, `${dir}/ 根上不许留已退场的源图格式：${stale.join(', ')}`).toEqual([])
+      expect(stale, `${dir}/ must not keep retired source-image formats at its root: ${stale.join(', ')}`).toEqual([])
       const meta = readFileSync(join(APPS_DIR, dir, 'app.ts'), 'utf8')
-      expect(meta, `${dir}/app.ts 不该写 id（唯一真源是目录名 / package.json 的 name，产包注入）`).not.toMatch(/^\s*id:/m)
+      expect(meta, `${dir}/app.ts must not write id (single source of truth is the directory name / package.json name, injected at pack time)`).not.toMatch(/^\s*id:/m)
     }
   })
 
-  it('至少发现到一个应用（glob 路径写错时不至于静默发现零个）', () => {
+  it('discovers at least one app (a wrong glob path cannot silently find zero)', () => {
     expect(discoveredAppIds().length).toBeGreaterThan(0)
   })
 })
 
-describe('应用只引 SDK 与契约层（§4 / I-6）', () => {
+describe('apps import only the SDK and the contract layer (§4 / I-6)', () => {
   /**
-   * AP-013：包要能被装进另一份 runtime 里跑，所以应用与 SDK 都不许直连 runtime 的实现。
+   * AP-013: a package must be able to run inside a different runtime, so neither apps nor
+   * the SDK may import runtime implementations directly.
    *
-   * SDK 与契约层是应用能看到的全部：SDK 给宿主与观感，契约层给契约与共享包。
-   * 一旦应用直连 `src/runtime/**`，"包自持"就是假的——那份包再也离不开这个仓库。
+   * The SDK and the contract layer are all an app can see: the SDK gives the host and the
+   * look, the contract layer gives the contract and shared packages. Once an app imports
+   * `src/runtime/**` directly, "the package carries itself" is fake — that package can
+   * never leave this repo again.
    */
-  it('AP-013 应用不 import runtime 的实现，SDK 也不 import runtime 或应用', () => {
+  it('AP-013 apps do not import runtime implementations; the SDK imports neither runtime nor apps', () => {
     const violations: string[] = []
     const scanned = [
       ...sources(APPS_DIR),
@@ -181,22 +187,23 @@ describe('应用只引 SDK 与契约层（§4 / I-6）', () => {
     for (const file of scanned) {
       const ownArea = srcPosix(file).slice(SRC.length + 1).split('/')[0]
       for (const spec of importSpecifiers(file)) {
-        // runtime 侧文件引 SDK 是允许的；SDK 与 apps 反过来引 runtime 不行
+        // runtime-side files importing the SDK are allowed; apps and the SDK importing runtime is not
         const hitsRuntime = areaTarget(file, spec) === 'runtime'
         const sdkIntoApps = ownArea === 'sdk' && appTarget(file, spec) !== null
         const fromAppOrSdk = ownArea === 'apps' || ownArea === 'sdk'
         if ((fromAppOrSdk && hitsRuntime) || sdkIntoApps) violations.push(`${srcPosix(file)} → ${spec}`)
       }
     }
-    expect(violations, `应用与 SDK 不许直连 runtime：\n${violations.join('\n')}`).toEqual([])
+    expect(violations, `apps and the SDK must not import runtime directly:\n${violations.join('\n')}`).toEqual([])
   })
 
   /**
-   * AP-016：每个包都用自己的 package.json 说话。
+   * AP-016: every package speaks through its own package.json.
    *
-   * 外部作者复制一个应用目录出去，靠的就是这几份文件——它们不在，"范本"就只是这个仓库里的一个目录。
+   * An external author copying an app directory out of this repo relies on exactly those
+   * files — without them the "template" is just a directory inside this repo.
    */
-  it('AP-016 每个区都是真包：package.json 在，名字带 @airship 前缀', () => {
+  it('AP-016 every area is a real package: package.json exists and the name carries the @airship scope', () => {
     const expected = [
       join(SRC, 'runtime', 'package.json'),
       join(SRC, 'sdk', 'package.json'),
@@ -206,88 +213,90 @@ describe('应用只引 SDK 与契约层（§4 / I-6）', () => {
       ...discoveredAppIds().map((id) => join(APPS_DIR, id, 'package.json'))
     ]
     for (const file of expected) {
-      expect(existsSync(file), `${file.replace(ROOT + '\\', '')} 必须存在`).toBe(true)
+      expect(existsSync(file), `${file.replace(ROOT + '\\', '')} must exist`).toBe(true)
       const pkg = JSON.parse(readFileSync(file, 'utf8')) as {
         name?: string
         private?: boolean
         publishConfig?: { access?: string }
       }
-      expect(pkg.name, `${file} 的 name 要带作用域前缀`).toMatch(/^@airship\//)
-      // SDK、契约层与 CLI 是要发到 npm 的那三份（外部作者装的就是它们）；其余仍是不许误发的 private。
-      // 带 scope 的包 npm 默认按 restricted 拒发，所以这三份必须写 access: public——漏了这里就喊。
+      expect(pkg.name, `${file} name must carry the scope prefix`).toMatch(/^@airship\//)
+      // The SDK, the contract layer and the CLI are the three that go to npm (what external authors install); the rest stay private and must not be published by accident.
+      // Scoped packages default to restricted, so those three must set access: public — this test shouts when one forgets.
       if (/@airship\/(sdk|contract|cli)/.test(pkg.name ?? '')) {
-        expect(pkg.private, `${file} 是要发布的那三份之一，不许标 private`).toBeFalsy()
-        expect(pkg.publishConfig?.access, `${file} 得写 publishConfig.access = "public"`).toBe('public')
+        expect(pkg.private, `${file} is one of the three published packages and must not be marked private`).toBeFalsy()
+        expect(pkg.publishConfig?.access, `${file} must set publishConfig.access = "public"`).toBe('public')
       } else {
-        expect(pkg.private, `${file} 得是 private`).toBe(true)
+        expect(pkg.private, `${file} must be private`).toBe(true)
       }
     }
-    // 根只声明 workspaces，不带 scripts（命令的唯一真源是 justfile）
+    // The root declares only workspaces, no scripts (the justfile is the single source of truth for commands)
     const root = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as {
       scripts?: Record<string, string>
       workspaces?: string[]
       dependencies?: Record<string, string>
     }
-    expect(root.scripts, '根 package.json 不许有 scripts').toBeUndefined()
-    expect(root.workspaces, '根要声明 workspaces').toContain('src/apps/*')
+    expect(root.scripts, 'root package.json must not have scripts').toBeUndefined()
+    expect(root.workspaces, 'the root must declare workspaces').toContain('src/apps/*')
   })
 
   /**
-   * AP-014：CSP 只有一份，写在 `src/sdk/csp.ts`，构建时注入每个包的入口文档。
+   * AP-014: there is exactly one CSP, written in `src/sdk/csp.ts`, injected into every
+   * package's entry document at build time.
    *
-   * 八个应用各抄一条权限字符串，就会有第八个版本悄悄少一个 `worker-src`；
-   * 注入器还顺手把"应用自己写了 CSP"当成错误抛出来，所以这条路不会被动破。
-   * 选哪一条的逻辑也归 csp.ts（`pickCsp`）：依据只剩"产包还是开发"一个。
+   * If eight apps each copy a permission string, some version silently drops a
+   * `worker-src`; the injector also treats "the app wrote its own CSP" as an error, so
+   * this cannot rot quietly. The selection logic also lives in csp.ts (`pickCsp`): only
+   * one criterion remains — bundled build or dev.
    */
-  it('AP-014 CSP 的唯一真源在 SDK，应用入口 html 里没有那一条', () => {
+  it('AP-014 the single CSP source lives in the SDK; app entry html contains none', () => {
     const cspSource = readFileSync(join(SRC, 'sdk', 'csp.ts'), 'utf8')
-    expect(cspSource, '产线那条 CSP 必须存在').toMatch(/export const AIRSHIP_CSP /)
-    expect(cspSource, 'dev 那条要单独一份：react-refresh 的内联前言过不了 script-src 自检').toMatch(
+    expect(cspSource, 'the production CSP must exist').toMatch(/export const AIRSHIP_CSP /)
+    expect(cspSource, 'dev needs its own copy: react-refresh inline preamble fails a script-src self-check').toMatch(
       /export const AIRSHIP_CSP_DEV/
     )
-    expect(cspSource, '选哪一条 CSP 的逻辑住在 csp.ts 里，判据只有产包还是开发').toMatch(
+    expect(cspSource, 'the CSP selection logic lives in csp.ts; the only criterion is bundled build vs dev').toMatch(
       /export function pickCsp\(input: \{ bundle: boolean \}\)/
     )
-    expect(cspSource, '放宽外连的那两档已随 net 退场，不该还留在这一份文件里').not.toMatch(/_NET/)
+    expect(cspSource, 'the two outbound-relaxed tiers retired with net and must not remain in this file').not.toMatch(/_NET/)
 
     const injector = readFileSync(join(SRC, 'sdk', 'vite', 'cspPlugin.ts'), 'utf8')
-    expect(injector, '注入器要从 csp.ts 引选择逻辑，不许自己另选一条').toMatch(
+    expect(injector, 'the injector must import the selection logic from csp.ts, not pick its own').toMatch(
       /import\s*\{\s*pickCsp\s*\}\s*from\s*'\.\.\/csp\.ts'/
     )
-    expect(injector, '注入器只递交一个依据：构建还是开发').toMatch(
+    expect(injector, 'the injector passes exactly one input: bundle or dev').toMatch(
       /pickCsp\(\{ bundle: Boolean\(ctx\.bundle\) \}\)/
     )
-    expect(injector, 'CSP 字符串一处都不许出现在注入器里——唯一真源在 csp.ts').not.toMatch(/AIRSHIP_CSP/)
+    expect(injector, 'no CSP string may appear in the injector — the single source is csp.ts').not.toMatch(/AIRSHIP_CSP/)
 
     for (const dir of discoveredAppIds()) {
       const html = readFileSync(join(APPS_DIR, dir, 'index.html'), 'utf8')
-      expect(html, `src/apps/${dir}/index.html 里不许自己写 CSP`).not.toMatch(/Content-Security-Policy/)
+      expect(html, `src/apps/${dir}/index.html must not declare its own CSP`).not.toMatch(/Content-Security-Policy/)
     }
   })
 })
 
-describe('依赖方向（§4 / I-1）', () => {
-  it('应用不 import 另一个应用', () => {
+describe('dependency direction (§4 / I-1)', () => {
+  it('apps do not import other apps', () => {
     const violations: string[] = []
     for (const file of sources(APPS_DIR)) {
-      // 自己所在的目录名，指向自己不算跨应用
+      // The name of the directory the file lives in — pointing at itself is not cross-app
       const own = srcPosix(file).slice(APPS_P.length + 1).split('/')[0]
       for (const spec of importSpecifiers(file)) {
         const target = appTarget(file, spec)
         if (target && target !== own) violations.push(`${file} → ${spec}`)
       }
     }
-    expect(violations, `应用之间不得互相 import：\n${violations.join('\n')}`).toEqual([])
+    expect(violations, `apps must not import each other:\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('共享包不 import 应用，也不 import runtime（共享在依赖图最下层）', () => {
+  it('shared packages import neither apps nor runtime (shared sits at the bottom of the dependency graph)', () => {
     const violations: string[] = []
     for (const file of sources(SHARED_DIR)) {
       const ownPkg = srcPosix(file).slice(SHARED_P.length + 1).split('/')[0]
       for (const spec of importSpecifiers(file)) {
         const intoApp = appTarget(file, spec) !== null
         const intoRuntime = areaTarget(file, spec) === 'runtime'
-        // 相对路径跨出自己的包目录就算绕过（'../contract' 也不行——那是另一个包，要用包名引）
+        // A relative path escaping your own package directory counts as a bypass ('../contract' is also another package — import it by name)
         const resolved = resolveSpec(file, spec)
         const ownPkgDir = `${SHARED_P}/${ownPkg}`
         const relativeEscape = resolved !== null && !resolved.startsWith(ownPkgDir + '/') && !resolved.startsWith(SHARED_P + '/contract')
@@ -295,10 +304,10 @@ describe('依赖方向（§4 / I-1）', () => {
         if (intoApp || intoRuntime || relativeEscape || namedIntoSharedDeep) violations.push(`${srcPosix(file)} → ${spec}`)
       }
     }
-    expect(violations, `共享包只能依赖契约层，且要用包名引：\n${violations.join('\n')}`).toEqual([])
+    expect(violations, `shared packages may only depend on the contract layer, and by package name:\n${violations.join('\n')}`).toEqual([])
   })
 
-  it('runtime 不 import 任何应用——名单来自命令行指来的包', () => {
+  it('runtime imports no app — the roster comes from packages passed on the command line', () => {
     const violations: string[] = []
     const scanned = [
       ...topLevelSources(RUNTIME_DIR),
@@ -307,46 +316,47 @@ describe('依赖方向（§4 / I-1）', () => {
     ]
     for (const file of scanned) {
       for (const spec of importSpecifiers(file)) {
-        // 连清单都不 import：包由命令行指来，注册期才读归档里那一份
+        // It does not even import manifests: packages are pointed at on the command line, and the manifest inside the archive is read at registration time
         if (appTarget(file, spec) !== null) violations.push(`${srcPosix(file)} → ${spec}`)
       }
     }
-    expect(violations, `runtime 不该 import 任何应用（名单来自命令行指来的包）：\n${violations.join('\n')}`).toEqual([])
+    expect(violations, `runtime must not import any app (the roster comes from packages passed on the command line):\n${violations.join('\n')}`).toEqual([])
   })
 })
 
-describe('包入口（§8.1 规则 1）', () => {
-  it('外部只 import 包的入口，不摸包内文件', () => {
+describe('package entry points (§8.1 rule 1)', () => {
+  it('outsiders import only package entries, never package internals', () => {
     const violations: string[] = []
     const scanned = [...sources(APPS_DIR), ...topLevelSources(RUNTIME_DIR), ...sources(join(SRC, 'sdk')), ...sources(SHARED_DIR)]
     for (const file of scanned) {
       for (const spec of importSpecifiers(file)) {
         if (ALLOWED_SUBPATHS.includes(spec)) continue
-        // '@airship/contract/x' 这种更深一层就是绕过入口
+        // '@airship/contract/x' — one level deeper is bypassing the entry
         if (/^@airship\/[a-z-]+\//.test(spec)) violations.push(`${srcPosix(file)} → ${spec}`)
       }
     }
-    expect(violations, `绕过包入口就是破坏契约可见性：\n${violations.join('\n')}`).toEqual([])
+    expect(violations, `bypassing a package entry breaks contract visibility:\n${violations.join('\n')}`).toEqual([])
   })
 })
 
-describe('旧别名不该回来', () => {
-  it('仓库里不再有 @shared / @sdk / @apps / @shell / @tests 说明符', () => {
+describe('old aliases must not come back', () => {
+  it('no @shared / @sdk / @apps / @shell / @tests specifiers remain in the repo', () => {
     const stale = /['"]@(shared|sdk|apps|shell|tests)[\\/]/
     const hits: string[] = []
     for (const file of [...sources(APPS_DIR), ...sources(RUNTIME_DIR), ...sources(SHARED_DIR), ...sources(join(SRC, 'sdk')), ...files(join(REPO, 'code'))]) {
       if (stale.test(readFileSync(file, 'utf8'))) hits.push(srcPosix(file))
     }
-    expect(hits, `这些文件还在用别名，说明符该换成 @airship/*：\n${hits.join('\n')}`).toEqual([])
+    expect(hits, `these files still use aliases; specifiers should be @airship/*:\n${hits.join('\n')}`).toEqual([])
   })
 })
 
-describe('runtime 侧零应用字面量（I-5 的直接证明）', () => {
+describe('zero app literals on the runtime side (direct proof of I-5)', () => {
   const appIds = discoveredAppIds()
 
-  // 只扫 src/runtime：runtime 不该知道任何具体应用。
-  // 不扫 src/shared——那里出现的 'airship-s3' 是书的格式名，不是应用名，扫它会误报。
-  it('AP-010 加一个应用不改动 runtime 的任何文件：runtime 侧不出现任何具体应用 id', () => {
+  // Only scan src/runtime: the runtime must know no specific app.
+  // src/shared is not scanned — 'airship-s3' appearing there is a book format name, not an
+  // app name, and scanning it would false-positive.
+  it('AP-010 adding an app changes no runtime file: no specific app id appears on the runtime side', () => {
     const violations: string[] = []
     const scanned = [
       ...topLevelSources(RUNTIME_DIR),
@@ -358,12 +368,12 @@ describe('runtime 侧零应用字面量（I-5 的直接证明）', () => {
       for (const id of appIds) {
         const quoted = new RegExp(`['"\`]${id}['"\`]`)
         const asPath = new RegExp(`apps/${id}/`)
-        if (quoted.test(code) || asPath.test(code)) violations.push(`${srcPosix(file)} 提到 "${id}"`)
+        if (quoted.test(code) || asPath.test(code)) violations.push(`${srcPosix(file)} mentions "${id}"`)
       }
     }
     expect(
       violations,
-      `加一个应用不该回来改 runtime 侧文件；runtime 侧却写死了应用名：\n${violations.join('\n')}`
+      `adding an app must not send anyone back to runtime-side files; yet app names are hardcoded here:\n${violations.join('\n')}`
     ).toEqual([])
   })
 })

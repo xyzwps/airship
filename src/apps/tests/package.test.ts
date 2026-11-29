@@ -119,7 +119,7 @@ describe('包是一个自带清单的归档，名字由 id 定', () => {
     const out = outRoot()
 
     expect(() => pack({ srcDir: src, outRoot: out })).toThrow(/manifest\.json 不存在/)
-    expect(() => pack({ srcDir: src, outRoot: out, manifestText: '{ id:' })).toThrow(/manifest\.json 解析失败/)
+    expect(() => pack({ srcDir: src, outRoot: out, manifestText: '{ id:' })).toThrow(/manifest\.json failed to parse/)
     expect(readdirSync(out), '包根里不该出现半成品').toEqual([])
 
     // 失败不留痕，也不碰已经产好的旧包：入口指到包里没有的名字同样是响亮失败
@@ -280,7 +280,7 @@ describe('包里的东西只能在包内互相引用', () => {
 
     const first = registerPackageAt(broken)
     expect(first.pkg).toBeUndefined()
-    expect(first.problems.join('\n')).toContain('解析失败')
+    expect(first.problems.join('\n')).toContain('failed to parse')
     const second = registerPackageAt(missingEntry)
     expect(second.pkg).toBeUndefined()
     expect(second.problems.join('\n')).toContain('the package has no entry file page.html')

@@ -91,7 +91,7 @@ export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestI
     try {
       manifest = JSON.parse(text)
     } catch (e) {
-      throw new Error(`${MANIFEST_NAME} 解析失败：${e.message}`)
+      throw new Error(`${MANIFEST_NAME} failed to parse: ${e.message}`)
     }
   }
 

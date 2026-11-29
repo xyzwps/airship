@@ -1,7 +1,7 @@
 /**
- * foliate-js 没有自带类型，这里只声明我们用到的面。
- * 故意保持 unknown/宽松：它是外部库，内部结构不该渗进我们的类型里，
- * 真正的形状在 ReaderView 的 FoliateView 接口里按用法收敛。
+ * foliate-js ships no types; only the surface we actually use is declared here.
+ * Deliberately unknown/loose: it is an external library and its internals must not leak
+ * into our types — the real shape is narrowed by usage in ReaderView's FoliateView interface.
  */
 declare module 'foliate-js/view.js' {
   export class ResponseError extends Error {}

@@ -35,7 +35,7 @@ export async function readAppManifest({ appTs, workDir, id, sdkVersion }) {
   if (!meta) throw new Error(`${appTs} 没导出 app`)
   if (meta.id !== undefined) {
     throw new Error(
-      `${appTs} 不该再写 id：清单的 id 由产包从 package.json 的 name 注入（唯一真源），把这一行删掉`
+      `${appTs} should not declare id: the packager injects the manifest's id from package.json's name (the single source of truth) — delete this line`
     )
   }
   return { id, ...meta, schemaVersion: SCHEMA_VERSION, sdkVersion: sdkVersion ?? installedSdkVersion() }

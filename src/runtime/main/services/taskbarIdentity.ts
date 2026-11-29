@@ -9,35 +9,39 @@ import { appUserModelIdFor } from './windowLedger'
 import type { InstalledPackage } from './packageRegistry'
 
 /**
- * 任务栏身份：一个应用在任务栏上是自己的那颗按钮，带着自己的图标与名字（契约见
- * `src/runtime/specs/runtime.md` SH-010 / SH-034 / SH-035）。
+ * Taskbar identity: on the taskbar each app is its own button, with its own icon and name
+ * (contract: `src/runtime/specs/runtime.md` SH-010 / SH-034 / SH-035).
  *
- * 三件事缺一不可，而且都不在 Electron 的"窗口图标"那条路上：
+ * All three pieces below are required, and none of them is on Electron's "window icon" path:
  *
- *   1. **身份是逐窗口给的**——`win.setAppDetails()` 内部是 `ITaskbarList3::SetAppUserModelID`。
- *      `app.setAppUserModelId()` 是进程级的，八个应用共用一个 runtime 进程，那一句只能给出一个身份。
- *   2. **图标走磁盘**——外壳读 `appIconPath` 时只认文件系统路径，既不认 asar 也不认 `airship://`。
- *      所以包根那份 `icon.ico`（PK-036，随源图一起备好的那一份）先由 runtime 摊平落到 `~/.airship/icons/`，
- *      落盘按字节比对：包换了才重写，没换就不动磁盘。
- *   3. **命令行要同形**——固定到任务栏那颗按钮点下去跑的是 `relaunchCommand`，
- *      它与快捷方式一样是 `airship.exe "<归档绝对路径>"`。第二实例会把包路径转给活着的进程，
- *      所以唤起的正是那个应用，不会全都开成第一个指来的包。
+ *   1. **Identity is given per window** — `win.setAppDetails()` internally calls
+ *      `ITaskbarList3::SetAppUserModelID`. `app.setAppUserModelId()` is process-level, and eight
+ *      apps share one runtime process, so that single call could only ever give one identity.
+ *   2. **The icon comes from disk** — the shell reads `appIconPath` only as a filesystem path,
+ *      never through asar or `airship://`. So the `icon.ico` at the package root (PK-036, the copy
+ *      prepared alongside the source image) is first flattened by the runtime into
+ *      `~/.airship/icons/`, written byte-compared: rewritten only when the package changed,
+ *      otherwise disk stays untouched.
+ *   3. **The command line must match the shortcut** — clicking the pinned taskbar button runs
+ *      `relaunchCommand`, which like the shortcut is `airship.exe "<absolute archive path>"`.
+ *      A second instance forwards the package path to the live process, so it wakes exactly that
+ *      app instead of always opening the first package pointed at.
  */
 
 export interface TaskbarIdentity {
-  /** `dev.xyzwp.airship.<id>`：每应用一个，才能单独固定与预览 */
+  /** `dev.xyzwp.airship.<id>`: one per app, so each can be pinned and previewed separately */
   appId: string
-  /** 磁盘上那份 ico；包里没有 `icon.ico` 时是 null——身份照样分开，图标回落 runtime 的 */
+  /** The ico on disk; null when the package has no `icon.ico` — identities still split, the icon falls back to the runtime's */
   appIconPath: string | null
   relaunchCommand: string
   relaunchDisplayName: string
 }
 
-/** 包内那份 `icon.ico` 交到底盘上（内容没变就不重写），返回外壳能读的路径 */
+/** Hand the package's `icon.ico` to the disk (rewritten only if the bytes changed), returning a path the shell can read */
 export function taskbarIconFor(pkg: InstalledPackage): string | null {
   const raw = readArchiveEntry(pkg.archive, WINDOWS_ICON_NAME)
   if (!raw) {
-    log.warn(pkg.meta.id, `包里缺 ${WINDOWS_ICON_NAME}，任务栏图标回落 runtime 的（那一份由应用目录备好随包走，见 PK-036）`)
+    log.warn(pkg.meta.id, `the package has no ${WINDOWS_ICON_NAME}: the taskbar icon falls back to the runtime's (the app directory ships its own copy in the package — see PK-036)`)
     return null
   }
   const file = taskbarIconFile(pkg.meta.id)
@@ -48,15 +52,16 @@ export function taskbarIconFor(pkg: InstalledPackage): string | null {
 }
 
 /**
- * 未打包时 electron 得被指到 runtime 那个目录才起得来，所以 relaunch 命令行要带上同一段。
- * 打包后 `argv[1]` 就是归档本身，不再需要那一段（`just start` 与快捷方式各自成立）。
+ * When unpackaged, electron must be pointed at the runtime directory to start, so the relaunch
+ * command line carries that same segment. Packaged, `argv[1]` is the archive itself and the
+ * segment is unnecessary (`just start` and the shortcut each stand on their own).
  */
 export function runtimeDirFromArgv(argv: readonly string[]): string | null {
   const arg = argv.slice(1).find((a) => !a.startsWith('-') && !a.endsWith(PACKAGE_SUFFIX))
   return arg ? resolve(arg) : null
 }
 
-/** 与快捷方式同形的那条命令行：每一段都带引号（路径里有空格也不能散架） */
+/** The command line shaped like the shortcut: every segment quoted (spaces in a path must not break it apart) */
 export function relaunchCommandFor(input: {
   execPath: string
   runtimeDir: string | null
@@ -67,7 +72,7 @@ export function relaunchCommandFor(input: {
     .join(' ')
 }
 
-/** 这个应用窗口的任务栏身份 */
+/** The taskbar identity for this app's window */
 export function taskbarIdentityFor(pkg: InstalledPackage): TaskbarIdentity {
   return {
     appId: appUserModelIdFor(pkg.meta.id),
@@ -82,13 +87,14 @@ export function taskbarIdentityFor(pkg: InstalledPackage): TaskbarIdentity {
 }
 
 /**
- * 把身份交给外壳。Windows 专有：macOS 与 Linux 上没有这套任务栏身份，
- * 这句就什么都不做（不做也不留下"看起来做了"的痕迹——所以不调可选链，直接判平台）。
+ * Hand the identity to the shell. Windows-only: macOS and Linux have no such taskbar identity,
+ * so this call does nothing there — and it does not leave a "looks like it ran" trace either,
+ * hence an explicit platform check instead of optional chaining.
  */
 export function applyTaskbarIdentity(window: BrowserWindow, identity: TaskbarIdentity): void {
   if (process.platform !== 'win32') return
   const { appIconPath, ...details } = identity
-  // relaunchCommand 与 relaunchDisplayName 必须成对给，少了另一条 Electron 会整对忽略；
-  // appIconPath 缺了只是图标回落，不影响身份本身，所以不给这个键而不是给一个空串。
+  // relaunchCommand and relaunchDisplayName must be given as a pair; with one missing Electron ignores the whole pair.
+  // A missing appIconPath only falls back the icon, it does not affect the identity itself — so the key is omitted rather than set to an empty string.
   window.setAppDetails(appIconPath ? { ...details, appIconPath } : details)
 }

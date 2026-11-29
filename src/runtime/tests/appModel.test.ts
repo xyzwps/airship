@@ -21,67 +21,72 @@ import { appsAvailableOn, registeredPackages, validateArchive } from '../main/se
 import type { AppMeta } from '@airship/contract'
 
 /**
- * AP-001 ~ AP-012：一个应用的对外形状与注册规矩。
+ * AP-001 ~ AP-012: an app's outward shape and registration rules.
  *
- * 校验规则住在 `shared/contract/registryRules.ts`（产包期与注册期都调它），
- * 所以"缺一件就炸"能拿合成输入验；而"工装包就是仓库里那批清单"这一条
- * 对着**真归档**验：setup.ts 已把真清单落成 `<id>.airship` 并逐个注册进活动包表，
- * 这里用同一份判据（validateArchive）再读一遍，比回来。
+ * The validation rules live in `shared/contract/registryRules.ts` (called by
+ * both the packaging step and registration), so "missing one piece blows up"
+ * can be verified with synthetic input; and "the harness packages ARE the
+ * repo's real manifests" is verified against **real archives**: setup.ts has
+ * already laid the real manifests into `<id>.airship` and registered each into
+ * the active package table, and here the same judgment (validateArchive) reads
+ * them back and compares.
  *
- * 产品代码里已经没有应用名单了（名单只装命令行指来的包），所以这份用例自带一个 glob 读真清单
- * ——工装在 `helpers/realApps.ts`，那里写清了它只许住在这里。
+ * Product code no longer holds an app roster (the table only carries packages
+ * handed in by argv), so this suite ships its own glob over the real
+ * manifests — the harness is in `helpers/realApps.ts`, which states plainly
+ * that it may only live there.
  */
 
-/** 合成清单投影：app.ts 不写 id，这里模拟的是产包注入 id 之后的那份形状 */
+/** Synthetic manifest projection: app.ts writes no id; this simulates the shape after the packaging step injects it */
 function meta(over: Partial<AppMeta> & { id: string; name: string }): AppMeta & { id: string } {
   return { description: '测试', ...over } as AppMeta & { id: string }
 }
 
 const root = packageFixtureRoot()
 
-describe('缺一件就在注册期说清', () => {
-  it('AP-001 四份文件缺一件，产包期就说清缺什么', () => {
-    // 源码侧的四份文件：清单、入口文档、入口脚本、图标（app.ts 没导出 app 由产包流水当场抛）
+describe('a missing piece is spelled out at registration time', () => {
+  it('AP-001 one of the four files missing, and the packaging step says which', () => {
+    // The four source-side files: manifest, entry document, entry script, icon (an app.ts not exporting app is thrown by the packaging pipeline itself)
     for (const id of REAL_APP_IDS) {
-      expect(appSourceProblems(id), `${id} 的四份文件该齐`).toEqual([])
+      expect(appSourceProblems(id), `${id} should have all four files`).toEqual([])
     }
   })
 
-  it('AP-002 源图只认 icon.png，留着退场格式点名拒绝', () => {
+  it('AP-002 the source image is only icon.png; retired formats are refused by name', () => {
     expect(iconProblems('foo', [])[0]).toContain('missing icon apps/foo/icon.png')
 
-    // svg / jpg / jpeg / webp 于 2026-11-26 退场：不是"缺"，是点名拒
+    // svg / jpg / jpeg / webp retired on 2026-11-26: not "missing" — refused by name
     const stale = iconProblems('foo', ['./foo/icon.svg'])
     expect(stale[0]).toContain('unrecognized source-image format: ./foo/icon.svg')
     expect(stale[0]).toContain('keep exactly one apps/foo/icon.png')
-    // 名字钉死 icon.png 之后，同一层不可能有第二张——"多张"那条判据随格式收窄一起退场
+    // With the name pinned to icon.png, a second file on the same level is impossible — the "several images" criterion retired together with the format narrowing
     expect(iconProblems('foo', ['./foo/icon.png'])).toEqual([])
-
-    // 真包根那一层只有源图 icon.png 与外壳那张 icon.ico（assets/ 里的不算）
+    // The real package root holds only the source icon.png and the shell's icon.ico (assets/ does not count)
     for (const name of packageArchivesIn(root)) {
       const icons = archiveEntryNames(join(root, name))
         .filter((n) => !n.includes('/') && n.startsWith('icon.'))
         .sort()
-      expect(icons, `${name} 包根的图标`).toEqual(['icon.ico', 'icon.png'])
+      expect(icons, `icons at the package root of ${name}`).toEqual(['icon.ico', 'icon.png'])
     }
   })
 
-  it('AP-003 清单 id 等于归档名：app.ts 不写 id，产包期从项目名注入', async () => {
-    // app.ts 源码里没有 id 字段——唯一真源是目录名 / package.json 的 name，产包注入 manifest.json
+  it('AP-003 manifest id equals the archive name: app.ts writes no id, the packaging step injects it from the project name', async () => {
+    // No id field in app.ts source — the single source of truth is the directory name / package.json name, injected into manifest.json at packaging
     for (const id of REAL_APP_IDS) {
       const appTs = readFileSync(join(APPS_DIR, id, 'app.ts'), 'utf8')
-      expect(appTs, `${id} 的 app.ts 不该再写 id`).not.toMatch(/^\s*id:/m)
+      expect(appTs, `${id}'s app.ts must not write id again`).not.toMatch(/^\s*id:/m)
     }
 
-    // "写一遍"那一半：产包流水读到 app.ts 里留着 id，当场点名抛
+    // The "written once" half: the packaging pipeline reads an id left in app.ts and throws naming it on the spot
     const work = mkdtempSync(join(tmpdir(), 'airship-ap003-'))
     const staleManifest = join(work, 'app.ts')
     writeFileSync(staleManifest, "export const app = { id: 'dup', name: 'x', description: '' }\n", 'utf8')
+    // 'should not declare id' is the literal thrown by src/cli/lib/manifest.mjs — the assertion must match that wording
     await expect(readAppManifest({ appTs: staleManifest, workDir: work, id: 'dup', sdkVersion: '0.0.0-test' })).rejects.toThrow(
-      '不该再写 id'
+      'should not declare id'
     )
 
-    // 每个真归档都过同一份判据，清单 id 与归档名一致
+    // Every real archive passes the same judgment; manifest id matches the archive name
     const names = packageArchivesIn(root)
     expect(names.map((n) => n.slice(0, -PACKAGE_SUFFIX.length)).sort()).toEqual(REAL_APP_IDS)
     for (const name of names) {
@@ -92,26 +97,26 @@ describe('缺一件就在注册期说清', () => {
     for (const pkg of registeredPackages()) {
       expect(
         pkg.archive.endsWith(`${pkg.meta.id}${PACKAGE_SUFFIX}`),
-        `${pkg.meta.id} 的归档名要以 <id>${PACKAGE_SUFFIX} 结尾`
+        `the archive name of ${pkg.meta.id} must end with <id>${PACKAGE_SUFFIX}`
       ).toBe(true)
     }
   })
 
-  it('AP-004 id 重复被拒', () => {
+  it('AP-004 a duplicate id is refused', () => {
     const dup = manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A' }), ['a'])
     expect(dup).toEqual(['apps/a/app.ts: duplicate id "a"'])
     expect(manifestProblems('apps/b/app.ts', meta({ id: 'a', name: 'B' }), ['a'])).toEqual([
       'apps/b/app.ts: duplicate id "a"'
     ])
 
-    // 仓库里真没有两个清单撞同一个 id
+    // And the repo really has no two manifests colliding on one id
     const ids = REAL_APPS.map((m) => m.id)
     expect(new Set(ids).size).toBe(ids.length)
   })
 })
 
-describe('清单只写应用自己的事实', () => {
-  it('AP-006 平台字段只用认识的名字，不写就是全平台', () => {
+describe('the manifest only states facts about the app itself', () => {
+  it('AP-006 the platforms field only uses recognized names; absent means all platforms', () => {
     expect(manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A', platforms: ['win'] as never }), [])).toEqual(
       ['apps/a/app.ts: unrecognized platform "win" (manifest platforms only accepts windows / macos / linux)']
     )
@@ -129,27 +134,27 @@ describe('清单只写应用自己的事实', () => {
     }
   })
 
-  it('AP-007 清单里没有图标字段，也没有顺序字段', () => {
+  it('AP-007 the manifest has no icon field and no order field', () => {
     const fields = Object.keys(meta({ id: 'a', name: 'A' }))
     expect(fields).not.toContain('iconPath')
     expect(fields).not.toContain('icon')
     expect(fields).not.toContain('order')
 
-    // 类型源码里也不给这两个字段开后门
+    // And the type source gives neither field a back door
     const type = readFileSync(join(__dirname, '..', '..', 'shared', 'contract', 'app.ts'), 'utf8')
     expect(type).not.toMatch(/^\s*icon\??:/m)
     expect(type).not.toMatch(/^\s*order\??:/m)
 
-    // 落盘的包清单里同样没有：每个归档里的 manifest.json 都不带这三个键
+    // Nor do the manifests landed in real packages: no archive's manifest.json carries these three keys
     for (const name of packageArchivesIn(root)) {
       const text = readArchiveEntryText(join(root, name), MANIFEST_NAME)
       const manifest = JSON.parse(text ?? '{}') as Record<string, unknown>
-      expect(Object.keys(manifest).length, `${name} 该有一份读得出的清单`).toBeGreaterThan(0)
-      for (const key of ['iconPath', 'icon', 'order']) expect(manifest, `${name} 不该写 ${key}`).not.toHaveProperty(key)
+      expect(Object.keys(manifest).length, `${name} should carry a readable manifest`).toBeGreaterThan(0)
+      for (const key of ['iconPath', 'icon', 'order']) expect(manifest, `${name} must not write ${key}`).not.toHaveProperty(key)
     }
   })
 
-  it('AP-012 默认窗口尺寸必须是正整数，不写就全按 runtime 的默认', () => {
+  it('AP-012 default window sizes must be positive integers; absent means all-runtime-default', () => {
     expect(
       manifestProblems('apps/a/app.ts', meta({ id: 'a', name: 'A', defaultWidth: 900, defaultHeight: 620 }), [])
     ).toEqual([])
@@ -170,53 +175,53 @@ describe('清单只写应用自己的事实', () => {
     for (const m of REAL_APPS) {
       for (const key of ['defaultWidth', 'defaultHeight'] as const) {
         const v = m[key]
-        if (v !== undefined) expect(Number.isInteger(v) && v > 0, `${m.id} 的 ${key}=${String(v)}`).toBe(true)
+        if (v !== undefined) expect(Number.isInteger(v) && v > 0, `${m.id} has ${key}=${String(v)}`).toBe(true)
       }
     }
   })
 
-  it('AP-015 每个真清单都过同一份包形状判据，id 也过形状判据', () => {
+  it('AP-015 every real manifest passes the same package-shape judgment, and the id passes the shape rule too', () => {
     for (const m of REAL_APPS) {
-      expect(APP_ID_PATTERN.test(m.id), `id "${m.id}" 该合形状`).toBe(true)
-      expect(manifestProblemsOf(m), `${m.id} 的清单投影成包清单后该零问题`).toEqual([])
+      expect(APP_ID_PATTERN.test(m.id), `id "${m.id}" should fit the shape`).toBe(true)
+      expect(manifestProblemsOf(m), `${m.id}'s manifest projected into a package manifest should have zero problems`).toEqual([])
     }
   })
 })
 
-describe('命令行指来的包就是应用名单', () => {
-  it('AP-009 显示顺序由 runtime 按名字典序定，应用自己说不了话', () => {
+describe('the packages handed in by the command line are the app roster', () => {
+  it('AP-009 display order is decided by the runtime lexicographically; apps get no vote', () => {
     const names = appsAvailableOn('windows').map((p) => p.name)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'zh')))
-    // 清单里没有 order 这类字段可写（AP-007 已钉），顺序完全由 runtime 定
+    // The manifest has no order-type field to write (pinned by AP-007); the order is entirely the runtime's
     for (const m of REAL_APPS) expect(m).not.toHaveProperty('order')
   })
 
-  it('AP-010 加一个应用不改动 runtime 的任何文件', () => {
-    // 字面量扫描住在 architecture.test.ts（它才有"runtime 侧全貌"这份清单），
-    // 这里钉的是另一半：每个应用目录该有的四份文件都在，包名由目录名（= id）定
+  it('AP-010 adding an app changes no file in the runtime', () => {
+    // The literal scan lives in architecture.test.ts (only it has the full picture of the runtime side);
+    // what is pinned here is the other half: every app directory has its four files, and the package name comes from the directory name (= id)
     for (const id of REAL_APP_IDS) {
       expect(appSourceProblems(id), `src/apps/${id}`).toEqual([])
     }
-    // 入口文档引的是相对路径的 main.tsx：包搬到哪儿都解得开
+    // The entry document references main.tsx by relative path: the package resolves wherever it moves
     for (const id of REAL_APP_IDS) {
       const html = readFileSync(join(APPS_DIR, id, DEFAULT_ENTRY), 'utf8')
-      expect(html, `${id} 的入口 html 要引 ./main.tsx`).toContain('src="./main.tsx"')
+      expect(html, `the entry html of ${id} must reference ./main.tsx`).toContain('src="./main.tsx"')
     }
   })
 
-  it('AP-006b 按平台过滤：不写的都在，写了的对不上就不在', () => {
+  it('AP-006b platform filtering: unstated means everywhere, stated and mismatched means absent', () => {
     const onWindows = appsAvailableOn('windows').map((p) => p.id)
     const onLinux = appsAvailableOn('linux').map((p) => p.id)
 
     for (const m of REAL_APPS) {
       const wanted = m.platforms
       if (!wanted || wanted.length === 0) {
-        expect(onWindows, `${m.id} 没写 platforms，Windows 上必须可见`).toContain(m.id)
-        expect(onLinux, `${m.id} 没写 platforms，Linux 上必须可见`).toContain(m.id)
+        expect(onWindows, `${m.id} states no platforms, so it must be visible on Windows`).toContain(m.id)
+        expect(onLinux, `${m.id} states no platforms, so it must be visible on Linux`).toContain(m.id)
         continue
       }
-      expect(onWindows.includes(m.id), `${m.id} 声明了 ${wanted.join('/')}`).toBe(wanted.includes('windows'))
-      expect(onLinux.includes(m.id), `${m.id} 声明了 ${wanted.join('/')}`).toBe(wanted.includes('linux'))
+      expect(onWindows.includes(m.id), `${m.id} declares ${wanted.join('/')}`).toBe(wanted.includes('windows'))
+      expect(onLinux.includes(m.id), `${m.id} declares ${wanted.join('/')}`).toBe(wanted.includes('linux'))
     }
   })
 })

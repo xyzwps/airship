@@ -5,15 +5,15 @@ import { sendTo } from '../windows'
 import type { TrayState } from '@airship/contract'
 
 /**
- * 托盘。
+ * Tray.
  *
- * 全局只有一个托盘图标，但多个应用都可能想用它（打勾勾显示今日完成数）。
- * 所以这里记"当前是谁占着"：
- *   - 应用只能清掉自己占的托盘，不能把别人的顶掉；
- *   - 点击托盘产生的 tray:click 只投给占用的那个应用的窗口。
+ * There is exactly one global tray icon, but several apps may want it (e.g. a badge showing
+ * today's check-off count). So this records "who currently holds it":
+ *   - an app can only clear the tray it holds; it cannot evict someone else's;
+ *   - the tray:click produced by clicking the icon goes only to the holding app's window.
  *
- * 带数字的图标由渲染侧画成 PNG dataURL 传进来——主进程没有画字的能力，
- * 硬编一个位图字体不值得。
+ * The badged icon is drawn into a PNG dataURL on the renderer side and passed in — the main
+ * process cannot draw text, and hard-coding a bitmap font is not worth it.
  */
 
 interface Holder {
@@ -36,7 +36,7 @@ function defaultIcon(): NativeImage {
       const img = nativeImage.createFromPath(c)
       if (!img.isEmpty()) return img
     } catch {
-      /* 换下一个 */
+      /* try the next candidate */
     }
   }
   return nativeImage.createEmpty()
@@ -48,7 +48,7 @@ function rebuild(): void {
     tray = new Tray(defaultIcon())
     tray.on('click', () => {
       if (holder?.state.focusOnClick !== false) bringToFront?.()
-      // 事件只给占着托盘的那个应用
+      // the event goes only to the app holding the tray
       if (holder) sendTo(holder.owner, { kind: 'tray:click' })
     })
   }
@@ -63,8 +63,8 @@ function rebuild(): void {
     Menu.buildFromTemplate([
       { label: holder.state.tooltip.slice(0, 60), enabled: false },
       { type: 'separator' },
-      { label: '打开应用', click: () => bringToFront?.() },
-      { label: '退出', click: () => { tray?.destroy(); tray = null; holder = null; process.exit(0) } }
+      { label: 'Open app', click: () => bringToFront?.() },
+      { label: 'Quit', click: () => { tray?.destroy(); tray = null; holder = null; process.exit(0) } }
     ])
   )
 }
@@ -76,11 +76,11 @@ export const trayService = {
     try {
       rebuild()
     } catch (err) {
-      log.error('runtime', '设置托盘失败', { error: String(err) })
+      log.error('runtime', 'failed to set up the tray', { error: String(err) })
     }
   },
 
-  /** 只有占着托盘的应用能清它，别人调了是空操作 */
+  /** Only the holding app can clear the tray; a call from anyone else is a no-op */
   clear(owner: string): void {
     if (!holder || holder.owner !== owner) return
     holder = null
@@ -90,7 +90,7 @@ export const trayService = {
     }
   },
 
-  /** 退出时不分归属，一律清掉 */
+  /** On shutdown everything is cleared, owner or not */
   clearForShutdown(): void {
     holder = null
     if (tray) {

@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 /**
- * TR-001 ~ TR-008：托盘只有一个图标，但可能多个应用都想要它。
+ * TR-001 ~ TR-008: the tray has exactly one icon, yet several apps may all want it.
  *
- * Tray / Menu / nativeImage 换成能记账的替身，`sendTo` 也换成登记表——
- * "点托盘只投占用那个窗口"这条必须看得见投递对象才算验到。
+ * Tray / Menu / nativeImage are swapped for bookkeeping stand-ins, and `sendTo` for a log table —
+ * "clicking the tray delivers only to the holder's window" counts as verified only when the
+ * delivery targets are visible.
  */
 
 interface TrayInstance {
@@ -42,7 +43,7 @@ vi.mock('electron', () => ({
   },
   Menu: { buildFromTemplate: (items: unknown) => ({ items }) },
   nativeImage: {
-    // 应用画上来的数字图标：非空；runtime 默认那张：空（模拟这台机器上没有 assets/tray.png）
+    // The app-drawn badged icon: non-empty; the runtime default one: empty (simulating a machine without assets/tray.png)
     createFromDataURL: (url: string) => ({ isEmpty: () => url.length === 0, url }),
     createFromPath: () => ({ isEmpty: () => true }),
     createEmpty: () => ({ isEmpty: () => true })
@@ -61,8 +62,8 @@ function last(): TrayInstance {
   return made[made.length - 1]!
 }
 
-describe('一个托盘图标，占用者唯一', () => {
-  it('TR-001 谁设置的就是谁占着，提示文字按它给的来', () => {
+describe('One tray icon, one holder', () => {
+  it('TR-001 Whoever sets it holds it, tooltip text as given', () => {
     trayService.set('airship-dago', { tooltip: '打勾勾 · 今天勾掉 2 个，共 5 条' }, () => undefined)
     expect(trayService.owner).toBe('airship-dago')
     expect(trayService.active).toBe(true)
@@ -70,7 +71,7 @@ describe('一个托盘图标，占用者唯一', () => {
     trayService.clear('airship-dago')
   })
 
-  it('TR-002 只有占用者能清掉托盘，别人调是空操作', () => {
+  it('TR-002 Only the holder can clear the tray; a call from anyone else is a no-op', () => {
     trayService.set('airship-dago', { tooltip: '打勾勾' }, () => undefined)
 
     trayService.clear('airship-ffmpeg')
@@ -82,7 +83,7 @@ describe('一个托盘图标，占用者唯一', () => {
     expect(trayService.active).toBe(false)
   })
 
-  it('TR-003 退出时不分归属一律清掉', () => {
+  it('TR-003 On shutdown everything is cleared, owner or not', () => {
     trayService.set('airship-dago', { tooltip: '打勾勾' }, () => undefined)
     trayService.clearForShutdown()
     expect(trayService.owner).toBeNull()
@@ -90,7 +91,7 @@ describe('一个托盘图标，占用者唯一', () => {
     expect(last().destroyed).toBe(true)
   })
 
-  it('TR-004 提示文字截到 120 字', () => {
+  it('TR-004 Overlong tooltip text is truncated to 120 characters', () => {
     const long = '今'.repeat(200)
     trayService.set('airship-dago', { tooltip: long }, () => undefined)
     expect(last().tooltips.at(-1)).toBe('今'.repeat(120))
@@ -98,31 +99,31 @@ describe('一个托盘图标，占用者唯一', () => {
     trayService.clearForShutdown()
   })
 
-  it('TR-005 应用画好的数字图标交上来就用，画不了就用 runtime 默认的', () => {
+  it('TR-005 The app-drawn badged icon is used as-is; if it cannot draw one, the runtime default is used', () => {
     trayService.set('airship-dago', { tooltip: '打勾勾 · 2/5' }, () => undefined)
-    // 默认图标那张在本机是空的（替身里 createFromPath 给空图）
+    // The default icon is empty on this machine (the stand-in's createFromPath returns an empty image)
     expect((last().images[0] as unknown as { isEmpty: () => boolean }).isEmpty()).toBe(true)
 
     trayService.set('airship-dago', { tooltip: '打勾勾 · 2/5', iconDataUrl: 'data:image/png;base64,AAAA' }, () => undefined)
     expect(last().images.at(-1)).toMatchObject({ url: 'data:image/png;base64,AAAA' })
 
-    // 只给徽标文字：不报错，图标保持上一张
+    // Only badge text given: no error, the icon keeps the previous one
     trayService.set('airship-dago', { tooltip: '打勾勾 · 2/5', badge: '2/5' }, () => undefined)
     expect(last().tooltips.at(-1)).toBe('打勾勾 · 2/5')
     trayService.clearForShutdown()
   })
 
-  it('TR-006 右键菜单里有点得动的两项', () => {
+  it('TR-006 The context menu has two clickable items', () => {
     trayService.set('airship-dago', { tooltip: '打勾勾 · 今天勾掉 2 个' }, () => undefined)
     const items = last().menus.at(-1)!
-    expect(items.map((i) => i.label)).toEqual(['打勾勾 · 今天勾掉 2 个', undefined, '打开应用', '退出'])
+    expect(items.map((i) => i.label)).toEqual(['打勾勾 · 今天勾掉 2 个', undefined, 'Open app', 'Quit'])
     expect(items[0]!.enabled).toBe(false)
-    expect(items[2]!.label).toBe('打开应用')
-    expect(items[3]!.label).toBe('退出')
+    expect(items[2]!.label).toBe('Open app')
+    expect(items[3]!.label).toBe('Quit')
     trayService.clearForShutdown()
   })
 
-  it('TR-007 点托盘 → 事件只投占用窗口；TR-008 默认唤占用者自己的窗口，应用可以自己不要', () => {
+  it('TR-007 Clicking the tray → the event goes only to the holder\'s window; TR-008 by default the holder\'s own window is brought to front, and an app can opt out', () => {
     const brought: number[] = []
     const front = (): void => {
       brought.push(1)
@@ -134,14 +135,14 @@ describe('一个托盘图标，占用者唯一', () => {
     expect(sent).toEqual([{ owner: 'airship-dago', event: { kind: 'tray:click' } }])
     expect(brought.length).toBe(1)
 
-    // 应用说不要唤自己的窗口
+    // The app says: do not bring my own window forward
     trayService.set('airship-dago', { tooltip: '打勾勾', focusOnClick: false }, front)
     sent.length = 0
     last().handlers['click']!()
     expect(brought.length).toBe(1)
     expect(sent.map((s) => s.owner)).toEqual(['airship-dago'])
 
-    // 没设过托盘时点它什么也不发生
+    // With no tray ever set, clicking does nothing
     trayService.clearForShutdown()
     const before = sent.length
     const orphan = made[made.length - 2]

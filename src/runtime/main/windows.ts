@@ -11,19 +11,23 @@ import { trayService } from './services/tray'
 import type { ShellEvent } from '@airship/contract'
 
 /**
- * 窗口管理：一个应用一个独立窗口，runtime 自己没有窗口。
+ * Window management: one independent window per app; the runtime itself has no window.
  *
- * 这是隔离边界从"设计"变"强制"的地方：
- *   1. 每个应用窗口是独立渲染进程，一个崩了不影响别人；
- *   2. 窗口的 preload 被注入 `--airship-app=<id>`，应用侧拿到的 bridge 身份是 runtime 给的，改不了；
- *   3. 主进程按 `event.sender` 反查归属，传上来的 id 与归属不符就拒——
- *      所以 A 应用既收不到 B 应用的事件，也冒充不了 B 应用。
+ * This is where the isolation boundary stops being a design and becomes enforced:
+ *   1. every app window is an independent renderer process — one crash does not
+ *      take the others down;
+ *   2. the window's preload is injected with `--airship-app=<id>`, so the bridge
+ *      identity the app sees is the runtime's, not the app's;
+ *   3. the main process reverse-looks-up the owner from `event.sender`, and an id
+ *      that does not match the owner is rejected — so app A can neither receive
+ *      app B's events nor impersonate app B.
  *
- * "哪个应用现在有活窗口"这件事由 services/windowLedger.ts 那份纯逻辑管，
- * 这里只负责把它接到 BrowserWindow 上。
+ * "Which app has a live window right now" is pure logic in
+ * services/windowLedger.ts; this file only wires it onto BrowserWindow.
  *
- * 应用窗口加载的是**那个包自己的入口文档**（`airship://<id>/index.html`），
- * runtime 的产物里没有任何应用代码，窗口之间只剩这条 preload 接缝。
+ * An app window loads **that package's own entry document**
+ * (`airship://<id>/index.html`) — no app code lives in the runtime's output, and
+ * between windows only the preload seam remains.
  */
 
 export type Owner = string
@@ -32,7 +36,7 @@ const APP_SIZE = { width: 1100, height: 740 }
 
 const appWindows = new Map<string, BrowserWindow>()
 
-/** 归属 ↔ webContents.id 的台账，主进程所有权限判定都从这里出发 */
+/** Owner ↔ webContents.id ledger; every main-process permission decision starts here */
 const ledger = new WindowLedger()
 
 function preloadPath(): string {
@@ -41,12 +45,16 @@ function preloadPath(): string {
 
 function baseWebPreferences(owner: Owner): Electron.WebPreferences {
   /**
-   * 每个应用窗口同一套收紧的默认：同源策略不豁免。
+   * Every app window shares one tightened set of defaults: the same-origin
+   * policy is never waived.
    *
-   * 从前声明了 `net` 的窗口会换到 `webSecurity: false` 那一档（对象存储的响应没有跨源许可，
-   * 渲染侧直连就得豁免，判据见已删除的 BR-011 注记）。`net` 整族退场后没有窗口需要豁免——
-   * 要连外部服务的应用把请求交给自带的后台进程（Node 侧，不受同源策略与 CSP 管），
-   * 窗口本身只剩包内的东西。
+   * Windows that declared `net` used to move to `webSecurity: false` (object-
+   * storage responses carry no cross-origin grant, so a direct renderer call
+   * needed the waiver; see the note on the deleted BR-011). With the whole `net`
+   * family retired no window needs a waiver — an app that talks to external
+   * services hands requests to its own backend process (Node side, outside the
+   * reach of same-origin policy and CSP), and the window only holds in-package
+   * things.
    */
   return {
     preload: preloadPath(),
@@ -62,27 +70,30 @@ export function ownerOfContents(webContentsId: number): Owner | null {
   return ledger.ownerOf(webContentsId)
 }
 
-/** 当前平台名，清单的 platforms 就按它判定 */
+/** Current platform name; the manifest's platforms field is judged against it */
 export function currentPlatform(): ReturnType<typeof platformIdOf> {
   return platformIdOf(process.platform)
 }
 
 /**
- * 应用窗口加载的是包自己的入口文档。
+ * The app window loads the package's own entry document.
  *
- * dev 与产包只在这一处不同：dev 时 launcher（仓库里的 just、外部项目的 airship CLI）
- * 把入口文档的完整地址放进 `AIRSHIP_DEV_URL`，窗口直接加载它（源码那一份，热更才有效）；
- * 产包走 `airship://<id>/<entry>`（那一份在包根，由 `packageProtocol.ts` 供）。
- * runtime 不认识任何项目目录形状——拼路径是 launcher 的事。
- * preload 注入的身份两边完全一样——`--airship-app=<id>` 跟文档来源无关。
+ * dev and packaged differ in exactly one place: in dev the launcher (just in
+ * this repo, the airship CLI for external projects) puts the entry document's
+ * full URL in `AIRSHIP_DEV_URL` and the window loads it (the source copy, which
+ * is what makes hot reload work); packaged runs load `airship://<id>/<entry>`
+ * (the copy at the package root, served by `packageProtocol.ts`).
+ * The runtime knows no project layout — assembling paths is the launcher's job.
+ * The identity injected into preload is identical on both sides:
+ * `--airship-app=<id>` has nothing to do with where the document comes from.
  */
 function loadPackageEntry(window: BrowserWindow, entryUrl: string): void {
   void window.loadURL(process.env.AIRSHIP_DEV_URL ?? entryUrl)
 }
 
 function wireWindow(window: BrowserWindow, owner: Owner, title: string): void {
-  // closed 事件里 window.webContents 已经销毁，摸它会抛 "Object has been destroyed"，
-  // 所以先把 id 记下来
+  // In the closed event window.webContents is already destroyed — touching it
+  // throws "Object has been destroyed", so record the id first
   const contentsId = window.webContents.id
   ledger.open(owner, contentsId)
   window.setTitle(title)
@@ -93,45 +104,48 @@ function wireWindow(window: BrowserWindow, owner: Owner, title: string): void {
   window.on('closed', () => {
     ledger.close(contentsId)
     appWindows.delete(owner)
-    // 应用窗口没了，它名下的摊子要收干净：它的后端进程、它占着的托盘
-    // （后端自己起的程序不归这里管——Windows 上 terminate 带不走孙进程，那份后端负责）
+    // The app window is gone, so clean up what hangs under it: its backend
+    // process, its tray entry. (Programs the backend spawned itself are not
+    // this layer's business — on Windows terminate does not reach grandchildren;
+    // that backend takes care of them.)
     backendHost.kill(owner)
     trayService.clear(owner)
   })
 
-  // 外部链接交系统浏览器；file:// 与自定义协议不开新窗口
+  // External links go to the system browser; file:// and custom protocols never open new windows
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void import('electron').then(({ shell }) => shell.openExternal(url))
     return { action: 'deny' }
   })
 
-  // 只转发带标记的调试输出，避免刷屏
+  // Forward only tagged debug output, so the log does not drown
   window.webContents.on('console-message', (_e, _level, message) => {
     if (message.startsWith('[airship-dbg]')) log.info(String(owner), message)
   })
 
   /**
-   * 截图模式把渲染侧的声音全记下：加载中卡住时，唯一看得见的线索就在这边。
-   * 正常启动不挂这些监听——渲染侧的 console 不该往 runtime 的日志里灌。
+   * In shot mode record everything the renderer says: when loading stalls, that
+   * is the only visible clue. A normal launch attaches none of these — renderer
+   * console output should not flood the runtime's log.
    */
   if (process.env.AIRSHIP_SHOT === '1') {
     const tag = String(owner)
     window.webContents.on('console-message', (_e, level, message, line, source) => {
-      log.warn(tag, `渲染侧 console（档 ${level}）：${message} @ ${source}:${line}`)
+      log.warn(tag, `renderer console (level ${level}): ${message} @ ${source}:${line}`)
     })
     window.webContents.on('did-fail-load', (_e, code, description, validatedUrl, isMainFrame) => {
-      log.error(tag, `加载失败 ${code} ${description}：${validatedUrl}（主框架 ${isMainFrame}）`)
+      log.error(tag, `load failed ${code} ${description}: ${validatedUrl} (main frame ${isMainFrame})`)
     })
   }
 }
 
-/** 打开（或聚焦）某应用的独立窗口 */
+/** Open (or focus) the app's independent window */
 export function openAppWindow(appId: string): BrowserWindow {
   const pkg = packageFor(appId)
   if (!pkg) throw new Error(notRegistered(appId))
   const meta = pkg.meta
 
-  // 清单里声明了只跑在某些平台的应用，在这台机器上根本不开窗口
+  // An app whose manifest restricts it to other platforms gets no window on this machine
   const blocked = unavailableReason(appId, currentPlatform())
   if (blocked) throw new Error(platformUnsupported(meta.name, blocked))
 
@@ -145,9 +159,9 @@ export function openAppWindow(appId: string): BrowserWindow {
     }
   }
 
-  // 尺寸只认清单（没写就跟 runtime 的默认），位置不记：每次由系统摆
+  // Size comes from the manifest only (falling back to the runtime default); position is never remembered — the system places it each time
   const size = defaultSizeFor(meta, APP_SIZE)
-  // 任务栏身份要在建窗口之前算好：窗口自己那张图标与外壳那颗按钮用的是同一份落盘 ico
+  // The taskbar identity is computed before the window exists: the window's own icon and the shell's taskbar button use the same on-disk .ico
   const identity = taskbarIdentityFor(pkg)
   const window = new BrowserWindow({
     ...size,
@@ -159,29 +173,35 @@ export function openAppWindow(appId: string): BrowserWindow {
     webPreferences: baseWebPreferences(appId)
   })
 
-  // 独立任务栏条目：能单独固定、单独预览，看起来就是个独立应用。
-  // 身份是**逐窗口**给的——`app.setAppUserModelId()` 只有进程级那一份，八个应用共用一个
-  // runtime 进程时它只会给出一个身份（这正是 TD-001 从前假绿的地方：那句是空操作）。
+  // Separate taskbar entry: pinnable and previewable on its own, it looks like a
+  // standalone app. Identity is applied **per window** — `app.setAppUserModelId()`
+  // is process-level, so with eight apps sharing one runtime process it yields a
+  // single identity (this is exactly where TD-001 used to be falsely green: that
+  // call was a no-op).
   applyTaskbarIdentity(window, identity)
 
   appWindows.set(appId, window)
   wireWindow(window, appId, meta.name)
   loadPackageEntry(window, pkg.entryUrl)
-  // 包根带 backend.js 的应用：窗口一开就把后端拉起来预热。
-  // 判据是包形状，不是清单字段——没这个条目就没有，白起一个进程才是真浪费。
-  // 起不来只进日志不开错误弹窗——窗口的第一句错误该由应用自己的界面念。
+  // Packages whose root carries backend.js: spin the backend up as soon as the
+  // window opens, to warm it. The judgment is the package shape, not a manifest
+  // field — no entry, none; starting an idle process is the real waste.
+  // Failure only goes to the log, no error dialog — the window's first error
+  // should be read by the app's own UI.
   if (backendHost.hasBackend(appId)) {
     backendHost.ensure(appId).catch((err: unknown) => {
-      log.error(appId, '后端程序预热失败', { message: err instanceof Error ? err.message : String(err) })
+      log.error(appId, 'backend prewarm failed', { message: err instanceof Error ? err.message : String(err) })
     })
   }
-  log.info(appId, '应用窗口已打开')
+  log.info(appId, 'app window opened')
   return window
 }
 
 /**
- * 把这个应用的窗口唤到前台（托盘点击、第二实例转发聚焦都用它）。
- * 窗口已经没了就重开一个——台账里还登记着而死引用还在的局面不该把人挡在外面。
+ * Bring this app's window to the front (used by tray clicks and by second-
+ * instance forwarding). If the window is gone, open a new one — the ledger
+ * still lists it while the strong reference is dead; that state should not lock
+ * the user out.
  */
 export function bringAppToFront(owner: Owner): void {
   const existing = appWindows.get(owner)
@@ -207,7 +227,7 @@ interface LiveWindow extends WindowRef {
   window: BrowserWindow
 }
 
-/** 当前活着的窗口，带归属 */
+/** Currently live windows, each with its owner */
 function liveWindows(): LiveWindow[] {
   const out: LiveWindow[] = []
   for (const [id, window] of appWindows) {
@@ -217,9 +237,10 @@ function liveWindows(): LiveWindow[] {
 }
 
 /**
- * 发给归属窗口。路由规则走 services/routing.ts 的纯函数——
- * 那样这条规则才真的被测到，而不是测一段没人调用的代码。
- * 应用没开（没有归属窗口）时事件被丢弃，不广播。
+ * Send to the owning window. Routing goes through the pure function in
+ * services/routing.ts — only then is the rule itself really tested, instead of
+ * some code nobody calls. If the app is not open (no owning window) the event is
+ * dropped, never broadcast.
  */
 export function sendTo(owner: Owner, event: ShellEvent): void {
   const list = liveWindows()
@@ -237,7 +258,7 @@ export function allWindowCount(): number {
   return openAppIds().length
 }
 
-/** 每个窗口的内存，诊断与性能实测用 */
+/** Per-window memory, for diagnostics and measured performance claims */
 export function windowMetrics(): { label: string; workingSetKB: number }[] {
   const metrics = app.getAppMetrics()
   const out: { label: string; workingSetKB: number }[] = []

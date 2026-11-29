@@ -1,35 +1,40 @@
-# 打包配置（Windows 安装包）——**这个文件属于 runtime 那个包**：项目根是 src/runtime，
-# 版本号读 src/runtime/package.json，安装包落仓库根的 release/。
+# Packaging config (Windows installer) — **this file belongs to the runtime package**: the
+# project root is src/runtime, the version comes from src/runtime/package.json, and the
+# installer lands in release/ at the repo root.
 #
-# runtime 装的是你这个用户的一份：perMachine: false（不要管理员），落点钉死 ~\.airship\runtime
-# （目录的唯一真源在 build/installer.nsh 的 customInit）。产物名是 runtime 口径：
-# airship-runtime-Setup-<版本>-x64.exe，主 exe 叫 airship.exe（应用快捷方式的目标就是它）。
-# 向导双语（按系统界面语言自动选）；runtime 自己没有界面，不留快捷方式，只留控制面板里的卸载项。
+# The runtime installs one copy per user: perMachine: false (no admin), location pinned to
+# ~\.airship\runtime (the single source of truth for the directory is customInit in
+# build/installer.nsh). Artifact naming follows the runtime:
+# airship-runtime-Setup-<version>-x64.exe, and the main exe is airship.exe (the target of
+# every app shortcut). The wizard is bilingual (auto-picked by the system UI language); the
+# runtime has no UI of its own, leaves no shortcuts, and keeps only the Control Panel uninstall entry.
 
 appId: dev.xyzwp.airship
 productName: airship
 copyright: © 2026 xyzwp
 
 directories:
-  # 相对本包：安装包与解包目录回到仓库根
+  # Relative to this package: installer output and build resources resolve back to the repo root
   output: ../../release
   buildResources: build
 
-# 装进 app.asar 的东西：electron-vite 的两个构建目标 + runtime 的清单 + 它自己的两张图
-# （windows.ts 与 tray.ts 按 ../../assets/ 相对路径找它们——out 在本包下一层，
-# 所以那两条相对路径正好指到本包的 assets/，打包后仍在 asar 内）
+# What goes into app.asar: electron-vite's two build targets + the runtime manifest + its own
+# two images (windows.ts and tray.ts find them via the ../../assets/ relative paths — out/ is
+# one level below this package, so those two paths resolve exactly to this package's assets/,
+# still inside the asar after packing)
 files:
   - out/**/*
   - package.json
   - assets/icon.png
   - assets/tray.png
-  # 根 package.json 已经没有 dependencies 了：foliate-js 与 pdfjs-dist 各自记在
-  # 用它的那个应用名下，而且都是 devDependencies（构建期打进各家的包，运行时不需要）。
-  # 所以这里不再需要"排除某个 node_modules 目录"那几条——没有生产依赖会跟着进 asar。
+  # The root package.json has no dependencies anymore: foliate-js and pdfjs-dist are each
+  # recorded under the app that uses them, and both are devDependencies (built into each
+  # app's package, not needed at runtime). So the old "exclude a node_modules directory"
+  # lines are gone — no production dependency follows into the asar.
 
-# 安装包是**纯 runtime**：不带任何 airship 包。应用由各自的安装器装进每用户目录
-# （code/make-app-installer.mjs，契约 PK-031~035）；verify-installer 反过来钉
-# "resources/ 里不该有任何 airship 包"。
+# The installer is **pure runtime**: it carries no airship package. Apps are installed by
+# their own installers into per-user directories (code/make-app-installer.mjs, contract
+# PK-031~035); verify-installer pins the inverse — "resources/ must contain no airship package".
 
 compression: maximum
 
@@ -37,27 +42,32 @@ win:
   icon: assets/icon.ico
   target:
     - nsis
-  # 产物名：airship-runtime-Setup-<版本>-x64.exe
+  # artifact name: airship-runtime-Setup-<version>-x64.exe
   artifactName: airship-runtime-Setup-${version}-x64.exe
 
 nsis:
   oneClick: false
-  # 完成页不带「运行」勾选、点完成直接关窗（2026-11-19）：runtime 自己没有界面，
-  # 装完不该弹一个"要不要运行 airship"的提示——双击一个没带包的 runtime 只会念用法。
-  # false → electron-builder 定义 HIDE_RUN_AFTER_FINISH，去掉完成页的 StartApp。
+  # No "run" checkbox on the finish page, clicking Finish closes the wizard (2026-11-19):
+  # the runtime has no UI, so it should not pop a "run airship?" prompt — double-clicking a
+  # runtime with no package just prints usage.
+  # false → electron-builder defines HIDE_RUN_AFTER_FINISH, removing StartApp from the finish page.
   runAfterFinish: false
-  # runtime 装进当前用户的主目录（2026-11-26 从 Program Files 挪来）：~\.airship\runtime，不要管理员。
-  # 「一台机器一份、大家共用」让位给「一个用户一份」：省掉 UAC，也不往 Program Files 写东西。
-  # 目录的唯一真源在 build/installer.nsh 的 customInit，这里只负责不提权与去掉换目录页
+  # The runtime installs into the current user's home (moved from Program Files on 2026-11-26):
+  # ~\.airship\runtime, no admin. "One copy per machine, everyone shares it" gave way to "one
+  # copy per user": it skips UAC and writes nothing into Program Files.
+  # The single source of truth for the directory is customInit in build/installer.nsh; this
+  # file only avoids elevation and drops the change-directory page.
   perMachine: false
   allowToChangeInstallationDirectory: false
   include: installer.nsh
-  # runtime 自己没有界面：不留桌面/开始菜单快捷方式（双击一个没带包的 runtime 只会念用法）。
-  # 快捷方式是应用安装器的事（PK-032）；这里只留控制面板的卸载项。
+  # The runtime has no UI of its own: no desktop/Start Menu shortcuts (double-clicking a bare
+  # runtime only prints usage). Shortcuts are the app installers' job (PK-032); only the
+  # Control Panel uninstall entry stays here.
   createDesktopShortcut: false
   createStartMenuShortcut: false
   uninstallDisplayName: airship runtime
-  # 卸载不动用户数据：~\.airship 下的 data 与 shared 里是书架与设置，删掉太狠
+  # Uninstall leaves user data alone: under ~\.airship, data/ and shared/ hold bookshelves
+  # and settings — deleting them would be too harsh.
   deleteAppDataOnUninstall: false
   installerLanguages:
     - zh_CN

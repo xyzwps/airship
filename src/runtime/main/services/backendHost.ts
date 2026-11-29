@@ -18,41 +18,54 @@ import { appBaseDir, appCacheDir, appDataDir } from './paths'
 import { log } from './logging'
 
 /**
- * 应用自带的后台程序：一份随包归档的 Node 脚本，runtime 用 utilityProcess 为它单独起进程。
+ * The backend program an app ships with: a Node script packed inside the
+ * archive; the runtime forks it as a separate utilityProcess.
  *
- * 有没有后端不读清单，读**包形状**：归档根有 `backend.js` 这个条目就有
- * （源项目里的 `src/backend.ts|js` 由产包流水按约定编进来）。
+ * Whether a backend exists is read from the **package shape**, not the
+ * manifest: the archive root has a `backend.js` entry (the source project's
+ * `src/backend.ts|js` is bundled into it by the packing pipeline by convention).
  *
- * 为什么不直接 fork 包里的路径：fork 要的是磁盘上的真文件，而包是一个 zip 归档。
- * 所以启动前把包根那份 `backend.js` 落到 `~/.airship/data/<id>/backend/backend.cjs`——
- * 单文件是因为产包期已经把它 import 的东西全 bundle 进去了；
- * 影子叫 `.cjs` 是因为扩展名自带 CommonJS 声明：dev 模式的落点在作者项目树里，
- * 项目根 package.json 的 `"type": "module"` 会顺着目录找上来，`.js` 会被当 ESM 加载，
- * bundle 出来的那份第一行 `require` 就当场死掉（2026-11-24 外部项目实测复现）。
- * 这份落盘与任务栏图标同族——是可再生的派生物，不是应用数据。
+ * Why not fork the path inside the package directly: fork needs a real file on
+ * disk, and a package is a zip archive. So before starting, the archive-root
+ * `backend.js` is written out to `~/.airship/data/<id>/backend/backend.cjs` —
+ * a single file because the packing step already bundled everything it imports;
+ * the shadow is named `.cjs` because the extension carries the CommonJS
+ * declaration: in dev mode the landing spot sits inside the author's project
+ * tree, where the project root's `"type": "module"` package.json applies, so a
+ * `.js` would be loaded as ESM and the bundled `require` on its first line
+ * would die immediately (reproduced on a real external project, 2026-11-24).
+ * This on-disk copy is in the same family as the taskbar icon — a regenerable
+ * derivative, not application data.
  *
- * 进程间只有这一种对话（形状是档1样件实测钉下的）：
- *   runtime → 后端   `child.postMessage({ seq, method, payload })`
- *   后端 → runtime   `process.parentPort.postMessage(…)`；父侧 `child.on('message', data => …)`
- *                    ——父进程收到的**就是 payload 本身**，子进程收到的才包一层 `{ data }`。不对称是实测的。
- *   后端发三种消息：`{ ready: true }`（启动后第一件事）、
- *                    `{ seq, ok, value | error }`（回话）、
- *                    `{ event: true, method, payload }`（主动推，转成 backend:event 只给归属窗口）
+ * This is the only conversation between the processes (pinned by hands-on
+ * measurement of the format-1 sample):
+ *   runtime → backend   `child.postMessage({ seq, method, payload })`
+ *   backend → runtime   `process.parentPort.postMessage(…)`; parent side `child.on('message', data => …)`
+ *                    — what the parent receives **is the payload itself**; the child's is wrapped
+ *                      in `{ data }`. The asymmetry is measured, not a typo.
+ *   The backend sends three kinds of message: `{ ready: true }` (first thing after boot),
+ *                    `{ seq, ok, value | error }` (an answer),
+ *                    `{ event: true, method, payload }` (a push, relayed as backend:event
+ *                      only to the owning window)
  *
- * 生命周期跟着窗口走：窗口关了进程就收掉；它自己起的外部程序由它自己负责收。
- * 它崩了不拖累窗口——在途的调用拿到 backendExited 那句，下一次 invoke 再拉起一个新的。
+ * Its lifecycle follows the window: window closed, process reaped; external
+ * programs it started are its own responsibility. A crash does not drag the
+ * window down — in-flight calls get the backendExited sentence, and the next
+ * invoke starts a fresh one.
  *
- * 闸里的身份与参数住在 ipc.ts——和 settings 那些频道一样，被调到时就假定
- * "来的人报得出身份、method 是字符串"已经判过了；"有没有后端"不归闸判，归包形状判（见上）。
+ * Identity and argument checks live in ipc.ts — like the settings channels,
+ * when these handlers are reached the caller is assumed to have already been
+ * verified ("can state its identity, method is a string"); "does it have a
+ * backend" is judged by the package shape (see above), not by the gate.
  */
 
-/** 等后端报就绪的时限；超时就把进程收掉，不留一个"永远起不来"的摊子 */
+/** How long to wait for the backend to report ready; on timeout the process is reaped — never leave a "will never boot" mess behind */
 export const READY_TIMEOUT_SECONDS = 10
 
-/** 单次调用的回话时限。todo 这类应用是毫秒级，给到分钟级只会把错误埋得更深 */
+/** Per-call answer deadline. todo-style apps answer in milliseconds; minutes would only bury the failure deeper */
 export const INVOKE_TIMEOUT_SECONDS = 30
 
-/** 后端进程被交到的位置——env 三件套，它的数据只该落在 DATA/CACHE 里 */
+/** The locations handed to the backend process — the env trio; its data may only land under DATA/CACHE */
 function backendEnv(id: AppId): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -62,22 +75,26 @@ function backendEnv(id: AppId): NodeJS.ProcessEnv {
   }
 }
 
-/** 后端程序在磁盘上的落点根：`~/.airship/data/<id>/backend` */
+/** Root of the backend program's landing spot on disk: `~/.airship/data/<id>/backend` */
 export function backendRootDir(id: AppId): string {
   return join(appBaseDir(id), 'backend')
 }
 
 /**
- * 影子在磁盘上的文件名：归档条目照旧叫 `backend.js`（那是约定），落盘却换成 `.cjs`——
- * 扩展名自带 CommonJS 声明，落在哪棵树里都不受周围 package.json 的 `type` 影响。
+ * The shadow's file name on disk: the archive entry is still `backend.js` (that
+ * is the convention), but the extracted copy is renamed `.cjs` — the extension
+ * carries the CommonJS declaration, so wherever it lands it is unaffected by
+ * the `type` field of any surrounding package.json.
  */
 const EXTRACTED_FILE = 'backend.cjs'
 
 /**
- * 把包根那份 backend.js 落到磁盘，返回它的绝对路径。
+ * Write the archive-root backend.js to disk and return its absolute path.
  *
- * 每次都重写字节：包是活动包表里那份唯一的真，落盘只是它的影子——
- * 比对内容再决定写不写，省下的那点写盘换来的是"影子跟真身不一致还看不出来"的风险。
+ * The bytes are rewritten every time: the active-package table holds the one
+ * truth, and the on-disk copy is merely its shadow — inspecting the content to
+ * skip redundant writes would save trivial I/O and buy only the risk of "the
+ * shadow drifts from the truth and nobody can tell".
  */
 function extractBackend(archive: string, id: AppId): string {
   const raw = readArchiveEntry(archive, PACKAGE_BACKEND_ENTRY)
@@ -85,7 +102,7 @@ function extractBackend(archive: string, id: AppId): string {
   const target = join(backendRootDir(id), EXTRACTED_FILE)
   mkdirSync(join(backendRootDir(id)), { recursive: true })
   writeFileSync(target, Buffer.from(raw))
-  log.info(id, '后端程序已落盘', { entry: PACKAGE_BACKEND_ENTRY })
+  log.info(id, 'backend program extracted to disk', { entry: PACKAGE_BACKEND_ENTRY })
   return target
 }
 
@@ -97,14 +114,14 @@ interface Pending {
 
 interface LiveBackend {
   child: UtilityProcess
-  /** 后端报过就绪才接受新调用；在此之前 invoke 都在等同一个 starting */
+  /** New calls are accepted only after the backend reports ready; until then invoke awaits the same `starting` */
   ready: boolean
   pending: Map<number, Pending>
-  /** 主动关闭标记：区分"runtime 收掉的"与"它自己崩的"，后者才在日志里念退出码 */
+  /** Active-kill marker: separates "reaped by the runtime" from "it crashed itself" — only the latter logs the exit code */
   killing: boolean
 }
 
-/** 事件投递：由主进程注入，与 setProcEmitter 同一条路（backend:event 只回归属窗口） */
+/** Event delivery: injected by the main process, same route as setProcEmitter (backend:event goes only to the owning window) */
 let emit: ((app: AppId, event: ShellEvent) => void) | null = null
 
 export function setBackendEmitter(fn: (app: AppId, event: ShellEvent) => void): void {
@@ -114,8 +131,9 @@ export function setBackendEmitter(fn: (app: AppId, event: ShellEvent) => void): 
 let seqCounter = 0
 
 /**
- * 这个应用有没有自带后台：读包形状——归档根有没有 `backend.js` 条目。
- * 列条目名不解压内容（fflate 的 filter 判据），一次中央目录扫描，便宜。
+ * Does this app ship a backend? Read the package shape — whether the archive
+ * root has a `backend.js` entry. Entry names are listed without inflating
+ * content (fflate's filter predicate): one central-directory scan, cheap.
  */
 export function hasBackend(app: AppId): boolean {
   const pkg = packageFor(app)
@@ -123,16 +141,16 @@ export function hasBackend(app: AppId): boolean {
   return archiveEntryNames(pkg.archive).includes(PACKAGE_BACKEND_ENTRY)
 }
 
-/** 正在启动的那一份（含等就绪）：同应用并发 invoke 共享它，不双开进程 */
+/** The instance that is starting up (including waiting for ready): concurrent invokes of the same app share it — no double-fork */
 const starting = new Map<AppId, Promise<LiveBackend>>()
-/** 已就绪在跑的那一份 */
+/** The instance that is ready and running */
 const live = new Map<AppId, LiveBackend>()
 
 function killQuietly(child: UtilityProcess): void {
   try {
     void child.kill()
   } catch {
-    /* 已经没了 */
+    /* already gone */
   }
 }
 
@@ -148,25 +166,28 @@ function beginStart(app: AppId, wakeMethod: string): Promise<LiveBackend> {
     return Promise.reject(e instanceof Error ? e : new Error(String(e)))
   }
 
-  log.info(app, '启动后端程序', { entry: PACKAGE_BACKEND_ENTRY })
+  log.info(app, 'starting backend program', { entry: PACKAGE_BACKEND_ENTRY })
   let child: UtilityProcess
   try {
     child = utilityProcess.fork(file, [], { env: backendEnv(app), stdio: 'pipe' })
   } catch (e) {
-    return Promise.reject(new Error(`后端程序起不来：${e instanceof Error ? e.message : String(e)}`))
+    return Promise.reject(new Error(`backend program failed to start: ${e instanceof Error ? e.message : String(e)}`))
   }
 
   const be: LiveBackend = { child, ready: false, pending: new Map(), killing: false }
   live.set(app, be)
 
   return new Promise<LiveBackend>((resolve, reject) => {
-    // 两条独立的结算线：started 只管"起动作要不要以失败告终"（就绪前的超时/崩溃）；
-    // exited 管"这份进程没了"——就绪之后退出更要收摊（在途全部拒绝、从 live 摘除），
-    // 若与 started 共用一个标记，就绪后的退出就会被当成"已经结算过"而无人清理。
+    // Two independent settlement lines: `started` only decides "does the start
+    // action end in failure" (timeout/crash before ready); `exited` handles
+    // "this process is gone" — exiting after ready matters more for teardown
+    // (reject all in-flight calls, evict from live). Sharing one flag with
+    // `started` would treat a post-ready exit as "already settled" and leave
+    // nobody to clean up.
     let started = false
     let exited = false
 
-    /** 就绪前的失败：收掉进程，让这一次 beginStart 以原因告终 */
+    /** Failure before ready: reap the process so this beginStart ends with a cause */
     const giveUp = (err: Error): void => {
       if (started || exited) return
       started = true
@@ -181,7 +202,7 @@ function beginStart(app: AppId, wakeMethod: string): Promise<LiveBackend> {
       READY_TIMEOUT_SECONDS * 1000
     )
 
-    /** 进程退出（崩了或被杀）：在途调用全部听到 backendExited；就绪前就退的，起动本身也这么收场 */
+    /** Process exit (crashed or killed): every in-flight call hears backendExited; if it exits before ready, the start itself ends the same way */
     const finish = (code: number | null): void => {
       if (exited) return
       exited = true
@@ -189,22 +210,23 @@ function beginStart(app: AppId, wakeMethod: string): Promise<LiveBackend> {
       if (live.get(app) === be) live.delete(app)
       for (const p of be.pending.values()) p.reject(new Error(backendExited(p.method)))
       be.pending.clear()
-      // 事件任务型调用没有回话可等（提交就已应答）——靠这个事件让渲染侧把在途的活儿就地判死
+      // Event-task calls have no answer to wait for (they were acknowledged at
+      // submit time) — this event lets the renderer side kill the in-flight work on the spot
       emit?.(app, { kind: 'backend:exited' })
       if (!started) {
         started = true
         reject(new Error(backendExited(wakeMethod)))
       }
-      if (!be.killing) log.warn(app, '后端程序退出', { code })
+      if (!be.killing) log.warn(app, 'backend program exited', { code })
     }
 
-    // 后端进程的声音进 runtime 的日志：崩溃栈与调试输出都从这里看
+    // The backend process's voice goes into the runtime log: crash stacks and debug output are read from here
     const route = (stream: NodeJS.ReadableStream | null, level: 'info' | 'warn'): void => {
       if (!stream) return
       const decoder = new StringDecoder('utf8')
       stream.on('data', (buf: Buffer) => {
         const text = decoder.write(buf).trim()
-        if (text) log[level](app, level === 'warn' ? `后端 stderr：${text}` : `后端 stdout：${text}`)
+        if (text) log[level](app, level === 'warn' ? `backend stderr: ${text}` : `backend stdout: ${text}`)
       })
     }
     route(child.stdout, 'info')
@@ -222,7 +244,8 @@ function beginStart(app: AppId, wakeMethod: string): Promise<LiveBackend> {
         payload?: unknown
       }
       if (!be.ready) {
-        // 就绪之前的其他消息一律不看：没报就绪就先回话是后端的 bug，让它撞在超时那句上
+        // Any other message before ready is ignored: answering before reporting
+        // ready is a backend bug — let it hit the timeout sentence instead
         if (msg.ready === true) {
           be.ready = true
           started = true
@@ -241,7 +264,7 @@ function beginStart(app: AppId, wakeMethod: string): Promise<LiveBackend> {
             new Error(
               typeof msg.error === 'string'
                 ? msg.error
-                : `后端程序回了失败却没给原因（method：${p.method}）`
+                : `the backend answered failure without a reason (method: ${p.method})`
             )
           )
         }
@@ -253,7 +276,7 @@ function beginStart(app: AppId, wakeMethod: string): Promise<LiveBackend> {
     })
 
     child.on('error', (type, location) => {
-      log.error(app, '后端程序内部致命错误', { type: String(type), location: String(location) })
+      log.error(app, 'backend program fatal internal error', { type: String(type), location: String(location) })
     })
 
     child.on('exit', (code) => finish(code))
@@ -261,15 +284,17 @@ function beginStart(app: AppId, wakeMethod: string): Promise<LiveBackend> {
 }
 
 export const backendHost = {
-  /** 这份包有没有自带后台（开窗口时据此决定要不要预热，判据是包形状不是清单） */
+  /** Whether this package ships a backend (checked at window creation to decide pre-warming; judged by package shape, not manifest) */
   hasBackend,
 
   /**
-   * 确保后端在跑并等它报就绪；已在跑 / 在起都复用同一份，不双开。
-   * 起不来时抛人读的原因：窗口预热只记日志，invoke 原样上抛给应用。
-   * wakeMethod 只在"就绪前就崩了"那句里露脸：预热写'起动'，invoke 交出自己的方法名。
+   * Ensure the backend is running and wait for it to report ready; already
+   * running / already starting both reuse the same instance — no double-fork.
+   * If it cannot start, a human-readable cause is thrown: window pre-warming
+   * only logs it, invoke rethrows it to the app as-is.
+   * wakeMethod only shows up in the "crashed before ready" sentence: pre-warm passes 'wake', invoke hands over its own method name.
    */
-  ensure(app: AppId, wakeMethod = '起动'): Promise<LiveBackend> {
+  ensure(app: AppId, wakeMethod = 'wake'): Promise<LiveBackend> {
     const running = live.get(app)
     if (running?.ready) return Promise.resolve(running)
     const begun = starting.get(app)
@@ -283,7 +308,7 @@ export const backendHost = {
     return promise
   },
 
-  /** 一次请求-回话。身份 / 参数已由 ipc.ts 判过 */
+  /** One request-answer round. Identity / arguments already validated by ipc.ts */
   async invoke(app: AppId, method: string, payload: unknown): Promise<unknown> {
     const be = await backendHost.ensure(app, method)
     const seq = ++seqCounter
@@ -307,7 +332,7 @@ export const backendHost = {
     })
   },
 
-  /** 窗口关了：收掉它名下的后端 */
+  /** The window closed: reap the backend running under it */
   kill(app: AppId): void {
     starting.delete(app)
     const be = live.get(app)
@@ -316,7 +341,7 @@ export const backendHost = {
     live.delete(app)
     for (const p of be.pending.values()) p.reject(new Error(backendExited(p.method)))
     be.pending.clear()
-    log.info(app, '后端程序已随窗口关闭')
+    log.info(app, 'backend program closed with the window')
     killQuietly(be.child)
   },
 
@@ -324,12 +349,12 @@ export const backendHost = {
     for (const app of [...live.keys()]) backendHost.kill(app)
   },
 
-  /** 工装与诊断：某个应用现在有没有活后端 */
+  /** Test harness and diagnostics: does this app have a live backend right now */
   isRunning(app: AppId): boolean {
     return live.has(app)
   },
 
-  /** 工装：进程级状态清干净（用例之间不串） */
+  /** Test harness: wipe process-level state (no bleed between test cases) */
   resetForTests(): void {
     backendHost.killAll()
     starting.clear()

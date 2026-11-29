@@ -3,23 +3,29 @@ import { registerPackageAt } from '../main/services/packageRegistry'
 import { packageArchivesIn, packageFixtureRoot, writeFixturePackages } from './helpers/packages'
 
 /**
- * 用例的公共工装。
+ * Shared test-case rig.
  *
- * 两件地基都在这里铺：
+ * Both foundations are laid here:
  *
- *   1. `matchMedia` 的假实现——jsdom 没有它，而主题模块用它判"跟随系统"落在亮还是暗
- *      （这条本身是 TH 册子的一条契约）。用例改 `globalThis.__prefersDark` 就能换系统偏好，
- *      不用碰产品代码。
- *   2. **一张装着真清单的活动包表**。runtime 只跑命令行指来的包（不扫磁盘），
- *      用例也就照着注册来喂：把仓库真清单落成归档，再逐个注册进表。
- *      没有这一步，`paths`、`windows` 这些直接问注册表的用例全会空。
+ *   1. A fake `matchMedia` — jsdom has none, and the theme module uses it to decide
+ *      whether "follow system" lands on light or dark (itself a TH booklet contract).
+ *      Tests flip `globalThis.__prefersDark` to change the system preference without
+ *      touching product code.
+ *   2. **An active package table holding the real manifests**. The runtime only runs
+ *      packages handed over on the command line (no disk scans), so tests feed it the
+ *      same way: write the repo's real manifests as archives, then register them one
+ *      by one. Without this step, every case that asks the registry directly —
+ *      `paths`, `windows` — comes up empty.
  *
- * 落包的做法只在 `helpers/packages.ts` 一处。这里曾经也留过一份内联实现，
- * 两份并存时包根里是目录、用例读的是归档——注册表"安静地空着"，
- * the reported line becomes "Unknown app id: ..."，看不出工装坏在哪一侧。这种空不是失败，是最难查的那种红。
+ * Package writing lives in exactly one place: `helpers/packages.ts`. This file once kept
+ * an inline copy too; with both in play the root held directories while tests read
+ * archives — the registry "quietly stayed empty", the reported line became
+ * "Unknown app id: ...", and nobody could see which side of the rig broke.
+ * That kind of emptiness is not a failure; it is the hardest red to trace.
  *
- * 这里只 import packageRegistry（不碰 electron）：setup 跑在测试文件的 vi.mock('electron')
- * 生效之前，引到 appRegistry 那条链（logging → paths → electron）就会拿到真 electron 而炸。
+ * Only packageRegistry is imported here (nothing touches electron): setup runs before a
+ * test file's vi.mock('electron') takes effect, so following the appRegistry chain
+ * (logging → paths → electron) would pick up real electron and blow up.
  */
 
 const g = globalThis as unknown as {
@@ -45,10 +51,12 @@ if (typeof g.window !== 'undefined' && !g.window.matchMedia) {
   }
 }
 
-// 包表先铺好：任何用例问到注册表之前，仓库真清单已经落成归档并逐个注册进表。
-// 注册失败必须响亮——空表不算通过（这条教训原来钉在 AP-008，现在落在工装自己身上）。
+// Lay the package table first: before any test asks the registry, the repo's real manifests
+// are written as archives and registered one by one.
+// Registration failure must be loud — an empty table is not a pass (the lesson this pins used
+// to live in AP-008; it now sits in the rig itself).
 const fixtureRoot = writeFixturePackages(packageFixtureRoot())
 for (const name of packageArchivesIn(fixtureRoot)) {
   const { problems } = registerPackageAt(join(fixtureRoot, name))
-  if (problems.length > 0) throw new Error(`工装包注册失败 ${name}：${problems.join('；')}`)
+  if (problems.length > 0) throw new Error(`Fixture package registration failed for ${name}: ${problems.join('; ')}`)
 }

@@ -14,13 +14,16 @@ import { installPackageAt, packageFixtureRoot, writeArchive } from './helpers/pa
 import { REAL_APPS, manifestOf } from './helpers/realApps'
 
 /**
- * 直跑一个包：SH-030~033（runtime.md）与 PK-014（package.md）。
+ * Running a package directly: SH-030~033 (runtime.md) and PK-014 (package.md).
  *
- * 命令行解包、注册判定、协议解析三段都是真产品代码：
- * 只把 Electron 换成记账的替身（userData 指到临时目录）。
- * setup.ts 已把仓库真清单注册进活动包表，这里直接拿 life 的真归档做判据。
- * 授权在安装期一次完成（应用安装器欢迎页只念落点与后台两句，PK-033）；直跑不再弹确认卡片，
- * 故这里没有 dialog 卡片的判据——那一族（PK-027~030）已随 runConfirm 退场。
+ * All three segments — argv parsing, registration judgement, protocol resolution —
+ * are real product code; only Electron is replaced by a bookkeeping stand-in (userData
+ * pointed at a temp directory). setup.ts has already registered the repo's real
+ * manifests into the active package table, so the genuine life archive serves as evidence here.
+ * Authorization happens once at install time (the app installer's welcome page reads
+ * only the destination and the backend sentence, PK-033); direct run no longer shows a
+ * confirmation card, so there is no dialog-card judgement here — that family
+ * (PK-027~030) retired along with runConfirm.
  */
 
 vi.mock('electron', async () => {
@@ -45,15 +48,15 @@ const { sameIdDifferentArchive, usageLine } = await import('../main/messages')
 
 const life = REAL_APPS.find((m) => m.id === 'airship-life-game')!
 
-/** 造一份最小包清单（直跑判据用，不借任何真应用的名字；id 是产包注入那一步的投影） */
+/** Build a minimal package manifest (for the direct-run judgements; borrows no real app's name; id is the projection of the pack-time injection step) */
 function minimalMeta(id: string): AppMeta & { id: string } {
   const meta: AppMeta = { name: `样件 ${id}`, description: '直跑判据用的最小清单' }
   return { ...meta, id }
 }
 
-describe('命令行里挑包', () => {
-  it('SH-030 没带包路径启动，念用法，不开界面', () => {
-    // 旗标、别的扩展名一概不算包：解出来的列表是空的，一个开窗请求都没有得发
+describe('Picking packages from the command line', () => {
+  it('SH-030 started without a package path: reads usage, opens no window', () => {
+    // Flags and other extensions never count as packages: the parsed list is empty, so no open-window request is ever sent
     expect(archivesFromArgv(['airship.exe', '--no-sandbox', 'notes.txt', '--shot'], 'C:/anywhere')).toEqual([])
     expect(archivesFromArgv(['airship.exe'], 'C:/anywhere')).toEqual([])
     expect(usageLine()).toBe(
@@ -61,20 +64,20 @@ describe('命令行里挑包', () => {
     )
   })
 
-  it('SH-031 相对包路径按交来那一侧的 cwd 解', () => {
-    // 第二实例转发：按转发方的 cwd 拼，不是第一实例自己的
+  it('SH-031 a relative package path resolves against the handing-over side\'s cwd', () => {
+    // Second-instance forwarding: joined against the forwarder's cwd, not the first instance's own
     const forwarderCwd = join(tmpdir(), 'airship-forwarder-cwd')
     expect(archivesFromArgv(['airship.exe', `airship-life-game${PACKAGE_SUFFIX}`], forwarderCwd)).toEqual([
       resolve(forwarderCwd, `airship-life-game${PACKAGE_SUFFIX}`)
     ])
-    // 快捷方式交来的绝对路径原样保留，不受 cwd 影响
+    // An absolute path from a shortcut is kept verbatim, unaffected by cwd
     const absolute = join(packageFixtureRoot(), `airship-life-game${PACKAGE_SUFFIX}`)
     expect(archivesFromArgv(['airship.exe', absolute], 'C:/somewhere/else')).toEqual([absolute])
   })
 })
 
-describe('注册失败的包逐条拒', () => {
-  it('SH-032 不合格的包逐条拒，不静默少一个窗口', () => {
+describe('Rejecting failed registrations, item by item', () => {
+  it('SH-032 an unqualified package is rejected item by item, never silently one window short', () => {
     const dir = mkdtempSync(join(tmpdir(), 'airship-badpkg-'))
     const broken = writeArchive(join(dir, `broken${PACKAGE_SUFFIX}`), {
       [MANIFEST_NAME]: '{ 残缺',
@@ -86,9 +89,9 @@ describe('注册失败的包逐条拒', () => {
     })
 
     for (const archive of [broken, noentry]) {
-      // 判定与产包期是同一份：抛出来的逐条原因就是 validateArchive 念的那一份
+      // The same judge as pack time: the itemized reasons thrown are exactly the ones validateArchive reads out
       const problems = validateArchive(archive).problems
-      expect(problems.length, `${basename(archive)} 该有问题`).toBeGreaterThan(0)
+      expect(problems.length, `${basename(archive)} should have problems`).toBeGreaterThan(0)
       let message = ''
       try {
         registerPackage(archive)
@@ -101,36 +104,36 @@ describe('注册失败的包逐条拒', () => {
     }
   })
 
-  it('SH-033 同 id 同归档返回表里那一份，异归档拒并念清两份各在哪', () => {
+  it('SH-033 same id + same archive returns the table\'s copy; a different archive is refused, naming where each one lives', () => {
     const active = join(packageFixtureRoot(), `airship-life-game${PACKAGE_SUFFIX}`)
     expect(packageFor('airship-life-game')?.archive).toBe(active)
 
-    // 同一份归档再指一次：还是表里那一份（窗口侧据此聚焦，见 windows.test.ts）
+    // Pointing the same archive again: still the table's copy (the window side focuses on this; see windows.test.ts)
     const again = registerPackageAt(active)
     expect(again.problems).toEqual([])
     expect(again.pkg).toBe(packageFor('airship-life-game'))
 
-    // 同 id 另一份归档：拒，不顶替
+    // Same id, another archive: refused, no replacement
     const elsewhere = mkdtempSync(join(tmpdir(), 'airship-other-'))
     const other = installPackageAt(elsewhere, life)
     const res = registerPackageAt(other)
     expect(res.pkg).toBeUndefined()
     expect(res.problems).toEqual([sameIdDifferentArchive('airship-life-game', active, other)])
     expect(res.problems[0]).toContain('Close its window first, then run this one.')
-    expect(packageFor('airship-life-game')?.archive, '旧归档不许被顶替').toBe(active)
+    expect(packageFor('airship-life-game')?.archive, 'the old archive must not be replaced').toBe(active)
   })
 })
 
-describe('airship:// 的可达范围钉死在这一个包里', () => {
-  it('PK-014 越界与没注册的读取各有各的原话', () => {
+describe('The reachable scope of airship:// is pinned inside this one package', () => {
+  it('PK-014 out-of-bounds and unregistered reads each have their own sentence', () => {
     const lifeArchive = join(packageFixtureRoot(), `airship-life-game${PACKAGE_SUFFIX}`)
     const lookup = (id: string): { archive: string; entry: string } | null =>
       id === 'airship-life-game' ? { archive: lifeArchive, entry: DEFAULT_ENTRY } : null
 
-    // 没注册的 id：念主进程那句原话，不回落入口文档
+    // An unregistered id: the main process utters its verbatim sentence; no fallback to the entry document
     expect(resolvePackageEntry('airship://ghost/index.html', lookup)).toEqual({ reason: notRegistered('ghost') })
 
-    // 三种越界写法：都解不出任何包外条目
+    // Three out-of-bounds spellings: none resolves to any entry outside the package
     for (const url of [
       'airship://airship-life-game/../../windows/win.ini',
       'airship://airship-life-game/%2e%2e/%2e%2e/windows/win.ini',
@@ -138,10 +141,11 @@ describe('airship:// 的可达范围钉死在这一个包里', () => {
     ]) {
       const res = resolvePackageEntry(url, lookup)
       if ('reason' in res) {
-        expect(res.reason).toContain('只认包内相对路径')
+        expect(res.reason).toContain('accepts package-relative paths only')
       } else {
-        // URL 把 .. 段折叠后剩下的仍是包内相对名：不含 ..、不带反斜杠、不是绝对路径，
-        // 也不是入口文档——归档里没有这个条目，供内容那一步只会 404
+        // After the URL collapses the .. segments what remains is still a package-relative name:
+        // no .., no backslashes, not absolute, and not the entry document — the archive has no such
+        // entry, so the serving step can only answer 404
         expect(res.archive).toBe(lifeArchive)
         expect(res.name.split('/')).not.toContain('..')
         expect(res.name).not.toContain('\\')

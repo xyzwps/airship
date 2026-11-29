@@ -1,30 +1,31 @@
 # logging
 
 ## Purpose
-日志的行形状、分文件、以及"写日志不能把应用带崩"这条底线。
+The line shape of the log, the file split, and the bottom line that "writing a
+log must never take the app down with it".
 
-### Requirement: 一天一个文件，行形状固定
-#### Scenario: LG-001 日志按天落到一个文件里
-- **WHEN** 今天记下一条日志
-- **THEN** 它落在 `~\.airship\logs\airship-YYYY-MM-DD.log`（本地日期的年月日），文件名里带这一天的日期
-- **AND** 目录不存在时自动建出来
+### Requirement: One file per day, fixed line shape
+#### Scenario: LG-001 Logs land in a per-day file
+- **WHEN** a line is logged today
+- **THEN** it lands in `~\.airship\logs\airship-YYYY-MM-DD.log` (year-month-day of the local date), the file name carrying that day's date
+- **AND** the directory is created automatically when missing
 
-#### Scenario: LG-002 一行的形状是"时间 级别 [来源] 消息 详情"
-- **WHEN** 记一条带详情的 info
-- **THEN** 行首是 ISO 时间戳，紧跟补齐五格的 `INFO`，再是 `[来源]` 与消息
-- **AND** 详情在同一行尾部，能解析回原对象的内容
+#### Scenario: LG-002 A line has the shape "time level [source] message detail"
+- **WHEN** one info with a detail is logged
+- **THEN** the line starts with an ISO timestamp, immediately followed by `INFO` padded to five columns, then `[source]` and the message
+- **AND** the detail sits at the end of the same line and can be parsed back into the original object's content
 
-#### Scenario: LG-003 详情里的换行折成可见标记，长详情截到四千字
-- **WHEN** 详情是一串带换行的长文本
-- **THEN** 落盘仍是**一行**，换行处变成 `⏎`，超过 4000 字的部分被丢掉
-- **AND** 详情完全没法序列化时写 `[unserializable detail]`，不抛错
+#### Scenario: LG-003 Newlines in the detail fold into a visible marker; long details are truncated at 4000 characters
+- **WHEN** the detail is a long text containing newlines
+- **THEN** the line on disk is still **one line**, each newline replaced by `⏎`, and anything past 4000 characters is dropped
+- **AND** when the detail cannot be serialized at all, `[unserializable detail]` is written, with no throw
 
-#### Scenario: LG-004 级别决定控制台出口
-- **WHEN** 分别记 info / warn / error
-- **THEN** warn 走 console.warn、error 走 console.error、info 走 console.log，磁盘上三份都留痕
+#### Scenario: LG-004 The level decides the console outlet
+- **WHEN** info / warn / error are logged respectively
+- **THEN** warn goes to console.warn, error to console.error, info to console.log, and all three leave traces on disk
 
-### Requirement: 写日志失败不致命
-#### Scenario: LG-005 日志写不进去不能把应用带崩
-- **WHEN** 日志目录被一个同名文件占住，写不进去
-- **THEN** 记日志这一句正常返回，不抛错、不中断当前操作
-- **AND** 该走控制台的仍然走到控制台
+### Requirement: A failed log write is not fatal
+#### Scenario: LG-005 A log that cannot be written must not take the app down
+- **WHEN** the log directory path is occupied by a same-named file and the write fails
+- **THEN** the logging call returns normally — no throw, no interruption of the current operation
+- **AND** whatever belongs on the console still reaches the console

@@ -12,19 +12,24 @@ import type {
 import { noResult } from '@airship/contract'
 
 /**
- * preload —— runtime 暴露给渲染进程的唯一入口。
+ * preload — the single entry the runtime exposes to the renderer process.
  *
- * 规则：
- *   1. 只暴露协议里声明过的东西，ipcRenderer 本身绝不外泄。
- *   2. **身份由启动参数注入**：应用窗口的 preload 拿到 `--airship-app=<id>`，
- *      调用时自动填上；应用侧根本没有"传 id"这个动作，也就没法冒充别的应用。
- *      主进程还会用 event.sender 反查归属做二次确认。
- *   3. 只有这一套面：runtime 自己没有窗口，不存在第二套"启动器面"。
- *   4. 主进程统一返回 { ok, value } / { ok, error }，这里拆包：
- *      成功返回值，失败抛 Error(中文原因)。
- *   5. 事件只走一个频道 airship:event，按 kind 分发给本窗口的订阅者。
+ * Rules:
+ *   1. Expose only what the protocol declares; never leak ipcRenderer itself.
+ *   2. **Identity is injected via the launch argument**: an app window's preload
+ *      receives `--airship-app=<id>` and fills it in automatically on every call;
+ *      there is no "pass an id" action on the app side, so it cannot impersonate
+ *      another app. The main process additionally double-checks by resolving
+ *      ownership from event.sender.
+ *   3. There is only this one surface: the runtime has no window of its own, so
+ *      no second "launcher surface" exists.
+ *   4. The main process uniformly returns { ok, value } / { ok, error }; this
+ *      unwraps it: return the value on success, throw Error(reason) on failure.
+ *   5. Events travel on a single channel, airship:event, dispatched by kind to
+ *      this window's subscribers.
  *
- * sandbox: true，所以这里不能 require node 模块，只能用 electron 的渲染侧 API。
+ * sandbox: true, so no node modules can be required here — only Electron's
+ * renderer-side APIs.
  */
 
 interface Envelope<T> {
@@ -41,7 +46,7 @@ async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   return res.value as T
 }
 
-/** 从启动参数取本窗口绑定的应用 id；runtime 开的每个窗口都有这一个 */
+/** The app id bound to this window, taken from the launch argument; every window the runtime opens carries it */
 function boundApp(): AppId | null {
   const hit = process.argv.find((a) => a.startsWith('--airship-app='))
   return hit ? hit.slice('--airship-app='.length) : null
@@ -49,9 +54,9 @@ function boundApp(): AppId | null {
 
 const APP = boundApp()
 
-/** 应用侧调用一律用绑定身份填空，调用方看不到这个参数 */
+/** Every app-side call fills in the bound identity; the caller never sees this argument */
 function needApp(): AppId {
-  if (!APP) throw new Error('这个窗口没有绑定应用身份：preload 只该由 runtime 的应用窗口加载')
+  if (!APP) throw new Error('This window has no app identity bound to it: preload should only be loaded by runtime app windows')
   return APP
 }
 
@@ -62,8 +67,8 @@ ipcRenderer.on('airship:event', (_e, event: ShellEvent) => {
     try {
       fn(event)
     } catch (err) {
-      // 一个监听器抛错不该影响其他监听器
-      console.error('[airship] 事件监听器异常', err)
+      // One listener throwing must not affect the other listeners
+      console.error('[airship] event listener error', err)
     }
   }
 })
@@ -88,7 +93,7 @@ const bridge: AirshipBridge = {
     saveFile: (options?: SaveFileOptions) => call<string | null>('dialog:saveFile', needApp(), options ?? {})
   },
 
-  // 就地算，不过桥：webUtils 是 Electron 给 sandbox 渲染侧的 API（contextBridge 函数收 File 原对象，见官方用法）
+  // Computed in place, not across the bridge: webUtils is Electron's API for sandboxed renderers (a contextBridge function receives the live File object — see official usage)
   files: {
     pathFor: (file: File) => webUtils.getPathForFile(file)
   },
@@ -128,14 +133,16 @@ const bridge: AirshipBridge = {
   }
 }
 
-/** 应用窗口只拿到 airship（已绑定身份）；没有第二套面 */
+/** An app window gets only airship (identity already bound); there is no second surface */
 contextBridge.exposeInMainWorld('airship', bridge)
 
-/* ---------------- 截图模式钩子 ----------------
+/* ---------------- Screenshot-mode hooks ----------------
  *
- * 只在 AIRSHIP_SHOT 下存在，正常启动时这些频道根本没有。
- * 单窗口逐个切应用的旧做法已经废了：现在是多窗口，
- * 主进程开一个窗口、等它报就绪、capturePage、关掉，再下一个。
+ * These exist only under AIRSHIP_SHOT; in a normal launch these channels
+ * simply do not exist.
+ * The old one-window-cycling-through-apps approach is retired: it is
+ * multi-window now — the main process opens a window, waits for it to report
+ * ready, capturePage, closes it, then the next.
  */
 const shotMode = process.argv.includes('--shot') || Boolean(process.env.AIRSHIP_SHOT)
 if (shotMode) {
@@ -146,9 +153,9 @@ if (shotMode) {
       ipcRenderer.on('shot:autotest', handler)
       return () => ipcRenderer.removeListener('shot:autotest', handler)
     },
-    /** 应用注册完 autotest 监听后报就绪，主进程等这个才推事件 */
+    /** The app reports ready after registering its autotest listener; the main process waits for this before pushing events */
     listenerReady: (app: string) => ipcRenderer.send('shot:listener', app),
-    /** 性能标记：主进程按窗口归属换算成"从窗口打开起"的相对毫秒 */
+    /** Performance marker: the main process converts it, per window ownership, into relative milliseconds "since the window opened" */
     mark: (name: string) => ipcRenderer.send('shot:mark', name)
   })
 }

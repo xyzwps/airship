@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 /**
- * SH-007 / SH-010 / SH-033：一个应用一个窗口的规矩。
+ * SH-007 / SH-010 / SH-033: the one-app-one-window rules.
  *
- * 台账（谁有活窗口、归属怎么解除）是抽出来的纯逻辑，这里直接对着它验；
- * 窗口尺寸与摆放对着真的 openAppWindow 验，见 appWindowCreate.test.ts。
+ * The ledger (who has a live window, how ownership is released) is extracted pure logic,
+ * verified directly against it here; window size and placement are verified against the real
+ * openAppWindow, see appWindowCreate.test.ts.
  */
 
 vi.mock('electron', async () => {
@@ -26,8 +27,8 @@ vi.mock('electron', async () => {
 const { WindowLedger, appUserModelIdFor } = await import('../main/services/windowLedger')
 const { ownerOfContents } = await import('../main/windows')
 
-describe('窗口台账：一个应用只有一个窗口', () => {
-  it('SH-033 同一个应用再指一次，判的是"聚焦已有"而不是"再开一个"', () => {
+describe('Window ledger: one app has exactly one window', () => {
+  it('SH-033 Pointing at the same app again decides "focus the existing", not "open another"', () => {
     const ledger = new WindowLedger()
     expect(ledger.decision('airship-ffmpeg')).toBe('create')
 
@@ -36,7 +37,7 @@ describe('窗口台账：一个应用只有一个窗口', () => {
     expect(ledger.decision('airship-ffmpeg')).toBe('focus')
     expect(ledger.openAppIds()).toEqual(['airship-ffmpeg', 'airship-s3'])
 
-    // 别的窗口关不关，不影响这个判定
+    // Whether other windows close does not affect this decision
     ledger.close(12)
     expect(ledger.decision('airship-ffmpeg')).toBe('focus')
 
@@ -45,7 +46,7 @@ describe('窗口台账：一个应用只有一个窗口', () => {
     expect(ledger.openAppIds()).toEqual([])
   })
 
-  it('SH-007 窗口关了归属就解除；应用没开过时判的是可以新开', () => {
+  it('SH-007 Closing a window releases its ownership; an app never opened is decided as openable', () => {
     const ledger = new WindowLedger()
     ledger.open('airship-ffmpeg', 21)
     expect(ledger.ownerOf(21)).toBe('airship-ffmpeg')
@@ -55,16 +56,16 @@ describe('窗口台账：一个应用只有一个窗口', () => {
     expect(ledger.decision('airship-ffmpeg')).toBe('create')
   })
 
-  it('SH-007b 主进程查不到已销毁窗口的归属', () => {
-    // 真窗口路径：windows.ts 的 ownerOfContents 走的就是台账，没登记过的 id 一律认不出
+  it('SH-007b The main process cannot look up the owner of a destroyed window', () => {
+    // Real-window path: windows.ts ownerOfContents goes through the ledger, and any id never registered is unrecognizable
     expect(ownerOfContents(999_999)).toBeNull()
   })
 
-  it('SH-010 任务栏身份一应用一个，每个都带应用 id 后缀', () => {
+  it('SH-010 Taskbar identity is one per app, each suffixed with the app id', () => {
     expect(appUserModelIdFor('airship-ffmpeg')).toBe('dev.xyzwp.airship.airship-ffmpeg')
     expect(appUserModelIdFor('airship-s3')).toBe('dev.xyzwp.airship.airship-s3')
     expect(appUserModelIdFor('airship-ffmpeg')).not.toBe(appUserModelIdFor('airship-s3'))
-    // runtime 自己没有窗口：不存在不带后缀的特殊身份，任何归属都拼后缀
+    // The runtime itself has no window: no suffix-less special identity exists, every owner gets the suffix
     expect(appUserModelIdFor('runtime')).toBe('dev.xyzwp.airship.runtime')
   })
 

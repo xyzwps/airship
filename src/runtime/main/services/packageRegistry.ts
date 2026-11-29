@@ -16,43 +16,51 @@ import { platformIssue } from '@airship/contract'
 import { archiveEntryNames, readArchiveText } from './packageArchive'
 
 /**
- * 运行期包注册表——**这张表只装"这次进程跑着的包"**。
+ * Runtime package registry — **this table holds only the packages this process is running**.
  *
- * runtime 不扫磁盘认应用：包由命令行指过来（`airship.exe <id>.airship`，
- * 快捷方式与第二实例转发走的也是这条路），注册一份、开一个窗口。
- * 进程退出表就没了；下一次跑哪些包，由下一次 argv 决定。
+ * The runtime never scans disk to discover apps: packages are handed over on the
+ * command line (`airship.exe <id>.airship`; shortcuts and second-instance forwarding
+ * take the same route) — register one, open one window. The table is gone when the
+ * process exits; the next run's argv decides which packages load.
  *
- * 一个包就是**一个归档文件** `<id>.airship`（zip 换了扩展名），里面是应用的产物 + `manifest.json`。
- * 读它走 `packageArchive.ts`：只解要用的那一个条目，不整包展开。
+ * One package is **one archive file** `<id>.airship` (a zip with a new extension)
+ * containing the app artifacts plus `manifest.json`. Reads go through
+ * `packageArchive.ts`: only the needed entry is decompressed, never the whole archive.
  *
- * 两条规矩（契约见 `src/apps/specs/package.md` 与 `src/runtime/specs/runtime.md`）：
- *   1. 清单不合格就不进这张表，原因逐条念出来（validateArchive 与产包期同一份判据）。
- *   2. 同一个 id 只认一份归档：同路径再指一次是聚焦，不同路径指过来拒并念清两份各在哪——
- *      不顶替，因为旧窗口的文档还由旧归档供着，顶替等于把它半路抽走。
+ * Two rules (contracts in `src/apps/specs/package.md` and `src/runtime/specs/runtime.md`):
+ *   1. A manifest that fails validation never enters the table; every reason is spelled
+ *      out (validateArchive shares the pack-time judge — the same set of predicates).
+ *   2. One id accepts one archive: re-pointing the same path means focus; pointing a
+ *      different path is refused, naming both locations — no replacement, because the
+ *      old window's document is still served by the old archive and swapping it pulls
+ *      the ground out from under it.
  */
 
-/** 注册表读到的清单形状：AppMeta 不写 id，id 随包清单由产包注入 */
+/** Manifest shape as read by the registry: AppMeta carries no id; the id is injected into the package manifest at pack time */
 export type RegisteredMeta = AppMeta & { id: string }
 
 export interface InstalledPackage {
-  /** runtime 侧只看应用自己的事实那一份（id 是唯一的例外：数据目录、协议段都靠它） */
+  /** The runtime side only looks at the app's own facts (id is the one exception: the data directory and the scheme segment both depend on it) */
   meta: RegisteredMeta
-  /** 包清单原样（含 schemaVersion / sdkVersion / entry） */
+  /** The package manifest verbatim (schemaVersion / sdkVersion / entry included) */
   manifest: PackageManifest
-  /** 归档文件的绝对路径：`…/<id>.airship` */
+  /** Absolute path of the archive file: `…/<id>.airship` */
   archive: string
-  /** 入口文档地址：`airship://<id>/<entry>` */
+  /** Entry document URL: `airship://<id>/<entry>` */
   entryUrl: string
-  /** 图标地址：`airship://<id>/<icon 的条目名>`；归档根上不止一张或一张都没有就是 null */
+  /** Icon URL: `airship://<id>/<icon entry name>`; null when the archive root has more than one icon or none */
   iconUrl: string | null
 }
 
 /**
- * 一个归档的合格性判定：清单形状 + 包里的东西齐不齐（入口、图标、后端入口）。
+ * Validity check for one archive — manifest shape plus the contents it must carry
+ * (entry file, icon, backend entry).
  *
- * 判据全部取自契约层——与产包侧调的是同一批函数（`packageManifestProblems` /
- * `packageLayoutProblems`），"装的时候说能跑、产包说不合格"那种分裂在结构上就不成立了。
- * 带位置前缀的那份是给注册期念的：`at` 是清单在归档里的位置，`archive` 是包本身。
+ * Every predicate comes from the contract layer — the pack side calls the same
+ * functions (`packageManifestProblems` / `packageLayoutProblems`), so a "installs
+ * fine, fails packing" split is structurally impossible. The position-prefixed
+ * variant is what registration reads aloud: `at` is the manifest's location inside
+ * the archive, `archive` is the package itself.
  */
 function packageProblemsAt(
   archive: string,
@@ -64,25 +72,27 @@ function packageProblemsAt(
   const at = join(archive, MANIFEST_NAME)
   const out = [
     ...packageManifestProblems(manifest, at),
-    // 与产包期同一份清单规矩：工具表、平台名、尺寸、id 形状与重复
+    // Same manifest rules as pack time: tool table, platform names, sizes, id shape and duplicates
     ...manifestProblems(at, manifest, [])
   ]
   if (namesError) {
-    out.push(`${archive}: 归档读不出来：${namesError}`)
+    out.push(`${archive}: the archive cannot be read: ${namesError}`)
   } else if (entryNames) {
     out.push(...packageLayoutProblems(manifest, entryNames, archive))
   }
-  // 两份清单规矩会各念一遍同一句（id 形状那类），诊断里留一句就够
+  // Both manifest rule sets may state the same line (the id-shape kind); one is enough in the diagnostics
   const problems = [...new Set(out)]
   const icon = entryNames ? rootIconName(entryNames) : undefined
   return { problems, iconName: icon?.name }
 }
 
 /**
- * 读一个归档并判合格性——**直跑与安装器共用这一份判据**。
+ * Read one archive and judge its validity — **the direct-run path and the installer
+ * share this single set of predicates**.
  *
- * 任何一条入口如果另写一套校验，就会出现"装的时候说能跑、直跑说不合格"这种分裂。
- * `problems` 为空才算合格；不合格时 `manifest` 可能压根没读出来，调用方只该看 problems。
+ * Any entry point that re-implements its own validation invites a "runs when installed,
+ * rejected on direct run" split. An empty `problems` means valid; when invalid the
+ * `manifest` may not even have been parsed — callers should look at problems only.
  */
 export function validateArchive(archive: string): {
   manifest?: PackageManifest
@@ -96,20 +106,22 @@ export function validateArchive(archive: string): {
   try {
     text = readArchiveText(archive, MANIFEST_NAME)
   } catch (e) {
-    return { problems: [`${archive}: 归档读不出来：${e instanceof Error ? e.message : String(e)}`] }
+    return { problems: [`${archive}: the archive cannot be read: ${e instanceof Error ? e.message : String(e)}`] }
   }
-  if (text === null) return { problems: [`${archive}: 缺 ${MANIFEST_NAME}`] }
+  if (text === null) return { problems: [`${archive}: missing ${MANIFEST_NAME}`] }
 
   let manifest: PackageManifest
   try {
     manifest = JSON.parse(text) as PackageManifest
   } catch (e) {
     return {
-      problems: [`${join(archive, MANIFEST_NAME)} 解析失败：${e instanceof Error ? e.message : String(e)}`]
+      problems: [
+        `${join(archive, MANIFEST_NAME)} failed to parse: ${e instanceof Error ? e.message : String(e)}`
+      ]
     }
   }
 
-  // 中央目录只列一次：布局判定与图标名都从这份条目表来
+  // The central directory is listed once: layout checks and the icon name both come from this entry table
   let entryNames: string[] | null = null
   let namesError: string | null = null
   try {
@@ -124,15 +136,17 @@ export function validateArchive(archive: string): {
     : { manifest, iconName: checked.iconName, problems: [] }
 }
 
-/* ---------------- 活的那一份：命令行指来的包 ---------------- */
+/* ---------------- The live one: packages handed over on the command line ---------------- */
 
 const byId = new Map<string, InstalledPackage>()
 
 /**
- * 注册一份命令行指来的归档。校验走 validateArchive，不存在"指来的包判得松一点"。
+ * Register one archive from the command line. Validation runs through
+ * validateArchive — a pointed-to package is never judged more leniently.
  *
- * 同 id 同归档：返回已在表里的那一份（调用方据此聚焦窗口）；
- * 同 id 不同归档：拒，problems 里是 sameIdDifferentArchive 那句原话。
+ * Same id, same archive: returns the entry already in the table (the caller focuses
+ * the window based on that); same id, different archive: refused, and problems
+ * carries the sameIdDifferentArchive sentence verbatim.
  */
 export function registerPackageAt(archive: string): { pkg?: InstalledPackage; problems: string[] } {
   const checked = validateArchive(archive)
@@ -150,30 +164,30 @@ export function registerPackageAt(archive: string): { pkg?: InstalledPackage; pr
     manifest,
     archive,
     entryUrl: `airship://${manifest.id}/${entryOf(manifest)}`,
-    // 图标名由 validateArchive 一次读出，别再为同一个归档多解一遍中央目录
+    // The icon name was read once by validateArchive — do not re-unzip the central directory for the same archive
     iconUrl: checked.iconName ? `airship://${manifest.id}/${checked.iconName}` : null
   }
   byId.set(manifest.id, pkg)
   return { pkg, problems: [] }
 }
 
-/** 这次进程跑着的包，按注册顺序 */
+/** The packages this process is running, in registration order */
 export function registeredPackages(): InstalledPackage[] {
   return [...byId.values()]
 }
 
-/** 按 id 取包（归档路径、入口地址、图标地址都在返回的那份里） */
+/** Look up a package by id (archive path, entry URL, icon URL all live in the returned record) */
 export function packageFor(id: string): InstalledPackage | null {
   return byId.get(id) ?? null
 }
 
-/* ---------------- 读法：只问这张表 ---------------- */
+/* ---------------- Reads: ask nothing but this table ---------------- */
 
 export function appIds(): string[] {
   return [...byId.keys()]
 }
 
-/** 按名字典序排好的元数据；顺序是 runtime 的表现决定，不由应用自己声明 */
+/** Metadata sorted by display name; the order is a runtime presentation decision, never declared by the app itself */
 export function appsInOrder(): RegisteredMeta[] {
   return [...byId.values()].map((p) => p.meta).sort((a, b) => a.name.localeCompare(b.name, 'zh'))
 }
@@ -191,7 +205,7 @@ export function availableOn(app: string, platform: PlatformId | 'unknown'): bool
   return unavailableReason(app, platform) === null
 }
 
-/** 当前平台用得了的应用，按名字典序（截图工装按这个顺序逐个开窗口） */
+/** Apps usable on the current platform, sorted by display name (the screenshot harness opens windows in exactly this order) */
 export function appsAvailableOn(platform: PlatformId | 'unknown'): RegisteredMeta[] {
   return registeredPackages()
     .filter((p) => availableOn(p.meta.id, platform))
@@ -199,7 +213,7 @@ export function appsAvailableOn(platform: PlatformId | 'unknown'): RegisteredMet
     .sort((a, b) => a.name.localeCompare(b.name, 'zh'))
 }
 
-/** 工装：进程级状态清干净，让下一条用例从空表开始 */
+/** Test harness: wipe process-level state so the next test case starts from an empty table */
 export function resetRegistry(): void {
   byId.clear()
 }

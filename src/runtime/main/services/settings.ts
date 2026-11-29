@@ -5,11 +5,12 @@ import { log } from './logging'
 import type { SettingsScope } from '@airship/contract'
 
 /**
- * 设置存储：每个应用一个 JSON 文件。runtime 自己不持有设置文件——
- * 主题这类窗口观感也落在应用自己那份里（theme:set 通道写，不走 settings 面）。
+ * Settings storage: one JSON file per app. The runtime holds no settings file of its
+ * own — window look such as theme also lands in the app's own file (written through
+ * the theme:set channel, not the settings face).
  *
- * 内存里保留一份，写盘用"临时文件 + rename"落，避免中途崩掉写坏原文件。
- * 键是扁平的字符串，值必须是可 JSON 序列化的东西。
+ * One copy stays in memory; writes hit disk via "temp file + rename" so a crash in the
+ * middle cannot corrupt the original. Keys are flat strings; values must be JSON-serializable.
  */
 
 type Store = Record<string, unknown>
@@ -34,15 +35,15 @@ function load(app: SettingsScope): Store {
       }
     }
   } catch (err) {
-    // 文件坏了不致命：留一份 .bad 供排查，从空设置重新开始
-    log.error(app, '设置文件解析失败，已重置', {
+    // A corrupt file is not fatal: keep a .bad copy for inspection, restart from empty settings
+    log.error(app, 'settings file failed to parse, reset to empty', {
       file,
       error: String(err)
     })
     try {
       renameSync(file, file + '.bad')
     } catch {
-      /* 改名失败就算了 */
+      /* If the rename fails, so be it */
     }
   }
 
@@ -51,11 +52,12 @@ function load(app: SettingsScope): Store {
 }
 
 /**
- * 改名替换。
+ * Rename into place.
  *
- * Windows 上刚写好的文件常被杀软或索引器占住一下，rename 会抛 EPERM——
- * 这不是数据坏了，稍等就成功，所以重试几次；真的一直失败才把错抛出去（不静默降级成直接覆盖，
- * 那样就丢掉了"中途崩不留半个文件"这条保证）。
+ * On Windows a freshly written file is often held briefly by antivirus or an indexer,
+ * so rename throws EPERM — the data is not broken, a short wait succeeds, hence a few
+ * retries; only a persistent failure is thrown (no silent downgrade to overwrite-in-place,
+ * which would forfeit the "a crash leaves no half-written file" guarantee).
  */
 function renameIntoPlace(tmp: string, file: string): void {
   const delays = [0, 20, 60, 150, 300]
@@ -74,7 +76,7 @@ function renameIntoPlace(tmp: string, file: string): void {
   throw lastErr
 }
 
-/** 同步等待：设置落盘是主进程里的同步操作，不值得为它开异步 */
+/** Synchronous wait: persisting settings is a sync operation in the main process; not worth going async for it */
 function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
@@ -106,7 +108,7 @@ export const settings = {
   },
 
   dump(app: SettingsScope): Store {
-    // 返回副本，别让渲染侧拿到能直接改的引用
+    // Return a copy — never hand the renderer side a live reference it could mutate
     return { ...load(app) }
   }
 }

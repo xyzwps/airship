@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * BR-001 ~ BR-008：跨进程那一层调用的结果与措辞。
+ * BR-001 ~ BR-008: the results and wording of the cross-process call layer.
  *
- * 这里跑的是**真的 ipc.ts**：把 electron 的 ipcMain.handle 换成一个能取用 handler 的登记表，
- * 再用假 event.sender 冒充不同窗口去按真 id 调用。窗口管理本身（谁开了什么窗口）用替身顶掉，
- * 那是 `runtime.md` 的事；这本册子只管"调用返回什么、被拒时念哪句"。
+ * What runs here is the **real ipc.ts**: electron's ipcMain.handle is swapped
+ * for a registry the test can pull handlers out of, and a fake event.sender
+ * impersonates different windows calling with real ids. Window management
+ * itself (who opened what) is replaced by a stand-in — that is `runtime.md`'s
+ * business; this book only covers "what a call returns and which sentence it
+ * hears when refused".
  */
 
 const ipc = vi.hoisted(() => new Map<string, (event: unknown, ...args: unknown[]) => unknown>())
@@ -72,10 +75,10 @@ registerIpc()
 
 type Envelope<T> = { ok: true; value: T } | { ok: false; error: string }
 
-/** 以某个窗口的身份调一条通道 */
+/** Call a channel as one window */
 async function call<T>(channel: string, contentsId: number, ...args: unknown[]): Promise<Envelope<T>> {
   const fn = ipc.get(channel)
-  if (!fn) throw new Error(`主进程没登记这条通道：${channel}`)
+  if (!fn) throw new Error(`the main process registered no such channel: ${channel}`)
   return (await fn({ sender: { id: contentsId } }, ...args)) as Envelope<T>
 }
 
@@ -90,14 +93,14 @@ beforeEach(() => {
   shellState.owners.set(BOOKS, 'airship-reader')
 })
 
-/** 取错误原因：契约方法失败时应用 catch 到的就是这句 */
+/** Pull the failure reason: what the app catches when a contract method fails */
 function reason<T>(res: Envelope<T>): string {
   expect(res.ok).toBe(false)
   return (res as { error: string }).error
 }
 
-describe('调用只返回信封，失败必须是中文句子', () => {
-  it('BR-001 办成了只把值交给应用', async () => {
+describe('calls return only the envelope; a failure must be a readable sentence', () => {
+  it('BR-001 on success the app receives only the value', async () => {
     const res = await call<{ data: string }>('runtime:paths', VCP, 'airship-ffmpeg')
     expect(res.ok).toBe(true)
     const value = (res as { value: { data: string; cache: string; platform: string } }).value
@@ -105,7 +108,7 @@ describe('调用只返回信封，失败必须是中文句子', () => {
     expect(value.cache.replace(/\\/g, '/')).toMatch(/\.airship\/data\/airship-ffmpeg\/cache$/)
   })
 
-  it('BR-002 被拒时应用拿到的是中文原因，不是 Electron 的内部措辞', async () => {
+  it('BR-002 when refused the app gets a human-readable reason, not Electron internals', async () => {
     const res = await call('settings:set', DAGOGO, 'airship-dago', 'prefs', { a: 1 })
     expect(res.ok).toBe(true)
 
@@ -115,23 +118,23 @@ describe('调用只返回信封，失败必须是中文句子', () => {
     expect(why).not.toContain('Error invoking remote method')
   })
 
-  it('BR-008 参数不合法时把收到的值原样念出来', async () => {
+  it('BR-008 an illegal argument is read back verbatim', async () => {
     const why = reason(await call('settings:set', VCP, 'airship-ffmpeg', 0, 1))
     expect(why).toBe('key must be a non-empty string, got 0')
   })
 })
 
-describe('身份由 runtime 注入，冒充不了别人', () => {
-  it('BR-003 以别的应用名义调用被拒，原因点出归属', async () => {
+describe('identity is injected by the runtime; no impersonating another app', () => {
+  it('BR-003 calling under another app name is refused, the reason names the owner', async () => {
     const why = reason(await call('runtime:paths', VCP, 'airship-s3'))
     expect(why).toBe('Identity mismatch: this window belongs to airship-ffmpeg, it cannot call as airship-s3')
   })
 
-  it('BR-004 没登记过的来源一律拒', async () => {
+  it('BR-004 an unregistered source is always refused', async () => {
     expect(reason(await call('runtime:paths', 4242, 'airship-ffmpeg'))).toBe('Rejected: the caller is not a window registered by the runtime')
   })
 
-  it('退场的那几道频道不再存在（防回流）', () => {
+  it('retired channels no longer exist (anti-backflow)', () => {
     expect(ipc.has('fs:read')).toBe(false)
     expect(ipc.has('fs:write')).toBe(false)
     expect(ipc.has('fs:stat')).toBe(false)
