@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import {
+  ALL_LINES,
   DEFAULT_TAIL_LINES,
   TAIL_CHOICES,
   jobEvent,
   logsArgs,
   nextJobId,
   nowEpochSeconds,
-  tailLabel,
   type WslcChunk,
   type WslcExit,
   type WslcRunner
 } from './cli'
 import { cleanWslcError, errorMessage, prettyLine, prepareLogLines } from './parse'
 import { clockOfDay } from './model'
+import { useUi, type Msg } from './lang'
 import { useShellEvents } from './hooks'
 
 /**
@@ -21,17 +22,13 @@ import { useShellEvents } from './hooks'
  * "View logs" = a one-shot read, optionally the trailing N lines;
  * "Live logs" = from the moment of the press only new lines arrive, **no history rewind**
  * (observed: `logs -f` without `--since` first dumps the entire history — that is not live).
+ *
+ * Notice sentences live in lang.ts and are held in state as {key}/{raw}, so a language switch
+ * re-paints them; log lines themselves are wslc's raw words and never translate.
  */
 
 /** At most this many lines stay on screen: live following overnight must not eat all the memory; the dropped count is spoken in the status bar */
 export const MAX_DISPLAYED_LINES = 2000
-
-export const NOTICE_EMPTY_LOG = 'This container has no output so far.'
-export const NOTICE_LIVE_STOPPED = 'Live logs stopped.'
-export const NOTICE_LIVE_ENDED = 'Live logs ended (the container has probably stopped).'
-export const NOTICE_LIVE_ENDED_EMPTY = 'Live logs ended; no new lines arrived.'
-export const LIVE_DISABLED_HINT = 'The container is not running, so live logs are unavailable; use "View logs" for the history.'
-export const LIVE_ENABLED_HINT = 'Only new lines from this moment on; history is not loaded'
 
 interface Props {
   runner: WslcRunner
@@ -44,13 +41,14 @@ interface Props {
 
 export function LogsView({ runner, containerRef, running, active }: Props): JSX.Element {
   const api = runner.api
+  const { t, say } = useUi()
 
   const [tail, setTail] = useState<number>(DEFAULT_TAIL_LINES)
   const [timestamps, setTimestamps] = useState(false)
   const [autoScroll, setAutoScroll] = useState(true)
   const [shown, setShown] = useState<string[]>([])
   const [dropped, setDropped] = useState(0)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<Msg | null>(null)
   const [loadedAt, setLoadedAt] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [following, setFollowing] = useState(false)
@@ -101,13 +99,13 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     try {
       args = logsArgs({ containerRef, tailLines: tail, timestamps, follow: false })
     } catch (err) {
-      setNotice(errorMessage(err))
+      setNotice({ raw: errorMessage(err) })
       return
     }
 
     busyRef.current = true
     setBusy(true)
-    setNotice('')
+    setNotice(null)
     try {
       const result = await runner.run(args)
       if (result.code === 0) {
@@ -115,13 +113,13 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
         wipeScreen()
         appendLines(prepared)
         // A stopped or never-started container is "exit code 0 + empty output" — that is normal, not a failure
-        setNotice(prepared.length === 0 ? NOTICE_EMPTY_LOG : '')
+        setNotice(prepared.length === 0 ? { key: 'logs.emptyNotice' } : null)
       } else {
         // A failed read only fills the notice slot; the log text area keeps its pre-failure content
-        setNotice(cleanWslcError(result.stderr))
+        setNotice({ raw: cleanWslcError(result.stderr) })
       }
     } catch (err) {
-      setNotice(errorMessage(err))
+      setNotice({ raw: errorMessage(err) })
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -134,7 +132,7 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     try {
       args = logsArgs({ containerRef, timestamps, follow: true, sinceEpochSeconds: nowEpochSeconds() })
     } catch (err) {
-      setNotice(errorMessage(err))
+      setNotice({ raw: errorMessage(err) })
       return
     }
 
@@ -149,7 +147,7 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     job.current = jobId
     // A new live round starts from blank: the history read last time must not mix in
     wipeScreen()
-    setNotice('')
+    setNotice(null)
 
     try {
       await runner.start(jobId, args)
@@ -158,7 +156,7 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
       busyRef.current = false
       setBusy(false)
       setFollowing(false)
-      setNotice(errorMessage(err))
+      setNotice({ raw: errorMessage(err) })
     }
   }
 
@@ -188,15 +186,15 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
 
     if (stoppedByUser.current) {
       stoppedByUser.current = false
-      setNotice(NOTICE_LIVE_STOPPED)
+      setNotice({ key: 'logs.stopped' })
       return
     }
     if (result.code !== 0) {
-      setNotice(cleanWslcError(result.stderr))
+      setNotice({ raw: cleanWslcError(result.stderr) })
       return
     }
     // When the container gets stopped, wslc exits quietly without a "container ended" line — the UI has to say it on its behalf
-    setNotice(received.current === 0 ? NOTICE_LIVE_ENDED_EMPTY : NOTICE_LIVE_ENDED)
+    setNotice(received.current === 0 ? { key: 'logs.endedEmpty' } : { key: 'logs.ended' })
   }
 
   useShellEvents(api, (event) => {
@@ -232,7 +230,7 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     setBusy(false)
     setFollowing(false)
     wipeScreen()
-    setNotice('')
+    setNotice(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [containerRef, api])
 
@@ -258,17 +256,17 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
   return (
     <div className="wsld__logs-pane">
       <div className="wsld__logbar row--wrap">
-        <span className="wsld__field">Lines</span>
+        <span className="wsld__field">{t('logs.lines')}</span>
         <select
           className="select"
-          aria-label="Lines"
+          aria-label={t('logs.lines')}
           value={String(tail)}
           disabled={busy}
           onChange={(e) => setTail(Number(e.target.value))}
         >
           {TAIL_CHOICES.map((choice) => (
             <option key={choice} value={String(choice)}>
-              {tailLabel(choice)}
+              {choice === ALL_LINES ? t('tail.all') : t('tail.lines', { n: choice })}
             </option>
           ))}
         </select>
@@ -276,39 +274,39 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
         <label className="wsld__check">
           <input
             type="checkbox"
-            aria-label="Show timestamps"
+            aria-label={t('logs.timestamps')}
             checked={timestamps}
             disabled={busy}
             onChange={(e) => setTimestamps(e.target.checked)}
           />
-          <span>Show timestamps</span>
+          <span>{t('logs.timestamps')}</span>
         </label>
 
         <label className="wsld__check">
           <input
             type="checkbox"
-            aria-label="Auto-scroll to bottom"
+            aria-label={t('logs.autoScroll')}
             checked={autoScroll}
             onChange={(e) => setAutoScroll(e.target.checked)}
           />
-          <span>Auto-scroll to bottom</span>
+          <span>{t('logs.autoScroll')}</span>
         </label>
 
         <button type="button" className="btn" data-test="logs-view" disabled={busy} onClick={() => void readOnce()}>
-          View logs
+          {t('logs.view')}
         </button>
         <button
           type="button"
           className={`btn${following ? ' btn--primary' : ''}`}
           data-test="logs-live"
           disabled={busy || !running}
-          title={running ? LIVE_ENABLED_HINT : LIVE_DISABLED_HINT}
+          title={running ? t('logs.liveEnabled') : t('logs.liveDisabled')}
           onClick={() => void startFollow()}
         >
-          Live logs
+          {t('logs.live')}
         </button>
         <button type="button" className="btn" data-test="logs-stop-live" disabled={!following} onClick={() => void stopFollow()}>
-          Stop live
+          {t('logs.stopLive')}
         </button>
         {busy && <span className="spinner" />}
       </div>
@@ -317,11 +315,11 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
 
       <div className="wsld__logfoot">
         <span className="hint">
-          {`${shown.length} lines`}
-          {loadedAt !== null && ` · last loaded ${clockOfDay(loadedAt)}`}
-          {dropped > 0 && ` · dropped the oldest ${dropped} lines`}
+          {t('logs.lineCount', { count: shown.length })}
+          {loadedAt !== null && t('logs.lastLoaded', { time: clockOfDay(loadedAt) })}
+          {dropped > 0 && t('logs.dropped', { count: dropped })}
         </span>
-        {notice.length > 0 && <span className="wsld__notice">{notice}</span>}
+        {notice !== null && <span className="wsld__notice">{say(notice)}</span>}
       </div>
     </div>
   )

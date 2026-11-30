@@ -15,6 +15,13 @@
   margin-bottom: 20px;
 }
 
+/* Language switcher sits left of the import button in the shelf head */
+.books-shelf__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .books-shelf__title {
   margin: 0 0 2px;
   font-size: 20px;
@@ -183,6 +190,11 @@
   min-width: 34px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* Keep the language switcher from stretching the toolbar row */
+.books-reader__bar .select {
+  max-width: 132px;
 }
 
 .books-reader__body {

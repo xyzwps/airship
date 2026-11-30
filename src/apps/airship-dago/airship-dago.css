@@ -90,6 +90,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The language switcher sits in the header row next to the count: dress it in the paper palette */
+.dagogo__head .select {
+  background: var(--dg-surface);
+  border-color: var(--dg-line);
+  color: var(--dg-muted);
+}
+
 .dagogo__panel {
   background: color-mix(in srgb, var(--dg-surface) 88%, transparent);
   border-color: var(--dg-line);

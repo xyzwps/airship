@@ -55,14 +55,13 @@ export function platformIdOf(nodePlatform: string): PlatformId | 'unknown' {
  * How the backend program is described in the UI. Shipping a piece of Node code is a
  * fact read from the package shape (whether the archive root has `backend.js`, see
  * PACKAGE_BACKEND_ENTRY in packageRules.ts); the installer welcome page reads this line
- * aloud, and the wording exists only here.
+ * aloud, and the wording exists only here — both languages of it (the installer's language
+ * dialog picks which one is read, SimpChinese is the silent default).
  */
-export const BACKEND_PHRASE = 'runs its bundled backend program'
-
-/** The capability line the installer welcome page reads: only when a backend exists, otherwise nothing is said */
-export function backendPhrase(hasBackend: boolean): string {
-  return hasBackend ? BACKEND_PHRASE : ''
-}
+export const BACKEND_PHRASE = {
+  en: 'runs its bundled backend program',
+  zh: '会运行随包自带的后端程序'
+} as const
 
 export interface AppPaths {
   /** This app's private data directory; reads and writes land here by default */

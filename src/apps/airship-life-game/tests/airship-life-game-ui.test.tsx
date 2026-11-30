@@ -285,3 +285,46 @@ describe('The classic-pattern accordion (LF-017 / LF-027 / LF-023 / LF-024)', ()
     m.unmount()
   })
 })
+
+describe('Life Game speaks Chinese (the SDK language machinery, book lang.md)', () => {
+  it('LF-031 switching to 简体中文 turns the bar and the library Chinese', async () => {
+    const m = await open()
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('经典图案')
+    expect(m.text()).toContain('网格 100×100')
+    expect(m.field('edge-wrap')?.textContent).toBe('环绕')
+    expect(m.field('clear')?.getAttribute('title')).toBe('清空网格')
+    // Not one English header is left on screen
+    expect(m.text()).not.toContain('Classic patterns')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    m.unmount()
+  })
+
+  it('LF-032 a notice already on screen re-paints in Chinese after the switch', async () => {
+    const m = await open()
+    await m.pressIn('[data-test="pattern-block"]')
+    expect(m.text()).toContain('Swapped in "Block" — starting over at generation 0')
+    await m.select('Language', 'zh')
+    // The standing notice re-paints — no second click, and the pattern names itself in Chinese
+    expect(m.text()).toContain('已换成「方块」——从第 0 代重新开始')
+    await m.pressIn('[data-test="clear"]')
+    expect(m.text()).toContain('网格已清空。')
+    m.unmount()
+  })
+
+  it('LF-033 the language choice is remembered by this app alone', async () => {
+    const fake = new TestAirship({ id: 'airship-life-game' })
+    const m = await mountUi(<LifeApp />, { fake })
+    await m.settle()
+    await m.select('Language', 'zh')
+    expect(fake.settingsStore['lang']).toBe('zh')
+    m.unmount()
+
+    const fake2 = new TestAirship({ id: 'airship-life-game' })
+    fake2.settingsStore['lang'] = 'zh'
+    const m2 = await mountUi(<LifeApp />, { fake: fake2 })
+    await m2.settle()
+    expect(m2.text()).toContain('经典图案')
+    m2.unmount()
+  })
+})

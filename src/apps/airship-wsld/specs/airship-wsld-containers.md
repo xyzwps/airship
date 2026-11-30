@@ -169,3 +169,28 @@ at the end. Every shape must parse, and the boilerplate must be filtered out.
 - **WHEN** the mouse hovers over the refresh button, the inline start button, the four detail buttons, and the two detail/logs tab buttons, or a screen reader inspects them
 - **THEN** both the tooltip and the accessible name state the action and the command (e.g. "Restart container (wslc restart)", "Container logs")
 - **AND** no button on the page is icon-only with nothing on hover; the delete button uses the danger tone, and the selected tab draws its underline
+
+### Requirement: the interface speaks Simplified Chinese when asked
+All of wsld's own words live in one en/zh dictionary; a language switcher sits at the right end of
+the tab strip and its choice is remembered in this app's settings. wslc's own words are not wsld's
+copy: they stand on screen verbatim under either language.
+
+#### Scenario: CL-030 switching to Chinese turns the main interface Chinese
+- **WHEN** on the Containers page of a machine with no containers the user picks Chinese in the "Language" selector
+- **THEN** the empty list reads "这台机器上还没有容器", the summary reads "0 个容器 · 0 个运行中", and the refresh hint reads "上次刷新 …" (before any successful read: "尚未刷新")
+- **AND** the tabs read 容器 / 镜像 / 编排
+
+#### Scenario: CL-031 a sentence already on screen re-paints after the switch
+- **WHEN** "No matching containers" is on screen and the user switches to Chinese without any other action
+- **THEN** the same sentence now reads "没有匹配的容器"
+- **AND** no new wslc command was issued for the switch
+
+#### Scenario: CL-032 wslc's own words survive the switch verbatim
+- **WHEN** a failed `wslc list` shows its raw stderr on the error bar and the user then switches to Chinese
+- **THEN** wslc's error description and its `错误代码：` line stay character for character as wslc wrote them
+- **AND** the boilerplate sentence is still not shown (CL-024 holds under either language)
+
+#### Scenario: CL-033 the language choice is remembered
+- **WHEN** the app was closed with Chinese picked and a fresh window opens
+- **THEN** the fresh window paints Chinese from the start: the container tab reads 容器 and the empty list reads "这台机器上还没有容器"
+- **AND** the choice lives in this app's own settings, not in any shared global

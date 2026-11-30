@@ -240,3 +240,55 @@ describe('Icon Helper output', () => {
     m.unmount()
   })
 })
+
+describe('Icon Helper speaks Chinese (the SDK language machinery, book lang.md)', () => {
+  it('IC-023 switching to 简体中文 turns the whole first screen Chinese', async () => {
+    const { m } = await open()
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('选择 SVG 文件')
+    expect(m.text()).toContain('来源：暂无')
+    expect(m.text()).toContain('把 .svg 拖进来、按「选择 SVG 文件」，或把源码粘贴到下面的输入框。')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    m.unmount()
+  })
+
+  it('IC-024 a sentence already on screen re-paints in Chinese after the switch', async () => {
+    const { m } = await open([null])
+    await m.press('Pick an SVG file')
+    expect(m.text()).toContain('No file was picked; nothing changed.')
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('没有选择文件；什么都没变。')
+    m.unmount()
+  })
+
+  it('IC-025 pure-module sentences are translated at display time too', async () => {
+    const { m } = await open(['/out/icon.png'])
+    await m.select('Language', 'zh')
+    await m.type('SVG 源码', GOOD_SVG)
+    await m.settle()
+    await m.type('PNG 边长', '4')
+    await m.press('制作 icon.png')
+    expect(m.text()).toContain('PNG 边长需在 8 与 1024 px 之间。')
+
+    await m.type('SVG 源码', FOREIGN_SVG)
+    await m.type('PNG 边长', '256')
+    await m.settle()
+    await m.press('制作 icon.png')
+    expect(m.text()).toContain('画不了这个 SVG：它包含 foreignObject 或外部引用，浏览器不肯交出像素。')
+    m.unmount()
+  })
+
+  it('IC-026 the language choice is remembered by this app alone', async () => {
+    const { fake, m } = await open()
+    await m.select('Language', 'zh')
+    expect(fake.settingsStore['lang']).toBe('zh')
+    m.unmount()
+
+    const fake2 = makeFake([])
+    fake2.settingsStore['lang'] = 'zh'
+    const m2 = await mountUi(<AirshipIconApp api={fake2.api} />, { fake: fake2 })
+    await m2.settle()
+    expect(m2.text()).toContain('来源：暂无')
+    m2.unmount()
+  })
+})

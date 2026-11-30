@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { IconButton } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
-import { WSLC_MISSING, jobEvent, loadImages, nextJobId, type WslcChunk, type WslcExit, type WslcRunner } from './cli'
+import { jobEvent, loadImages, nextJobId, type WslcChunk, type WslcExit, type WslcRunner } from './cli'
 import { cleanWslcError, errorMessage } from './parse'
 import { imageIsTagged, imageReference } from './model'
+import { useUi, type Msg } from './lang'
 import { useShellEvents } from './hooks'
 import {
   PULL_POLICIES,
@@ -35,32 +36,10 @@ import {
  * all computed on the spot from the same RunSpec (RB-003/008). This page stays usable on machines
  * without wslc — filling the form, assembling the command, copying, and read-back never touch a
  * process; only pressing "Run here" ever speaks the missing-wslc sentence.
+ *
+ * All display wording lives in lang.ts: notices and errors are held in state as {key,vars}/{raw},
+ * so a language switch re-paints them; wslc's own output lines stay raw.
  */
-
-const COPY_OK = 'Command copied to the clipboard.'
-const COPY_FAIL = 'Copying to the clipboard failed; select the command text by hand.'
-const CLIP_EMPTY = 'No text on the clipboard — copy a wslc run command first.'
-const NOT_RUN = 'This is not a wslc run command, so it cannot be read back.'
-const IMPORTED = 'Command read back from the clipboard; keep editing it in the form.'
-const FROM_HISTORY = 'Command read back from the run history; keep editing it in the form.'
-const RESTORE_BUSY = 'Still executing; cancel or wait for it to finish before restoring from history.'
-const RUNNING = 'Executing…'
-const KILLED = 'The wslc process was killed; a container running in the foreground may have exited with it — check the Containers page.'
-const OUT_EMPTY = 'After a run, the wslc output shows up here.'
-const HISTORY_EMPTY = 'No command has been run here yet. Executed commands stay here, newest first, up to 100.'
-const ISSUES_HEAD = 'Still missing before this can run:'
-const RAN_NO_ID = 'Container started (no ID captured; check the Containers page).'
-
-const TIP_KILL = 'Kill the wslc process (containers already running in the background are not stopped by this; manage them on the Containers page)'
-const TIP_RESTORE = 'Fill this command back into the form and keep editing'
-const TIP_CLEAR = 'Clear the whole form in one click, back to its initial state'
-const TIP_IMPORT = 'Read the wslc run command from the clipboard back into the form and keep editing'
-const TIP_COPY = 'Copy this command to the clipboard, ready to paste into a terminal'
-
-const PH_IMAGE = 'Pick from this machine\'s images, or type a reference, e.g. redis:7'
-const PH_PORT = 'e.g. 8080 or 8000-8010'
-const PH_ARGS = 'Split on spaces; quote fragments that contain spaces'
-const PH_EXTRA = 'e.g. --gpus all --dns 8.8.8.8'
 
 interface RowMap {
   ports: PortRow
@@ -93,9 +72,10 @@ interface Props {
 }
 
 export function RunView({ api, runner }: Props): JSX.Element {
+  const { t, say } = useUi()
   const [spec, setSpec] = useState<RunSpec>(emptyRunSpec)
-  const [notice, setNotice] = useState('')
-  const [error, setError] = useState('')
+  const [notice, setNotice] = useState<Msg | null>(null)
+  const [error, setError] = useState<Msg | null>(null)
   const [output, setOutput] = useState<string[]>([])
   const [executed, setExecuted] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -155,11 +135,11 @@ export function RunView({ api, runner }: Props): JSX.Element {
   const copy = async (): Promise<void> => {
     try {
       await clipboardFace().writeText(command)
-      setNotice(COPY_OK)
-      setError('')
+      setNotice({ key: 'run.copyOk' })
+      setError(null)
     } catch {
-      setNotice('')
-      setError(COPY_FAIL)
+      setNotice(null)
+      setError({ key: 'run.copyFail' })
     }
   }
 
@@ -169,24 +149,24 @@ export function RunView({ api, runner }: Props): JSX.Element {
     try {
       text = await clipboardFace().readText()
     } catch (err) {
-      setError(errorMessage(err))
+      setError({ raw: errorMessage(err) })
       return
     }
     if (text.trim().length === 0) {
-      setNotice('')
-      setError(CLIP_EMPTY)
+      setNotice(null)
+      setError({ key: 'run.clipEmpty' })
       return
     }
     const parsed = tryParseRun(text)
     if (parsed === null) {
       // Anything unintelligible leaves the form untouched (RB-029)
-      setNotice('')
-      setError(NOT_RUN)
+      setNotice(null)
+      setError({ key: 'run.notRun' })
       return
     }
     setSpec(parsed)
-    setNotice(IMPORTED)
-    setError('')
+    setNotice({ key: 'run.imported' })
+    setError(null)
   }
 
   /* ---------------- in-place execution (RB-020~024, 042) ---------------- */
@@ -195,8 +175,8 @@ export function RunView({ api, runner }: Props): JSX.Element {
     if (busyRef.current || !canRun) return
     if (runner === null) {
       // The form stays usable; only this step says this sentence; a run that never started does not count and does not enter history
-      setNotice('')
-      setError(WSLC_MISSING)
+      setNotice(null)
+      setError({ key: 'wslc.missing' })
       return
     }
     // Recorded at the press, regardless of outcome (RB-042)
@@ -212,14 +192,14 @@ export function RunView({ api, runner }: Props): JSX.Element {
     stderrRaw.current = ''
     setOutput([])
     setExecuted(true)
-    setNotice('')
-    setError('')
+    setNotice(null)
+    setError(null)
 
     void runner.start(jobId, runArgs(spec)).catch((err: unknown) => {
       job.current = null
       busyRef.current = false
       setBusy(false)
-      setError(errorMessage(err))
+      setError({ raw: errorMessage(err) })
     })
   }
 
@@ -235,25 +215,25 @@ export function RunView({ api, runner }: Props): JSX.Element {
     setSpec(emptyRunSpec())
     setOutput([])
     setExecuted(false)
-    setNotice('')
-    setError('')
+    setNotice(null)
+    setError(null)
   }
 
   const restore = (entry: RunHistoryEntry): void => {
     if (busyRef.current) {
-      setNotice('')
-      setError(RESTORE_BUSY)
+      setNotice(null)
+      setError({ key: 'run.restoreBusy' })
       return
     }
     const parsed = tryParseRun(entry.command)
     if (parsed === null) {
-      setNotice('')
-      setError(NOT_RUN)
+      setNotice(null)
+      setError({ key: 'run.notRun' })
       return
     }
     setSpec(parsed)
-    setNotice(FROM_HISTORY)
-    setError('')
+    setNotice({ key: 'run.fromHistory' })
+    setError(null)
   }
 
   /* ---------------- events flowing back ---------------- */
@@ -301,11 +281,11 @@ export function RunView({ api, runner }: Props): JSX.Element {
 
     if (stoppedByUser.current) {
       stoppedByUser.current = false
-      setNotice(KILLED)
+      setNotice({ key: 'run.killed' })
       return
     }
     if (exit.code !== 0) {
-      setError(cleanWslcError(stderrRaw.current))
+      setError({ raw: cleanWslcError(stderrRaw.current) })
       return
     }
     if (current.detach) {
@@ -313,7 +293,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
         .split('\n')
         .map((line) => line.trim())
         .find((line) => line.length > 0)
-      setNotice(id ? `Container ${id} is running; check the Containers page.` : RAN_NO_ID)
+      setNotice(id ? { key: 'run.started', vars: { id } } : { key: 'run.noId' })
     }
   })
 
@@ -330,14 +310,14 @@ export function RunView({ api, runner }: Props): JSX.Element {
       <div className="wsld__run-cols">
         <div className="wsld__run-form">
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">Basic info</h3>
+            <h3 className="wsld__run-h">{t('sec.basic')}</h3>
             <label className="wsld__run-field">
-              <span className="wsld__field">Image</span>
+              <span className="wsld__field">{t('fld.image')}</span>
               <input
                 className="input"
                 data-test="compose-image"
-                aria-label="Image"
-                placeholder={PH_IMAGE}
+                aria-label={t('fld.image')}
+                placeholder={t('run.phImage')}
                 list="wsld-run-images"
                 value={spec.image}
                 onChange={(e) => patch({ image: e.target.value })}
@@ -349,11 +329,11 @@ export function RunView({ api, runner }: Props): JSX.Element {
               </datalist>
             </label>
             <label className="wsld__run-field">
-              <span className="wsld__field">Container name (--name)</span>
+              <span className="wsld__field">{t('lbl.name')}</span>
               <input
                 className="input"
                 data-test="compose-name"
-                aria-label="Container name (--name)"
+                aria-label={t('lbl.name')}
                 value={spec.name}
                 onChange={(e) => patch({ name: e.target.value })}
               />
@@ -363,63 +343,63 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <input
                   type="checkbox"
                   data-test="compose-detach"
-                  aria-label="Run in background (-d)"
+                  aria-label={t('chk.detach')}
                   checked={spec.detach}
                   onChange={(e) => patch({ detach: e.target.checked })}
                 />
-                <span>Run in background (-d)</span>
+                <span>{t('chk.detach')}</span>
               </label>
               <label className="wsld__check">
                 <input
                   type="checkbox"
                   data-test="compose-rm"
-                  aria-label="Auto-remove after stop (--rm)"
+                  aria-label={t('chk.rm')}
                   checked={spec.rm}
                   onChange={(e) => patch({ rm: e.target.checked })}
                 />
-                <span>Auto-remove after stop (--rm)</span>
+                <span>{t('chk.rm')}</span>
               </label>
               <label className="wsld__check">
                 <input
                   type="checkbox"
                   data-test="compose-interactive"
-                  aria-label="Keep stdin open (-i)"
+                  aria-label={t('chk.interactive')}
                   checked={spec.interactive}
                   onChange={(e) => patch({ interactive: e.target.checked })}
                 />
-                <span>Keep stdin open (-i)</span>
+                <span>{t('chk.interactive')}</span>
               </label>
               <label className="wsld__check">
                 <input
                   type="checkbox"
                   data-test="compose-tty"
-                  aria-label="Allocate a pseudo-TTY (-t)"
+                  aria-label={t('chk.tty')}
                   checked={spec.tty}
                   onChange={(e) => patch({ tty: e.target.checked })}
                 />
-                <span>Allocate a pseudo-TTY (-t)</span>
+                <span>{t('chk.tty')}</span>
               </label>
               <label className="wsld__check">
                 <input
                   type="checkbox"
                   data-test="compose-publish-all"
-                  aria-label="Publish all ports the image exposes (-P)"
+                  aria-label={t('aria.publishAll')}
                   checked={spec.publishAll}
                   onChange={(e) => patch({ publishAll: e.target.checked })}
                 />
-                <span>Publish all ports (-P)</span>
+                <span>{t('chk.publishAll')}</span>
               </label>
             </div>
             <label className="wsld__run-field">
-              <span className="wsld__field">Pull policy (--pull)</span>
+              <span className="wsld__field">{t('lbl.pullPolicy')}</span>
               <select
                 className="select"
                 data-test="compose-pull-policy"
-                aria-label="Pull policy (--pull)"
+                aria-label={t('lbl.pullPolicy')}
                 value={spec.pullPolicy}
                 onChange={(e) => patch({ pullPolicy: e.target.value })}
               >
-                <option value="">Default (pull only if missing)</option>
+                <option value="">{t('opt.pullDefault')}</option>
                 {PULL_POLICIES.map((policy) => (
                   <option key={policy} value={policy}>
                     {policy}
@@ -430,23 +410,23 @@ export function RunView({ api, runner }: Props): JSX.Element {
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">Startup command</h3>
+            <h3 className="wsld__run-h">{t('sec.startup')}</h3>
             <label className="wsld__run-field">
-              <span className="wsld__field">Entrypoint (--entrypoint)</span>
+              <span className="wsld__field">{t('lbl.entrypoint')}</span>
               <input
                 className="input"
                 data-test="compose-entrypoint"
-                aria-label="Entrypoint (--entrypoint)"
+                aria-label={t('lbl.entrypoint')}
                 value={spec.entrypoint}
                 onChange={(e) => patch({ entrypoint: e.target.value })}
               />
             </label>
             <label className="wsld__run-field">
-              <span className="wsld__field">Command</span>
+              <span className="wsld__field">{t('fld.command')}</span>
               <input
                 className="input"
                 data-test="compose-command"
-                aria-label="Command"
+                aria-label={t('fld.command')}
                 value={spec.command}
                 onChange={(e) => patch({ command: e.target.value })}
               />
@@ -454,22 +434,22 @@ export function RunView({ api, runner }: Props): JSX.Element {
             <textarea
               className="input wsld__run-area"
               data-test="compose-args"
-              aria-label="Arguments"
+              aria-label={t('aria.args')}
               rows={2}
-              placeholder={PH_ARGS}
+              placeholder={t('run.phArgs')}
               value={spec.arguments}
               onChange={(e) => patch({ arguments: e.target.value })}
             />
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">Port mapping</h3>
+            <h3 className="wsld__run-h">{t('sec.ports')}</h3>
             {spec.ports.map((port, index) => (
               <div className="wsld__run-row" key={index}>
                 <input
                   className="input"
                   data-test={`compose-host-ip-${index + 1}`}
-                  aria-label="Bind IP"
+                  aria-label={t('aria.bindIp')}
                   placeholder="127.0.0.1"
                   value={port.hostIp}
                   onChange={(e) => setList('ports', index, { hostIp: e.target.value })}
@@ -477,8 +457,8 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <input
                   className="input"
                   data-test={`compose-host-port-${index + 1}`}
-                  aria-label="Host port"
-                  placeholder={PH_PORT}
+                  aria-label={t('aria.hostPort')}
+                  placeholder={t('run.phPort')}
                   value={port.hostPort}
                   onChange={(e) => setList('ports', index, { hostPort: e.target.value })}
                 />
@@ -486,7 +466,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <input
                   className="input"
                   data-test={`compose-container-port-${index + 1}`}
-                  aria-label="Container port"
+                  aria-label={t('aria.containerPort')}
                   placeholder="80"
                   value={port.containerPort}
                   onChange={(e) => setList('ports', index, { containerPort: e.target.value })}
@@ -494,7 +474,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <select
                   className="select"
                   data-test={`compose-protocol-${index + 1}`}
-                  aria-label="Protocol"
+                  aria-label={t('aria.protocol')}
                   value={port.protocol}
                   onChange={(e) => setList('ports', index, { protocol: e.target.value })}
                 >
@@ -503,26 +483,26 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 </select>
                 <IconButton
                   icon="remove"
-                  label="Remove this row"
+                  label={t('aria.removeRow')}
                   testId={`compose-drop-port-${index + 1}`}
                   onClick={() => dropList('ports', index)}
                 />
               </div>
             ))}
             <button type="button" className="btn" data-test="compose-add-port" onClick={() => addList('ports')}>
-              Add port
+              {t('btn.addPort')}
             </button>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">Filesystem</h3>
+            <h3 className="wsld__run-h">{t('sec.filesystem')}</h3>
             {spec.volumes.map((volume, index) => (
               <div className="wsld__run-row" key={index}>
                 <input
                   className="input"
                   data-test={`compose-vol-source-${index + 1}`}
-                  aria-label="Source (host path or volume name)"
-                  placeholder="Source: host path or volume name"
+                  aria-label={t('aria.volSource')}
+                  placeholder={t('ph.volSource')}
                   value={volume.source}
                   onChange={(e) => setList('volumes', index, { source: e.target.value })}
                 />
@@ -530,7 +510,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <input
                   className="input"
                   data-test={`compose-vol-target-${index + 1}`}
-                  aria-label="Container path"
+                  aria-label={t('aria.volTarget')}
                   placeholder="/app"
                   value={volume.target}
                   onChange={(e) => setList('volumes', index, { target: e.target.value })}
@@ -539,55 +519,55 @@ export function RunView({ api, runner }: Props): JSX.Element {
                   <input
                     type="checkbox"
                     data-test={`compose-read-only-${index + 1}`}
-                    aria-label="Read-only"
+                    aria-label={t('chk.readOnly')}
                     checked={volume.readOnly}
                     onChange={(e) => setList('volumes', index, { readOnly: e.target.checked })}
                   />
-                  <span>Read-only</span>
+                  <span>{t('chk.readOnly')}</span>
                 </label>
                 <IconButton
                   icon="remove"
-                  label="Remove this row"
+                  label={t('aria.removeRow')}
                   testId={`compose-drop-vol-${index + 1}`}
                   onClick={() => dropList('volumes', index)}
                 />
               </div>
             ))}
             <button type="button" className="btn" data-test="compose-add-vol" onClick={() => addList('volumes')}>
-              Add mount
+              {t('btn.addMount')}
             </button>
             {spec.tmpfsPaths.map((tmpfs, index) => (
               <div className="wsld__run-row" key={`t${index}`}>
                 <input
                   className="input"
                   data-test={`compose-tmpfs-${index + 1}`}
-                  aria-label="tmpfs path"
-                  placeholder="tmpfs path, e.g. /tmp"
+                  aria-label={t('aria.tmpfs')}
+                  placeholder={t('ph.tmpfs')}
                   value={tmpfs.path}
                   onChange={(e) => setList('tmpfsPaths', index, { path: e.target.value })}
                 />
                 <IconButton
                   icon="remove"
-                  label="Remove this row"
+                  label={t('aria.removeRow')}
                   testId={`compose-drop-tmpfs-${index + 1}`}
                   onClick={() => dropList('tmpfsPaths', index)}
                 />
               </div>
             ))}
             <button type="button" className="btn" data-test="compose-add-tmpfs" onClick={() => addList('tmpfsPaths')}>
-              Add tmpfs
+              {t('btn.addTmpfs')}
             </button>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">Environment & labels</h3>
+            <h3 className="wsld__run-h">{t('sec.envLabels')}</h3>
             {spec.envVars.map((env, index) => (
               <div className="wsld__run-row" key={index}>
                 <input
                   className="input"
                   data-test={`compose-env-key-${index + 1}`}
-                  aria-label="Variable name"
-                  placeholder="Variable name"
+                  aria-label={t('aria.envKey')}
+                  placeholder={t('aria.envKey')}
                   value={env.key}
                   onChange={(e) => setList('envVars', index, { key: e.target.value })}
                 />
@@ -595,28 +575,28 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <input
                   className="input"
                   data-test={`compose-env-value-${index + 1}`}
-                  aria-label="Variable value"
-                  placeholder="Value"
+                  aria-label={t('aria.envValue')}
+                  placeholder={t('ph.value')}
                   value={env.value}
                   onChange={(e) => setList('envVars', index, { value: e.target.value })}
                 />
                 <IconButton
                   icon="remove"
-                  label="Remove this row"
+                  label={t('aria.removeRow')}
                   testId={`compose-drop-env-${index + 1}`}
                   onClick={() => dropList('envVars', index)}
                 />
               </div>
             ))}
             <button type="button" className="btn" data-test="compose-add-env" onClick={() => addList('envVars')}>
-              Add environment variable
+              {t('btn.addEnv')}
             </button>
             <label className="wsld__run-field">
-              <span className="wsld__field">Env file (--env-file)</span>
+              <span className="wsld__field">{t('lbl.envFile')}</span>
               <input
                 className="input"
                 data-test="compose-env-file"
-                aria-label="Env file (--env-file)"
+                aria-label={t('lbl.envFile')}
                 value={spec.envFile}
                 onChange={(e) => patch({ envFile: e.target.value })}
               />
@@ -626,8 +606,8 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <input
                   className="input"
                   data-test={`compose-label-key-${index + 1}`}
-                  aria-label="Label key"
-                  placeholder="Label key"
+                  aria-label={t('aria.labelKey')}
+                  placeholder={t('aria.labelKey')}
                   value={label.key}
                   onChange={(e) => setList('labels', index, { key: e.target.value })}
                 />
@@ -635,66 +615,66 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <input
                   className="input"
                   data-test={`compose-label-value-${index + 1}`}
-                  aria-label="Label value"
-                  placeholder="Value"
+                  aria-label={t('aria.labelValue')}
+                  placeholder={t('ph.value')}
                   value={label.value}
                   onChange={(e) => setList('labels', index, { value: e.target.value })}
                 />
                 <IconButton
                   icon="remove"
-                  label="Remove this row"
+                  label={t('aria.removeRow')}
                   testId={`compose-drop-label-${index + 1}`}
                   onClick={() => dropList('labels', index)}
                 />
               </div>
             ))}
             <button type="button" className="btn" data-test="compose-add-label" onClick={() => addList('labels')}>
-              Add label
+              {t('btn.addLabel')}
             </button>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">Resources & network</h3>
+            <h3 className="wsld__run-h">{t('sec.resources')}</h3>
             <div className="wsld__run-grid">
               <label className="wsld__run-field">
-                <span className="wsld__field">CPU count (--cpus)</span>
-                <input className="input" data-test="compose-cpus" aria-label="CPU count (--cpus)" value={spec.cpus} onChange={(e) => patch({ cpus: e.target.value })} />
+                <span className="wsld__field">{t('lbl.cpus')}</span>
+                <input className="input" data-test="compose-cpus" aria-label={t('lbl.cpus')} value={spec.cpus} onChange={(e) => patch({ cpus: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">Memory limit (-m)</span>
-                <input className="input" data-test="compose-memory" aria-label="Memory limit (-m)" placeholder="512m" value={spec.memory} onChange={(e) => patch({ memory: e.target.value })} />
+                <span className="wsld__field">{t('lbl.memory')}</span>
+                <input className="input" data-test="compose-memory" aria-label={t('lbl.memory')} placeholder="512m" value={spec.memory} onChange={(e) => patch({ memory: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">Shared memory (--shm-size)</span>
-                <input className="input" data-test="compose-shm-size" aria-label="Shared memory (--shm-size)" placeholder="64m" value={spec.shmSize} onChange={(e) => patch({ shmSize: e.target.value })} />
+                <span className="wsld__field">{t('lbl.shmSize')}</span>
+                <input className="input" data-test="compose-shm-size" aria-label={t('lbl.shmSize')} placeholder="64m" value={spec.shmSize} onChange={(e) => patch({ shmSize: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">Hostname (-h)</span>
-                <input className="input" data-test="compose-hostname" aria-label="Hostname (-h)" value={spec.hostname} onChange={(e) => patch({ hostname: e.target.value })} />
+                <span className="wsld__field">{t('lbl.hostname')}</span>
+                <input className="input" data-test="compose-hostname" aria-label={t('lbl.hostname')} value={spec.hostname} onChange={(e) => patch({ hostname: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">Network (--network)</span>
-                <input className="input" data-test="compose-network" aria-label="Network (--network)" placeholder="host" value={spec.network} onChange={(e) => patch({ network: e.target.value })} />
+                <span className="wsld__field">{t('lbl.network')}</span>
+                <input className="input" data-test="compose-network" aria-label={t('lbl.network')} placeholder="host" value={spec.network} onChange={(e) => patch({ network: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">User (-u)</span>
-                <input className="input" data-test="compose-user" aria-label="User (-u)" placeholder="1000:1000" value={spec.user} onChange={(e) => patch({ user: e.target.value })} />
+                <span className="wsld__field">{t('lbl.user')}</span>
+                <input className="input" data-test="compose-user" aria-label={t('lbl.user')} placeholder="1000:1000" value={spec.user} onChange={(e) => patch({ user: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">Workdir (-w)</span>
-                <input className="input" data-test="compose-workdir" aria-label="Workdir (-w)" placeholder="/app" value={spec.workdir} onChange={(e) => patch({ workdir: e.target.value })} />
+                <span className="wsld__field">{t('lbl.workdir')}</span>
+                <input className="input" data-test="compose-workdir" aria-label={t('lbl.workdir')} placeholder="/app" value={spec.workdir} onChange={(e) => patch({ workdir: e.target.value })} />
               </label>
             </div>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">Health check</h3>
+            <h3 className="wsld__run-h">{t('fld.health')}</h3>
             <label className="wsld__run-field">
-              <span className="wsld__field">Check command (--health-cmd)</span>
+              <span className="wsld__field">{t('lbl.healthCmd')}</span>
               <input
                 className="input"
                 data-test="compose-health-cmd"
-                aria-label="Check command (--health-cmd)"
+                aria-label={t('lbl.healthCmd')}
                 placeholder="curl -f localhost"
                 value={spec.healthCmd}
                 onChange={(e) => patch({ healthCmd: e.target.value })}
@@ -702,42 +682,42 @@ export function RunView({ api, runner }: Props): JSX.Element {
             </label>
             <div className="wsld__run-grid">
               <label className="wsld__run-field">
-                <span className="wsld__field">Interval</span>
-                <input className="input" data-test="compose-health-interval" aria-label="Health check interval" placeholder="30s" value={spec.healthInterval} onChange={(e) => patch({ healthInterval: e.target.value })} />
+                <span className="wsld__field">{t('lbl.interval')}</span>
+                <input className="input" data-test="compose-health-interval" aria-label={t('aria.interval')} placeholder="30s" value={spec.healthInterval} onChange={(e) => patch({ healthInterval: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">Timeout</span>
-                <input className="input" data-test="compose-health-timeout" aria-label="Health check timeout" placeholder="5s" value={spec.healthTimeout} onChange={(e) => patch({ healthTimeout: e.target.value })} />
+                <span className="wsld__field">{t('lbl.timeout')}</span>
+                <input className="input" data-test="compose-health-timeout" aria-label={t('aria.timeout')} placeholder="5s" value={spec.healthTimeout} onChange={(e) => patch({ healthTimeout: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">Retries</span>
-                <input className="input" data-test="compose-health-retries" aria-label="Health check retries" placeholder="3" value={spec.healthRetries} onChange={(e) => patch({ healthRetries: e.target.value })} />
+                <span className="wsld__field">{t('lbl.retries')}</span>
+                <input className="input" data-test="compose-health-retries" aria-label={t('aria.retries')} placeholder="3" value={spec.healthRetries} onChange={(e) => patch({ healthRetries: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">Start period</span>
-                <input className="input" data-test="compose-health-start" aria-label="Health check start period" placeholder="10s" value={spec.healthStartPeriod} onChange={(e) => patch({ healthStartPeriod: e.target.value })} />
+                <span className="wsld__field">{t('lbl.startPeriod')}</span>
+                <input className="input" data-test="compose-health-start" aria-label={t('aria.startPeriod')} placeholder="10s" value={spec.healthStartPeriod} onChange={(e) => patch({ healthStartPeriod: e.target.value })} />
               </label>
             </div>
             <label className="wsld__check">
               <input
                 type="checkbox"
                 data-test="compose-no-health"
-                aria-label="Disable the image's built-in health check"
+                aria-label={t('chk.noHealth')}
                 checked={spec.noHealthcheck}
                 onChange={(e) => patch({ noHealthcheck: e.target.checked })}
               />
-              <span>Disable the image's built-in health check</span>
+              <span>{t('chk.noHealth')}</span>
             </label>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">Extra arguments (appended verbatim)</h3>
+            <h3 className="wsld__run-h">{t('sec.extra')}</h3>
             <textarea
               className="input wsld__run-area"
               data-test="compose-extra"
-              aria-label="Extra arguments (appended verbatim)"
+              aria-label={t('sec.extra')}
               rows={2}
-              placeholder={PH_EXTRA}
+              placeholder={t('run.phExtra')}
               value={spec.extraArgs}
               onChange={(e) => patch({ extraArgs: e.target.value })}
             />
@@ -746,31 +726,31 @@ export function RunView({ api, runner }: Props): JSX.Element {
 
         <div className="wsld__run-side">
           <div className="wsld__run-cmd card">
-            <h3 className="wsld__run-h">Generated command</h3>
+            <h3 className="wsld__run-h">{t('sec.generated')}</h3>
             <pre className="wsld__run-text mono selectable" data-test="compose-cmd">
               {command}
             </pre>
             <div className="wsld__run-btns row--wrap">
-              <button type="button" className="btn" data-test="compose-copy" title={TIP_COPY} disabled={!canRun} onClick={() => void copy()}>
-                Copy
+              <button type="button" className="btn" data-test="compose-copy" title={t('run.tipCopy')} disabled={!canRun} onClick={() => void copy()}>
+                {t('btn.copy')}
               </button>
-              <button type="button" className="btn" data-test="compose-import" title={TIP_IMPORT} disabled={busy} onClick={() => void importFromClipboard()}>
-                Paste & edit
+              <button type="button" className="btn" data-test="compose-import" title={t('run.tipImport')} disabled={busy} onClick={() => void importFromClipboard()}>
+                {t('btn.import')}
               </button>
               <button type="button" className="btn btn--primary" data-test="compose-run" disabled={busy || !canRun} onClick={execute}>
-                Run here
+                {t('btn.run')}
               </button>
               {busy && (
-                <button type="button" className="btn btn--danger" data-test="compose-kill" title={TIP_KILL} onClick={kill}>
-                  Kill
+                <button type="button" className="btn btn--danger" data-test="compose-kill" title={t('run.tipKill')} onClick={kill}>
+                  {t('btn.kill')}
                 </button>
               )}
-              <button type="button" className="btn" data-test="compose-clear" title={TIP_CLEAR} disabled={busy} onClick={clearAll}>
-                Clear
+              <button type="button" className="btn" data-test="compose-clear" title={t('run.tipClear')} disabled={busy} onClick={clearAll}>
+                {t('btn.clear')}
               </button>
               {busy && (
                 <span className="hint">
-                  {RUNNING}
+                  {t('run.executing')}
                   <span className="spinner" />
                 </span>
               )}
@@ -779,28 +759,28 @@ export function RunView({ api, runner }: Props): JSX.Element {
 
           {issues.length > 0 && (
             <div className="wsld__run-issues" data-test="compose-issues">
-              <div className="wsld__run-issues-head">{ISSUES_HEAD}</div>
+              <div className="wsld__run-issues-head">{t('run.issuesHead')}</div>
               {issues.map((issue, index) => (
                 <div className="wsld__run-issue" key={index}>
-                  {describeRunIssue(issue)}
+                  {say({ raw: describeRunIssue(issue) })}
                 </div>
               ))}
             </div>
           )}
 
-          {error.length > 0 && <div className="wsld__bar wsld__bar--error error" data-test="compose-error">{error}</div>}
-          {notice.length > 0 && <div className="wsld__bar wsld__bar--ok" data-test="compose-notice">{notice}</div>}
+          {error !== null && <div className="wsld__bar wsld__bar--error error" data-test="compose-error">{say(error)}</div>}
+          {notice !== null && <div className="wsld__bar wsld__bar--ok" data-test="compose-notice">{say(notice)}</div>}
 
           <div className="wsld__run-out">
-            <h3 className="wsld__run-h">Run output</h3>
+            <h3 className="wsld__run-h">{t('sec.output')}</h3>
             <pre ref={box} className="wsld__logs wsld__run-pre mono selectable" data-test="compose-output">
-              {executed ? output.join('\n') : OUT_EMPTY}
+              {executed ? output.join('\n') : t('run.outEmpty')}
             </pre>
           </div>
 
           <div className="wsld__run-history">
-            <h3 className="wsld__run-h">Run history</h3>
-            {history.length === 0 && <div className="hint wsld__empty" data-test="compose-history-empty">{HISTORY_EMPTY}</div>}
+            <h3 className="wsld__run-h">{t('sec.history')}</h3>
+            {history.length === 0 && <div className="hint wsld__empty" data-test="compose-history-empty">{t('run.historyEmpty')}</div>}
             <div className="wsld__run-hlist">
               {history.map((entry, index) => (
                 <div className="wsld__run-hrow" key={`${entry.timeText}-${index}`}>
@@ -808,7 +788,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
                   <span className="wsld__run-hcmd mono">{entry.command}</span>
                   <IconButton
                     icon="restart"
-                    label={TIP_RESTORE}
+                    label={t('run.tipRestore')}
                     testId={`compose-restore-${index + 1}`}
                     onClick={() => restore(entry)}
                   />

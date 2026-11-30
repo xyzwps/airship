@@ -128,6 +128,11 @@ Real-machine walkthroughs of install and uninstall belong to `just app-installer
 - **AND** before the install-mode step, the runtime one also writes the same fixed directory into the install-location registry key the template reads — the directory the wizard reads and the directory the files actually land in are the same
 - **AND** neither installer writes anything to `Program Files`, and the runtime installer carries no app archives
 
+#### Scenario: PK-042 Installer prose ships in two tongues; the language dialog picks what is read
+- **WHEN** reading the generated app installer script and the runtime's `build/installer.nsh`
+- **THEN** the welcome title, the welcome body and the runtime-not-found sentence each ride as a SimpChinese + English `LangString` pair, SimpChinese declared first — a silent run shows no dialog and speaks that default
+- **AND** for a package with a backend the Chinese capability line reads 「会运行随包自带的后端程序。」 (verbatim from `BACKEND_PHRASE.zh`, baked at generation time; PK-031/PK-033's English sentences stay as pinned)
+
 <!--
   PK-027~030 deleted 2026-11-19: the first-run capability confirmation card for unfamiliar direct-run packages retired
   (user feedback: a card popping up before a double-clicked app was too annoying).

@@ -1,4 +1,6 @@
 import { parseLabels, type RawContainer, type RawImage } from './parse'
+import { t, type Lang } from '@airship/sdk'
+import { STR } from './lang'
 
 /**
  * State mapping and display copy.
@@ -6,6 +8,9 @@ import { parseLabels, type RawContainer, type RawImage } from './parse'
  * This layer does one thing: turn the fields wslc reports back into human-readable words.
  * Every rule comes from observation — e.g. the casing of `State` is not guaranteed, and
  * `<none>` is not a repository name but "no tag".
+ *
+ * The sentences themselves live in lang.ts; each composer here takes the active language and
+ * falls back to en so pure-module callers (and the parse tests) keep seeing the pinned wording.
  */
 
 export const DASH = '—'
@@ -32,8 +37,8 @@ export function containerName(names: string): string {
 export const containerLabel = (container: RawContainer): string =>
   containerName(container.names) || container.id
 
-export const stateLabel = (container: RawContainer): string =>
-  isRunning(container.state) ? 'Running' : 'Stopped'
+export const stateLabel = (container: RawContainer, lang: Lang = 'en'): string =>
+  isRunning(container.state) ? t(lang, STR, 'state.running') : t(lang, STR, 'state.stopped')
 
 /** The three tones of the leading status dot; the judgment uses only the state and health-check fields */
 export type ContainerTone = 'running' | 'error' | 'stopped'
@@ -131,8 +136,8 @@ export function containerMatches(container: RawContainer, needle: string): boole
 }
 
 /** The summary speaks of the whole machine, not just the rows in view */
-export const containersSummary = (list: readonly RawContainer[]): string =>
-  `${list.length} containers · ${list.filter((c) => isRunning(c.state)).length} running`
+export const containersSummary = (list: readonly RawContainer[], lang: Lang = 'en'): string =>
+  t(lang, STR, 'containers.summary', { count: list.length, running: list.filter((c) => isRunning(c.state)).length })
 
 export const platformText = (container: RawContainer): string => {
   const parts = [container.platformOs, container.platformArch].map((p) => p.trim()).filter((p) => p.length > 0)
@@ -150,32 +155,33 @@ export interface DetailSection {
 }
 
 /** The detail sections: not one field lands in the list; values that are missing are shown as dashes */
-export function containerSections(container: RawContainer): DetailSection[] {
+export function containerSections(container: RawContainer, lang: Lang = 'en'): DetailSection[] {
+  const tr = (key: string): string => t(lang, STR, key)
   return [
     {
-      title: 'Basic info',
+      title: tr('sec.basic'),
       fields: [
-        { label: 'ID', value: dash(container.id) },
-        { label: 'Image', value: dash(container.image) },
-        { label: 'Command', value: dash(container.command) },
-        { label: 'Created', value: dash(container.createdAt) },
-        { label: 'Platform', value: dash(platformText(container)) },
-        { label: 'Size', value: dash(container.size) }
+        { label: tr('fld.id'), value: dash(container.id) },
+        { label: tr('fld.image'), value: dash(container.image) },
+        { label: tr('fld.command'), value: dash(container.command) },
+        { label: tr('fld.created'), value: dash(container.createdAt) },
+        { label: tr('fld.platform'), value: dash(platformText(container)) },
+        { label: tr('fld.size'), value: dash(container.size) }
       ]
     },
     {
-      title: 'Runtime state',
+      title: tr('sec.runtimeState'),
       fields: [
-        { label: 'State', value: dash(container.state) },
-        { label: 'Status detail', value: dash(container.status) },
-        { label: 'Health check', value: dash(container.health) }
+        { label: tr('fld.state'), value: dash(container.state) },
+        { label: tr('fld.statusDetail'), value: dash(container.status) },
+        { label: tr('fld.health'), value: dash(container.health) }
       ]
     },
     {
-      title: 'Networking',
+      title: tr('sec.networking'),
       fields: [
-        { label: 'Ports', value: dash(container.ports) },
-        { label: 'Networks', value: dash(container.networks) }
+        { label: tr('fld.ports'), value: dash(container.ports) },
+        { label: tr('fld.networks'), value: dash(container.networks) }
       ]
     }
   ]
@@ -211,15 +217,15 @@ export function imageReference(image: RawImage): string {
   return tag.length === 0 ? repo : `${repo}:${tag}`
 }
 
-export const imageDisplayName = (image: RawImage): string =>
-  imageIsTagged(image) ? imageReference(image) : `Untagged · ${imageShortId(image)}`
+export const imageDisplayName = (image: RawImage, lang: Lang = 'en'): string =>
+  imageIsTagged(image) ? imageReference(image) : t(lang, STR, 'image.untagged', { id: imageShortId(image) })
 
 export const imageShortId = (image: RawImage): string => image.id.slice(0, 12)
 
 export const imageSizeText = (image: RawImage): string => dash(image.size)
 
-export const imageUsageText = (image: RawImage): string =>
-  imageInUse(image) ? `Used by ${imageContainerCount(image)} containers` : 'Not used by any container'
+export const imageUsageText = (image: RawImage, lang: Lang = 'en'): string =>
+  imageInUse(image) ? t(lang, STR, 'image.usedBy', { count: imageContainerCount(image) }) : t(lang, STR, 'image.unused')
 
 const CREATED_RE =
   /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:\s*(?:GMT|UTC)?([+-]\d{2}):?(\d{2}))?/
@@ -253,9 +259,12 @@ export function imageCreatedText(image: RawImage): string {
   return since.length > 0 ? since : dash(raw)
 }
 
-export function imageSubtleLine(image: RawImage): string {
-  const base = `ID ${imageShortId(image)} · created ${imageCreatedText(image)}`
-  return isPlaceholder(image.digest) ? base : `${base} · digest ${image.digest.trim()}`
+export function imageSubtleLine(image: RawImage, lang: Lang = 'en'): string {
+  const id = imageShortId(image)
+  const created = imageCreatedText(image)
+  return isPlaceholder(image.digest)
+    ? t(lang, STR, 'image.subline', { id, created })
+    : t(lang, STR, 'image.sublineDigest', { id, created, digest: image.digest.trim() })
 }
 
 /** In-use images first, then repository name, then tag — all case-insensitive */
@@ -275,16 +284,14 @@ export function imageMatches(image: RawImage, needle: string): boolean {
   return [image.repository, image.tag, image.id].some((field) => field.toLowerCase().includes(want))
 }
 
-export function imagesSummary(list: readonly RawImage[]): string {
-  if (list.length === 0) return 'No images on this machine yet'
+export function imagesSummary(list: readonly RawImage[], lang: Lang = 'en'): string {
+  if (list.length === 0) return t(lang, STR, 'images.none')
   const tagged = list.filter(imageIsTagged).length
   const inUse = list.filter(imageInUse).length
-  return `${list.length} images · ${tagged} tagged · ${inUse} used by containers`
+  return t(lang, STR, 'images.summary', { count: list.length, tagged, used: inUse })
 }
 
 /* ---------------- moments ---------------- */
-
-export const NEVER_REFRESHED = 'Not refreshed yet'
 
 /** "Last refreshed" is precise to the second */
 export function clockOfDay(at: number): string {

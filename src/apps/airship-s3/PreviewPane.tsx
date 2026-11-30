@@ -1,6 +1,8 @@
 import { useEffect, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
+import { useDict } from '@airship/sdk'
 import { Icon } from '@iconify/react'
+import { STR, speak, type Msg } from './lang.ts'
 import { formatSize, formatTime } from './display.ts'
 import type { ObjectMeta, ObjectRow } from './backendStore.ts'
 import type { Source } from './connection.ts'
@@ -29,26 +31,32 @@ export function PreviewPane({
   row: ObjectRow | null
   onClose: () => void
 }): JSX.Element | null {
+  const { lang, t } = useDict(STR)
   const [meta, setMeta] = useState<ObjectMeta | null>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<Msg | null>(null)
+
+  /** A held sentence rendered now: dictionary slot through the table, a backend sentence verbatim (its wording is the backend's, not ours) */
+  function say(m: Msg): string {
+    return 'key' in m ? t(m.key, m.vars) : speak(lang, m.raw)
+  }
 
   useEffect(() => {
     if (!row || !conn) {
       setMeta(null)
       setPreview(null)
-      setStatus('')
+      setStatus(null)
       return
     }
     let cancelled = false
     let objectUrl = ''
-    setStatus('Fetching details…')
+    setStatus({ key: 'pv.fetching' })
     void (async () => {
       try {
         const m = await api.backend.invoke<ObjectMeta>('head', { conn, bucket, key: row.key })
         if (cancelled) return
         setMeta(m)
-        setStatus('')
+        setStatus(null)
         // The size is already in the details: past the ceiling, skip those bytes entirely and say this one gets no preview
         if (m.size > PREVIEW_MAX) {
           setPreview({ kind: 'none', reason: tooBigReason(m.size) })
@@ -61,7 +69,7 @@ export function PreviewPane({
         setPreview(p)
       } catch (e) {
         // What the backend throws back is already the sentence to read — straight to the screen
-        if (!cancelled) setStatus(e instanceof Error ? e.message : String(e))
+        if (!cancelled) setStatus({ raw: e instanceof Error ? e.message : String(e) })
       }
     })()
     return () => {
@@ -76,21 +84,21 @@ export function PreviewPane({
     <aside className="s3__pane">
       <div className="s3__pane-head">
         <span className="s3__pane-title">{row.label}</span>
-        <button type="button" className="icon-btn" title="Close" aria-label="Close" onClick={onClose}>
+        <button type="button" className="icon-btn" title={t('btn.close')} aria-label={t('btn.close')} onClick={onClose}>
           <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
         </button>
       </div>
       <dl className="s3__meta">
-        <dt>Key</dt>
+        <dt>{t('meta.key')}</dt>
         <dd className="s3__key">{row.key}</dd>
-        <dt>Size</dt>
+        <dt>{t('meta.size')}</dt>
         <dd>{formatSize(meta?.size ?? row.size)}</dd>
-        <dt>Type</dt>
-        <dd>{meta?.contentType === '' || meta === null ? 'not set by the endpoint' : meta.contentType}</dd>
-        <dt>Modified</dt>
+        <dt>{t('meta.type')}</dt>
+        <dd>{meta?.contentType === '' || meta === null ? t('meta.noType') : meta.contentType}</dd>
+        <dt>{t('meta.modified')}</dt>
         <dd>{formatTime(meta?.lastModified ?? row.lastModified)}</dd>
       </dl>
-      {status !== '' ? <p className="s3__status">{status}</p> : null}
+      {status !== null ? <p className="s3__status">{say(status)}</p> : null}
       {preview?.kind === 'image' ? <img className="s3__preview-img" src={preview.url} alt={row.label} /> : null}
       {preview?.kind === 'text' ? <pre className="s3__preview-text">{preview.text}</pre> : null}
       {preview?.kind === 'none' ? <p className="s3__status">{preview.reason}</p> : null}

@@ -359,3 +359,24 @@ The copy exists once per entry, two sentences only, in `help.ts`; the question m
 - **WHEN** the card shows with room below the ?, and again when the ? hugs the viewport's bottom edge with no room below
 - **THEN** in the first case the card sits below the ? with its caret pointing up at it; in the second the card flips above the ? and the caret follows, pointing down
 - **AND** when the viewport's left/right edge squeezes the card sideways off-center, the caret still lines up with the ? column instead of the card's center
+
+### Requirement: The interface speaks English or Simplified Chinese from a header switcher, and the choice survives restarts
+Every renderer sentence lives under both languages in the app's dictionary; sentences composed by the pure modules (checks, statuses, notes) are translated where they are displayed. Media metadata tags, the ffmpeg command line, subtitle content and the bundled backend's own error lines are never translated.
+
+#### Scenario: VC-086 Choosing「简体中文」turns the main screen Chinese
+- **WHEN** the header language switcher is set to「简体中文」
+- **THEN** the open button reads「打开视频」, the streams card reads「要保留的轨道」and the queue reads「队列里没有任何任务。」
+- **AND** the checks card reads「还没有打开任何视频。」and the document's language attribute becomes zh-CN
+
+#### Scenario: VC-087 Module-composed sentences already on screen repaint on the switch, with no further clicks
+- **WHEN** with one running job (status「Running 0%」, summary「Running 1」) the language switches to「简体中文」
+- **THEN** the same row's status reads「进行中 0%」and the summary reads「进行 1」, with neither English phrase left on screen
+
+#### Scenario: VC-088 The help cards speak Chinese too, codec notes included
+- **WHEN** after choosing「简体中文」the ? beside the「缩放」field is hovered, and the video codec dropdown is read
+- **THEN** the card's title reads「缩放」and its「它做什么」line contains「1080p 或 2160p」
+- **AND** the option reads `libx264 · CPU 编码，兼容性最好`
+
+#### Scenario: VC-089 The language choice persists: a fresh launch starts in the chosen language
+- **WHEN** after choosing「简体中文」the app is reopened with the same settings store
+- **THEN** the settings entry `lang` reads `zh` and the first painted screen already reads「打开视频」

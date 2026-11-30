@@ -42,7 +42,7 @@ just e2e / just wsld-real           要真环境的那两档（ffmpeg / wslc）
 
 ```
 src/runtime            @airship/runtime      主进程、preload、窗口、系统面实现、包协议、单实例转发；不认识任何具体应用
-src/sdk                @airship/sdk          宿主（标题栏 / 主题落地 / 留白 / 占位）、图标键、CSP、工装钩子
+src/sdk                @airship/sdk          宿主（标题栏 / 主题落地 / 留白 / 占位）、双语机制（useDict / LangSelect，LA 册）、图标键、CSP、工装钩子
                                              子入口：./testing（假 runtime 与挂载器）、./styles.css、./vite（CSP 注入插件）
 src/apps/<id>          @airship/<id>         八个应用，各自自持 index.html + main.tsx
 src/cli                @airship/cli          作者命令行：产包流水、dev 起窗、直跑、每用户安装器（bin/airship.mjs）

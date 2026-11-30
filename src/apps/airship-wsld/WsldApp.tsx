@@ -1,8 +1,8 @@
 import { useEffect, useState, type JSX } from 'react'
-import { useTheme } from '@airship/sdk'
-import { markPerf } from '@airship/sdk'
+import { LangSelect, markPerf, useTheme } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
-import { WSLC_MISSING, locateWslc, makeRunner, type WslcRunner } from './cli'
+import { locateWslc, makeRunner, type WslcRunner } from './cli'
+import { useUi } from './lang'
 import { ContainersView } from './ContainersView'
 import { ImagesView } from './ImagesView'
 import { RunView } from './RunView'
@@ -23,6 +23,7 @@ type Page = 'containers' | 'images' | 'run'
 
 export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
   useTheme()
+  const { t } = useUi()
 
   const [runner, setRunner] = useState<WslcRunner | null>(null)
   const [checking, setChecking] = useState(true)
@@ -64,14 +65,14 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
           className={`wsld__navbtn${page === 'containers' ? ' wsld__navbtn--on' : ''}`}
           onClick={() => open('containers')}
         >
-          Containers
+          {t('nav.containers')}
         </button>
         <button
           type="button"
           className={`wsld__navbtn${page === 'images' ? ' wsld__navbtn--on' : ''}`}
           onClick={() => open('images')}
         >
-          Images
+          {t('nav.images')}
         </button>
         <button
           type="button"
@@ -79,14 +80,17 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
           data-test="tab-compose"
           onClick={() => open('run')}
         >
-          Compose
+          {t('nav.compose')}
         </button>
+        <span className="wsld__nav-lang">
+          <LangSelect />
+        </span>
       </div>
 
       {checking && (
         <div className="placeholder">
           <span className="spinner" />
-          <span>Looking for wslc…</span>
+          <span>{t('app.locating')}</span>
         </div>
       )}
 
@@ -100,7 +104,7 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
 
           {page !== 'run' && runner === null && (
             <div className="placeholder">
-              <span className="wsld__missing">{WSLC_MISSING}</span>
+              <span className="wsld__missing">{t('wslc.missing')}</span>
             </div>
           )}
 

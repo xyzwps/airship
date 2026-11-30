@@ -566,3 +566,51 @@ describe('Paging input', () => {
     m.unmount()
   })
 })
+
+describe('Reader speaks Chinese (the SDK language machinery, book lang.md)', () => {
+  it('BK-033 switching to 简体中文 turns the shelf Chinese', async () => {
+    const fake = shelf()
+    seed(fake, [])
+    const m = await mount(fake)
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('阅读器')
+    expect(m.text()).toContain('EPUB / MOBI，本机上的书库')
+    expect(m.text()).toContain('导入图书')
+    expect(m.text()).toContain('书架还是空的。点右上角「导入图书」试着加一本。')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    m.unmount()
+  })
+
+  it('BK-034 a sentence already on screen re-paints in Chinese after the switch', async () => {
+    // Picking a file the volume does not hold: the size probe answers null, the import fails,
+    // and the strip carries our thrown sentence — stored raw, translated only when painted
+    const fake = shelf([['/fake/media/没了.epub']], {})
+    const m = await mount(fake)
+    await m.press('Import books')
+    expect(m.text()).toContain('Cannot read file: /fake/media/没了.epub')
+
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('无法读取文件：/fake/media/没了.epub')
+    m.unmount()
+  })
+
+  it('BK-035 the language choice is remembered by this app alone', async () => {
+    const fake = shelf()
+    seed(fake, [])
+    const m = await mount(fake)
+    await m.select('Language', 'zh')
+    expect(fake.settingsStore['lang']).toBe('zh')
+    m.unmount()
+
+    const fake2 = shelf()
+    seed(fake2, [])
+    fake2.settingsStore['lang'] = 'zh'
+    const m2 = await mount(fake2)
+    await m2.settle()
+    // Fresh launch, nobody touched the switcher: the shelf opens in Chinese
+    expect(m2.text()).toContain('导入图书')
+    expect(m2.text()).toContain('书架还是空的。点右上角「导入图书」试着加一本。')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    m2.unmount()
+  })
+})

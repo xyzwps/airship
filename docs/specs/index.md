@@ -13,6 +13,7 @@ src/apps/<id>/specs/*.md      one book (or several) per app
 src/apps/<id>/tests/*.test.*  each app's cases
 src/sdk/tests/*.test.*        the SDK host's cases (SH-011 / SH-012 / SH-013 / SH-019 pin what the runtime provides;
                               the implementation lives in the SDK and the cases follow the implementation; ids unchanged)
+src/sdk/specs/*.md            the SDK's own book (LA: the shared bilingual machinery)
 src/shared/<pkg>/specs/*.md   one book per shared package; its cases go in tests/
 docs/specs/index.md           this index — the only cross-area file, sitting at the same level as the architecture doc
 src/<area>/<name>/tests/fixtures/   real samples travel with the cases that use them (wslc's real output is in src/apps/airship-wsld/tests/fixtures/)
@@ -104,6 +105,12 @@ Verification tiers: **automated** = run by default under `just test`; **gated** 
 |---|---|---|---|---|
 | TD | Chinese text decoding (BOM → strict UTF-8 → GBK) | `textdecode.md` | Reader body text and FFmpeg subtitle decoding | automated |
 
+### SDK (`src/sdk/`)
+
+| prefix | covers | book | who touches it | verification |
+|---|---|---|---|---|
+| LA | the shared bilingual machinery (system detection, in-app switcher, per-app persistence, fallback wording) | `lang.md` | anyone touching the language mechanism | automated |
+
 ### apps (`src/apps/<id>/`)
 
 | prefix | covers | book | verification |
@@ -130,8 +137,7 @@ the original RB-026 and RB-053 were explicitly deleted, with the reasons in the 
 The PD book (PDF: shelf and reading) retired in full along with the PDF app on 2026-11-26, and the library's `pdf` format slot was deleted with it
 (the reasons for the explicit BK-003 and LB-013 deletions are in the notes at the end of those two books); neither the PD prefix nor its ids will be reused.
 
-`runtime.md` and `theme.md` are not ported either: windows, direct run and re-skinning belong to the airship runtime itself (SH / TH in this index);
-UI language likewise — this project ships Chinese only, see the "not doing, reasons kept" section at the end of todo.md.
+`runtime.md` and `theme.md` are not ported either: windows, direct run and re-skinning belong to the airship runtime itself (SH / TH in this index).
 
 ## Opening a new book
 

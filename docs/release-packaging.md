@@ -116,7 +116,9 @@ Artifacts:
      under `~\.airship`).
    - The welcome page (`customWelcomePage` in `installer.nsh`) reads the fixed install directory out
      for people to see — the install process can check where it goes, but the directory stays nailed
-     and unchangeable (`allowToChangeInstallationDirectory: false`).
+     and unchangeable (`allowToChangeInstallationDirectory: false`). Its title and body ride as a
+     SimpChinese + English `LangString` pair (PK-042): the language dialog from `installerLanguages`
+     picks what is read, and a silent run speaks the default (zh_CN is listed first).
    - The finish page carries no "run" checkbox, and clicking "Finish" closes the window directly
      (`runAfterFinish: false` → `HIDE_RUN_AFTER_FINISH`): the runtime has no UI, so finishing an
      install should not prompt "run airship?".

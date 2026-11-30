@@ -34,8 +34,9 @@ describe('the installer finds the runtime', () => {
     expect(fixedAt).toBeGreaterThan(envAt)
     // Both candidates are judged by whether airship.exe exists
     expect(script.match(/IfFileExists "\$0\\airship\.exe"/g)).toHaveLength(2)
-    // Not found: the contract layer's sentence (escaped and baked into the script), then abort
-    expect(script).toContain(nsisText(runtimeNotFound()))
+    // Not found: both languages ride in (escaped and baked); the English side is what PK-031 quotes
+    expect(script).toContain(nsisText(runtimeNotFound().en))
+    expect(script).toContain(nsisText(runtimeNotFound().zh))
     const notFoundAt = script.indexOf('not_found:')
     expect(script.indexOf('Abort', notFoundAt)).toBeGreaterThan(notFoundAt)
   })
@@ -64,12 +65,38 @@ describe('what install leaves behind', () => {
     expect(script).not.toContain('app.capabilities')
 
     // An archive whose root carries backend.js (hasBackend is read off the archive entries by the caller, PK-040):
-    // one extra backend sentence, worded verbatim from the contract layer
+    // one extra backend sentence, worded verbatim from the contract layer (PK-042 pairs it with the Chinese one)
     const backendScript = installerScript({ id: 'demo', name: 'Demo', version: '0.0.0-test', hasBackend: true })
-    expect(backendScript).toContain(nsisText(BACKEND_PHRASE))
+    expect(backendScript).toContain(nsisText(BACKEND_PHRASE.en))
     expect(backendScript).not.toContain('它要的能力')
-    // Without a backend the sentence is not baked in
-    expect(scriptOf(ffmpeg)).not.toContain(nsisText(BACKEND_PHRASE))
+    // Without a backend neither language of the sentence is baked in
+    expect(scriptOf(ffmpeg)).not.toContain(nsisText(BACKEND_PHRASE.en))
+    expect(scriptOf(ffmpeg)).not.toContain(nsisText(BACKEND_PHRASE.zh))
+  })
+})
+
+describe('installer prose ships in two tongues (PK-042)', () => {
+  it('PK-042 every self-written sentence rides as a SimpChinese + English LangString pair', () => {
+    const script = installerScript({ id: 'demo', name: 'Demo', version: '0.0.0-test', hasBackend: true })
+    for (const name of ['WELCOME_TITLE', 'WELCOME_TEXT', 'NOT_FOUND']) {
+      // Numeric lcid on purpose: these LangStrings sit before the !insertmacro MUI_LANGUAGE lines,
+      // where the ${LANG_*} defines do not exist yet (makensis would fall them back to 1033)
+      expect(script).toContain(`LangString ${name} 1033 `)
+      expect(script).toContain(`LangString ${name} 2052 `)
+    }
+    // The defines point at the pairs, so the language dialog is what picks the wording
+    expect(script).toContain('!define MUI_WELCOMEPAGE_TEXT "$(WELCOME_TEXT)"')
+    expect(script).toContain('MessageBox MB_OK "$(NOT_FOUND)" /SD IDOK')
+    // SimpChinese declared first: a silent run shows no dialog and speaks that default
+    expect(script.indexOf('MUI_LANGUAGE "SimpChinese"')).toBeLessThan(script.indexOf('MUI_LANGUAGE "English"'))
+    // The Chinese capability line is baked verbatim from the contract layer
+    expect(script).toContain(nsisText(BACKEND_PHRASE.zh))
+
+    // The runtime installer's own welcome page carries the same two-language shape
+    const nsh = readFileSync(join(REPO, 'src', 'runtime', 'build', 'installer.nsh'), 'utf8')
+    expect(nsh).toContain('LangString AIRSHIP_WELCOME_TITLE 2052')
+    expect(nsh).toContain('LangString AIRSHIP_WELCOME_TEXT 2052')
+    expect(nsh).toContain('!define MUI_WELCOMEPAGE_TEXT "$(AIRSHIP_WELCOME_TEXT)"')
   })
 })
 

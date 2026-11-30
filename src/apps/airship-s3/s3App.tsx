@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
-import { useAppAutotest, useTheme } from '@airship/sdk'
+import { useAppAutotest, useDict, useTheme, LangSelect } from '@airship/sdk'
 import { Icon } from '@iconify/react'
 import './icons.ts'
+import { STR, speak, type Msg } from './lang.ts'
 import { ConnectionCard } from './ConnectionCard.tsx'
 import { ObjectsView } from './ObjectsView.tsx'
 import { PreviewPane } from './PreviewPane.tsx'
@@ -65,9 +66,15 @@ import './airship-s3.css'
  * a sentence equals changing the contract. The `error` thrown back by the backend is
  * already the plain human sentence to read; it goes straight to the screen with no second
  * pass of translation.
+ *
+ * UI wording goes through `lang.ts` and the SDK's language machinery, so switching the
+ * language re-paints every sentence on screen — including messages held in state: those are
+ * stored as {key, vars} (dictionary) or {raw} (a backend or local-validator sentence,
+ * shown verbatim), never as finished text.
  */
 export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
+  const { lang, t } = useDict(STR)
   const [sources, setSources] = useState<Source[]>([])
   const [current, setCurrent] = useState<Source | null>(null)
   const [buckets, setBuckets] = useState<BucketRow[]>([])
@@ -79,9 +86,9 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const [pageIndex, setPageIndex] = useState(0)
   const tokens = useRef<string[]>([])
   const [selected, setSelected] = useState<ObjectRow | null>(null)
-  const [busy, setBusy] = useState('')
-  const [error, setError] = useState('')
-  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState<Msg | null>(null)
+  const [error, setError] = useState<Msg | null>(null)
+  const [note, setNote] = useState<Msg | null>(null)
   /** The connection card: whether it is open, and which source this round edits (null = adding) */
   const [editing, setEditing] = useState(false)
   const [editTarget, setEditTarget] = useState<Source | null>(null)
@@ -94,8 +101,8 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   /** The rename modal: which row this round edits (null = not open), and the new name in the field */
   const [renaming, setRenaming] = useState<ObjectRow | null>(null)
   const [renameName, setRenameName] = useState('')
-  /** The landing-spot sentence shown while a dragged file hovers in the window before release; empty string means not dragging */
-  const [dropHint, setDropHint] = useState('')
+  /** The landing-spot sentence shown while a dragged file hovers in the window before release; null means not dragging */
+  const [dropHint, setDropHint] = useState<Msg | null>(null)
 
   /**
    * Transfers in flight: job → settlement.
@@ -125,7 +132,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       if (!settle) return
       switch (ev.method) {
         case 'upload:part':
-          if (p.total !== undefined && p.total > 1) setBusy(`Uploading ${p.name} (${p.done}/${p.total} parts)`)
+          if (p.total !== undefined && p.total > 1) setBusy({ key: 'busy.uploadParts', vars: { name: p.name, done: p.done, total: p.total } })
           return
         case 'upload:done':
         case 'download:done':
@@ -156,6 +163,11 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     })
   }
 
+  /** A held sentence rendered now, in the language held now: dictionary slot through the table, foreign sentence through `speak` */
+  function say(m: Msg): string {
+    return 'key' in m ? t(m.key, m.vars) : speak(lang, m.raw)
+  }
+
   /** Anything landing here should already be the sentence to read aloud (the backend's errorText family) — straight to the screen */
   function why(e: unknown): string {
     return e instanceof Error ? e.message : String(e)
@@ -165,18 +177,18 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const refreshBuckets = useCallback(
     async (next: Source | null): Promise<BucketRow[]> => {
       if (!next) return []
-      setBusy('Listing buckets…')
-      setError('')
+      setBusy({ key: 'busy.listingBuckets' })
+      setError(null)
       try {
         const list = await api.backend.invoke<BucketRow[]>('listBuckets', { conn: next })
         setBuckets(list)
         return list
       } catch (e) {
-        setError(why(e))
+        setError({ raw: why(e) })
         setBuckets([])
         return []
       } finally {
-        setBusy('')
+        setBusy(null)
       }
     },
     [api]
@@ -193,9 +205,9 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const openObjects = useCallback(
     async (target: string, at: string, index: number): Promise<ObjectPage | null> => {
       if (!current) return null
-      setBusy('Listing objects…')
+      setBusy({ key: 'busy.listingObjects' })
       setListing(true)
-      setError('')
+      setError(null)
       try {
         const page = await api.backend.invoke<ObjectPage>('listObjects', {
           conn: current,
@@ -210,11 +222,11 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
         setPageIndex(index)
         return page
       } catch (e) {
-        setError(why(e))
+        setError({ raw: why(e) })
         setRows([])
         return null
       } finally {
-        setBusy('')
+        setBusy(null)
         setListing(false)
       }
     },
@@ -285,9 +297,9 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       const page = await now.openObjects(target, '', 0)
       const hit = page?.rows.find((r) => r.kind === 'object' && r.key === name)
       if (hit) setSelected(hit)
-      setNote(`Uploaded ${name}`)
+      setNote({ key: 'note.uploadedOne', vars: { name } })
     },
-    (message) => setError(message)
+    (message) => setError({ raw: message })
   )
 
   /**
@@ -305,11 +317,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     /** While hovering, the only thing you can ask is "does this drag carry files" (browsers hand over `files` only at release) */
     const dragsFiles = (dt: DataTransfer | null): dt is DataTransfer =>
       dt !== null && Array.from(dt.types).includes('Files')
-    /** The segment the landing sentence reads out; an empty string when there is nothing to upload into (also when a modal is open — nothing dropped behind it would be seen) */
-    function landing(): string {
+    /** The landing sentence for the hover bar; null when there is nothing to upload into (also when a modal is open — nothing dropped behind it would be seen). Held as {key, vars} so a language switch re-paints it */
+    function landing(): Msg | null {
       const now = live.current
-      if (now.editing || now.renaming !== null || now.current === null || now.bucket === null) return ''
-      return now.prefix === '' ? `${now.bucket} (root)` : `${now.bucket}/${now.prefix}`
+      if (now.editing || now.renaming !== null || now.current === null || now.bucket === null) return null
+      return now.prefix === ''
+        ? { key: 'drop.hintRoot', vars: { bucket: now.bucket } }
+        : { key: 'drop.hintAt', vars: { bucket: now.bucket, prefix: now.prefix } }
     }
     function onDragOver(e: DragEvent): void {
       const dt = e.dataTransfer
@@ -317,12 +331,11 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       // Without preventing dragover, Chromium refuses to accept a drop here and the drop event never fires
       e.preventDefault()
       dt.dropEffect = 'copy'
-      const at = landing()
-      setDropHint(at === '' ? '' : `Drop to upload to ${at}`)
+      setDropHint(landing())
     }
     function onDragLeave(e: DragEvent): void {
       // Only an empty relatedTarget means the pointer truly left the window; moving between children fires dragleave→dragover in pairs — do not flicker along
-      if (e.relatedTarget === null) setDropHint('')
+      if (e.relatedTarget === null) setDropHint(null)
     }
     function onDrop(e: DragEvent): void {
       const dt = e.dataTransfer
@@ -331,7 +344,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       // The batch handed over at release is the payload; a piece of text or a link uploads nothing, and does not decide for the window either
       if (files.length === 0) return
       e.preventDefault()
-      setDropHint('')
+      setDropHint(null)
       void putDropped(files)
     }
     window.addEventListener('dragover', onDragOver)
@@ -349,7 +362,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     const taken = sources.filter((s) => s.name !== editTarget?.name).map((s) => s.name)
     const parsed = parseSource(input, taken)
     if (!parsed.ok) {
-      setError(parsed.reason)
+      setError({ raw: parsed.reason })
       return
     }
     const next = parsed.source
@@ -358,8 +371,8 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       : [...sources, next]
 
     setSources(list)
-    setError('')
-    setNote('')
+    setError(null)
+    setNote(null)
     setEditing(false)
     setEditTarget(null)
     setBucket(null)
@@ -377,8 +390,8 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     const next = sources.find((s) => s.name === name)
     if (!next) return
     setEditing(false)
-    setError('')
-    setNote('')
+    setError(null)
+    setNote(null)
     setBucket(null)
     setPrefix('')
     setRows([])
@@ -390,11 +403,11 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
   /** Delete a source (pressed from the connection card): the key stored on this machine goes with it, so ask first */
   async function removeSource(name: string): Promise<void> {
-    if (!window.confirm(`Remove the source "${name}"? The key stored on this machine goes with it.`)) return
+    if (!window.confirm(t('confirm.removeSource', { name }))) return
     const rest = sources.filter((s) => s.name !== name)
     setSources(rest)
-    setError('')
-    setNote(`Removed source ${name}`)
+    setError(null)
+    setNote({ key: 'note.removedSource', vars: { name } })
     await saveSources(api, rest)
     if (current?.name !== name) {
       // Not the current one being deleted: fold the card, and the top bar row loses one chip
@@ -458,8 +471,8 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     target: { conn: Source; bucket: string; at: string },
     items: Array<{ name: string; path: string; dropped?: boolean }>
   ): Promise<void> {
-    setBusy(`Uploading ${items.length} files…`)
-    setError('')
+    setBusy({ key: 'busy.uploadingMany', vars: { count: items.length } })
+    setError(null)
     try {
       for (const it of items) {
         await askJob('upload', {
@@ -472,20 +485,20 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
           dropped: it.dropped ?? false
         })
       }
-      setNote(`Uploaded ${items.length} objects`)
+      setNote({ key: 'note.uploadedMany', vars: { count: items.length } })
       // When entering from the window listener, the closures on this chain are frozen at the first frame — no source yet, so those first frames
       // would return outright and the list would stay frozen in its pre-drop shape. Read the live values.
       await live.current.reloadPage()
     } catch (e) {
-      setError(why(e))
+      setError({ raw: why(e) })
     } finally {
-      setBusy('')
+      setBusy(null)
     }
   }
 
   async function upload(): Promise<void> {
     if (!current || bucket === null) return
-    const picked = await api.dialog.openFiles({ title: 'Choose files to upload', multiple: true })
+    const picked = await api.dialog.openFiles({ title: t('dlg.uploadTitle'), multiple: true })
     if (!picked || picked.length === 0) return
     await putAll(
       { conn: current, bucket, at: prefix },
@@ -507,7 +520,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     const now = live.current
     if (files.length === 0 || now.editing || now.renaming !== null) return
     if (now.current === null || now.bucket === null) {
-      setError('Pick a bucket on the left first — dropped files need a place to land')
+      setError({ key: 'err.needBucket' })
       return
     }
     await putAll(
@@ -518,43 +531,43 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
   async function download(row: ObjectRow): Promise<void> {
     if (!current || bucket === null) return
-    const dest = await api.dialog.saveFile({ title: 'Save to', defaultPath: row.label })
+    const dest = await api.dialog.saveFile({ title: t('dlg.saveTo'), defaultPath: row.label })
     if (!dest) return
-    setBusy(`Downloading ${row.label}`)
-    setError('')
+    setBusy({ key: 'busy.downloading', vars: { name: row.label } })
+    setError(null)
     try {
       await askJob('download', { conn: current, bucket, key: row.key, destPath: dest, name: row.label })
-      setNote(`Downloaded ${row.label}`)
+      setNote({ key: 'note.downloaded', vars: { name: row.label } })
     } catch (e) {
-      setError(why(e))
+      setError({ raw: why(e) })
     } finally {
-      setBusy('')
+      setBusy(null)
     }
   }
 
   async function copyLink(row: ObjectRow): Promise<void> {
     if (!current || bucket === null) return
-    setError('')
+    setError(null)
     try {
       const url = await api.backend.invoke<string>('presignGet', { conn: current, bucket, key: row.key })
       await navigator.clipboard?.writeText(url)
-      setNote('Temporary link copied, valid for one hour')
+      setNote({ key: 'note.linkCopied' })
     } catch (e) {
-      setError(why(e))
+      setError({ raw: why(e) })
     }
   }
 
   async function remove(row: ObjectRow): Promise<void> {
     if (!current || bucket === null) return
-    if (!window.confirm(`Delete ${row.label}? This copy on the endpoint will be gone.`)) return
-    setError('')
+    if (!window.confirm(t('confirm.deleteObject', { name: row.label }))) return
+    setError(null)
     try {
       await api.backend.invoke('deleteObject', { conn: current, bucket, key: row.key })
       if (selected?.key === row.key) setSelected(null)
-      setNote(`Deleted ${row.label}`)
+      setNote({ key: 'note.deleted', vars: { name: row.label } })
       await reloadPage()
     } catch (e) {
-      setError(why(e))
+      setError({ raw: why(e) })
     }
   }
 
@@ -569,9 +582,9 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
    * only to be refused afterwards is worse.
    */
   function startRename(row: ObjectRow): void {
-    setError('')
+    setError(null)
     if (row.size > COPY_SOURCE_LIMIT) {
-      setError(copyTooBigText(row.size))
+      setError({ raw: copyTooBigText(row.size) })
       return
     }
     setRenaming(row)
@@ -600,25 +613,25 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     const siblings = rows.filter((r) => r.kind === 'object' && r.key !== row.key).map((r) => r.label)
     const bad = validateRename(renameName, row.label, siblings)
     if (bad !== '') {
-      setError(bad)
+      setError({ raw: bad })
       return
     }
     const name = renameName
     const oldLabel = row.label
-    setError('')
+    setError(null)
     closeRename()
-    setBusy(`Renaming ${oldLabel}…`)
+    setBusy({ key: 'busy.renaming', vars: { name: oldLabel } })
     try {
       const newKey = joinKey(prefix, name)
       await api.backend.invoke('copyObject', { conn: current, bucket, sourceKey: row.key, destKey: newKey })
       await api.backend.invoke('deleteObject', { conn: current, bucket, key: row.key })
       if (selected?.key === row.key) setSelected(null)
-      setNote(`Renamed ${oldLabel} → ${name}`)
+      setNote({ key: 'note.renamed', vars: { from: oldLabel, to: name } })
       await reloadPage()
     } catch (e) {
-      setError(why(e))
+      setError({ raw: why(e) })
     } finally {
-      setBusy('')
+      setBusy(null)
     }
   }
 
@@ -626,18 +639,18 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     if (!current) return
     const bad = validateBucketName(newName)
     if (bad !== '') {
-      setError(bad)
+      setError({ raw: bad })
       return
     }
-    setError('')
+    setError(null)
     setCreating(false)
     try {
       await api.backend.invoke('createBucket', { conn: current, bucket: newName })
       setNewName('')
-      setNote(`Bucket ${newName} created`)
+      setNote({ key: 'note.bucketCreated', vars: { name: newName } })
       await refreshBuckets(current)
     } catch (e) {
-      setError(why(e))
+      setError({ raw: why(e) })
     }
   }
 
@@ -648,19 +661,19 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     const siblings = rows.filter((r) => r.kind === 'prefix').map((r) => r.label.replace(/\/$/, ''))
     const bad = validateDirName(newName, siblings)
     if (bad !== '') {
-      setError(bad)
+      setError({ raw: bad })
       return
     }
     const name = newName
-    setError('')
+    setError(null)
     setCreating(false)
     try {
       await api.backend.invoke('putDirMarker', { conn: current, bucket, key: joinKey(prefix, `${name}/`) })
       setNewName('')
-      setNote(`Directory ${name} created`)
+      setNote({ key: 'note.dirCreated', vars: { name } })
       await reloadPage()
     } catch (e) {
-      setError(why(e))
+      setError({ raw: why(e) })
     }
   }
 
@@ -676,24 +689,24 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   async function removeDir(row: ObjectRow): Promise<void> {
     if (!current || bucket === null) return
     const name = row.label.replace(/\/$/, '')
-    setError('')
+    setError(null)
     try {
       const marker = await api.backend.invoke<boolean>('dirMarkerExists', { conn: current, bucket, key: row.key })
       if (!marker) {
-        setError(`${name} is a directory inferred from the objects inside it; there is no separate marker to delete`)
+        setError({ key: 'err.inferredDir', vars: { name } })
         return
       }
-      if (!window.confirm(`Delete directory ${name}? This only removes the directory marker; the objects already inside are left alone.`)) return
+      if (!window.confirm(t('confirm.deleteDir', { name }))) return
       await api.backend.invoke('deleteObject', { conn: current, bucket, key: row.key })
       const page = await reloadPage()
       const stillThere = (page?.rows ?? []).some((r) => r.kind === 'prefix' && r.key === row.key)
       setNote(
         stillThere
-          ? `The directory marker of ${name} is gone; it still holds objects, so the row stays`
-          : `Deleted directory ${name}`
+          ? { key: 'note.markerGone', vars: { name } }
+          : { key: 'note.dirDeleted', vars: { name } }
       )
     } catch (e) {
-      setError(why(e))
+      setError({ raw: why(e) })
     }
   }
 
@@ -701,7 +714,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   function openBar(kind: 'bucket' | 'dir'): void {
     setNewKind(kind)
     setNewName('')
-    setError('')
+    setError(null)
     setCreating(true)
   }
 
@@ -712,6 +725,9 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   }
 
   const trail = useMemo(() => (prefix === '' ? [] : prefix.replace(/\/$/, '').split('/')), [prefix])
+
+  /** The error sentence as read now: children take the rendered text, so a language switch re-paints it through this render */
+  const errorText = error === null ? '' : say(error)
 
   return (
     <div className={`s3 s3--${resolved}`}>
@@ -729,37 +745,38 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
             setMenu(false)
             setEditTarget(null)
             setEditing(true)
-            setError('')
+            setError(null)
           }}
         />
         <button
           type="button"
           className="icon-btn"
-          title="Connection settings"
-          aria-label="Connection settings"
+          title={t('btn.connSettings')}
+          aria-label={t('btn.connSettings')}
           onClick={() => {
             setMenu(false)
             setEditTarget(current)
             setEditing(true)
-            setError('')
+            setError(null)
           }}
           disabled={current === null}
         >
           <Icon icon="lucide:settings" width="16" height="16" aria-hidden="true" />
         </button>
-        <button type="button" className="icon-btn" title="Refresh" aria-label="Refresh" onClick={() => void refreshBuckets(current)} disabled={current === null || busy !== ''}>
+        <button type="button" className="icon-btn" title={t('btn.refresh')} aria-label={t('btn.refresh')} onClick={() => void refreshBuckets(current)} disabled={current === null || busy !== null}>
           <Icon icon="lucide:refresh-cw" width="16" height="16" aria-hidden="true" />
         </button>
-        <button type="button" className="icon-btn" title="New bucket" aria-label="New bucket" onClick={() => openBar('bucket')} disabled={current === null || creating}>
+        <button type="button" className="icon-btn" title={t('btn.newBucket')} aria-label={t('btn.newBucket')} onClick={() => openBar('bucket')} disabled={current === null || creating}>
           <Icon icon="lucide:archive" width="16" height="16" aria-hidden="true" />
         </button>
-        <span className="s3__busy">{busy !== '' ? busy : note}</span>
+        <LangSelect className="select s3__lang" />
+        <span className="s3__busy">{busy !== null ? say(busy) : note !== null ? say(note) : ''}</span>
       </header>
 
       {creating ? (
         <div className="s3__newbucket">
           <label htmlFor={newKind === 'bucket' ? 's3-newbucket' : 's3-newdir'}>
-            {newKind === 'bucket' ? 'Bucket name' : 'Directory name'}
+            {newKind === 'bucket' ? t('form.bucketName') : t('form.dirName')}
           </label>
           <input
             className="input"
@@ -773,13 +790,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
           <button
             type="button"
             className="icon-btn s3__ibtn--go"
-            title="Create"
-            aria-label="Create"
+            title={t('btn.create')}
+            aria-label={t('btn.create')}
             onClick={() => void (newKind === 'bucket' ? submitNewBucket() : submitNewDir())}
           >
             <Icon icon="lucide:check" width="16" height="16" aria-hidden="true" />
           </button>
-          <button type="button" className="icon-btn" title="Cancel" aria-label="Cancel" onClick={() => setCreating(false)}>
+          <button type="button" className="icon-btn" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={() => setCreating(false)}>
             <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
           </button>
         </div>
@@ -793,7 +810,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
             className="s3__modal-panel"
             role="dialog"
             aria-modal="true"
-            aria-label="Connection settings"
+            aria-label={t('btn.connSettings')}
             onKeyDown={(e) => {
               if (e.key === 'Escape') closeCard()
             }}
@@ -801,8 +818,8 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
             <ConnectionCard
               key={editTarget?.name ?? 'new'}
               current={editTarget}
-              error={error}
-              busy={busy !== ''}
+              error={errorText}
+              busy={busy !== null}
               onCancel={cardClosable ? () => setEditing(false) : undefined}
               onRemove={editTarget ? () => void removeSource(editTarget.name) : undefined}
               onSubmit={(i) => void submitCard(i)}
@@ -819,16 +836,16 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
             className="s3__modal-panel"
             role="dialog"
             aria-modal="true"
-            aria-label="Rename"
+            aria-label={t('row.rename')}
             onKeyDown={(e) => {
               if (e.key === 'Escape') closeRename()
             }}
           >
             <div className="s3__card">
-              <p className="s3__rename-from">Rename {bucket}/{renaming.key} to:</p>
+              <p className="s3__rename-from">{t('rename.from', { bucket: bucket ?? '', key: renaming.key })}</p>
               <div className="s3__fields">
                 <div className="s3__field">
-                  <label htmlFor="s3-rename">New name</label>
+                  <label htmlFor="s3-rename">{t('rename.newName')}</label>
                   <input
                     className="input"
                     id="s3-rename"
@@ -839,12 +856,12 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
                   />
                 </div>
               </div>
-              {error !== '' ? <p className="s3__error">{error}</p> : null}
+              {error !== null ? <p className="s3__error">{errorText}</p> : null}
               <div className="s3__card-foot">
-                <button type="button" className="icon-btn s3__ibtn--go" title="Apply" aria-label="Apply" disabled={busy !== ''} onClick={() => void submitRename()}>
+                <button type="button" className="icon-btn s3__ibtn--go" title={t('btn.apply')} aria-label={t('btn.apply')} disabled={busy !== null} onClick={() => void submitRename()}>
                   <Icon icon="lucide:check" width="16" height="16" aria-hidden="true" />
                 </button>
-                <button type="button" className="icon-btn" title="Cancel" aria-label="Cancel" onClick={closeRename}>
+                <button type="button" className="icon-btn" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={closeRename}>
                   <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
                 </button>
               </div>
@@ -853,13 +870,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
         </div>
       ) : null}
 
-      {error !== '' && !editing && renaming === null ? <div className="s3__error">{error}</div> : null}
+      {error !== null && !editing && renaming === null ? <div className="s3__error">{errorText}</div> : null}
 
       <div className="s3__body">
         <nav className="s3__buckets">
-          <div className="s3__pane-title">Buckets</div>
-          {current !== null && busy === '' && error === '' && buckets.length === 0 ? (
-            <p className="s3__empty">This endpoint has no buckets yet</p>
+          <div className="s3__pane-title">{t('pane.buckets')}</div>
+          {current !== null && busy === null && error === null && buckets.length === 0 ? (
+            <p className="s3__empty">{t('empty.noBuckets')}</p>
           ) : null}
           <ul className="s3__bucket-list">
             {buckets.map((b) => (
@@ -874,7 +891,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
         {bucket === null ? (
           <section className="s3__objects">
-            <p className="s3__empty">Pick a bucket on the left and its objects are listed here.</p>
+            <p className="s3__empty">{t('empty.noBucket')}</p>
           </section>
         ) : (
           <ObjectsView
@@ -884,7 +901,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
             rows={rows}
             pageIndex={pageIndex}
             hasNext={token !== null}
-            busy={busy !== ''}
+            busy={busy !== null}
             loading={showLoading}
             selectedKey={selected?.key ?? null}
             creating={creating}
@@ -907,7 +924,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       </div>
 
       {/* The landing-spot sentence over the whole window while a dragged file has not been released: it only speaks, it never eats the mouse — the events were listened on the window to begin with */}
-      {dropHint !== '' ? <div className="s3__dropzone">{dropHint}</div> : null}
+      {dropHint !== null ? <div className="s3__dropzone">{say(dropHint)}</div> : null}
     </div>
   )
 }

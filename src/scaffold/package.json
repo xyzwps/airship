@@ -1,6 +1,6 @@
 {
   "name": "create-airship-app",
-  "version": "0.4.11",
+  "version": "0.4.12",
   "description": "Scaffold for airship app projects: npx create-airship-app <dir> [--template minimal|todo]",
   "license": "MIT",
   "type": "module",
@@ -12,6 +12,6 @@
     "templates"
   ],
   "dependencies": {
-    "@airship/contract": "^0.4.11"
+    "@airship/contract": "^0.4.12"
   }
 }

@@ -1207,3 +1207,72 @@ describe('Several sources on one machine', () => {
     expect(m.has('Add source')).toBe(false)
   })
 })
+
+describe('The console speaks Chinese (the SDK language machinery, book lang.md)', () => {
+  it('OS-066 switching to 简体中文 turns the console\'s own wording Chinese', async () => {
+    const { m } = await open()
+    await m.select('Language', 'zh')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    expect(hasLabel(m, '连接设置')).toBe(true)
+    expect(hasLabel(m, '刷新')).toBe(true)
+    expect(hasLabel(m, '新建存储桶')).toBe(true)
+    expect(m.has('存储桶')).toBe(true)
+    expect(hasLabel(m, 'Refresh')).toBe(false)
+
+    await tap(m, '[data-test="sources-toggle"]')
+    expect(m.has('添加来源')).toBe(true)
+  })
+
+  it('OS-067 a sentence already on screen re-paints in Chinese after the switch', async () => {
+    const { m, s3 } = await open()
+    // an error strip held as a dictionary slot, not as finished text: the switch repaints it with no new action
+    await m.dropFiles('.s3', [droppedFile('甲.txt', '甲的内容\n')])
+    await quiet(m)
+    expect(m.text()).toContain('Pick a bucket on the left first — dropped files need a place to land')
+
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('请先在左侧选择一个存储桶——拖入的文件需要落点')
+    expect(s3.requests.filter((r) => r.method === 'PUT').length).toBe(0)
+  })
+
+  it('OS-068 switching leaves names and data coming from the endpoint untouched', async () => {
+    const { m, s3 } = await open({
+      seed: { demo: { '说明.txt': { body: '对象存储的中文文本。\n第二行也在这一段里。\n', type: 'text/plain; charset=utf-8' } }, archive: {} }
+    })
+    await enter(m, 'demo')
+    await tap(m, '[data-test="row:说明.txt"]')
+    await until(m, () => m.text().includes('对象存储的中文文本。'))
+
+    // a backend sentence lands in the error strip too — its wording belongs to the backend, not to the dictionary
+    s3.denyAll = true
+    await tapText(m, 'Refresh')
+    await until(m, () => m.text().includes('The endpoint rejected this key (403)'))
+    s3.denyAll = false
+
+    await m.select('Language', 'zh')
+    // names and data stay verbatim; only the console's own wording moved to Chinese
+    expect(m.has('demo')).toBe(true)
+    expect(m.has('说明.txt')).toBe(true)
+    expect(m.text()).toContain('对象存储的中文文本。')
+    expect(m.text()).toContain('第二行也在这一段里。')
+    expect(m.text()).toContain('The endpoint rejected this key (403)')
+    expect(hasLabel(m, '关闭')).toBe(true)
+  })
+
+  it('OS-069 the language choice is remembered by this app alone', async () => {
+    const { m, fake, source } = await open()
+    await m.select('Language', 'zh')
+    expect(fake.settingsStore['lang']).toBe('zh')
+    m.unmount()
+
+    // reopen with the same settings: the first painted left rail title is the Chinese one
+    const { fake: again } = newFake()
+    again.settingsStore[SOURCES_KEY] = [source]
+    again.settingsStore[CURRENT_KEY] = source.name
+    again.settingsStore['lang'] = 'zh'
+    const m2 = await mountUi(<S3App api={again.api} />, { fake: again })
+    mounts.push(m2)
+    await until(m2, () => m2.text().includes('存储桶'))
+    expect(document.documentElement.lang).toBe('zh-CN')
+  })
+})

@@ -48,7 +48,7 @@ The code splits into five areas, and the direction must never flip (see §4):
 | Area | Package | What it owns |
 |---|---|---|
 | `src/runtime` | `@airship/runtime` | main process, preload, windows, system-face implementations, package protocol, single-instance forwarding |
-| `src/sdk` | `@airship/sdk` | the host (title bar / theme application / insets / placeholder), the icon key, CSP, test fixtures; the part destined for standalone release |
+| `src/sdk` | `@airship/sdk` | the host (title bar / theme application / insets / placeholder), the shared bilingual machinery (`useDict` / `LangSelect`, book `lang.md`), the icon key, CSP, test fixtures; the part destined for standalone release |
 | `src/apps/<id>` | `@airship/<id>` | the eight apps, each self-owning its `index.html` + `main.tsx` |
 | `src/shared/contract` | `@airship/contract` | contracts, manifest types, refusal wording, registration and package-shape rules |
 | `src/shared/textdecode` | `@airship/textdecode` | Chinese text decoding |
@@ -397,9 +397,12 @@ the app installers and the OS; the runtime only knows "which packages I was aske
   the same `~\.airship` tree).
 - `.onInit` first finds the runtime: the `AIRSHIP_PATH` environment variable wins, otherwise
   `$PROFILE\.airship\runtime`; if not found it prints "airship runtime not found" (`runtimeNotFound`,
-  wording at the contract layer) and aborts — nothing is installed.
+  the installer's own wording in `src/cli/lib/installer.mjs`) and aborts — nothing is installed.
 - The welcome page reads out the landing place; archives bundling `backend.js` add one sentence,
   "runs its bundled backend program" (`BACKEND_PHRASE`, single source of truth at the contract layer).
+- Both installers bake their self-written prose as SimpChinese + English `LangString` pairs; the NSIS
+  language dialog picks what is read, and a silent run speaks the default (SimpChinese is declared
+  first) — package.md PK-042.
 - `CreateShortcut` once each on the Desktop and in the Start menu: target = the runtime's
   `airship.exe` + quoted package path + the app's `icon.ico`.
 - HKCU uninstall entry. `Section Uninstall` deletes the install directory, both shortcuts, and the

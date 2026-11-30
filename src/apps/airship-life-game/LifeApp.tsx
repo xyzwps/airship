@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react'
-import { useTheme } from '@airship/sdk'
+import { LangSelect, useDict, useTheme } from '@airship/sdk'
 import {
   GRID_LINE_MIN_PX,
   GRID_SIZES,
@@ -16,6 +16,7 @@ import {
   type Edge
 } from './airship-life-game'
 import { patternById, patternPlacement, patternsOf, GROUPS, type Pattern, type PatternGroup } from './patterns'
+import { STR } from './lang'
 import './airship-life-game.css'
 
 /**
@@ -29,13 +30,22 @@ import './airship-life-game.css'
  * side and centers within it); what players can tune is only "how many cells this grid has" and "how
  * big this window opens". The grid extent always carries a border; fine grid lines are drawn only
  * when cells are big enough, otherwise a tick line every ten cells holds the line.
+ *
+ * UI wording goes through lang.ts and the SDK's language machinery, so switching the language
+ * re-paints every sentence on screen — including the notice held in state: it is stored as
+ * {key, vars}/{nameKey}, never as finished text. The canvas draws cells, not words; nothing there
+ * needs translating.
  */
 
 const SPEEDS = [
-  { label: 'Slow', ms: 400 },
-  { label: 'Medium', ms: 150 },
-  { label: 'Fast', ms: 50 }
+  { id: 'slow', label: 'Slow', ms: 400 },
+  { id: 'medium', label: 'Medium', ms: 150 },
+  { id: 'fast', label: 'Fast', ms: 50 }
 ] as const
+
+/** The notice lives in state across language switches: store the handle, translate at render time.
+ *  nameKey points at a dictionary entry interpolated as {name} (a pattern's display name). */
+type Msg = { key: string; vars?: Record<string, unknown>; nameKey?: string }
 
 /** What fraction of cells a random fill lights up */
 const RANDOM_DENSITY = 0.3
@@ -54,6 +64,7 @@ function startBoard(n: number, edge: Edge): Board {
 
 export default function LifeApp(): JSX.Element {
   const { resolved } = useTheme()
+  const { t } = useDict(STR)
 
   const [n, setN] = useState<number>(GRID_SIZES[0]!)
   const [edge, setEdge] = useState<Edge>('wrap')
@@ -65,7 +76,7 @@ export default function LifeApp(): JSX.Element {
   const [cellPx, setCellPx] = useState(6)
   /** The accordion group currently expanded; null = all collapsed */
   const [openGroup, setOpenGroup] = useState<PatternGroup | null>(GROUPS[0]!.id)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Msg | null>(null)
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -76,11 +87,14 @@ export default function LifeApp(): JSX.Element {
   const noticeTimer = useRef<number | null>(null)
   const seed = useRef(1)
 
-  const flash = useCallback((text: string) => {
-    setNotice(text)
+  const flash = useCallback((msg: Msg) => {
+    setNotice(msg)
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
     noticeTimer.current = window.setTimeout(() => setNotice(null), 2800)
   }, [])
+
+  /** Read a stored notice in the language spoken right now — switching re-paints it without another click */
+  const say = (m: Msg): string => t(m.key, m.nameKey ? { ...m.vars, name: t(m.nameKey) } : m.vars)
 
   const live = countAlive(board)
 
@@ -192,7 +206,7 @@ export default function LifeApp(): JSX.Element {
   useEffect(() => {
     if (running && live === 0) {
       setRunning(false)
-      flash('All cells died — stopping.')
+      flash({ key: 'notice.died' })
     }
   }, [running, live, flash])
 
@@ -284,7 +298,7 @@ export default function LifeApp(): JSX.Element {
       setBoard(stamp(emptyBoard(n, edge), pattern, at.x, at.y))
       setGen(0)
       setRunning(false)
-      flash(`Swapped in "${pattern.name}" — starting over at generation 0`)
+      flash({ key: 'notice.swapped', nameKey: `pattern.${pattern.id}.name` })
     },
     [flash, n, edge]
   )
@@ -296,7 +310,7 @@ export default function LifeApp(): JSX.Element {
       setBoard(startBoard(next, edge))
       setGen(0)
       setRunning(false)
-      flash(`Switched to a ${next}×${next} grid — starting over at generation 0`)
+      flash({ key: 'notice.gridSwitched', vars: { size: next } })
     },
     [flash, n, edge]
   )
@@ -305,7 +319,7 @@ export default function LifeApp(): JSX.Element {
     setBoard(emptyBoard(n, edge))
     setGen(0)
     setRunning(false)
-    flash('Grid cleared.')
+    flash({ key: 'notice.cleared' })
   }, [flash, n])
 
   const rollRandom = useCallback(() => {
@@ -313,7 +327,7 @@ export default function LifeApp(): JSX.Element {
     setBoard(randomBoard(n, RANDOM_DENSITY, seed.current, edge))
     setGen(0)
     setRunning(false)
-    flash('Scattered a random field — starting over at generation 0')
+    flash({ key: 'notice.random' })
   }, [flash, n, edge])
 
   /** Switching the edge stop neither clears the grid nor touches the generation: it changes "how the next step counts neighbors", not what's drawn now */
@@ -329,7 +343,7 @@ export default function LifeApp(): JSX.Element {
   return (
     <div className="life">
       <div className="life__bar">
-        <Key testId="play" label={running ? 'Pause' : 'Play'} on={running} onClick={() => setRunning((r) => !r)}>
+        <Key testId="play" label={running ? t('btn.pause') : t('btn.play')} on={running} onClick={() => setRunning((r) => !r)}>
           {running ? (
             <svg {...glyph}>
               <rect x="3.6" y="3.6" width="8.8" height="8.8" rx="1" {...strokeCfg} />
@@ -340,7 +354,7 @@ export default function LifeApp(): JSX.Element {
             </svg>
           )}
         </Key>
-        <Key testId="step" label="Step one generation" onClick={stepOnce}>
+        <Key testId="step" label={t('btn.step')} onClick={stepOnce}>
           <svg {...glyph}>
             <path d="M4.2 3.1v9.8L10.4 8Z" {...strokeCfg} />
             <path d="M12.6 3.2v9.6" {...strokeCfg} />
@@ -348,7 +362,7 @@ export default function LifeApp(): JSX.Element {
         </Key>
         <Key
           testId="random"
-          label={`Scatter ${Math.round(RANDOM_DENSITY * 100)}% of the cells and restart at generation 0`}
+          label={t('btn.random', { pct: Math.round(RANDOM_DENSITY * 100) })}
           onClick={rollRandom}
         >
           <svg {...glyph}>
@@ -358,7 +372,7 @@ export default function LifeApp(): JSX.Element {
             <circle cx="10" cy="6" r="0.9" fill="currentColor" stroke="none" />
           </svg>
         </Key>
-        <Key testId="clear" label="Clear grid" onClick={clearBoard}>
+        <Key testId="clear" label={t('btn.clear')} onClick={clearBoard}>
           <svg {...glyph}>
             <path d="M2.8 4.3h10.4M6.4 4.3V2.8h3.2v1.5" {...strokeCfg} />
             <path d="M4.2 4.3l.7 8.4h6.2l.7-8.4" {...strokeCfg} />
@@ -366,14 +380,14 @@ export default function LifeApp(): JSX.Element {
         </Key>
 
         <span className="life__sep" />
-        <div className="life__segset" role="group" aria-label="Grid size">
+        <div className="life__segset" role="group" aria-label={t('bar.gridSize')}>
           {GRID_SIZES.map((size) => (
             <button
               key={size}
               type="button"
               className={`life__seg${size === n ? ' life__seg--on' : ''}`}
               data-test={`grid-${size}`}
-              title={`Grid ${size}×${size} cells (switching restarts the grid)`}
+              title={t('grid.title', { size })}
               aria-pressed={size === n}
               onClick={() => changeGridSize(size)}
             >
@@ -381,47 +395,48 @@ export default function LifeApp(): JSX.Element {
             </button>
           ))}
         </div>
-        <div className="life__segset" role="group" aria-label="Edges">
+        <div className="life__segset" role="group" aria-label={t('bar.edges')}>
           <button
             type="button"
             className={`life__seg${edge === 'wrap' ? ' life__seg--on' : ''}`}
             data-test="edge-wrap"
-            title="Wrap: walk off an edge and continue on the opposite one — the whole grid is a torus, a glider can never crash"
+            title={t('edge.wrap.title')}
             aria-pressed={edge === 'wrap'}
             onClick={() => changeEdge('wrap')}
           >
-            Wrap
+            {t('edge.wrap')}
           </button>
           <button
             type="button"
             className={`life__seg${edge === 'wall' ? ' life__seg--on' : ''}`}
             data-test="edge-wall"
-            title="Wall: the edge is the end — structures touching it shatter"
+            title={t('edge.wall.title')}
             aria-pressed={edge === 'wall'}
             onClick={() => changeEdge('wall')}
           >
-            Wall
+            {t('edge.wall')}
           </button>
         </div>
-        <div className="life__segset" role="group" aria-label="Speed">
+        <div className="life__segset" role="group" aria-label={t('bar.speed')}>
           {SPEEDS.map((s, i) => (
             <button
-              key={s.label}
+              key={s.id}
               type="button"
               className={`life__seg${i === speedIdx ? ' life__seg--on' : ''}`}
               data-test={`speed-${s.label}`}
-              title={`Speed ${s.label} (${s.ms} ms per generation)`}
+              title={t('speed.title', { label: t(`speed.${s.id}`), ms: s.ms })}
               aria-pressed={i === speedIdx}
               onClick={() => setSpeedIdx(i)}
             >
-              {s.label}
+              {t(`speed.${s.id}`)}
             </button>
           ))}
         </div>
 
         <div className="life__stat mono" data-test="stat">
-          Gen {gen} · Alive {live} · Grid {n}×{n} · {cellPx} px/cell
+          {t('stat.line', { gen, live, n, cellPx })}
         </div>
+        <LangSelect className="select life__lang" />
       </div>
 
       <div className="life__main">
@@ -430,14 +445,14 @@ export default function LifeApp(): JSX.Element {
             ref={canvasRef}
             className="life__canvas"
             data-test="canvas"
-            aria-label={`Game of Life grid ${n}×${n}, generation ${gen} has ${live} live cells`}
+            aria-label={t('canvas.aria', { n, gen, live })}
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
           />
         </div>
 
         <aside className="life__lib">
-          <div className="life__lib-title">Classic patterns</div>
+          <div className="life__lib-title">{t('lib.title')}</div>
           {/*
             Accordion: one group expanded at a time. With fifteen patterns fully spread the panel is
             a wall of text and the rows you want get buried; a collapsed group keeps no nodes at all,
@@ -446,6 +461,7 @@ export default function LifeApp(): JSX.Element {
           {GROUPS.map((group) => {
             const items = patternsOf(group.id)
             const expanded = openGroup === group.id
+            const gname = t(`group.name.${group.id}`)
             return (
               <section key={group.id} className="life__group">
                 <button
@@ -453,13 +469,13 @@ export default function LifeApp(): JSX.Element {
                   className="life__group-head"
                   data-test={`group-${group.id}`}
                   aria-expanded={expanded}
-                  title={expanded ? `Collapse "${group.name}"` : `Expand "${group.name}" (${items.length})`}
+                  title={expanded ? t('group.collapse', { name: gname }) : t('group.expand', { name: gname, count: items.length })}
                   onClick={() => setOpenGroup(expanded ? null : group.id)}
                 >
                   <svg className={`life__chevron${expanded ? ' life__chevron--on' : ''}`} {...glyph}>
                     <path d="M6 3.6 10.6 8 6 12.4" {...strokeCfg} />
                   </svg>
-                  <span className="life__group-name">{group.name}</span>
+                  <span className="life__group-name">{gname}</span>
                   <span className="life__group-count mono">{items.length}</span>
                 </button>
                 {expanded &&
@@ -469,29 +485,29 @@ export default function LifeApp(): JSX.Element {
                       type="button"
                       className="life__pattern"
                       data-test={`pattern-${pattern.id}`}
-                      title={pattern.note}
+                      title={t(`pattern.${pattern.id}.note`)}
                       onClick={() => placePattern(pattern)}
                     >
-                      <span className="life__pattern-name">{pattern.name}</span>
-                      <span className="life__pattern-note">{pattern.note}</span>
+                      <span className="life__pattern-name">{t(`pattern.${pattern.id}.name`)}</span>
+                      <span className="life__pattern-note">{t(`pattern.${pattern.id}.note`)}</span>
                     </button>
                   ))}
               </section>
             )
           })}
           <div className="life__hint hint">
-            Click a pattern and the grid holds only it, counted from generation 0.
+            {t('hint.click')}
             <br />
-            Hold the left button and drag to paint: press on a dead cell and the stroke paints live, press on a live one and it erases.
+            {t('hint.paint')}
             <br />
-            Changing the grid size (100 / 200 / 300) restarts the grid.
+            {t('hint.size')}
           </div>
         </aside>
       </div>
 
       {notice && (
         <div className="life__notice" data-test="notice">
-          {notice}
+          {say(notice)}
         </div>
       )}
     </div>

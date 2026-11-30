@@ -65,6 +65,12 @@
   white-space: nowrap;
 }
 
+/* The language switcher rides at the bar's tail; the SDK's .select is sized for forms, not for this row */
+.life__lang {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
 /* ---------- Canvas and pattern library ---------- */
 
 .life__main {

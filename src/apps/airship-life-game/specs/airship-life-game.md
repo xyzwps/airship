@@ -159,3 +159,23 @@ parked glider first — press play and it goes.
 - **WHEN** Life Game is opened
 - **THEN** the stat line reads "Gen 0 · Alive 5" and the play key is not in the selected state
 - **AND** pressing play and running a few generations, the live count stays 5 (it travels, it doesn't shatter)
+
+### Requirement: The interface speaks Simplified Chinese when asked
+
+Basis: the language machinery is the SDK's (book `lang.md`, LA); this book pins its own Chinese wording.
+The English sentences above stay what the interface speaks while the language is English.
+
+#### Scenario: LF-031 Switching to 简体中文 turns the bar and the library Chinese
+- **WHEN** the language switcher is set to 「简体中文」
+- **THEN** the lit edge key reads 「环绕」, the library header reads 「经典图案」 and the stat line names 「网格 100×100」
+- **AND** the clear key's tip reads 「清空网格」, and no English header ("Classic patterns") is left on screen
+
+#### Scenario: LF-032 A notice already on screen re-paints in Chinese after the switch
+- **WHEN** "Block" was clicked and the notice reads `Swapped in "Block" — starting over at generation 0`, then the language switches to Chinese
+- **THEN** the notice reads 「已换成「方块」——从第 0 代重新开始」 without another click
+- **AND** a standing "Grid cleared." reads 「网格已清空。」 the same way
+
+#### Scenario: LF-033 The language choice is remembered by this app alone
+- **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
+- **THEN** this app's settings entry `lang` reads `zh`, and the first painted library header is 「经典图案」
+

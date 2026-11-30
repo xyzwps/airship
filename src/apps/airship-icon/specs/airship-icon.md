@@ -131,3 +131,24 @@ Both must be named, or the user gets a transparent square and blames their own a
 #### Scenario: IC-021 When the SVG won't load, the original sentence is read
 - **WHEN** an SVG with an unclosed root tag is drawn and the load fails
 - **THEN** the error strip reads verbatim "This SVG won't load: the root tag is unclosed, or the syntax is broken."
+
+### Requirement: the interface speaks Simplified Chinese when asked
+Basis: the language machinery is the SDK's (book `lang.md`, LA); this app's book pins its own Chinese wording.
+The English sentences above stay what the interface speaks while the language is English.
+
+#### Scenario: IC-023 switching to 简体中文 turns the whole first screen Chinese
+- **WHEN** the language switcher is set to 「简体中文」
+- **THEN** the button reads 「选择 SVG 文件」 and the status line reads 「来源：暂无」
+- **AND** the note reads `把 .svg 拖进来、按「选择 SVG 文件」，或把源码粘贴到下面的输入框。`
+
+#### Scenario: IC-024 a sentence already on screen re-paints in Chinese after the switch
+- **WHEN** a cancelled picker left "No file was picked; nothing changed." and the language then switches to Chinese
+- **THEN** the error strip reads 「没有选择文件；什么都没变。」 without another click
+
+#### Scenario: IC-025 pure-module sentences are translated at display time too
+- **WHEN** the language is Chinese and a 4 px side is pressed, then an SVG with `<foreignObject>` is drawn
+- **THEN** the error strip reads 「PNG 边长需在 8 与 1024 px 之间。」, then 「画不了这个 SVG：它包含 foreignObject 或外部引用，浏览器不肯交出像素。」
+
+#### Scenario: IC-026 the language choice is remembered by this app alone
+- **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
+- **THEN** this app's settings entry `lang` reads `zh`, and the first painted status line is the Chinese one

@@ -41,6 +41,13 @@
   font-weight: 600;
 }
 
+/* Language switcher sits at the right end of the tab strip, one for the whole area */
+.wsld__nav-lang {
+  margin-left: auto;
+  align-self: center;
+  padding-bottom: 4px;
+}
+
 .wsld__pages,
 .wsld__pages > div {
   display: flex;

@@ -22,23 +22,29 @@ export function saveTasks(api: AppApi, tasks: Task[]): Promise<void> {
   return api.backend.invoke<void>('save', { tasks })
 }
 
+/** Dialog copy is the renderer's (it lives in the dictionary); this layer only receives it translated. */
+export interface DialogLabels {
+  title: string
+  filterName: string
+}
+
 /** Export to a user-picked location. Returns the file name; null when the user cancels. */
-export async function exportToFile(api: AppApi, tasks: Task[]): Promise<string | null> {
+export async function exportToFile(api: AppApi, tasks: Task[], labels: DialogLabels): Promise<string | null> {
   const target = await api.dialog.saveFile({
-    title: 'Export Dago data',
+    title: labels.title,
     defaultPath: `dagogo-${formatFileStamp(new Date())}.json`,
-    filters: [{ name: 'JSON', extensions: ['json'] }]
+    filters: [{ name: labels.filterName, extensions: ['json'] }]
   })
   if (!target) return null
   return api.backend.invoke<string>('export', { tasks, target })
 }
 
 /** Import from a user-picked JSON file. Returns null when cancelled. */
-export async function importFromFile(api: AppApi): Promise<Task[] | null> {
+export async function importFromFile(api: AppApi, labels: DialogLabels): Promise<Task[] | null> {
   const picked = await api.dialog.openFiles({
-    title: 'Choose the Dago JSON file',
+    title: labels.title,
     multiple: false,
-    filters: [{ name: 'JSON', extensions: ['json'] }]
+    filters: [{ name: labels.filterName, extensions: ['json'] }]
   })
   if (!picked || picked.length === 0) return null
   return api.backend.invoke<Task[]>('import', { path: picked[0]! })
@@ -47,11 +53,11 @@ export async function importFromFile(api: AppApi): Promise<Task[] | null> {
 /* ---------- Background image ---------- */
 
 /** Pick an image, let the backend copy it into the app data dir, return the stored file name. Null on cancel. */
-export async function pickBackground(api: AppApi): Promise<string | null> {
+export async function pickBackground(api: AppApi, labels: DialogLabels): Promise<string | null> {
   const picked = await api.dialog.openFiles({
-    title: 'Choose a background image',
+    title: labels.title,
     multiple: false,
-    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+    filters: [{ name: labels.filterName, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
   })
   if (!picked || picked.length === 0) return null
   return api.backend.invoke<string>('setBackground', { source: picked[0]! })

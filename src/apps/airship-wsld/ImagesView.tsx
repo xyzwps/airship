@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { jobEvent, loadImages, nextJobId, pullArgs, rmiArgs, type WslcChunk, type WslcExit, type WslcRunner } from './cli'
 import { cleanWslcError, errorMessage, isRemovalConflict, pullIsUpToDate, type RawImage } from './parse'
 import {
-  NEVER_REFRESHED,
   clockOfDay,
   elapsedText,
   imageContainerCount,
@@ -17,6 +16,7 @@ import {
   imagesSummary,
   sortImages
 } from './model'
+import { useUi, type Msg } from './lang'
 import { useShellEvents } from './hooks'
 
 /**
@@ -30,22 +30,18 @@ import { useShellEvents } from './hooks'
  * Pulling opens one card: the wslc on this machine does not stream output mid-run (all three
  * routes — pipe, file, pseudo-TTY — observed identical), so during "in progress" the waited time
  * is the only thing truly moving; output lines, once they arrive, sit in the card verbatim.
+ *
+ * All display wording lives in lang.ts; outcome sentences held in state are {key,vars}/{raw},
+ * so a language switch re-paints them without another wslc call.
  */
-
-const EMPTY_SEARCH = 'No matching images'
-const EMPTY_REFERENCE = 'Enter an image reference to pull first, e.g. docker.1ms.run/library/redis:7.'
-const FORCE_HINT = ' This image is used by containers; click "Force delete" once more to remove it from disk.'
-const FOOTER_NOTE = '· Images do not change on their own; the list refreshes after a pull or a delete'
-const PULL_PLACEHOLDER = 'Image reference, e.g. docker.1ms.run/library/redis:7'
-const NO_OUTPUT_YET = 'The wslc on this machine only reports detailed output once it finishes.'
 
 type JobKind = 'pull' | 'rmi'
 type CardState = 'running' | 'done' | 'failed' | 'cancelled'
 
-const CARD_STATE_LABEL: Record<Exclude<CardState, 'running'>, string> = {
-  done: 'Done',
-  failed: 'Failed',
-  cancelled: 'Cancelled'
+const CARD_STATE_KEY: Record<Exclude<CardState, 'running'>, string> = {
+  done: 'card.done',
+  failed: 'card.failed',
+  cancelled: 'card.cancelled'
 }
 
 interface Pending {
@@ -63,15 +59,16 @@ interface PullCard {
   seconds: number
   lines: string[]
   state: CardState
-  outcome: string
+  outcome: Msg | null
 }
 
 export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
   const api = runner.api
+  const { lang, t, say } = useUi()
 
   const [all, setAll] = useState<RawImage[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<Msg | null>(null)
+  const [notice, setNotice] = useState<Msg | null>(null)
   const [search, setSearch] = useState('')
   const [pullText, setPullText] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
@@ -105,7 +102,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         setLastRefresh(Date.now())
       } catch (err) {
         // A failed read keeps the already-visible list intact
-        setError(errorMessage(err))
+        setError({ raw: errorMessage(err) })
       } finally {
         refreshing.current = false
       }
@@ -132,7 +129,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
   }, [running, jobId])
 
   /** Closing out the card: state, the last tick of the timer, and the outcome sentence all land together (the card does not close itself) */
-  const closeCard = (ofJob: string, state: CardState, outcome: string): void => {
+  const closeCard = (ofJob: string, state: CardState, outcome: Msg | null): void => {
     setCard((prev) =>
       prev && prev.jobId === ofJob
         ? { ...prev, state, outcome, seconds: Math.floor((Date.now() - prev.startedAt) / 1000) }
@@ -157,7 +154,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         seconds: 0,
         lines: [],
         state: 'running',
-        outcome: ''
+        outcome: null
       })
     }
     // A new action clears the old notice, so stale and fresh never share the screen and mislead
@@ -169,8 +166,8 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
       busy.current = false
       setPending(null)
       const message = errorMessage(err)
-      setError(message)
-      if (kind === 'pull') closeCard(id, 'failed', message)
+      setError({ raw: message })
+      if (kind === 'pull') closeCard(id, 'failed', { raw: message })
     })
   }
 
@@ -180,13 +177,13 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
     if (reference.length === 0) {
       // An empty reference never starts a process; it only gets one human sentence
       setNotice(null)
-      setError(EMPTY_REFERENCE)
+      setError({ key: 'images.needRef' })
       return
     }
     try {
       begin('pull', pullArgs(reference), reference, false)
     } catch (err) {
-      setError(errorMessage(err))
+      setError({ raw: errorMessage(err) })
     }
   }
 
@@ -194,12 +191,22 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
     if (busy.current) return
     const reference = imageReference(image)
     const force = forceFor[reference] === true
-    if (!window.confirm(confirmText(image, force))) return
+    if (!window.confirm(askText(image, force))) return
     try {
       begin('rmi', rmiArgs(reference, force), reference, force)
     } catch (err) {
-      setError(errorMessage(err))
+      setError({ raw: errorMessage(err) })
     }
+  }
+
+  /** Ask before deleting: an unused image gets "this only untags", an in-use one gets the whole story before the press */
+  const askText = (image: RawImage, force: boolean): string => {
+    if (force) return t('confirm.imageForce', { count: imageContainerCount(image) })
+    const count = imageContainerCount(image)
+    const lines = [t('confirm.imageDelete', { reference: imageReference(image) })]
+    if (count > 0) lines.push(t('confirm.imageInUse', { count }))
+    lines.push(t('confirm.imageUntag'))
+    return lines.join('\n')
   }
 
   const cancelPull = (): void => {
@@ -236,28 +243,28 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
       if (cancelled.current) {
         // Observed: killing halfway leaves no half-built image — after a cancel there is nothing to refresh, only "Cancelled" to state plainly
         cancelled.current = false
-        const line = `Cancelled pull of ${current.reference}`
-        setNotice(line)
-        closeCard(current.jobId, 'cancelled', line)
+        const done: Msg = { key: 'images.cancelled', vars: { reference: current.reference } }
+        setNotice(done)
+        closeCard(current.jobId, 'cancelled', done)
         return
       }
       if (result.code === 0) {
-        const line = pullIsUpToDate(result.stdout)
-          ? `${current.reference} is already up to date`
-          : `Pulled ${current.reference}`
-        setNotice(line)
-        closeCard(current.jobId, 'done', line)
+        const done: Msg = pullIsUpToDate(result.stdout)
+          ? { key: 'images.upToDate', vars: { reference: current.reference } }
+          : { key: 'images.pulled', vars: { reference: current.reference } }
+        setNotice(done)
+        closeCard(current.jobId, 'done', done)
         void refresh()
         return
       }
       const message = cleanWslcError(result.stderr)
-      setError(message)
-      closeCard(current.jobId, 'failed', message)
+      setError({ raw: message })
+      closeCard(current.jobId, 'failed', { raw: message })
       return
     }
 
     if (result.code === 0) {
-      setNotice(`Deleted ${current.reference}`)
+      setNotice({ key: 'images.deleted', vars: { reference: current.reference } })
       setForceFor((prev) => ({ ...prev, [current.reference]: false }))
       void refresh()
       return
@@ -268,9 +275,9 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
     const conflict = current.kind === 'rmi' && !current.forced && isRemovalConflict(`${result.stderr}\n${result.stdout}`)
     if (conflict) {
       setForceFor((prev) => ({ ...prev, [current.reference]: true }))
-      setError(`${message}${FORCE_HINT}`)
+      setError({ key: 'images.forceError', vars: { message } })
     } else {
-      setError(message)
+      setError({ raw: message })
     }
   })
 
@@ -282,19 +289,19 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
       <div className="wsld__toolbar row">
         <input
           className="input wsld__search"
-          placeholder="Search repo / tag / ID"
-          aria-label="Search repo / tag / ID"
+          placeholder={t('search.images')}
+          aria-label={t('search.images')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <span className="spacer" />
-        <span className="hint">{imagesSummary(all)}</span>
+        <span className="hint">{imagesSummary(all, lang)}</span>
         <span className="hint wsld__refreshed">
-          Last refreshed {lastRefresh === null ? NEVER_REFRESHED : clockOfDay(lastRefresh)}
+          {lastRefresh === null ? t('hint.notRefreshed') : t('hint.lastRefreshed', { time: clockOfDay(lastRefresh) })}
         </span>
         <IconButton
           icon="refresh"
-          label="Refresh image list (wslc images --format json)"
+          label={t('aria.refreshImages')}
           testId="images-refresh"
           disabled={pending !== null}
           onClick={() => void refresh(true)}
@@ -302,12 +309,12 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
       </div>
 
       <div className="wsld__pull row">
-        <span className="wsld__field">Pull</span>
+        <span className="wsld__field">{t('lbl.pull')}</span>
         <input
           data-test="images-pull-box"
-          aria-label="Image reference"
+          aria-label={t('aria.pullRef')}
           className="input wsld__pull-input"
-          placeholder={PULL_PLACEHOLDER}
+          placeholder={t('images.pullPlaceholder')}
           value={pullText}
           disabled={pulling !== null}
           onChange={(e) => setPullText(e.target.value)}
@@ -317,23 +324,23 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         />
         {pulling === null ? (
           <button type="button" className="btn btn--primary" data-test="images-pull" disabled={pending !== null || pullText.trim().length === 0} onClick={pull}>
-            Pull
+            {t('lbl.pull')}
           </button>
         ) : (
           <button type="button" className="btn" data-test="images-cancel" onClick={cancelPull}>
-            Cancel
+            {t('btn.cancel')}
           </button>
         )}
         {pulling !== null && (
           <span className="hint">
-            Pulling {pulling.reference}
+            {t('images.pulling', { reference: pulling.reference })}
             <span className="spinner" />
           </span>
         )}
       </div>
 
-      {error !== null && <div className="wsld__bar wsld__bar--error error">{error}</div>}
-      {notice !== null && <div className="wsld__bar wsld__bar--ok">{notice}</div>}
+      {error !== null && <div className="wsld__bar wsld__bar--error error">{say(error)}</div>}
+      {notice !== null && <div className="wsld__bar wsld__bar--ok">{say(notice)}</div>}
 
       <div className="wsld__images">
         {visible.map((image) => {
@@ -343,28 +350,28 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
           return (
             <div className="wsld__image" key={reference}>
               <div className="wsld__image-main row">
-                <span className="wsld__image-name">{imageDisplayName(image)}</span>
+                <span className="wsld__image-name">{imageDisplayName(image, lang)}</span>
                 <span className="wsld__image-size mono">{imageSizeText(image)}</span>
-                <span className="wsld__image-usage hint">{imageUsageText(image)}</span>
+                <span className="wsld__image-usage hint">{imageUsageText(image, lang)}</span>
                 <span className="spacer" />
                 {here && <span className="spinner" />}
                 <IconButton
                   icon="remove"
-                  label={force ? 'Force-delete image reference (wslc rmi -f)' : 'Delete image reference (wslc rmi)'}
+                  label={force ? t('aria.rmiForce') : t('aria.rmi')}
                   testId={`images-remove-${reference}`}
                   danger={force}
                   disabled={pending !== null}
                   onClick={() => remove(image)}
                 />
               </div>
-              <div className="wsld__image-sub hint mono">{imageSubtleLine(image)}</div>
+              <div className="wsld__image-sub hint mono">{imageSubtleLine(image, lang)}</div>
             </div>
           )
         })}
-        {visible.length === 0 && all.length > 0 && <div className="hint wsld__empty">{EMPTY_SEARCH}</div>}
+        {visible.length === 0 && all.length > 0 && <div className="hint wsld__empty">{t('images.emptySearch')}</div>}
       </div>
 
-      <div className="wsld__footer hint">{FOOTER_NOTE}</div>
+      <div className="wsld__footer hint">{t('images.footer')}</div>
 
       {card !== null && (
         <div className="wsld__modal">
@@ -374,21 +381,21 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
             className="wsld__modal-panel"
             role="dialog"
             aria-modal="true"
-            aria-label="Pull progress"
+            aria-label={t('card.aria')}
             onKeyDown={(e) => {
               if (e.key === 'Escape') setCard(null)
             }}
           >
             <header className="wsld__card-head row">
-              <span className="wsld__card-title">Pull {card.reference}</span>
+              <span className="wsld__card-title">{t('card.title', { reference: card.reference })}</span>
               <span className="spacer" />
               {card.state === 'running' && (
                 <button type="button" className="btn" data-test="images-card-cancel" onClick={cancelPull}>
-                  Cancel
+                  {t('btn.cancel')}
                 </button>
               )}
               <button type="button" className="btn" data-test="images-card-close" onClick={() => setCard(null)}>
-                Close
+                {t('btn.close')}
               </button>
             </header>
             <p className="wsld__card-line mono" data-test="images-card-command">
@@ -396,13 +403,13 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
             </p>
             <p className="wsld__card-line" data-test="images-card-status">
               {card.state === 'running'
-                ? `In progress · waited ${elapsedText(card.seconds)}`
-                : `${CARD_STATE_LABEL[card.state]} · took ${elapsedText(card.seconds)}`}
+                ? t('card.running', { time: elapsedText(card.seconds) })
+                : t('card.took', { state: t(CARD_STATE_KEY[card.state]), time: elapsedText(card.seconds) })}
             </p>
-            {card.outcome !== '' && <p className="wsld__card-line">{card.outcome}</p>}
+            {card.outcome !== null && <p className="wsld__card-line">{say(card.outcome)}</p>}
             <div className="wsld__card-log mono" data-test="images-card-output">
               {card.lines.length === 0 ? (
-                <p className="hint">{NO_OUTPUT_YET}</p>
+                <p className="hint">{t('images.noOutputYet')}</p>
               ) : (
                 card.lines.map((line, index) => <p key={index}>{line}</p>)
               )}
@@ -412,15 +419,4 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
       )}
     </div>
   )
-}
-
-/** Ask before deleting: an unused image gets "this only untags", an in-use one gets the whole story before the press */
-function confirmText(image: RawImage, force: boolean): string {
-  const reference = imageReference(image)
-  const count = imageContainerCount(image)
-  if (force) return `Force-delete image: this image is referenced by ${count} containers; after the forced delete those containers will not be able to start again.`
-  const lines = [`Delete image reference ${reference}?`]
-  if (count > 0) lines.push(`This image is referenced by ${count} containers; a plain delete will be refused — you can then choose force delete.`)
-  lines.push('If this image has other tags, this step only untags the current one.')
-  return lines.join('\n')
 }

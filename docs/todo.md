@@ -172,8 +172,6 @@ perf lines `just shot` prints). Page turns need their own marker. Source: `docs/
 
 ## Not doing, reasons kept (do not let these resurface as TODOs)
 
-- **UI language (`i18n`)**: this project ships Chinese only; reskinning and language are the
-  runtime's own business.
 - **The original's window & navigation books (`shell.md` / `theme.md`)**: the two original books are
   not ported; windows, direct run, and reskinning are governed by the airship runtime's own
   `runtime.md` (SH) and `theme.md` (TH) (see the book index in `docs/specs/index.md`).

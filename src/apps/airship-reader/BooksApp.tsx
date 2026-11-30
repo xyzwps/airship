@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { makeBook } from 'foliate-js/view.js'
-import { useTheme } from '@airship/sdk'
+import { useTheme, LangSelect, useDict } from '@airship/sdk'
 import { IconButton } from '@airship/sdk'
 import { useAppAutotest } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
@@ -18,6 +18,7 @@ import {
 } from './library'
 import { remoteFile } from './remoteFile'
 import { ReaderView, type ReaderHandle, type TocItem } from './ReaderView'
+import { speak, STR } from './lang'
 import './airship-reader.css'
 
 /**
@@ -30,7 +31,14 @@ import './airship-reader.css'
  *
  * On import, metadata and cover are read with foliate's makeBook (both EPUB and MOBI support
  * getCover); if that fails we degrade to "file name as title, no cover" instead of failing the import.
+ *
+ * UI wording goes through lang.ts and the SDK's language machinery, so switching the language
+ * re-paints every sentence on screen — including the error strip: sentences are held in state as
+ * {raw} (thrown text, ours or the backend's) and translated at display time, never as finished text.
  */
+
+/** One sentence waiting to be painted: a dictionary key, or raw text translated only if lang.ts knows it */
+type Msg = { key: string; vars?: Record<string, unknown> } | { raw: string }
 
 const FONT_MIN = 0.8
 const FONT_MAX = 1.4
@@ -85,6 +93,7 @@ async function readMeta(api: AppApi, path: string, size: number, fallbackTitle: 
 
 export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
+  const { lang, t } = useDict(STR)
   const theme = useMemo(() => paperTheme(resolved), [resolved])
 
   const [books, setBooks] = useState<BookRecord[]>([])
@@ -95,9 +104,14 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
   const [toc, setToc] = useState<TocItem[]>([])
   const [tocOpen, setTocOpen] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Msg | null>(null)
   const [sectionCount, setSectionCount] = useState(0)
   const [pos, setPos] = useState({ section: 0, fraction: 0 })
+
+  /** What the strip paints: dictionary keys translate now, raw sentences only if our lang.ts knows them */
+  function say(m: Msg): string {
+    return 'key' in m ? t(m.key, m.vars) : speak(lang, m.raw)
+  }
 
   const readerRef = useRef<ReaderHandle>(null)
   const progressRef = useRef<BookProgress | null>(null)
@@ -123,7 +137,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
       .catch((err: unknown) => {
         if (!alive) return
         setHydrated(true)
-        setError(err instanceof Error ? err.message : String(err))
+        setError({ raw: err instanceof Error ? err.message : String(err) })
       })
     return () => {
       alive = false
@@ -187,17 +201,17 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
     setError(null)
     try {
       const picked = await api.dialog.openFiles({
-        title: 'Select books to import',
+        title: t('dlg.pickTitle'),
         filters: [
-          { name: 'E-books', extensions: ['epub', 'mobi'] },
-          { name: 'All files', extensions: ['*'] }
+          { name: t('dlg.filterBooks'), extensions: ['epub', 'mobi'] },
+          { name: t('dlg.filterAll'), extensions: ['*'] }
         ]
       })
       if (!picked) return
       for (const path of picked) await importPath(path)
       await refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError({ raw: err instanceof Error ? err.message : String(err) })
     } finally {
       setImporting(false)
     }
@@ -212,11 +226,11 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
       await refresh()
       setOpenBook(record)
     },
-    setError
+    (m: string) => setError({ raw: m })
   )
 
   const runRemove = async (book: BookRecord) => {
-    if (!window.confirm(`Remove "${book.title}" from the shelf? The local copy and its cover will be deleted too.`)) return
+    if (!window.confirm(t('dlg.removeQuestion', { title: book.title }))) return
     await removeBook(api, book.id)
     await refresh()
   }
@@ -250,14 +264,14 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
         <header className="books-reader__bar">
           <IconButton
             icon="back"
-            label="Back to shelf"
+            label={t('reader.back')}
             testId="Back"
             onClick={() => setOpenBook(null)}
           />
 
           <div className="row">
             <button type="button" className="btn btn--ghost" onClick={() => setTocOpen((v) => !v)} disabled={toc.length === 0}>
-              Contents{toc.length ? ` ${toc.length}` : ''}
+              {t('reader.contents')}{toc.length ? ` ${toc.length}` : ''}
             </button>
             <button type="button" className="btn btn--ghost" onClick={() => changeFont(-0.1)} disabled={fontScale <= FONT_MIN}>
               A−
@@ -266,7 +280,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
             <button type="button" className="btn btn--ghost" onClick={() => changeFont(0.1)} disabled={fontScale >= FONT_MAX}>
               A＋
             </button>
-
+            <LangSelect />
           </div>
         </header>
 
@@ -281,7 +295,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
                   style={{ paddingLeft: 10 + item.depth * 14 }}
                   onClick={() => jumpToc(item.href)}
                 >
-                  {item.label || `Item ${i + 1}`}
+                  {item.label || t('reader.tocItem', { n: i + 1 })}
                 </button>
               ))}
             </aside>
@@ -298,15 +312,14 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
               markPerf('reader first screen rendered')
               setSectionCount(count)
             }}
-            onError={(m) => setError(m)}
+            onError={(m) => setError({ raw: m })}
           />
         </div>
 
-        {error && <div className="books-reader__error">{error}</div>}
+        {error && <div className="books-reader__error">{say(error)}</div>}
         <div className="books-reader__hint">
-          {'Arrow keys / Space / Scroll to turn pages · '}
-          Section {Math.min(pos.section + 1, sectionCount || 1)} of {sectionCount} · about{' '}
-          {sectionCount === 0 ? 0 : Math.min(100, Math.round(((pos.section + pos.fraction) / sectionCount) * 100))}%
+          {t('hint.paging')} · {t('hint.section', { section: Math.min(pos.section + 1, sectionCount || 1), total: sectionCount })} ·{' '}
+          {t('hint.about', { percent: sectionCount === 0 ? 0 : Math.min(100, Math.round(((pos.section + pos.fraction) / sectionCount) * 100)) })}
         </div>
       </div>
     )
@@ -316,22 +329,25 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
     <div className="books-shelf">
       <header className="books-shelf__head">
         <div>
-          <h1 className="books-shelf__title">Reader</h1>
-          <p className="hint">EPUB / MOBI, a library on this machine</p>
+          <h1 className="books-shelf__title">{t('shelf.title')}</h1>
+          <p className="hint">{t('shelf.tagline')}</p>
         </div>
-        <button type="button" className="btn btn--primary" disabled={importing} onClick={() => void runImport()}>
-          {importing ? 'Importing…' : 'Import books'}
-        </button>
+        <div className="books-shelf__actions">
+          <LangSelect />
+          <button type="button" className="btn btn--primary" disabled={importing} onClick={() => void runImport()}>
+            {importing ? t('btn.importing') : t('btn.import')}
+          </button>
+        </div>
       </header>
 
-      {error && <div className="books-shelf__error">{error}</div>}
+      {error && <div className="books-shelf__error">{say(error)}</div>}
 
       {!hydrated ? (
         <div className="placeholder">
           <div className="spinner" />
         </div>
       ) : books.length === 0 ? (
-        <div className="books-shelf__empty">The shelf is empty. Click Import books at the top right to try adding one.</div>
+        <div className="books-shelf__empty">{t('shelf.empty')}</div>
       ) : (
         <div className="books-shelf__grid">
           {books.map((book) => (
@@ -366,7 +382,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
                 </span>
               </div>
               <button type="button" className="btn btn--ghost book-card__del" onClick={() => void runRemove(book)}>
-                Remove
+                {t('btn.remove')}
               </button>
             </div>
           ))}

@@ -770,3 +770,71 @@ describe('Codec options each carry their own "how to choose"', () => {
     m.unmount()
   })
 })
+
+describe('Language switcher: the UI speaks English or Simplified Chinese', () => {
+  it('VC-086 Choosing「简体中文」turns the main screen Chinese', async () => {
+    const { fake, api } = rig()
+    const m = await mount(api, fake)
+    await m.select('Language', 'zh')
+
+    expect(m.has('打开视频')).toBe(true)
+    expect(m.has('尚未打开视频')).toBe(true)
+    expect(m.has('要保留的轨道')).toBe(true)
+    expect(m.has('队列里没有任何任务。')).toBe(true)
+    // The checks sentence composed by command.ts is translated where it is displayed
+    expect(m.has('还没有打开任何视频。')).toBe(true)
+    expect(m.has('No video opened yet')).toBe(false)
+    expect(document.documentElement.lang).toBe('zh-CN')
+    m.unmount()
+  })
+
+  it('VC-087 Module-composed sentences already on screen repaint on the switch, with no further clicks', async () => {
+    const { fake, api } = rig()
+    const m = await mount(api, fake)
+    await openVideo(m)
+    await m.press('Submit job')
+    expect(m.text()).toContain('Running 0%')
+    expect(m.text()).toContain('Running 1')
+
+    await m.select('Language', 'zh')
+    expect(m.has('进行中 0%')).toBe(true)
+    expect(m.has('进行 1')).toBe(true)
+    expect(m.has('Running')).toBe(false)
+    m.unmount()
+  })
+
+  it('VC-088 The help cards speak Chinese too, codec suffix notes included', async () => {
+    const { fake, api } = rig()
+    const m = await mount(api, fake)
+    await openVideo(m)
+    await m.select('Language', 'zh')
+
+    await hoverHelp(m, 'scale')
+    const card = helpCard(m, 'scale')
+    expect(card?.textContent).toContain('缩放')
+    expect(card?.textContent).toContain('它做什么')
+    expect(card?.textContent).toContain('1080p 或 2160p')
+
+    const option = [...m.container.querySelectorAll('option')].find(
+      (o) => (o.textContent ?? '').startsWith('libx264 ·')
+    )
+    expect(option?.textContent).toBe('libx264 · CPU 编码，兼容性最好')
+    m.unmount()
+  })
+
+  it('VC-089 The language choice persists: a fresh launch starts in the chosen language', async () => {
+    const { fake, api } = rig()
+    const m = await mount(api, fake)
+    await m.select('Language', 'zh')
+    expect(fake.settingsStore['lang']).toBe('zh')
+    m.unmount()
+
+    // A fresh launch reading the same settings store paints Chinese from the first settled frame
+    const again = rig()
+    again.fake.settingsStore['lang'] = 'zh'
+    const m2 = await mount(again.api, again.fake)
+    expect(m2.has('打开视频')).toBe(true)
+    expect(document.documentElement.lang).toBe('zh-CN')
+    m2.unmount()
+  })
+})

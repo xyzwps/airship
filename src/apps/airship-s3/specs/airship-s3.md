@@ -359,6 +359,31 @@ shape was not worth it).
 - **THEN** the card's title reads 「Add source」
 - **AND** opened from the top bar's 「Connection settings」 the title reads 「Edit source」, and 「Add source」 is not readable
 
+### Requirement: The interface speaks Simplified Chinese when asked
+Rationale: the language machinery is the SDK's (book `lang.md`, LA); this book pins this app's
+own Chinese wording. The English sentences above stay what the interface speaks while the
+language is English. Whatever the endpoint hands back — bucket names, object keys, preview
+bytes, the backend's own sentences — is user data or the backend's wording, and no language
+switch touches it.
+
+#### Scenario: OS-066 switching to 简体中文 turns the console's own wording Chinese
+- **WHEN** the language switcher is set to 「简体中文」
+- **THEN** the top bar's buttons read 「连接设置」, 「刷新」 and 「新建存储桶」, and the left rail's title reads 「存储桶」
+- **AND** opening the source button, the column's last row reads 「添加来源」
+
+#### Scenario: OS-067 a sentence already on screen re-paints in Chinese after the switch
+- **WHEN** the error strip reads 「Pick a bucket on the left first — dropped files need a place to land」 and the language then switches to Chinese
+- **THEN** the same strip reads 「请先在左侧选择一个存储桶——拖入的文件需要落点」 without another click
+
+#### Scenario: OS-068 switching leaves names and data coming from the endpoint untouched
+- **WHEN** an error strip reading 「The endpoint rejected this key (403)」 and a preview of `说明.txt` are both on screen, and the language switches to Chinese
+- **THEN** the bucket breadcrumb still reads `demo`, the row still reads `说明.txt`, and the preview's two Chinese lines are byte-for-byte what they were
+- **AND** the error strip keeps 「The endpoint rejected this key (403)」 verbatim — the backend's sentence is not this app's to translate
+
+#### Scenario: OS-069 the language choice is remembered by this app alone
+- **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
+- **THEN** this app's settings entry `lang` reads `zh`, and the first painted left rail title is 「存储桶」
+
 ---
 
 Note: **OS-011 (one page of 500, "and more" continuing pages) was explicitly deleted on 2026-11-20**.

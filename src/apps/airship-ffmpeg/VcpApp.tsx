@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
-import { useAppAutotest } from '@airship/sdk'
+import { LangSelect, useAppAutotest, useDict } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
 import { Help } from './HelpTip'
+import { speak, speakJoin, STR, type Msg } from './lang'
 import { ACODECS, VCODECS } from './help'
 import { build, checks, display, levelReason, scaleSwitchReason, swapExt, syncOutPath, usableLevels, type Fix, type Note } from './command'
 import {
@@ -44,8 +45,14 @@ import './airship-ffmpeg.css'
  *   - Temp subtitles land in the app's cache directory instead of system %TEMP%, so uninstalling/cache-clearing leaves nothing behind.
  *   - File browsing swapped the self-drawn directory tree for system dialogs; reads and writes off the path go through the bundled backend.
  *     That removes a whole tree's worth of code; the price is no in-UI directory browsing — a regression, accepted.
+ *
+ * UI wording goes through lang.ts and the SDK's language machinery, so switching the language re-paints
+ * every sentence on screen: labels are dictionary keys; finished sentences composed by the pure modules
+ * (command.ts checks, jobs.ts statuses and notes, state.ts subTitle) are stored and shown verbatim, then
+ * translated at display time with speak()/speakJoin() — the ffmpeg command line itself is never touched.
  */
 export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
+  const { lang, t } = useDict(STR)
   const stateRef = useRef<AppState>(createState())
   const [, bump] = useReducer((x: number) => x + 1, 0)
   const mut = useCallback(
@@ -82,11 +89,16 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
 
   const [ffmpegReady, setFfmpegReady] = useState<boolean | null>(null)
   const [probing, setProbing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Msg | null>(null)
   const [outStat, setOutStat] = useState<{ size: number } | null>(null)
   const [subPreviews, setSubPreviews] = useState<Record<string, string>>({})
   const [copied, setCopied] = useState(false)
   const [cacheDir, setCacheDir] = useState<string>('')
+
+  /** Error-bar copy: dictionary {key,vars} or a module/backend sentence translated at display time */
+  function say(m: Msg): string {
+    return 'key' in m ? t(m.key, m.vars) : speak(lang, m.raw)
+  }
 
   useEffect(() => {
     let alive = true
@@ -162,16 +174,16 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     setError(null)
     try {
       const picked = await api.dialog.openFiles({
-        title: 'Select a video',
+        title: t('dlg.open'),
         filters: [
           {
-            name: 'Media',
+            name: t('flt.media'),
             extensions: [
               'mp4', 'mkv', 'mov', 'avi', 'webm', 'ts', 'm2ts', 'flv', 'wmv', 'mpg', 'mpeg', 'm4v', 'mts',
               'mp3', 'm4a', 'aac', 'flac', 'wav', 'opus', 'wma', 'ac3'
             ]
           },
-          { name: 'All files', extensions: ['*'] }
+          { name: t('flt.all'), extensions: ['*'] }
         ]
       })
       if (!picked || picked.length === 0) return
@@ -179,7 +191,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       autoSelect(probe)
       void loadSubPreviews(probe)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError({ raw: err instanceof Error ? err.message : String(err) })
     } finally {
       setProbing(false)
     }
@@ -209,8 +221,8 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
 
   const addExtSub = async (): Promise<void> => {
     const picked = await api.dialog.openFiles({
-      title: 'Select external subtitles',
-      filters: [{ name: 'Subtitles', extensions: ['srt', 'ass', 'ssa', 'vtt'] }]
+      title: t('dlg.subs'),
+      filters: [{ name: t('flt.subs'), extensions: ['srt', 'ass', 'ssa', 'vtt'] }]
     })
     if (!picked) return
     mut((st) => {
@@ -246,7 +258,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
         })
         return dest
       }
-      setError('Failed to extract the subtitle (the track may not be a text subtitle; e.g. hdmv_pgs / dvd_subtitle cannot be burned in)')
+      setError({ key: 'err.extract' })
       return null
     },
     [api, cacheDir, mut, runner]
@@ -273,7 +285,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
 
     const { spec, error: err } = fromState(st, queue, mine)
     if (!spec) {
-      setError(err)
+      setError({ raw: err })
       return
     }
     queue.enqueue(spec)
@@ -318,9 +330,9 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     setProbing(true)
     try {
       const picked = await api.dialog.openFiles({
-        title: 'Batch: select videos to apply the current settings to',
+        title: t('dlg.batch'),
         multiple: true,
-        filters: [{ name: 'Media', extensions: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'ts', 'm2ts'] }]
+        filters: [{ name: t('flt.media'), extensions: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'ts', 'm2ts'] }]
       })
       if (!picked) return
 
@@ -328,7 +340,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       bump()
       void runner.pump()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError({ raw: err instanceof Error ? err.message : String(err) })
     } finally {
       setProbing(false)
     }
@@ -411,7 +423,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       autoSelect(probe)
       markPerf('probe done (ffmpeg -i parse)')
     },
-    setError
+    (message) => setError({ raw: message })
   )
 
   /* ---------- Render ---------- */
@@ -428,41 +440,42 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     <div className="vcp">
       <header className="vcp__top">
         <button type="button" className="btn btn--primary" disabled={probing} onClick={() => void openVideo()}>
-          {probing ? 'Probing…' : 'Open video'}
+          {probing ? t('btn.opening') : t('btn.open')}
         </button>
         <button type="button" className="btn" disabled={!probe || probing} onClick={() => void batchAdd()}>
-          Batch apply
+          {t('btn.batch')}
         </button>
         {probe ? (
           <div className="vcp__src">
             <span className="vcp__src-name" title={probe.path}>{probe.name}</span>
             <span className="hint">
               {probe.durationText} · {probe.format} · {probe.bitrate} kb/s · {human(probe.size)} ·{' '}
-              {probe.streams.length} streams
+              {t('top.streams', { count: probe.streams.length })}
             </span>
           </div>
         ) : (
-          <span className="hint">No video opened yet</span>
+          <span className="hint">{t('top.none')}</span>
         )}
         <span className="spacer" />
-        {ffmpegReady === false && <span className="chip chip--bad">ffmpeg unavailable</span>}
-        {ffmpegReady === true && <span className="chip chip--ok">ffmpeg ready</span>}
+        {ffmpegReady === false && <span className="chip chip--bad">{t('chip.bad')}</span>}
+        {ffmpegReady === true && <span className="chip chip--ok">{t('chip.ok')}</span>}
+        <LangSelect />
       </header>
 
-      {error && <div className="vcp__error">{error}</div>}
+      {error && <div className="vcp__error">{say(error)}</div>}
 
       <div className="vcp__body">
         <div className="vcp__left">
           {/* Stream picker */}
           <section className="card">
-            <h2 className="card__title">Streams to keep</h2>
+            <h2 className="card__title">{t('card.streams')}</h2>
             {!probe ? (
-              <p className="hint">After opening a video, pick video / audio / subtitle tracks here.</p>
+              <p className="hint">{t('streams.hint')}</p>
             ) : (
               <div className="vcp__streams">
                 <div className="vcp__stream-group">
                   <div className="vcp__stream-head">
-                    <span className="vcp__stream-label">Video</span>
+                    <span className="vcp__stream-label">{t('grp.video')}</span>
                     <Help k="video" />
                   </div>
                   <div className="row row--wrap">
@@ -478,7 +491,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         />
                         <span>
                           v:{v.rel} {v.codec} {v.w}x{v.h} {v.fps ? `${v.fps}fps` : ''}
-                          {isCover(v) ? '(cover)' : ''}
+                          {isCover(v) ? t('tag.cover') : ''}
                         </span>
                       </label>
                     ))}
@@ -489,14 +502,14 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         checked={s.keep.videoRel === null}
                         onChange={() => mut((st) => void (st.keep.videoRel = null))}
                       />
-                      <span>No video</span>
+                      <span>{t('stream.noVideo')}</span>
                     </label>
                   </div>
                 </div>
 
                 <div className="vcp__stream-group">
                   <div className="vcp__stream-head">
-                    <span className="vcp__stream-label">Audio</span>
+                    <span className="vcp__stream-label">{t('grp.audio')}</span>
                     <Help k="audio" />
                   </div>
                   <div className="row row--wrap">
@@ -514,17 +527,17 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                           }
                         />
                         <span>
-                          a:{a.rel} {a.codec} {a.lang} {a.channels}ch {a.isDefault ? '(default)' : ''}
+                          a:{a.rel} {a.codec} {a.lang} {a.channels}ch {a.isDefault ? t('tag.default') : ''}
                         </span>
                       </label>
                     ))}
-                    {audios.length === 0 && <span className="hint">No audio tracks</span>}
+                    {audios.length === 0 && <span className="hint">{t('stream.noAudio')}</span>}
                   </div>
                 </div>
 
                 <div className="vcp__stream-group">
                   <div className="vcp__stream-head">
-                    <span className="vcp__stream-label">Subtitles</span>
+                    <span className="vcp__stream-label">{t('grp.subs')}</span>
                     <Help k="sub" />
                   </div>
                   <div className="row row--wrap">
@@ -535,9 +548,9 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                           checked={s.keep.subs.some((x) => x.embedded && x.rel === sub.rel)}
                           onChange={() => toggleSub(sub, true)}
                         />
-                        <span title={subPreviews[`s${sub.rel}`] ?? ''}>
-                          s:{sub.rel} {sub.codec} {sub.lang || sub.title || 'Untitled'}
-                          {isBitmapSub(sub) ? '(bitmap)' : ''}
+                        <span title={speak(lang, subPreviews[`s${sub.rel}`] ?? '')}>
+                          s:{sub.rel} {sub.codec} {sub.lang || sub.title || t('untitled')}
+                          {isBitmapSub(sub) ? t('tag.bitmap') : ''}
                         </span>
                       </label>
                     ))}
@@ -548,15 +561,15 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                           checked={s.keep.subs.some((x) => !x.embedded && x.extId === e.extId)}
                           onChange={() => toggleSub(e, false)}
                         />
-                        <span title={subPreviews[`e${e.extId}`] ?? ''}>ext:{e.extId} {subTitle(e)}</span>
+                        <span title={speak(lang, subPreviews[`e${e.extId}`] ?? '')}>ext:{e.extId} {speak(lang, subTitle(e))}</span>
                       </label>
                     ))}
                     <button type="button" className="btn btn--ghost" onClick={() => void addExtSub()}>
-                      + External subtitle
+                      {t('btn.extSub')}
                     </button>
                   </div>
                   <div className="row" style={{ marginTop: 8 }}>
-                    <span className="hint">Subtitle mode</span>
+                    <span className="hint">{t('sub.mode')}</span>
                     <Help k="submode" />
                     <label className="vcp__pick">
                       <input
@@ -565,7 +578,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         checked={s.keep.subMode === 'soft'}
                         onChange={() => mut((st) => void (st.keep.subMode = 'soft'))}
                       />
-                      <span>Soft subs (muxed into the container)</span>
+                      <span>{t('sub.soft')}</span>
                     </label>
                     <label className="vcp__pick">
                       <input
@@ -574,7 +587,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         checked={s.keep.subMode === 'burn'}
                         onChange={() => mut((st) => void (st.keep.subMode = 'burn'))}
                       />
-                      <span>Burn into video</span>
+                      <span>{t('sub.burn')}</span>
                     </label>
                   </div>
                 </div>
@@ -586,17 +599,17 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
           <OutputPanel s={s} mut={mut} api={api} />
 
           <section className="card">
-            <h2 className="card__title">Checks</h2>
+            <h2 className="card__title">{t('card.checks')}</h2>
             {notes.length === 0 ? (
-              <p className="hint">No issues found.</p>
+              <p className="hint">{t('checks.none')}</p>
             ) : (
               <ul className="vcp__notes">
                 {notes.map((noteItem, i) => (
                   <li key={i} className={`vcp__note vcp__note--${noteItem.level}`}>
-                    <span className="vcp__note-msg">{noteItem.msg}</span>
+                    <span className="vcp__note-msg">{speak(lang, noteItem.msg)}</span>
                     {noteItem.fix && (
                       <button type="button" className="btn btn--ghost" onClick={() => applyFix(noteItem.fix!)}>
-                        {noteItem.fixLabel}
+                        {speak(lang, noteItem.fixLabel ?? '')}
                       </button>
                     )}
                   </li>
@@ -606,7 +619,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
           </section>
 
           <section className="card">
-            <h2 className="card__title">Command</h2>
+            <h2 className="card__title">{t('card.command')}</h2>
             <pre className="vcp__cmd selectable">{cmd}</pre>
             <div className="row" style={{ marginTop: 8 }}>
               <button
@@ -618,10 +631,10 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                   setTimeout(() => setCopied(false), 1500)
                 }}
               >
-                {copied ? 'Copied' : 'Copy command'}
+                {copied ? t('btn.copied') : t('btn.copy')}
               </button>
               <button type="button" className="btn btn--primary" disabled={!probe || hasErrors} onClick={() => void submit()}>
-                Submit job
+                {t('btn.submit')}
               </button>
             </div>
           </section>
@@ -629,10 +642,10 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
 
         <aside className="vcp__right">
           <div className="row">
-            <span className="vcp__queue-summary">{queue.summary}</span>
+            <span className="vcp__queue-summary">{speakJoin(lang, queue.summary)}</span>
             <span className="spacer" />
             <button type="button" className="btn btn--ghost" onClick={() => runner.stopAll()}>
-              Stop all
+              {t('btn.stopAll')}
             </button>
             <button
               type="button"
@@ -642,12 +655,12 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                 bump()
               }}
             >
-              Clear finished
+              {t('btn.clear')}
             </button>
           </div>
           <div className="vcp__queue">
             {queue.jobs.length === 0 ? (
-              <p className="hint">The queue is empty.</p>
+              <p className="hint">{t('queue.empty')}</p>
             ) : (
               queue.jobs.map((j) => (
                 <JobRow key={j.id} j={j} onKill={() => runner.kill(j)} onRemove={() => { queue.remove(j); bump() }} />
@@ -696,8 +709,9 @@ interface PanelProps {
  * name (greyed and selected read from the same copy).
  */
 function LevelKey({ s, mut, p }: PanelProps & { p: ScaleLevel }): JSX.Element {
+  const { lang } = useDict(STR)
   const srcH = mainVideo(s)?.h ?? 0
-  const why = levelReason(p, s.probe, srcH)
+  const why = speak(lang, levelReason(p, s.probe, srcH))
   return (
     <button
       type="button"
@@ -714,16 +728,17 @@ function LevelKey({ s, mut, p }: PanelProps & { p: ScaleLevel }): JSX.Element {
 }
 
 function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
+  const { lang, t } = useDict(STR)
   const srcH = mainVideo(s)?.h ?? 0
   // When both levels sit above the source the whole row is unusable: grey the switch, do not leave two dead keys for the user to poke
   const noLevel = usableLevels(srcH).length === 0
 
   return (
     <section className="card">
-      <h2 className="card__title">Processing chain</h2>
+      <h2 className="card__title">{t('card.chain')}</h2>
       <div className="field-grid">
         <div className="field-label">
-          <label>Scale</label>
+          <label>{t('help.scale.title')}</label>
           <Help k="scale" />
         </div>
         <div className="row">
@@ -731,7 +746,7 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
             on={s.scale.on}
             onChange={(v) => mut((st) => void (st.scale.on = v))}
             disabled={noLevel}
-            disabledHint={scaleSwitchReason(s.probe, srcH)}
+            disabledHint={speak(lang, scaleSwitchReason(s.probe, srcH))}
           />
           {s.scale.on && (
             <>
@@ -742,7 +757,7 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
         </div>
 
         <div className="field-label">
-          <label>Pad</label>
+          <label>{t('help.pad.title')}</label>
           <Help k="pad" />
         </div>
         <div className="row">
@@ -757,7 +772,7 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
         </div>
 
         <div className="field-label">
-          <label>Frame rate</label>
+          <label>{t('help.fps.title')}</label>
           <Help k="fps" />
         </div>
         <div className="row">
@@ -768,44 +783,44 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
         </div>
 
         <div className="field-label">
-          <label>Trim</label>
+          <label>{t('help.trim.title')}</label>
           <Help k="trim" />
         </div>
         <div className="row">
           <Toggle on={s.trim.on} onChange={(v) => mut((st) => void (st.trim.on = v))} />
           {s.trim.on && (
             <>
-              <input className="input vcp__time" placeholder="Start 00:01:00" value={s.trim.ss} onChange={(e) => mut((st) => void (st.trim.ss = e.target.value))} />
+              <input className="input vcp__time" placeholder={t('trim.start')} value={s.trim.ss} onChange={(e) => mut((st) => void (st.trim.ss = e.target.value))} />
               <span className="hint">→</span>
-              <input className="input vcp__time" placeholder="End 00:02:30" value={s.trim.to} onChange={(e) => mut((st) => void (st.trim.to = e.target.value))} />
+              <input className="input vcp__time" placeholder={t('trim.end')} value={s.trim.to} onChange={(e) => mut((st) => void (st.trim.to = e.target.value))} />
               <label className="vcp__pick">
                 <input type="checkbox" checked={s.trim.fast} onChange={(e) => mut((st) => void (st.trim.fast = e.target.checked))} />
-                <span>Fast seek</span>
+                <span>{t('trim.fast')}</span>
               </label>
             </>
           )}
         </div>
 
         <div className="field-label">
-          <label>Color</label>
+          <label>{t('help.eq.title')}</label>
           <Help k="eq" />
         </div>
         <div className="row">
           <Toggle on={s.eq.on} onChange={(v) => mut((st) => void (st.eq.on = v))} />
           {s.eq.on && (
             <>
-              <span className="hint">Bright</span>
+              <span className="hint">{t('eq.bright')}</span>
               <input className="input vcp__num" type="number" step="0.05" value={s.eq.b} onChange={(e) => mut((st) => void (st.eq.b = Number(e.target.value)))} />
-              <span className="hint">Contrast</span>
+              <span className="hint">{t('eq.contrast')}</span>
               <input className="input vcp__num" type="number" step="0.05" value={s.eq.c} onChange={(e) => mut((st) => void (st.eq.c = Number(e.target.value)))} />
-              <span className="hint">Sat</span>
+              <span className="hint">{t('eq.sat')}</span>
               <input className="input vcp__num" type="number" step="0.05" value={s.eq.s} onChange={(e) => mut((st) => void (st.eq.s = Number(e.target.value)))} />
             </>
           )}
         </div>
 
         <div className="field-label">
-          <label>Volume</label>
+          <label>{t('help.vol.title')}</label>
           <Help k="vol" />
         </div>
         <div className="row">
@@ -819,13 +834,13 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
         </div>
 
         <div className="field-label">
-          <label>Loudness normalize</label>
+          <label>{t('help.loud.title')}</label>
           <Help k="loud" />
         </div>
         <Toggle on={s.loud.on} onChange={(v) => mut((st) => void (st.loud.on = v))} />
 
         <div className="field-label">
-          <label>Text watermark</label>
+          <label>{t('help.text.title')}</label>
           <Help k="text" />
         </div>
         <div className="row">
@@ -835,8 +850,8 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
               <input className="input" value={s.text.t} onChange={(e) => mut((st) => void (st.text.t = e.target.value))} />
               <input className="input vcp__num" type="number" value={s.text.size} onChange={(e) => mut((st) => void (st.text.size = Number(e.target.value)))} />
               <select className="select" value={s.text.pos} onChange={(e) => mut((st) => void (st.text.pos = e.target.value))}>
-                {['Bottom right', 'Bottom left', 'Top right', 'Top left'].map((p) => (
-                  <option key={p} value={p}>{p}</option>
+                {(['Bottom right', 'Bottom left', 'Top right', 'Top left'] as const).map((p) => (
+                  <option key={p} value={p}>{t(`pos.${{ 'Bottom right': 'br', 'Bottom left': 'bl', 'Top right': 'tr', 'Top left': 'tl' }[p]}`)}</option>
                 ))}
               </select>
             </>
@@ -848,13 +863,14 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
 }
 
 function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element {
+  const { t } = useDict(STR)
   const o = s.out
   return (
     <section className="card">
-      <h2 className="card__title">Output</h2>
+      <h2 className="card__title">{t('card.output')}</h2>
       <div className="field-grid">
         <div className="field-label">
-          <label>Container</label>
+          <label>{t('help.container.title')}</label>
           <Help k="container" />
         </div>
         <select
@@ -870,21 +886,21 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
         </select>
 
         <div className="field-label">
-          <label>Video codec</label>
+          <label>{t('help.vcodec.title')}</label>
           <Help k="vcodec" />
         </div>
         <select className="select" value={o.vcodec} onChange={(e) => mut((st) => void (st.out.vcodec = e.target.value))}>
           {VCODECS.map((c) => (
-            <option key={c.v} value={c.v}>{`${c.v} · ${c.note}`}</option>
+            <option key={c.v} value={c.v}>{`${c.v} · ${t(`vc.${c.v}`)}`}</option>
           ))}
         </select>
 
         <div className="field-label">
-          <label>Quality / speed</label>
+          <label>{t('help.crf.title')}</label>
           <Help k="crf" />
         </div>
         <div className="row">
-          <span className="hint">CRF</span>
+          <span className="hint">{t('lbl.crf')}</span>
           <input className="input vcp__num" value={o.crf} onChange={(e) => mut((st) => void (st.out.crf = e.target.value))} />
           <select className="select" value={o.preset} onChange={(e) => mut((st) => void (st.out.preset = e.target.value))}>
             {['ultrafast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow'].map((p) => (
@@ -894,19 +910,19 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
         </div>
 
         <div className="field-label">
-          <label>Audio</label>
+          <label>{t('grp.audio')}</label>
           <Help k="acodec" />
         </div>
         <div className="row">
           <select className="select" value={o.acodec} onChange={(e) => mut((st) => void (st.out.acodec = e.target.value))}>
             {ACODECS.map((c) => (
-              <option key={c.v} value={c.v}>{`${c.v} · ${c.note}`}</option>
+              <option key={c.v} value={c.v}>{`${c.v} · ${t(`ac.${c.v}`)}`}</option>
             ))}
           </select>
           <input className="input vcp__num" value={o.abitrate} onChange={(e) => mut((st) => void (st.out.abitrate = e.target.value))} />
         </div>
 
-        <label>Options</label>
+        <label>{t('lbl.options')}</label>
         <div className="row">
           <label className="vcp__pick">
             <input type="checkbox" checked={o.faststart} onChange={(e) => mut((st) => void (st.out.faststart = e.target.checked))} />
@@ -921,13 +937,13 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
         </div>
 
         <div className="field-label">
-          <label>Extra arguments</label>
+          <label>{t('help.extra.title')}</label>
           <Help k="extra" />
         </div>
-        <input className="input mono" placeholder="Appended verbatim to the end of the command" value={o.extra} onChange={(e) => mut((st) => void (st.out.extra = e.target.value))} />
+        <input className="input mono" placeholder={t('extra.ph')} value={o.extra} onChange={(e) => mut((st) => void (st.out.extra = e.target.value))} />
 
         <div className="field-label">
-          <label>Output to</label>
+          <label>{t('help.outpath.title')}</label>
           <Help k="outpath" />
         </div>
         <div className="row">
@@ -946,9 +962,9 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
             className="btn"
             onClick={async () => {
               const target = await api.dialog.saveFile({
-                title: 'Output to',
+                title: t('help.outpath.title'),
                 defaultPath: o.path || undefined,
-                filters: [{ name: 'Video', extensions: [o.container] }]
+                filters: [{ name: t('flt.video'), extensions: [o.container] }]
               })
               if (target)
                 mut((st) => {
@@ -957,7 +973,7 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
                 })
             }}
           >
-            Save as
+            {t('btn.saveAs')}
           </button>
         </div>
       </div>
@@ -992,27 +1008,28 @@ function Toggle({
 }
 
 function JobRow({ j, onKill, onRemove }: { j: JobSpec; onKill(): void; onRemove(): void }): JSX.Element {
+  const { lang, t } = useDict(STR)
   return (
     <div className={`vcp__job vcp__job--${j.state}`}>
       <div className="vcp__job-head">
         <span className="vcp__job-no">#{j.no}</span>
         <span className="vcp__job-title" title={j.outPath}>{j.title}</span>
-        <span className={`vcp__job-state vcp__job-state--${j.state}`}>{statusText(j)}</span>
+        <span className={`vcp__job-state vcp__job-state--${j.state}`}>{speak(lang, statusText(j))}</span>
       </div>
       {j.state === 'running' && (
         <div className="vcp__job-bar">
           <span className="vcp__job-bar-fill" style={{ width: `${j.pct}%` }} />
         </div>
       )}
-      <div className="vcp__job-detail">{detailText(j)}</div>
+      <div className="vcp__job-detail">{speakJoin(lang, detailText(j))}</div>
       <div className="row" style={{ marginTop: 4 }}>
         <span className="hint mono">{j.outPath.split(/[\\/]/).pop()}</span>
         <span className="spacer" />
         {j.state === 'running' && (
-          <button type="button" className="btn btn--ghost" onClick={onKill}>Stop</button>
+          <button type="button" className="btn btn--ghost" onClick={onKill}>{t('btn.stop')}</button>
         )}
         {(j.state === 'done' || j.state === 'error' || j.state === 'killed' || j.state === 'cancelled') && (
-          <button type="button" className="btn btn--ghost" onClick={onRemove}>Remove</button>
+          <button type="button" className="btn btn--ghost" onClick={onRemove}>{t('btn.remove')}</button>
         )}
       </div>
     </div>

@@ -6,7 +6,8 @@
 # ~\.airship\runtime (the single source of truth for the directory is customInit in
 # build/installer.nsh). Artifact naming follows the runtime:
 # airship-runtime-Setup-<version>-x64.exe, and the main exe is airship.exe (the target of
-# every app shortcut). The wizard is bilingual (auto-picked by the system UI language); the
+# every app shortcut). The wizard and its own welcome prose are bilingual (language dialog,
+# auto-defaulted by the system UI language; zh_CN first = the silent default, PK-042); the
 # runtime has no UI of its own, leaves no shortcuts, and keeps only the Control Panel uninstall entry.
 
 appId: dev.xyzwp.airship

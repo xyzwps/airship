@@ -12,7 +12,6 @@ import {
 import { cleanWslcError, errorMessage, parseLabels, type RawContainer } from './parse'
 import {
   DASH,
-  NEVER_REFRESHED,
   clockOfDay,
   containerLabel,
   containerMatches,
@@ -24,6 +23,7 @@ import {
   sortContainers,
   stateLabel
 } from './model'
+import { useUi, type Msg } from './lang'
 import { LogsView } from './LogsView'
 import { useShellEvents } from './hooks'
 
@@ -34,12 +34,10 @@ import { useShellEvents } from './hooks'
  * A row reports only identifying information (name, status dot, ports mapped onto this machine);
  * every other field lives in the detail pane. Only one action may be in flight on this page at a
  * time, and the list is not read while an action runs.
+ *
+ * All display wording lives in lang.ts: messages held in state are stored as {key,vars}/{raw},
+ * so a language switch re-paints them without another wslc call.
  */
-
-const EMPTY_MACHINE = 'No containers on this machine yet'
-const EMPTY_SEARCH = 'No matching containers'
-const NO_SELECTION = 'Select a container on the left to see its details'
-const GONE_CONTAINER = 'Container not found; it may have been deleted.'
 
 export interface PendingAction {
   jobId: string
@@ -49,9 +47,10 @@ export interface PendingAction {
 
 export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element {
   const api = runner.api
+  const { lang, t, say } = useUi()
 
   const [all, setAll] = useState<RawContainer[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Msg | null>(null)
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [pane, setPane] = useState<'detail' | 'logs'>('detail')
@@ -73,7 +72,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
       setLastRefresh(Date.now())
     } catch (err) {
       // A failed read keeps the already-visible list intact and only speaks the cleaned-up sentence
-      setError(errorMessage(err))
+      setError({ raw: errorMessage(err) })
     } finally {
       refreshing.current = false
     }
@@ -82,6 +81,14 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  /** Actions that interrupt whatever runs inside the container ask first; the wording follows the running state at the moment of the press */
+  const askText = (action: ContainerActionName, container: RawContainer, force: boolean): string => {
+    const name = containerLabel(container)
+    if (action === 'stop') return t('confirm.stop', { name })
+    if (action === 'restart') return t('confirm.restart', { name })
+    return force ? t('confirm.removeForce', { name }) : t('confirm.remove', { name })
+  }
 
   const runAction = async (action: ContainerActionName, container: RawContainer): Promise<void> => {
     if (busy.current) return // A second trigger is swallowed outright: no queueing, no stacking
@@ -92,11 +99,11 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
       // No usable ID means not one step is taken: no process is even spawned
       args = containerActionArgs(action, container.id, force)
     } catch (err) {
-      setError(errorMessage(err))
+      setError({ raw: errorMessage(err) })
       return
     }
 
-    if (action !== 'start' && !window.confirm(confirmText(action, container, force))) return
+    if (action !== 'start' && !window.confirm(askText(action, container, force))) return
 
     const jobId = nextJobId('act')
     const current: PendingAction = { jobId, id: container.id, action }
@@ -110,7 +117,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
       job.current = null
       busy.current = false
       setPending(null)
-      setError(errorMessage(err))
+      setError({ raw: errorMessage(err) })
     }
   }
 
@@ -130,7 +137,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
       void refresh()
     } else {
       // Failure stands its ground: no extra refresh, the stale data stays
-      setError(cleanWslcError(exit.stderr))
+      setError({ raw: cleanWslcError(exit.stderr) })
     }
   })
 
@@ -143,25 +150,25 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
       <div className="wsld__toolbar row">
         <input
           className="input wsld__search"
-          placeholder="Search name / image / ID"
-          aria-label="Search name / image / ID"
+          placeholder={t('search.containers')}
+          aria-label={t('search.containers')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <span className="hint">{containersSummary(all)}</span>
+        <span className="hint">{containersSummary(all, lang)}</span>
         <span className="hint wsld__refreshed">
-          Last refreshed {lastRefresh === null ? NEVER_REFRESHED : clockOfDay(lastRefresh)}
+          {lastRefresh === null ? t('hint.notRefreshed') : t('hint.lastRefreshed', { time: clockOfDay(lastRefresh) })}
         </span>
         <IconButton
           icon="refresh"
-          label="Refresh container list (wslc list -a)"
+          label={t('aria.refreshContainers')}
           testId="containers-refresh"
           disabled={pending !== null}
           onClick={() => void refresh()}
         />
       </div>
 
-      {error !== null && <div className="wsld__bar wsld__bar--error error">{error}</div>}
+      {error !== null && <div className="wsld__bar wsld__bar--error error">{say(error)}</div>}
 
       <div className="wsld__split">
         <div className="wsld__list">
@@ -186,7 +193,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
                 {rowBusy && <span className="spinner" />}
                 <IconButton
                   icon="start"
-                  label="Start container (wslc start)"
+                  label={t('aria.startContainer')}
                   testId={`row-start-${container.id}`}
                   className="wsld__row-action"
                   disabled={pending !== null || running}
@@ -200,7 +207,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
           })}
           {visible.length === 0 && (
             <div className="hint wsld__empty">
-              {all.length === 0 ? EMPTY_MACHINE : EMPTY_SEARCH}
+              {all.length === 0 ? t('list.emptyMachine') : t('list.emptySearch')}
             </div>
           )}
         </div>
@@ -208,40 +215,40 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
         <div className="wsld__detail">
           {detailOf === null ? (
             <div className="placeholder">
-              {selectedId === null ? NO_SELECTION : GONE_CONTAINER}
+              {selectedId === null ? t('detail.none') : t('detail.gone')}
             </div>
           ) : (
             <>
               <div className="wsld__detail-head row">
                 <span className="wsld__title">{containerLabel(detailOf)}</span>
                 <span className={`wsld__badge${isRunning(detailOf.state) ? ' wsld__badge--on' : ''}`}>
-                  {stateLabel(detailOf)}
+                  {stateLabel(detailOf, lang)}
                 </span>
                 <span className="spacer" />
                 <IconButton
                   icon="start"
-                  label="Start container (wslc start)"
+                  label={t('aria.startContainer')}
                   testId="detail-start"
                   disabled={pending !== null || isRunning(detailOf.state)}
                   onClick={() => void runAction('start', detailOf)}
                 />
                 <IconButton
                   icon="stop"
-                  label="Stop container (wslc stop)"
+                  label={t('aria.stopContainer')}
                   testId="detail-stop"
                   disabled={pending !== null || !isRunning(detailOf.state)}
                   onClick={() => void runAction('stop', detailOf)}
                 />
                 <IconButton
                   icon="restart"
-                  label="Restart container (wslc restart)"
+                  label={t('aria.restartContainer')}
                   testId="detail-restart"
                   disabled={pending !== null}
                   onClick={() => void runAction('restart', detailOf)}
                 />
                 <IconButton
                   icon="remove"
-                  label="Delete container (wslc remove)"
+                  label={t('aria.removeContainer')}
                   testId="detail-remove"
                   danger
                   disabled={pending !== null}
@@ -252,14 +259,14 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
               <div className="wsld__tabs row">
                 <IconButton
                   icon="detail"
-                  label="Basic info and runtime state"
+                  label={t('aria.tabDetail')}
                   testId="tab-detail"
                   on={pane === 'detail'}
                   onClick={() => setPane('detail')}
                 />
                 <IconButton
                   icon="logs"
-                  label="Container logs"
+                  label={t('aria.tabLogs')}
                   testId="tab-logs"
                   on={pane === 'logs'}
                   onClick={() => setPane('logs')}
@@ -267,7 +274,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
               </div>
 
               <div className="wsld__pane" hidden={pane !== 'detail'}>
-                {containerSections(detailOf).map((section) => (
+                {containerSections(detailOf, lang).map((section) => (
                   <section className="card" key={section.title}>
                     <h4 className="card__title">{section.title}</h4>
                     <dl className="wsld__fields">
@@ -281,7 +288,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
                   </section>
                 ))}
                 <section className="card">
-                  <h4 className="card__title">Labels</h4>
+                  <h4 className="card__title">{t('sec.labels')}</h4>
                   <Labels raw={detailOf.labels} />
                 </section>
               </div>
@@ -315,13 +322,4 @@ function Labels({ raw }: { raw: string }): JSX.Element {
       ))}
     </div>
   )
-}
-
-/** Actions that interrupt whatever runs inside the container ask first; the wording follows the running state at the moment of the press */
-function confirmText(action: ContainerActionName, container: RawContainer, force: boolean): string {
-  const name = containerLabel(container)
-  if (action === 'stop') return `Stop container ${name}? The processes running inside will be terminated (wslc stop).`
-  if (action === 'restart') return `Restart container ${name}? Processes inside the container will be interrupted during the restart (wslc restart).`
-  const body = `Delete container ${name}? This action cannot be undone.`
-  return force ? `${body}\nThis container is running; it will be force-stopped and deleted (wslc remove -f).` : body
 }

@@ -1,5 +1,7 @@
 import { type JSX } from 'react'
+import { useDict } from '@airship/sdk'
 import { Icon } from '@iconify/react'
+import { STR } from './lang.ts'
 import { formatSize, formatTime } from './display.ts'
 import type { ObjectRow } from './backendStore.ts'
 import './icons.ts'
@@ -80,6 +82,7 @@ export function ObjectsView({
   onUpload: () => void
   onNewDir: () => void
 }): JSX.Element {
+  const { t } = useDict(STR)
   return (
     <section className="s3__objects">
       <div className="s3__crumbs">
@@ -102,16 +105,16 @@ export function ObjectsView({
         {/* No "up one level" button: every breadcrumb segment is clickable, and going up means clicking the segment before it (2026-11-22, he named this duplicate entry for removal) */}
         {/* Upload and New directory act on "the current level", so they hang on this level's head, pushed to the row's end — not parked in the global top bar */}
         <div className="s3__crumb-acts">
-          <button type="button" className="icon-btn" data-test="upload" title="Upload" aria-label="Upload" disabled={busy || creating} onClick={onUpload}>
+          <button type="button" className="icon-btn" data-test="upload" title={t('btn.upload')} aria-label={t('btn.upload')} disabled={busy || creating} onClick={onUpload}>
             <Icon icon="lucide:upload" width="16" height="16" aria-hidden="true" />
           </button>
-          <button type="button" className="icon-btn" data-test="new-dir" title="New directory" aria-label="New directory" disabled={creating} onClick={onNewDir}>
+          <button type="button" className="icon-btn" data-test="new-dir" title={t('btn.newDir')} aria-label={t('btn.newDir')} disabled={creating} onClick={onNewDir}>
             <Icon icon="lucide:folder-plus" width="16" height="16" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {rows.length === 0 && !busy ? <p className="s3__empty">Nothing in here</p> : null}
+      {rows.length === 0 && !busy ? <p className="s3__empty">{t('empty.level')}</p> : null}
 
       {/* Only the table scrolls: the paging footer is pinned to the bottom of the column, and however far you scroll 「M on this page」 stays readable. The spinner covers the table stage, not the footer */}
       <div className="s3__stage">
@@ -120,10 +123,10 @@ export function ObjectsView({
             <thead>
               <tr>
                 <th className="s3__idx">#</th>
-                <th>Name</th>
-                <th>Size</th>
-                <th>Modified</th>
-                <th className="s3__acts-h">Actions</th>
+                <th>{t('col.name')}</th>
+                <th>{t('col.size')}</th>
+                <th>{t('col.modified')}</th>
+                <th className="s3__acts-h">{t('col.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -153,14 +156,14 @@ export function ObjectsView({
                   <td className="s3__acts">
                     {r.kind === 'object' ? (
                       <>
-                        <RowIcon label="Download" test={`dl:${r.key}`} icon="lucide:download" onClick={() => onDownload(r)} />
-                        <RowIcon label="Copy temporary link" test={`link:${r.key}`} icon="lucide:link" onClick={() => onCopyLink(r)} />
-                        <RowIcon label="Rename" test={`ren:${r.key}`} icon="lucide:pen-line" onClick={() => onRename(r)} />
-                        <RowIcon label="Delete" test={`del:${r.key}`} icon="lucide:trash-2" onClick={() => onDelete(r)} />
+                        <RowIcon label={t('row.download')} test={`dl:${r.key}`} icon="lucide:download" onClick={() => onDownload(r)} />
+                        <RowIcon label={t('row.copyLink')} test={`link:${r.key}`} icon="lucide:link" onClick={() => onCopyLink(r)} />
+                        <RowIcon label={t('row.rename')} test={`ren:${r.key}`} icon="lucide:pen-line" onClick={() => onRename(r)} />
+                        <RowIcon label={t('row.delete')} test={`del:${r.key}`} icon="lucide:trash-2" onClick={() => onDelete(r)} />
                       </>
                     ) : (
                       /* One button only on directory rows: what gets deleted is the zero-byte marker, not the objects inside (the confirm sentence says so) */
-                      <RowIcon label="Delete directory" test={`rmdir:${r.key}`} icon="lucide:trash-2" onClick={() => onDeleteDir(r)} />
+                      <RowIcon label={t('row.deleteDir')} test={`rmdir:${r.key}`} icon="lucide:trash-2" onClick={() => onDeleteDir(r)} />
                     )}
                   </td>
                 </tr>
@@ -178,16 +181,16 @@ export function ObjectsView({
 
       <div className="s3__foot">
         <p className="s3__hint">
-          {prefix === '' ? `${bucket} root` : `${bucket} / ${prefix}`}
+          {prefix === '' ? t('foot.root', { bucket }) : t('foot.path', { bucket, prefix })}
         </p>
         <div className="s3__pager">
-          <button type="button" className="icon-btn" data-test="prev" title="Previous page" aria-label="Previous page" disabled={pageIndex === 0 || busy} onClick={onPrev}>
+          <button type="button" className="icon-btn" data-test="prev" title={t('btn.prev')} aria-label={t('btn.prev')} disabled={pageIndex === 0 || busy} onClick={onPrev}>
             <Icon icon="lucide:chevron-left" width="16" height="16" aria-hidden="true" />
           </button>
           <span className="s3__page" data-test="page">
-            {rows.length} on this page
+            {t('foot.pageCount', { count: rows.length })}
           </span>
-          <button type="button" className="icon-btn" data-test="next" title="Next page" aria-label="Next page" disabled={!hasNext || busy} onClick={onNext}>
+          <button type="button" className="icon-btn" data-test="next" title={t('btn.next')} aria-label={t('btn.next')} disabled={!hasNext || busy} onClick={onNext}>
             <Icon icon="lucide:chevron-right" width="16" height="16" aria-hidden="true" />
           </button>
         </div>

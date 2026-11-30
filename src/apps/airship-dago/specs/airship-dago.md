@@ -2,8 +2,9 @@
 
 ## Purpose
 Dago: daily to-dos — just check them off. Data lives in the app's own directory, export files
-cross-read with the mobile app, and the tray shows how many were checked off today. The UI copy is
-now English throughout; the mobile app it interoperates with still speaks Chinese (`app: 打勾勾`).
+cross-read with the mobile app, and the tray shows how many were checked off today. The UI copy
+speaks English or Simplified Chinese, picked per app by the SDK's language machinery; the mobile
+app it interoperates with still speaks Chinese (`app: 打勾勾`).
 
 ### Requirement: Local data only answers to its own shape
 Local files are `{ version: 1, tasks: [...] }`; a wrong shape is reported as wrong — no guessing, no silent wipe.
@@ -122,3 +123,29 @@ The tray replaces the mobile home-screen widget: the number is today's check-off
 #### Scenario: DG-022 Closing Dago's window tears the tray entry down with it
 - **WHEN** Dago's window is closed
 - **THEN** the tray state on the runtime side is cleared; the icon no longer holds its spot
+
+### Requirement: The interface speaks Simplified Chinese when asked
+Basis: the language machinery is the SDK's (book `lang.md`, LA); this app's book pins its own Chinese
+wording. The English sentences above stay what the interface speaks while the language is English.
+
+#### Scenario: DG-023 switching to 简体中文 turns the whole first screen Chinese
+- **WHEN** the language switcher is set to 「简体中文」
+- **THEN** the add button reads 「添加」, the data button reads 「数据」
+- **AND** the empty state reads 「还没有待办。在上面写一条，按回车。」
+
+#### Scenario: DG-024 a notice already on screen re-paints in Chinese after the switch
+- **WHEN** "Imported 2 tasks" sits on screen and the language then switches to Chinese
+- **THEN** the notice reads 「导入了 2 条待办」 without another click
+
+#### Scenario: DG-025 the date line and the row stamps follow the language
+- **WHEN** the language is Chinese
+- **THEN** the header date line reads like "11月6日 · 周五"
+- **AND** a cross-day row stamp reads like "11月4日 08:05 添加 · 09:06 完成"
+
+#### Scenario: DG-026 the language choice is remembered by this app alone
+- **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
+- **THEN** this app's settings entry `lang` reads `zh`, and the first painted count line is the Chinese one
+
+#### Scenario: DG-027 the tray tooltip follows the language
+- **WHEN** the language switches to Chinese while one of two tasks is checked off today
+- **THEN** the tooltip handed to the runtime reads verbatim 「Dago · 今天已勾 1 项，共 2 项」 without another click

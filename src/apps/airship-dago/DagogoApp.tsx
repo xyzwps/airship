@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
-import { useTheme } from '@airship/sdk'
+import { LangSelect, useDict, useTheme } from '@airship/sdk'
 import { useAppAutotest } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
+import type { Lang } from '@airship/sdk'
 import { renderTrayIcon } from '@airship/sdk'
 import {
   backgroundUrl,
@@ -14,6 +15,7 @@ import {
   saveTasks
 } from './storage'
 import { formatHeaderDate, formatTaskTimes, isToday } from './time'
+import { phrase, STR } from './lang'
 import { createId, DEFAULT_ENCOURAGEMENT, type Task } from './types'
 import './airship-dago.css'
 
@@ -27,9 +29,19 @@ import './airship-dago.css'
  *   - "Share file" dropped: Windows has no system share sheet; only "save to file" remains.
  *   - The theme follows the title-bar toggle (light/dark) instead of a standalone switch; the palette keeps Dago's own warm paper feel.
  *   - Data format and export file structure are identical to the Expo version, so old data imports directly.
+ *
+ * UI wording goes through lang.ts and the SDK's language machinery, so switching the language
+ * re-paints every sentence on screen — including the flash notices: those are stored as
+ * {key, vars} (dictionary), {key, count} (a plural line) or {raw} (a sentence the bundled backend
+ * threw, which the DG book pins verbatim and this app translates nowhere), never as finished text.
  */
+
+/** What a notice holds: a dictionary entry (optionally plural) or a backend sentence shown as-is */
+type Msg = { key: string; vars?: Record<string, unknown>; count?: number } | { raw: string }
+
 export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
+  const { lang, t, tn } = useDict(STR)
 
   const [tasks, setTasks] = useState<Task[]>([])
   const [hydrated, setHydrated] = useState(false)
@@ -44,15 +56,23 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
   const [bgUrl, setBgUrl] = useState<string | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Msg | null>(null)
 
   const tasksRef = useRef<Task[]>([])
   const saveErrorShown = useRef(false)
+  /** Tray wording is translated at push time; a ref keeps syncTray out of the render-scope deps loop */
+  const langRef = useRef(lang)
+  langRef.current = lang
 
-  const flash = useCallback((text: string) => {
-    setNotice(text)
+  const flash = useCallback((m: Msg) => {
+    setNotice(m)
     setTimeout(() => setNotice(null), 2600)
   }, [])
+
+  function say(m: Msg): string {
+    if ('raw' in m) return m.raw
+    return m.count !== undefined ? tn(m.key, m.count, m.vars) : t(m.key, m.vars)
+  }
 
   /* ---------- Tray: the stand-in for the Android widget ---------- */
 
@@ -62,7 +82,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
       void renderTrayIcon(String(doneToday), { done: doneToday > 0 })
         .then((iconDataUrl) =>
           api.tray.set({
-            tooltip: `Dago · ${doneToday} checked off today, ${list.length} total`,
+            tooltip: phrase(langRef.current, 'tray.tip', { done: doneToday, total: list.length }),
             iconDataUrl,
             focusOnClick: true
           })
@@ -71,6 +91,11 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
     },
     [api]
   )
+
+  /* A language switch re-pushes the tooltip; before hydration there is no loaded list to speak from */
+  useEffect(() => {
+    if (hydrated) syncTray(tasksRef.current)
+  }, [lang, hydrated, syncTray])
 
   useEffect(() => {
     return () => {
@@ -132,7 +157,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
       saveTasks(api, next).catch(() => {
         if (saveErrorShown.current) return
         saveErrorShown.current = true
-        flash('Save failed: this change may not have reached the local file')
+        flash({ key: 'flash.saveFailed' })
       })
     },
     [api, flash, syncTray]
@@ -156,7 +181,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
   }
 
   const handleDelete = (task: Task) => {
-    if (!window.confirm(`Delete "${task.title}"? The created and completed times go with it.`)) return
+    if (!window.confirm(t('confirm.delete', { title: task.title }))) return
     commit(tasksRef.current.filter((t) => t.id !== task.id))
   }
 
@@ -175,10 +200,13 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
   const runExport = async () => {
     setBusy(true)
     try {
-      const name = await exportToFile(api, tasksRef.current)
-      if (name) flash(`Exported: ${name}`)
+      const name = await exportToFile(api, tasksRef.current, {
+        title: t('dlg.export'),
+        filterName: t('filter.json')
+      })
+      if (name) flash({ key: 'flash.exported', vars: { name } })
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Export failed')
+      flash(err instanceof Error ? { raw: err.message } : { key: 'flash.exportFailed' })
     } finally {
       setBusy(false)
     }
@@ -187,13 +215,13 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
   const runImport = async () => {
     setBusy(true)
     try {
-      const imported = await importFromFile(api)
+      const imported = await importFromFile(api, { title: t('dlg.import'), filterName: t('filter.json') })
       if (!imported) return
       // Import appends instead of overwriting; id clashes were already re-stamped during normalization
       commit([...imported, ...tasksRef.current])
-      flash(`Imported ${imported.length} tasks`)
+      flash({ key: 'flash.imported', count: imported.length })
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Import failed')
+      flash(err instanceof Error ? { raw: err.message } : { key: 'flash.importFailed' })
     } finally {
       setBusy(false)
     }
@@ -202,14 +230,14 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
   const runPickBackground = async () => {
     setBusy(true)
     try {
-      const fileName = await pickBackground(api)
+      const fileName = await pickBackground(api, { title: t('dlg.background'), filterName: t('filter.images') })
       if (!fileName) return
       const previous = background
       setBackground(fileName)
       void api.settings.set('prefs', { encouragement, background: fileName })
       if (previous) void deleteBackground(api, previous)
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Failed to set the background')
+      flash(err instanceof Error ? { raw: err.message } : { key: 'flash.bgFailed' })
     } finally {
       setBusy(false)
     }
@@ -249,7 +277,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
       setTasks(sample)
       syncTray(sample)
     },
-    setNotice
+    (message: string) => setNotice({ raw: message })
   )
 
   /* ---------- Render ---------- */
@@ -265,7 +293,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
       <div className="dagogo__inner">
         <header className="dagogo__head">
           <div>
-            <div className="dagogo__date">{formatHeaderDate()}</div>
+            <div className="dagogo__date">{formatHeaderDate(lang)}</div>
             {editingEncouragement ? (
               <div className="row" style={{ marginTop: 6 }}>
                 <input
@@ -276,17 +304,17 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
                   onKeyDown={(e) => e.key === 'Enter' && saveEncouragement()}
                 />
                 <button type="button" className="btn btn--primary" onClick={saveEncouragement}>
-                  Save
+                  {t('btn.save')}
                 </button>
                 <button type="button" className="btn btn--ghost" onClick={() => setEditingEncouragement(false)}>
-                  Cancel
+                  {t('btn.cancel')}
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 className="dagogo__enc"
-                title="Click to edit this line"
+                title={t('enc.title')}
                 onClick={() => {
                   setEncouragementDraft(encouragement)
                   setEditingEncouragement(true)
@@ -298,11 +326,10 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
           </div>
 
           <div className="row">
-            <span className="dagogo__count">
-              Today {doneToday} / {tasks.length}
-            </span>
+            <span className="dagogo__count">{t('head.count', { done: doneToday, total: tasks.length })}</span>
+            <LangSelect />
             <button type="button" className="btn btn--ghost" onClick={() => setPanelOpen((v) => !v)}>
-              {panelOpen ? 'Hide' : 'Data'}
+              {panelOpen ? t('btn.hide') : t('btn.data')}
             </button>
           </div>
         </header>
@@ -311,41 +338,41 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
           <div className="dagogo__panel card">
             <div className="row row--wrap">
               <button type="button" className="btn" disabled={busy} onClick={() => void runExport()}>
-                Export to file
+                {t('btn.export')}
               </button>
               <button type="button" className="btn" disabled={busy} onClick={() => void runImport()}>
-                Import from file
+                {t('btn.import')}
               </button>
               <span className="spacer" />
               <button type="button" className="btn" disabled={busy} onClick={() => void runPickBackground()}>
-                Change background
+                {t('btn.bgChange')}
               </button>
               {background && (
                 <button type="button" className="btn btn--ghost" onClick={() => void runClearBackground()}>
-                  Remove background
+                  {t('btn.bgRemove')}
                 </button>
               )}
             </div>
             <p className="hint" style={{ margin: '8px 0 0' }}>
-              The export format matches the mobile app (app: 打勾勾 / version: 1), so files move freely between the two.
+              {t('panel.hint')}
             </p>
           </div>
         )}
 
-        {notice && <div className="dagogo__notice">{notice}</div>}
-        {loadError && <div className="dagogo__notice dagogo__notice--bad">Load failed: {loadError}</div>}
+        {notice && <div className="dagogo__notice">{say(notice)}</div>}
+        {loadError && <div className="dagogo__notice dagogo__notice--bad">{t('err.loadFailed', { msg: loadError })}</div>}
 
         <div className="dagogo__add row">
           <input
             className="input dagogo__add-input"
-            placeholder="Note a to-do here, press Enter to add"
+            placeholder={t('add.placeholder')}
             value={draft}
             disabled={!hydrated}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
           />
           <button type="button" className="btn btn--primary" disabled={!hydrated || !draft.trim()} onClick={handleAdd}>
-            Add
+            {t('btn.add')}
           </button>
         </div>
 
@@ -354,11 +381,12 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
             <div className="spinner" />
           </div>
         ) : tasks.length === 0 ? (
-          <div className="dagogo__empty">Nothing here yet. Write one above and press Enter.</div>
+          <div className="dagogo__empty">{t('empty.hint')}</div>
         ) : (
           <div className="dagogo__lists">
             <TaskSection
-              label="To do"
+              lang={lang}
+              label={t('section.todo')}
               tasks={pending}
               onToggle={handleToggle}
               onDelete={handleDelete}
@@ -368,7 +396,8 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
               }}
             />
             <TaskSection
-              label="Done"
+              lang={lang}
+              label={t('section.done')}
               tasks={done}
               onToggle={handleToggle}
               onDelete={handleDelete}
@@ -384,7 +413,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
       {editingTask && (
         <div className="dagogo__modal" onClick={() => setEditingTask(null)}>
           <div className="dagogo__modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="card__title">Edit</div>
+            <div className="card__title">{t('btn.edit')}</div>
             <input
               className="input"
               style={{ width: '100%' }}
@@ -395,10 +424,10 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
             />
             <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
               <button type="button" className="btn btn--ghost" onClick={() => setEditingTask(null)}>
-                Cancel
+                {t('btn.cancel')}
               </button>
               <button type="button" className="btn btn--primary" disabled={!editDraft.trim()} onClick={saveEdit}>
-                Save
+                {t('btn.save')}
               </button>
             </div>
           </div>
@@ -409,6 +438,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
 }
 
 interface SectionProps {
+  lang: Lang
   label: string
   tasks: Task[]
   onToggle: (task: Task) => void
@@ -416,7 +446,7 @@ interface SectionProps {
   onEdit: (task: Task) => void
 }
 
-function TaskSection({ label, tasks, onToggle, onDelete, onEdit }: SectionProps): JSX.Element | null {
+function TaskSection({ lang, label, tasks, onToggle, onDelete, onEdit }: SectionProps): JSX.Element | null {
   if (tasks.length === 0) return null
   return (
     <section className="dagogo__section">
@@ -431,21 +461,21 @@ function TaskSection({ label, tasks, onToggle, onDelete, onEdit }: SectionProps)
             <button
               type="button"
               className={`dagogo__check${task.completedAt ? ' dagogo__check--done' : ''}`}
-              aria-label={task.completedAt ? `Uncheck ${task.title}` : `Check off ${task.title}`}
+              aria-label={task.completedAt ? phrase(lang, 'row.uncheck', { title: task.title }) : phrase(lang, 'row.check', { title: task.title })}
               onClick={() => onToggle(task)}
             >
               {task.completedAt ? '✓' : ''}
             </button>
             <div className="dagogo__text">
               <div className={`dagogo__title${task.completedAt ? ' dagogo__title--done' : ''}`}>{task.title}</div>
-              <div className="dagogo__meta">{formatTaskTimes(task.createdAt, task.completedAt)}</div>
+              <div className="dagogo__meta">{formatTaskTimes(lang, task.createdAt, task.completedAt)}</div>
             </div>
             <div className="dagogo__actions">
               <button type="button" className="btn btn--ghost" onClick={() => onEdit(task)}>
-                Edit
+                {phrase(lang, 'btn.edit')}
               </button>
               <button type="button" className="btn btn--ghost dagogo__del" onClick={() => onDelete(task)}>
-                Delete
+                {phrase(lang, 'btn.del')}
               </button>
             </div>
           </div>

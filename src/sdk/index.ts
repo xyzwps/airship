@@ -5,7 +5,8 @@
  * comes from here:
  *
  *   createAirshipApp({ meta, component, icon })   mount into its own document (title bar, theme, spacing, placeholder)
- *   useTheme() · IconButton · Titlebar            the host's look - an app never picks its own palette
+ *   useTheme() · useLang() · useDict() · LangSelect   the host's look - an app never picks its own palette or language machinery
+ *   IconButton · Titlebar
  *   markPerf() · useAppAutotest()                 verification tooling: timing marks and auto-import
  *   renderTrayIcon()                              how the tray badge bitmap is produced
  *   AIRSHIP_CSP                                   that one CSP line in the entry html
@@ -25,6 +26,23 @@ export { createAirshipApi } from './api.ts'
 export { Titlebar } from './ui/Titlebar.tsx'
 export { IconButton, Glyph, type IconName } from './ui/IconButton.tsx'
 export { useTheme, THEME_ORDER, THEME_LABEL, nextThemeMode, type ThemeMode } from './ui/theme.ts'
+export {
+  useLang,
+  useDict,
+  LangSelect,
+  t,
+  tn,
+  pickLang,
+  langFromLocale,
+  systemLang,
+  LANG_MODES,
+  LANG_MODE_LABEL,
+  LANG_LABEL,
+  LANG_SETTINGS_KEY,
+  type Lang,
+  type LangMode,
+  type Dict
+} from './ui/lang.tsx'
 export { markPerf, shotCtl, isShotMode, nextFrame, useReportShotReady } from './shot.ts'
 export { useAppAutotest } from './autotest.ts'
 export { renderTrayIcon } from './ui/trayIcon.ts'

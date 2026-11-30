@@ -38,6 +38,18 @@
   text-overflow: ellipsis;
 }
 
+/* The language switcher stands at the bar's right end, before the status sentence; the SDK's .select does the rest */
+.s3__lang {
+  margin-left: auto;
+  flex-shrink: 0;
+  height: 30px;
+  font-size: 12.5px;
+}
+
+.s3__lang + .s3__busy {
+  margin-left: 8px;
+}
+
 /* ---------- Sources: one combobox button + one popup ---------- */
 
 .s3__menu {

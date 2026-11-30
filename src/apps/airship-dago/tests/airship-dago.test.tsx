@@ -436,3 +436,87 @@ describe('The tray carries today\'s number', () => {
     expect(fake.trayState).toBeNull()
   })
 })
+
+describe('The interface speaks Simplified Chinese when asked', () => {
+  it('DG-023 switching to 简体中文 turns the whole first screen Chinese', async () => {
+    const fake = shell()
+    const m = await mount(fake)
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('添加')
+    expect(m.text()).toContain('数据')
+    expect(m.text()).toContain('还没有待办。在上面写一条，按回车。')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    m.unmount()
+  })
+
+  it('DG-024 a notice already on screen re-paints in Chinese after the switch', async () => {
+    const fake = shell({ [DATA]: seedTasks([{ id: 'old', title: '原有的一条', createdAt: localIso(-1, 9) }]) }, [
+      ['/fake/desktop/手机导出的.json']
+    ])
+    fake.seed(
+      '/fake/desktop/手机导出的.json',
+      JSON.stringify({
+        app: '打勾勾',
+        version: 1,
+        exportedAt: localIso(0, 9),
+        tasks: [
+          { id: 'new1', title: '从手机来的', createdAt: localIso(-2, 9), completedAt: null },
+          { id: 'new2', title: '另一条手机来的', createdAt: localIso(-2, 10), completedAt: localIso(-2, 11) }
+        ]
+      })
+    )
+    const m = await mount(fake)
+    await m.press('Data')
+    await m.press('Import from file')
+    expect(m.text()).toContain('Imported 2 tasks')
+
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('导入了 2 条待办')
+    m.unmount()
+  })
+
+  it('DG-025 the date line and the row stamps follow the language', async () => {
+    const fake = shell({
+      [DATA]: seedTasks([{ id: 'a', title: '交水电费', createdAt: localIso(-2, 8, 5), completedAt: localIso(0, 9, 6) }])
+    })
+    const m = await mount(fake)
+    expect(m.container.querySelector('.dagogo__date')?.textContent).toMatch(/^[A-Z][a-z]{2} \d+ · [A-Z][a-z]{2}$/)
+
+    await m.select('Language', 'zh')
+    expect(m.container.querySelector('.dagogo__date')?.textContent).toMatch(/^\d+月\d+日 · 周/)
+    expect(m.text()).toMatch(/\d+月\d+日 08:05 添加/)
+    expect(m.text()).toContain('· 09:06 完成')
+    m.unmount()
+  })
+
+  it('DG-026 the language choice is remembered by this app alone', async () => {
+    const fake = shell()
+    const m = await mount(fake)
+    await m.select('Language', 'zh')
+    expect(fake.settingsStore['lang']).toBe('zh')
+    m.unmount()
+
+    const again = shell()
+    again.settingsStore['lang'] = 'zh'
+    const m2 = await mount(again)
+    expect(m2.text()).toContain('今日 0 / 0')
+    expect(m2.text()).toContain('还没有待办。在上面写一条，按回车。')
+    m2.unmount()
+  })
+
+  it('DG-027 the tray tooltip follows the language', async () => {
+    const fake = shell({
+      [DATA]: seedTasks([
+        { id: 'a', title: '勾掉的', completedAt: localIso(0, 9) },
+        { id: 'b', title: '没勾的', completedAt: null }
+      ])
+    })
+    const m = await mount(fake)
+    expect(fake.trayState?.tooltip).toBe('Dago · 1 checked off today, 2 total')
+
+    await m.select('Language', 'zh')
+    await m.settle()
+    expect(fake.trayState?.tooltip).toBe('Dago · 今天已勾 1 项，共 2 项')
+    m.unmount()
+  })
+})

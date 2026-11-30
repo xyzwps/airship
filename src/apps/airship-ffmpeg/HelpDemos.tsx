@@ -1,5 +1,7 @@
 import { type JSX } from 'react'
+import { useDict } from '@airship/sdk'
 import type { DemoName } from './help'
+import { STR } from './lang'
 
 /**
  * The small animations inside the help cards: pure CSS, no library, no bitmaps — they act out
@@ -10,16 +12,17 @@ import type { DemoName } from './help'
  * aria-hidden: screen readers still get the two sentences above it.
  */
 export function HelpDemo({ name }: { name: DemoName }): JSX.Element {
+  const { t } = useDict(STR)
   if (name === 'faststart') {
     return (
       <div className="vcp__demo" aria-hidden="true">
         <div className="vcp__demo-file">
-          <span className="vcp__demo-mdat">mdat · media data</span>
+          <span className="vcp__demo-mdat">{t('demo.mdat')}</span>
           <span className="vcp__demo-moov">moov</span>
         </div>
         <div className="vcp__demo-line">
           <span className="vcp__demo-play">{'▶'}</span>
-          <span className="vcp__demo-cap">Index moved to the head: it plays while downloading</span>
+          <span className="vcp__demo-cap">{t('demo.faststart')}</span>
         </div>
       </div>
     )
@@ -30,7 +33,7 @@ export function HelpDemo({ name }: { name: DemoName }): JSX.Element {
       <div className="vcp__demo" aria-hidden="true">
         <div className="vcp__demo-chroma vcp__demo-chroma--full">4:4:4</div>
         <div className="vcp__demo-chroma vcp__demo-chroma--half">4:2:0</div>
-        <div className="vcp__demo-cap">One chroma layer stretched 2x: luma keeps every sample, chroma keeps one in two</div>
+        <div className="vcp__demo-cap">{t('demo.pixfmt')}</div>
       </div>
     )
   }
@@ -39,16 +42,16 @@ export function HelpDemo({ name }: { name: DemoName }): JSX.Element {
   return (
     <div className="vcp__demo" aria-hidden="true">
       <div className="vcp__demo-line">
-        <span className="vcp__demo-cap">Finer</span>
+        <span className="vcp__demo-cap">{t('demo.finer')}</span>
         <span className="vcp__demo-track">
           <span className="vcp__demo-knob" />
         </span>
-        <span className="vcp__demo-cap">Leaner</span>
+        <span className="vcp__demo-cap">{t('demo.leaner')}</span>
       </div>
       <div className="vcp__demo-bar">
         <span className="vcp__demo-fill" />
       </div>
-      <div className="vcp__demo-cap">Size moves the opposite way</div>
+      <div className="vcp__demo-cap">{t('demo.crf')}</div>
     </div>
   )
 }

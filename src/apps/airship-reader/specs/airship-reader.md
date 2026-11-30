@@ -137,6 +137,25 @@ Keyboard and wheel both page, but the wheel must fill a notch; a closed book sto
 - **THEN** the UI contains neither 「Previous page」 nor 「Next page」 — paging only works via arrow keys / Space / Scroll
 - **AND** what's left in the top bar is all essentials: back to shelf, Contents, font size
 
+### Requirement: The interface speaks Simplified Chinese when asked
+Basis: the language machinery is the SDK's (book `lang.md`, LA); this book pins this app's own Chinese wording.
+The English sentences above stay what the interface speaks while the language is English; book titles,
+author names and the EPUB / MOBI format names are data and never get translated.
+
+#### Scenario: BK-033 switching to 简体中文 turns the shelf Chinese
+- **WHEN** the language switcher is set to 「简体中文」 on the shelf
+- **THEN** the title reads 「阅读器」, the tagline reads 「EPUB / MOBI，本机上的书库」 and the button reads 「导入图书」
+- **AND** the empty-state sentence reads `书架还是空的。点右上角「导入图书」试着加一本。`
+
+#### Scenario: BK-034 a sentence already on screen re-paints in Chinese after the switch
+- **WHEN** picking an unreadable file left the error strip reading "Cannot read file: `<path>`" and the language then switches to Chinese
+- **THEN** the strip reads 「无法读取文件：`<path>`」 with the same path, without another click
+
+#### Scenario: BK-035 the language choice is remembered by this app alone
+- **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
+- **THEN** this app's settings entry `lang` reads `zh`
+- **AND** the first painted shelf reads 「导入图书」 with the switcher on 「简体中文」
+
 ---
 
 Retirement note: BK-003 (PDFs in the same index do not enter the Reader shelf) was explicitly deleted on 2026-11-26 — the PDF app

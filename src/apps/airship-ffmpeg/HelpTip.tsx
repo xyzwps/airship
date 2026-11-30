@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
+import { useDict } from '@airship/sdk'
 import { HELP, type HelpKey } from './help'
+import { STR } from './lang'
 import { HelpDemo } from './HelpDemos'
 
 /**
@@ -69,7 +71,9 @@ export function placeCard(
 }
 
 export function Help({ k }: { k: HelpKey }): JSX.Element {
+  const { t } = useDict(STR)
   const entry = HELP[k]
+  const title = t(`help.${k}.title`)
   const btn = useRef<HTMLButtonElement>(null)
   const card = useRef<HTMLDivElement>(null)
   const timer = useRef<number | null>(null)
@@ -144,7 +148,7 @@ export function Help({ k }: { k: HelpKey }): JSX.Element {
         type="button"
         className="vcp__help"
         data-help={k}
-        aria-label={`Help: ${entry.title}`}
+        aria-label={t('help.aria', { title })}
         aria-describedby={open ? `vcp-help-${k}` : undefined}
         onMouseEnter={stay}
         onMouseLeave={leaveSoon}
@@ -170,14 +174,14 @@ export function Help({ k }: { k: HelpKey }): JSX.Element {
           onMouseEnter={stay}
           onMouseLeave={leaveSoon}
         >
-          <div className="vcp__help-title">{entry.title}</div>
+          <div className="vcp__help-title">{title}</div>
           <div className="vcp__help-line">
-            <span className="vcp__help-tag">What it does</span>
-            <span>{entry.what}</span>
+            <span className="vcp__help-tag">{t('help.what')}</span>
+            <span>{t(`help.${k}.what`)}</span>
           </div>
           <div className="vcp__help-line">
-            <span className="vcp__help-tag">What it costs</span>
-            <span>{entry.cost}</span>
+            <span className="vcp__help-tag">{t('help.cost')}</span>
+            <span>{t(`help.${k}.cost`)}</span>
           </div>
           {entry.demo && <HelpDemo name={entry.demo} />}
         </div>
