@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
-import { useAppAutotest, useDict, useTheme, LangSelect } from '@airship/sdk'
+import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useAppAutotest, useDict, useLang, useTheme, type LangMode, type ThemeMode } from '@airship/sdk'
 import { Icon } from '@iconify/react'
+import { version as appVersion } from './package.json'
 import './icons.ts'
 import { STR, speak, type Msg } from './lang.ts'
 import { ConnectionCard } from './ConnectionCard.tsx'
@@ -34,7 +35,8 @@ import './airship-s3.css'
  *
  * Three columns: buckets on the left, the objects of the current level in the middle,
  * details and preview of the selected object on the right. A top bar across the window:
- * which source is current, connection settings, refresh, upload, new bucket, new directory.
+ * which source is current, connection settings, refresh, upload, new bucket, and the
+ * 「Settings」 entry (language / theme / version, OS-070~072).
  *
  * Neither network nor disk lives in this window: every endpoint exchange is one
  * `backend.invoke` handed to the backend process that ships with the package (the five
@@ -72,8 +74,29 @@ import './airship-s3.css'
  * stored as {key, vars} (dictionary) or {raw} (a backend or local-validator sentence,
  * shown verbatim), never as finished text.
  */
+/** This app draws its own language switcher (shown inside the settings view); the words are the SDK's shared vocabulary (LA-002) */
+function LangSwitch({ className = 'select', id }: { className?: string; id?: string }) {
+  const { mode, lang, setMode } = useLang()
+  return (
+    <select
+      className={className}
+      id={id}
+      aria-label={LANG_LABEL[lang]}
+      title={LANG_LABEL[lang]}
+      value={mode}
+      onChange={(e) => setMode(e.target.value as LangMode)}
+    >
+      {LANG_MODES.map((m) => (
+        <option key={m} value={m}>
+          {LANG_MODE_LABEL[lang][m]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export default function S3App({ api }: { api: AppApi }): JSX.Element {
-  const { resolved } = useTheme()
+  const { mode: themeMode, resolved, setMode: setThemeMode } = useTheme()
   const { lang, t } = useDict(STR)
   const [sources, setSources] = useState<Source[]>([])
   const [current, setCurrent] = useState<Source | null>(null)
@@ -94,6 +117,8 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const [editTarget, setEditTarget] = useState<Source | null>(null)
   /** The panel of the source button in the top bar */
   const [menu, setMenu] = useState(false)
+  /** The in-app settings view: language, theme, version (OS-070~072) */
+  const [settingsOpen, setSettingsOpen] = useState(false)
   /** The inline bar under the top bar: whether it is open, and whether it creates a bucket or a directory */
   const [creating, setCreating] = useState(false)
   const [newKind, setNewKind] = useState<'bucket' | 'dir'>('bucket')
@@ -769,7 +794,9 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
         <button type="button" className="icon-btn" title={t('btn.newBucket')} aria-label={t('btn.newBucket')} onClick={() => openBar('bucket')} disabled={current === null || creating}>
           <Icon icon="lucide:archive" width="16" height="16" aria-hidden="true" />
         </button>
-        <LangSelect className="select s3__lang" />
+        <button type="button" className="icon-btn" title={t('btn.settings')} aria-label={t('btn.settings')} onClick={() => setSettingsOpen(true)}>
+          <Icon icon="lucide:sliders-horizontal" width="16" height="16" aria-hidden="true" />
+        </button>
         <span className="s3__busy">{busy !== null ? say(busy) : note !== null ? say(note) : ''}</span>
       </header>
 
@@ -863,6 +890,62 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
                 </button>
                 <button type="button" className="icon-btn" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={closeRename}>
                   <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {settingsOpen ? (
+        <div className="s3__modal">
+          {/* Folds like the other two modals: Esc or a backdrop click takes the view away (OS-070) */}
+          <div className="s3__modal-backdrop" data-test="settings-backdrop" onClick={() => setSettingsOpen(false)} />
+          <section
+            className="s3__modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('btn.settings')}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setSettingsOpen(false)
+            }}
+          >
+            <div className="s3__card s3__settings">
+              <p className="s3__card-title">{t('btn.settings')}</p>
+              <div className="s3__fields">
+                <div className="s3__field">
+                  <label htmlFor="s3-set-language">{t('set.language')}</label>
+                  <LangSwitch id="s3-set-language" />
+                </div>
+                <div className="s3__field">
+                  <label htmlFor="s3-set-theme">{t('set.theme')}</label>
+                  <select
+                    className="select"
+                    id="s3-set-theme"
+                    aria-label={t('set.theme')}
+                    title={t('set.theme')}
+                    value={themeMode}
+                    onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
+                  >
+                    {THEME_ORDER.map((m) => (
+                      <option key={m} value={m}>
+                        {THEME_LABEL[m]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              {/* The number is read from this app's own package.json at build time — never hand-copied (OS-071) */}
+              <p className="s3__settings-version">{t('set.version', { version: appVersion })}</p>
+              <div className="s3__card-foot">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title={t('btn.back')}
+                  aria-label={t('btn.back')}
+                  onClick={() => setSettingsOpen(false)}
+                >
+                  <Icon icon="lucide:arrow-left" width="16" height="16" aria-hidden="true" />
                 </button>
               </div>
             </div>

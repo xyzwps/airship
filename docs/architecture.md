@@ -48,7 +48,7 @@ The code splits into five areas, and the direction must never flip (see §4):
 | Area | Package | What it owns |
 |---|---|---|
 | `src/runtime` | `@airship/runtime` | main process, preload, windows, system-face implementations, package protocol, single-instance forwarding |
-| `src/sdk` | `@airship/sdk` | the host (title bar / theme application / insets / placeholder), the shared bilingual machinery (`useDict` / `LangSelect`, book `lang.md`), the icon key, CSP, test fixtures; the part destined for standalone release |
+| `src/sdk` | `@airship/sdk` | the host (title bar / theme application / insets / placeholder), the shared bilingual machinery (`useDict` / `useLang` + the shared switcher vocabulary, book `lang.md`; each app draws its own language switcher), the icon key, CSP, test fixtures; the part destined for standalone release |
 | `src/apps/<id>` | `@airship/<id>` | the eight apps, each self-owning its `index.html` + `main.tsx` |
 | `src/shared/contract` | `@airship/contract` | contracts, manifest types, refusal wording, registration and package-shape rules |
 | `src/shared/textdecode` | `@airship/textdecode` | Chinese text decoding |

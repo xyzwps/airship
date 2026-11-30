@@ -65,10 +65,55 @@
   white-space: nowrap;
 }
 
-/* The language switcher rides at the bar's tail; the SDK's .select is sized for forms, not for this row */
+/* The language switcher now rides in the settings view; the SDK's .select is sized for forms, not for this row */
 .life__lang {
   padding: 3px 8px;
   font-size: 12px;
+}
+
+/* ---------- Settings view: floats over the board inside this window — no second window, no route ---------- */
+
+.life__settings {
+  position: absolute;
+  inset: 60px 14px auto;
+  z-index: 2;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.life__settings-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.life__settings-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.life__settings-label {
+  flex: none;
+  width: 88px;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+.life__settings-value {
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+.life__settings-close {
+  margin-top: 4px;
+  align-self: flex-start;
 }
 
 /* ---------- Canvas and pattern library ---------- */

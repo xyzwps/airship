@@ -76,7 +76,13 @@ export const STR: Dict = {
     'notice.swapped': 'Swapped in "{name}" — starting over at generation 0',
     'notice.gridSwitched': 'Switched to a {size}×{size} grid — starting over at generation 0',
     'notice.cleared': 'Grid cleared.',
-    'notice.random': 'Scattered a random field — starting over at generation 0'
+    'notice.random': 'Scattered a random field — starting over at generation 0',
+    'settings.title': 'Settings',
+    'settings.language': 'Language',
+    'settings.theme': 'Theme',
+    'settings.appVersion': 'App version',
+    'settings.version': 'Version {version}',
+    'settings.back': 'Back'
   },
   zh: {
     'btn.play': '播放',
@@ -143,6 +149,12 @@ export const STR: Dict = {
     'notice.swapped': '已换成「{name}」——从第 0 代重新开始',
     'notice.gridSwitched': '已切换到 {size}×{size} 网格——从第 0 代重新开始',
     'notice.cleared': '网格已清空。',
-    'notice.random': '随机撒了一片——从第 0 代重新开始'
+    'notice.random': '随机撒了一片——从第 0 代重新开始',
+    'settings.title': '设置',
+    'settings.language': '语言',
+    'settings.theme': '主题',
+    'settings.appVersion': '应用版本',
+    'settings.version': '版本 {version}',
+    'settings.back': '返回'
   }
 }

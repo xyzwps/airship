@@ -4,6 +4,7 @@ import { act } from 'react'
 import { TestAirship } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import BooksApp from '../BooksApp'
+import { version as appVersion } from '../package.json'
 import { loadBooks } from '../library'
 import { LIB, libraryShelf } from './helpers/fakeLibrary'
 
@@ -572,7 +573,9 @@ describe('Reader speaks Chinese (the SDK language machinery, book lang.md)', () 
     const fake = shelf()
     seed(fake, [])
     const m = await mount(fake)
+    await m.press('Settings')
     await m.select('Language', 'zh')
+    await m.press('返回')
     expect(m.text()).toContain('阅读器')
     expect(m.text()).toContain('EPUB / MOBI，本机上的书库')
     expect(m.text()).toContain('导入图书')
@@ -589,7 +592,9 @@ describe('Reader speaks Chinese (the SDK language machinery, book lang.md)', () 
     await m.press('Import books')
     expect(m.text()).toContain('Cannot read file: /fake/media/没了.epub')
 
+    await m.press('Settings')
     await m.select('Language', 'zh')
+    await m.press('返回')
     expect(m.text()).toContain('无法读取文件：/fake/media/没了.epub')
     m.unmount()
   })
@@ -598,6 +603,7 @@ describe('Reader speaks Chinese (the SDK language machinery, book lang.md)', () 
     const fake = shelf()
     seed(fake, [])
     const m = await mount(fake)
+    await m.press('Settings')
     await m.select('Language', 'zh')
     expect(fake.settingsStore['lang']).toBe('zh')
     m.unmount()
@@ -611,6 +617,75 @@ describe('Reader speaks Chinese (the SDK language machinery, book lang.md)', () 
     expect(m2.text()).toContain('导入图书')
     expect(m2.text()).toContain('书架还是空的。点右上角「导入图书」试着加一本。')
     expect(document.documentElement.lang).toBe('zh-CN')
+    // And the settings view's language line shows 简体中文
+    await m2.press('设置')
+    const sel = m2.field('语言') as HTMLSelectElement
+    expect(sel.selectedOptions[0]?.textContent).toBe('简体中文')
+    m2.unmount()
+  })
+})
+
+describe('The settings view lives inside the app', () => {
+  it('BK-036 the settings view opens from either screen and reads its three lines', async () => {
+    const fake = bookShelf()
+    const m = await mount(fake)
+
+    await m.press('Settings')
+    expect(m.text()).toContain('Language')
+    expect(m.text()).toContain('Theme')
+    expect(m.text()).toMatch(/Version \d+\.\d+\.\d+/)
+    expect(m.field('Language')).not.toBeNull()
+    expect(m.field('Theme')).not.toBeNull()
+    await m.press('Back')
+    expect(m.text()).toContain('Import books')
+
+    // Same view from inside an open book: the reader keeps its position behind the overlay
+    await m.press('起风了')
+    await m.settle()
+    await m.key('ArrowRight')
+    const rec = lastRec()
+    expect(rec.nextCalls).toBe(1)
+    const views = foliate.views.length
+    await m.press('Settings')
+    expect(m.text()).toContain('Language')
+    expect(m.text()).toContain('Theme')
+    expect(m.text()).toMatch(/Version \d+\.\d+\.\d+/)
+    await m.press('Back')
+    expect(foliate.views.length).toBe(views)
+    expect(m.text()).toContain('Contents')
+    await m.key('ArrowRight')
+    expect(rec.nextCalls).toBe(2)
+    m.unmount()
+  })
+
+  it('BK-037 the version line reads this app\'s own version number', async () => {
+    const fake = shelf()
+    seed(fake, [])
+    const m = await mount(fake)
+    await m.press('Settings')
+    expect(m.text()).toContain(`Version ${appVersion}`)
+    m.unmount()
+  })
+
+  it('BK-038 a theme chosen in settings holds and survives a relaunch', async () => {
+    const fake = shelf()
+    seed(fake, [])
+    const m = await mount(fake)
+    await m.press('Settings')
+    await m.select('Theme', 'light')
+    await m.settle()
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await m.select('Theme', 'dark')
+    await m.settle()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    m.unmount()
+
+    // Same fake = same settings file: a relaunch opens dark and the line reads Dark again
+    const m2 = await mount(fake)
+    await m2.settle()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    await m2.press('Settings')
+    expect((m2.field('Theme') as HTMLSelectElement).value).toBe('dark')
     m2.unmount()
   })
 })

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TestAirship, mountUi, type Mount } from '@airship/sdk/testing'
 import S3App from '../s3App.tsx'
 import { app } from '../app.ts'
+import { version as appVersion } from '../package.json'
 import { CURRENT_KEY, SOURCES_KEY, type Source } from '../connection.ts'
 import { handle as backendHandle, type BackendIo } from '../backendStore.ts'
 import { FakeS3, type Content, type SeedObject } from './helpers/fakeS3.ts'
@@ -1211,6 +1212,7 @@ describe('Several sources on one machine', () => {
 describe('The console speaks Chinese (the SDK language machinery, book lang.md)', () => {
   it('OS-066 switching to 简体中文 turns the console\'s own wording Chinese', async () => {
     const { m } = await open()
+    await tapText(m, 'Settings')
     await m.select('Language', 'zh')
     expect(document.documentElement.lang).toBe('zh-CN')
     expect(hasLabel(m, '连接设置')).toBe(true)
@@ -1230,6 +1232,7 @@ describe('The console speaks Chinese (the SDK language machinery, book lang.md)'
     await quiet(m)
     expect(m.text()).toContain('Pick a bucket on the left first — dropped files need a place to land')
 
+    await tapText(m, 'Settings')
     await m.select('Language', 'zh')
     expect(m.text()).toContain('请先在左侧选择一个存储桶——拖入的文件需要落点')
     expect(s3.requests.filter((r) => r.method === 'PUT').length).toBe(0)
@@ -1249,6 +1252,7 @@ describe('The console speaks Chinese (the SDK language machinery, book lang.md)'
     await until(m, () => m.text().includes('The endpoint rejected this key (403)'))
     s3.denyAll = false
 
+    await tapText(m, 'Settings')
     await m.select('Language', 'zh')
     // names and data stay verbatim; only the console's own wording moved to Chinese
     expect(m.has('demo')).toBe(true)
@@ -1261,6 +1265,7 @@ describe('The console speaks Chinese (the SDK language machinery, book lang.md)'
 
   it('OS-069 the language choice is remembered by this app alone', async () => {
     const { m, fake, source } = await open()
+    await tapText(m, 'Settings')
     await m.select('Language', 'zh')
     expect(fake.settingsStore['lang']).toBe('zh')
     m.unmount()
@@ -1274,5 +1279,56 @@ describe('The console speaks Chinese (the SDK language machinery, book lang.md)'
     mounts.push(m2)
     await until(m2, () => m2.text().includes('存储桶'))
     expect(document.documentElement.lang).toBe('zh-CN')
+  })
+})
+
+describe('Settings view: language, theme, version', () => {
+  it('OS-070 「Settings」 opens a view with the language, theme and version lines', async () => {
+    const { m } = await open()
+    await tapText(m, 'Settings')
+    expect(m.has('Language')).toBe(true)
+    expect(m.has('Theme')).toBe(true)
+    expect(m.text()).toContain('Version ')
+    // the switcher moved behind this entry: exactly one language select lives on screen
+    expect(m.container.querySelectorAll('[aria-label="Language"]').length).toBe(1)
+
+    // the theme select speaks the SDK's words in either language (same as the host titlebar)
+    expect(m.has('Follow system')).toBe(true)
+    expect(m.has('Dark')).toBe(true)
+    expect(m.has('Light')).toBe(true)
+
+    await m.select('Language', 'zh')
+    expect(m.has('语言')).toBe(true)
+    expect(m.has('主题')).toBe(true)
+    expect(m.text()).toContain('版本 ')
+
+    await tapText(m, '返回')
+    expect(m.container.querySelector('[data-test="settings-backdrop"]')).toBeNull()
+  })
+
+  it('OS-071 the version line reads this app\'s own package.json version', async () => {
+    const { m } = await open()
+    await tapText(m, 'Settings')
+    expect(m.text()).toContain(`Version ${appVersion}`)
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain(`版本 ${appVersion}`)
+  })
+
+  it('OS-072 choosing Dark keeps the interface dark and survives relaunch', async () => {
+    const { m, fake } = await open()
+    await tapText(m, 'Settings')
+    await m.select('Theme', 'light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await m.select('Theme', 'dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    m.unmount()
+
+    // reopen with the same settings store: the mode was remembered, and the line reads it back
+    const again = await mountUi(<S3App api={fake.api} />, { fake })
+    mounts.push(again)
+    await quiet(again)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    await tapText(again, 'Settings')
+    expect((again.field('Theme') as HTMLSelectElement).value).toBe('dark')
   })
 })

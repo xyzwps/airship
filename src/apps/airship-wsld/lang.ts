@@ -19,6 +19,11 @@ export const STR: Dict = {
     'nav.compose': 'Compose',
     'app.locating': 'Looking for wslc…',
     'wslc.missing': WSLC_MISSING,
+    'settings.open': 'Settings',
+    'settings.language': 'Language',
+    'settings.theme': 'Theme',
+    'settings.version': 'Version {version}',
+    'settings.back': 'Back',
 
     /* Containers page */
     'list.emptyMachine': 'No containers on this machine yet',
@@ -245,6 +250,11 @@ export const STR: Dict = {
     'app.locating': '正在查找 wslc…',
     'wslc.missing':
       '本机没有可用的 wslc：请安装并启用 WSL 3（它自带 wslc.exe），或把 AIRSHIP_WSLC_PATH 环境变量设为 wslc.exe 的完整路径。',
+    'settings.open': '设置',
+    'settings.language': '语言',
+    'settings.theme': '主题',
+    'settings.version': '版本 {version}',
+    'settings.back': '返回',
 
     /* Containers page */
     'list.emptyMachine': '这台机器上还没有容器',

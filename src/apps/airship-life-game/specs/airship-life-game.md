@@ -166,7 +166,7 @@ Basis: the language machinery is the SDK's (book `lang.md`, LA); this book pins 
 The English sentences above stay what the interface speaks while the language is English.
 
 #### Scenario: LF-031 Switching to 简体中文 turns the bar and the library Chinese
-- **WHEN** the language switcher is set to 「简体中文」
+- **WHEN** the language switcher, which sits in the settings view, is set to 「简体中文」
 - **THEN** the lit edge key reads 「环绕」, the library header reads 「经典图案」 and the stat line names 「网格 100×100」
 - **AND** the clear key's tip reads 「清空网格」, and no English header ("Classic patterns") is left on screen
 
@@ -178,4 +178,25 @@ The English sentences above stay what the interface speaks while the language is
 #### Scenario: LF-033 The language choice is remembered by this app alone
 - **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
 - **THEN** this app's settings entry `lang` reads `zh`, and the first painted library header is 「经典图案」
+
+### Requirement: Settings live on a view inside this window, opened from the bar
+
+Basis: one entry key on the bar; the view floats over the board — this app opens no second window and
+has no routes. The language switcher, the theme stop list, and the app's own version read there.
+
+#### Scenario: LF-034 The settings key opens the view; its lines read in both languages, and Back closes it
+- **WHEN** the 「Settings」 key is pressed, then 「简体中文」 is chosen on the language line, then Back
+- **THEN** while open the lines 「Language」「Theme」「App version」 are readable, and in Chinese 「语言」「主题」「应用版本」
+- **AND** the language switcher is no longer on the bar before the view opens
+- **AND** after Back none of those lines is readable on screen
+
+#### Scenario: LF-035 The version line reads this app's own package version
+- **WHEN** the settings view is open in English
+- **THEN** the version line reads "Version x.y.z" with exactly the version this app's package.json carries,
+  and in Chinese the same number under 「版本」
+
+#### Scenario: LF-036 Choosing Dark goes dark at once and survives relaunch
+- **WHEN** the theme line is set to "Dark"
+- **THEN** the window turns dark at once, and a fresh launch reading the same settings back opens dark
+- **AND** the three choices it lists read "Follow system", "Dark", "Light" in every language
 

@@ -5,6 +5,7 @@ import { TestAirship } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import LifeApp from '../LifeApp'
 import { GROUPS, PATTERNS } from '../patterns'
+import appPkg from '../package.json'
 
 /**
  * The "visible on the UI" half of the LF booklet (the simulation and library half lives in
@@ -62,6 +63,15 @@ async function drag(m: Mount, from: [number, number], to: [number, number]): Pro
 
 async function clear(m: Mount): Promise<void> {
   await m.pressIn('[data-test="clear"]')
+}
+
+/** The settings view: opened from the bar, closed by Back — the language switcher lives inside it */
+async function openSettings(m: Mount): Promise<void> {
+  await m.pressIn('[data-test="settings"]')
+}
+
+async function closeSettings(m: Mount): Promise<void> {
+  await m.pressIn('[data-test="settings-close"]')
 }
 
 /** Accordion: expand the group a wanted pattern lives in (leave it alone if already open) */
@@ -289,7 +299,9 @@ describe('The classic-pattern accordion (LF-017 / LF-027 / LF-023 / LF-024)', ()
 describe('Life Game speaks Chinese (the SDK language machinery, book lang.md)', () => {
   it('LF-031 switching to 简体中文 turns the bar and the library Chinese', async () => {
     const m = await open()
+    await openSettings(m)
     await m.select('Language', 'zh')
+    await closeSettings(m)
     expect(m.text()).toContain('经典图案')
     expect(m.text()).toContain('网格 100×100')
     expect(m.field('edge-wrap')?.textContent).toBe('环绕')
@@ -304,7 +316,9 @@ describe('Life Game speaks Chinese (the SDK language machinery, book lang.md)', 
     const m = await open()
     await m.pressIn('[data-test="pattern-block"]')
     expect(m.text()).toContain('Swapped in "Block" — starting over at generation 0')
+    await openSettings(m)
     await m.select('Language', 'zh')
+    await closeSettings(m)
     // The standing notice re-paints — no second click, and the pattern names itself in Chinese
     expect(m.text()).toContain('已换成「方块」——从第 0 代重新开始')
     await m.pressIn('[data-test="clear"]')
@@ -316,6 +330,7 @@ describe('Life Game speaks Chinese (the SDK language machinery, book lang.md)', 
     const fake = new TestAirship({ id: 'airship-life-game' })
     const m = await mountUi(<LifeApp />, { fake })
     await m.settle()
+    await openSettings(m)
     await m.select('Language', 'zh')
     expect(fake.settingsStore['lang']).toBe('zh')
     m.unmount()
@@ -325,6 +340,59 @@ describe('Life Game speaks Chinese (the SDK language machinery, book lang.md)', 
     const m2 = await mountUi(<LifeApp />, { fake: fake2 })
     await m2.settle()
     expect(m2.text()).toContain('经典图案')
+    m2.unmount()
+  })
+})
+
+describe('The settings view (LF-034 / LF-035 / LF-036)', () => {
+  it('LF-034 the settings key opens the view, its lines read in both languages, and Back closes it', async () => {
+    const m = await open()
+    // The switcher moved: while the view is closed no language line is readable on screen
+    expect(m.field('Language')).toBeNull()
+    expect(m.text()).not.toContain('App version')
+    await openSettings(m)
+    expect(m.text()).toContain('Language')
+    expect(m.text()).toContain('Theme')
+    expect(m.text()).toContain('App version')
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('语言')
+    expect(m.text()).toContain('主题')
+    expect(m.text()).toContain('应用版本')
+    await m.pressIn('[data-test="settings-close"]')
+    expect(m.field('settings-view')).toBeNull()
+    expect(m.text()).not.toContain('应用版本')
+    m.unmount()
+  })
+
+  it('LF-035 the version line reads this app\'s own package.json version', async () => {
+    const m = await open()
+    await openSettings(m)
+    expect((m.field('app-version')?.textContent ?? '').trim()).toBe(`Version ${appPkg.version}`)
+    await m.select('Language', 'zh')
+    expect((m.field('app-version')?.textContent ?? '').trim()).toBe(`版本 ${appPkg.version}`)
+    m.unmount()
+  })
+
+  it('LF-036 choosing Dark goes dark at once and survives relaunch', async () => {
+    const fake = new TestAirship({ id: 'airship-life-game' })
+    const m = await mountUi(<LifeApp />, { fake })
+    await m.settle()
+    await openSettings(m)
+    const sel = m.field('theme-mode') as HTMLSelectElement
+    // The three choices are the SDK's own words, listed in the titlebar's order, in every language
+    expect(Array.from(sel.options).map((o) => o.textContent)).toEqual(['Follow system', 'Dark', 'Light'])
+    await m.select('Theme', 'light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await m.select('Theme', 'dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(fake.settingsStore['theme']).toEqual({ mode: 'dark' })
+    m.unmount()
+
+    const fake2 = new TestAirship({ id: 'airship-life-game' })
+    fake2.settingsStore['theme'] = { mode: 'dark' }
+    const m2 = await mountUi(<LifeApp />, { fake: fake2 })
+    await m2.settle()
+    expect(document.documentElement.dataset.theme).toBe('dark')
     m2.unmount()
   })
 })

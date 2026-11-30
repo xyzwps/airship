@@ -1,11 +1,24 @@
 import { useMemo, useState, type JSX } from 'react'
-import { LangSelect, useDict, useTheme } from '@airship/sdk'
+import {
+  LANG_LABEL,
+  LANG_MODE_LABEL,
+  LANG_MODES,
+  THEME_LABEL,
+  THEME_ORDER,
+  useDict,
+  useLang,
+  useTheme,
+  type LangMode,
+  type ThemeMode
+} from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
 import { buildIco, describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from './ico.ts'
 import { readSvg, writeIcon } from './fileBridge.ts'
 import { svgToFrames } from './rasterize.ts'
 import { looksLikeSvg, svgBox } from './svgFit.ts'
 import { speak, STR } from './lang.ts'
+// vite bakes this string at build time; it is the app version's single source (IC-028)
+import { version as appVersion } from './package.json'
 import './airship-icon.css'
 
 /**
@@ -34,6 +47,40 @@ const PASTED = '__pasted__'
 
 type Msg = { key: string; vars?: Record<string, unknown> } | { raw: string }
 
+/** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002) */
+function LangSwitch({ className = 'select' }: { className?: string }) {
+  const { mode, lang, setMode } = useLang()
+  return (
+    <select
+      className={className}
+      aria-label={LANG_LABEL[lang]}
+      title={LANG_LABEL[lang]}
+      value={mode}
+      onChange={(e) => setMode(e.target.value as LangMode)}
+    >
+      {LANG_MODES.map((m) => (
+        <option key={m} value={m}>
+          {LANG_MODE_LABEL[lang][m]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+/** Theme picker: the three mode names are the SDK's title-bar vocabulary and stay English (TH book) */
+function ThemeSwitch({ label, className = 'select' }: { label: string; className?: string }) {
+  const { mode, setMode } = useTheme()
+  return (
+    <select className={className} aria-label={label} title={label} value={mode} onChange={(e) => setMode(e.target.value as ThemeMode)}>
+      {THEME_ORDER.map((m) => (
+        <option key={m} value={m}>
+          {THEME_LABEL[m]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
   const { lang, t } = useDict(STR)
@@ -43,6 +90,7 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
   const [note, setNote] = useState<Msg>({ key: 'note.initial' })
   const [error, setError] = useState<Msg | null>(null)
   const [busy, setBusy] = useState(false)
+  const [view, setView] = useState<'main' | 'settings'>('main')
 
   const usable = looksLikeSvg(svg)
   const box = useMemo(() => (usable ? svgBox(svg) : null), [svg, usable])
@@ -148,11 +196,37 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     }
   }
 
+  if (view === 'settings') {
+    return (
+      <div className="airship-icon">
+        <div className="head">
+          <h2>Icon Helper</h2>
+          <button type="button" aria-label={t('btn.back')} onClick={() => setView('main')}>
+            {t('btn.back')}
+          </button>
+        </div>
+        <div className="settings">
+          <div className="setting">
+            <span className="setting-name">{LANG_LABEL[lang]}</span>
+            <LangSwitch />
+          </div>
+          <div className="setting">
+            <span className="setting-name">{t('set.theme')}</span>
+            <ThemeSwitch label={t('set.theme')} />
+          </div>
+          <p className="version">{t('set.version', { version: appVersion })}</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="airship-icon">
       <div className="head">
         <h2>Icon Helper</h2>
-        <LangSelect />
+        <button type="button" aria-label={t('btn.settings')} onClick={() => setView('settings')}>
+          {t('btn.settings')}
+        </button>
       </div>
       <p className="hint">{t('hint.body', { mode: resolved === 'dark' ? t('mode.dark') : t('mode.light') })}</p>
 

@@ -55,7 +55,7 @@ Reading metadata and covers is the importer's (Reader's) job; the library only r
 - **AND** a differently named small book with different content is a separate entry — dedup keys on size and title
 
 ### Requirement: The reader toolbar and font size
-The top bar only has back-to-shelf, Contents, font size; the bottom row is the key hints and the section total.
+The top bar only has back-to-shelf, Contents, font size and the settings entry; the bottom row is the key hints and the section total.
 
 #### Scenario: BK-016 The back icon button in the top bar returns to the shelf when clicked
 - **WHEN** the 「Back to shelf」 icon button is clicked in the reader
@@ -135,7 +135,7 @@ Keyboard and wheel both page, but the wheel must fill a notch; a closed book sto
 #### Scenario: BK-031 The top bar has no page-turn buttons
 - **WHEN** a book is opened and the top bar row is inspected
 - **THEN** the UI contains neither 「Previous page」 nor 「Next page」 — paging only works via arrow keys / Space / Scroll
-- **AND** what's left in the top bar is all essentials: back to shelf, Contents, font size
+- **AND** what's left in the top bar is all essentials: back to shelf, Contents, font size, settings
 
 ### Requirement: The interface speaks Simplified Chinese when asked
 Basis: the language machinery is the SDK's (book `lang.md`, LA); this book pins this app's own Chinese wording.
@@ -143,7 +143,7 @@ The English sentences above stay what the interface speaks while the language is
 author names and the EPUB / MOBI format names are data and never get translated.
 
 #### Scenario: BK-033 switching to 简体中文 turns the shelf Chinese
-- **WHEN** the language switcher is set to 「简体中文」 on the shelf
+- **WHEN** 「简体中文」 is chosen on the settings language line opened from the shelf
 - **THEN** the title reads 「阅读器」, the tagline reads 「EPUB / MOBI，本机上的书库」 and the button reads 「导入图书」
 - **AND** the empty-state sentence reads `书架还是空的。点右上角「导入图书」试着加一本。`
 
@@ -154,7 +154,24 @@ author names and the EPUB / MOBI format names are data and never get translated.
 #### Scenario: BK-035 the language choice is remembered by this app alone
 - **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
 - **THEN** this app's settings entry `lang` reads `zh`
-- **AND** the first painted shelf reads 「导入图书」 with the switcher on 「简体中文」
+- **AND** the first painted shelf reads 「导入图书」; opening settings shows 「简体中文」 on its language line
+
+### Requirement: The settings view lives inside the app
+One 「Settings」 entry in the shelf head and one in the reader top bar open the same view; no separate window, no other screen.
+
+#### Scenario: BK-036 the settings view opens from either screen and reads its three lines
+- **WHEN** 「Settings」 is clicked on the shelf, and again inside an open book
+- **THEN** both times the view shows the language line 「Language」, the theme line 「Theme」 and a version line
+- **AND** leaving it returns to where you came: the shelf, or the book still open at its page
+
+#### Scenario: BK-037 the version line reads this app's own version number
+- **WHEN** the settings view is opened
+- **THEN** the version line reads 「Version <n>」 with exactly the version written in this app's package.json
+
+#### Scenario: BK-038 a theme chosen in settings holds and survives a relaunch
+- **WHEN** 「Light」 is first chosen on the theme line, then 「Dark」, and Reader is then relaunched
+- **THEN** the whole document goes light and then dark and stays dark
+- **AND** the relaunched settings theme line reads 「Dark」 again
 
 ---
 

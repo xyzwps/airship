@@ -41,11 +41,30 @@
   font-weight: 600;
 }
 
-/* Language switcher sits at the right end of the tab strip, one for the whole area */
-.wsld__nav-lang {
+/* Settings entry sits at the right end of the tab strip; the language switch lives inside the view */
+.wsld__nav-settings {
   margin-left: auto;
   align-self: center;
   padding-bottom: 4px;
+}
+
+/* In-app settings view: labeled lines, same field-label idiom as the toolbars */
+.wsld__settings {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 6px 2px;
+}
+
+.wsld__set-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wsld__set-foot {
+  display: flex;
 }
 
 .wsld__pages,

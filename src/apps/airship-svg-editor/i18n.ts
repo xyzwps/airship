@@ -341,7 +341,10 @@ export const DICT_ZH: Record<string, string> = {
     "modal.invalid": "请输入有效的宽度和高度。",
     "modal.range": "尺寸需在 {min} – {max} px 之间。",
     "font.pickTitle": "选择字体文件",
-    "toast.exportFailed": "导出失败：{message}"
+    "toast.exportFailed": "导出失败：{message}",
+    "settings.title": "设置",
+    "settings.back": "返回",
+    "settings.version": "版本 {version}"
 }
 
 export const DICT_EN: Record<string, string> = {
@@ -671,7 +674,10 @@ export const DICT_EN: Record<string, string> = {
     "modal.invalid": "Enter a valid width and height.",
     "modal.range": "Size must be between {min} and {max} px.",
     "font.pickTitle": "Choose a font file",
-    "toast.exportFailed": "Export failed: {message}"
+    "toast.exportFailed": "Export failed: {message}",
+    "settings.title": "Settings",
+    "settings.back": "Back",
+    "settings.version": "Version {version}"
 }
 
 const ZH_TAGS = new Set(['zh', 'zh-hans', 'zh-cn', 'zh-sg'])

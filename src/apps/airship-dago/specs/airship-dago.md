@@ -149,3 +149,21 @@ wording. The English sentences above stay what the interface speaks while the la
 #### Scenario: DG-027 the tray tooltip follows the language
 - **WHEN** the language switches to Chinese while one of two tasks is checked off today
 - **THEN** the tooltip handed to the runtime reads verbatim 「Dago · 今天已勾 1 项，共 2 项」 without another click
+
+### Requirement: Settings live in an in-app view
+One header button opens a card holding the language switcher, the theme choice and the app version; nothing leaves the window.
+
+#### Scenario: DG-028 "Settings" opens the view with its language, theme and version lines
+- **WHEN** "Settings" is pressed in the header
+- **THEN** the view reads the lines "Language", "Theme" and "Version ⟨this app's version⟩", and offers "Back"
+- **AND** after switching to 「简体中文」 and reopening, the same view reads 「语言」「主题」「版本 ⟨…⟩」 and offers 「返回」
+
+#### Scenario: DG-029 the version line reads this app's own version, nothing else
+- **WHEN** the settings view is open
+- **THEN** the version line reads "Version " followed verbatim by the `version` field of this app's package.json
+- **AND** the same number appears nowhere else on screen
+
+#### Scenario: DG-030 choosing Dark there leaves the document dark and survives relaunch
+- **WHEN** "Dark" is picked in the settings view's theme line
+- **THEN** the document goes dark at once, and the theme choice is written to this app's settings
+- **AND** a fresh launch reading back the same settings paints dark again

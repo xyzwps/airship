@@ -694,6 +694,39 @@
   }
 }
 
+/* ---------- Settings view: an in-window overlay panel (no new window, no route) ---------- */
+
+.vcp__settings {
+  position: fixed;
+  inset: 0;
+  z-index: 30; /* above the help cards (z-index 20) */
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+.vcp__settings-card {
+  width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+/* Settings captions ("Language" / "Theme") read wider than the processing-chain labels */
+.vcp__settings .field-grid {
+  grid-template-columns: 110px 1fr;
+}
+
+.vcp__settings-version {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
 @media (max-width: 900px) {
   .vcp__body {
     flex-direction: column;

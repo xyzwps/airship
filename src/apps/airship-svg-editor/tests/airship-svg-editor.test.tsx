@@ -6,6 +6,7 @@ import { act } from 'react'
 import { TestAirship, mountUi, type Mount } from '@airship/sdk/testing'
 import AlbedoApp from '../AlbedoApp.tsx'
 import { app } from '../app.ts'
+import { version as appVersion } from '../package.json'
 import { STORE_KEY_DOC, STORE_KEY_LANG, STORE_KEY_SOURCE } from '../svgEditorWorkspace.ts'
 import { albedoFake } from './helpers/fakeBackend'
 
@@ -1250,6 +1251,49 @@ describe('viewport zoom', () => {
     await m.settle()
     expect(el(m, 'zoomLabel').textContent).toBe('118%')
     expect(el(m, 'zoomFitScreenBtn').getAttribute('title')).toBe('适应屏幕（Ctrl + 1）')
+    m.unmount()
+  })
+})
+
+describe('the settings view', () => {
+  it('AL-061 the top bar 「设置」 opens a view holding the language choice', async () => {
+    const m = await openAlbedo(freshFake())
+    expect(el(m, 'settingsBtn').textContent).toBe('设置')
+    expect(el(m, 'settingsView').hidden).toBe(true)
+    await act(async () => {
+      el(m, 'settingsBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(el(m, 'settingsView').hidden).toBe(false)
+    expect(el(m, 'settingsTitle').textContent).toBe('设置')
+    expect(el(m, 'settingsView').querySelector('.settings-label')!.textContent).toBe('语言')
+    const select = el(m, 'langSelect') as HTMLSelectElement
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['自动', '简体中文', 'English'])
+    expect(el(m, 'settingsBackBtn').textContent).toBe('返回')
+    // the switch still works from inside the view and rewords the view itself
+    await act(async () => {
+      select.value = 'en'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await m.settle()
+    expect(el(m, 'settingsTitle').textContent).toBe('Settings')
+    expect(el(m, 'settingsBtn').textContent).toBe('Settings')
+    expect(el(m, 'settingsBackBtn').textContent).toBe('Back')
+    await act(async () => {
+      el(m, 'settingsBackBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(el(m, 'settingsView').hidden).toBe(true)
+    m.unmount()
+  })
+
+  it('AL-062 the version line reads the app package version', async () => {
+    const m = await openAlbedo(freshFake())
+    await act(async () => {
+      el(m, 'settingsBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(el(m, 'settingsVersion').textContent).toBe(`版本 ${appVersion}`)
+    await act(async () => hook().setLanguage('en'))
+    await m.settle()
+    expect(el(m, 'settingsVersion').textContent).toBe(`Version ${appVersion}`)
     m.unmount()
   })
 })

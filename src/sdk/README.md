@@ -17,9 +17,9 @@ createAirshipApp({ meta: app, component: App, icon: './icon.png' })
 
 The `api` your component receives is the entire set of channels to the runtime, available wherever you need it. The bridge keeps only what the UI uses: paths, theme, settings, dialogs, backend calls, tray, notifications, log, window. Files and external programs are not on the bridge - when an app needs the disk or a program on this machine, it goes through the backend bundled with the package (Node side; the data directory reaches it via `AIRSHIP_DATA_DIR`). The runtime only starts and stops that process; it knows no tool by name. The only boundary left is identity: a window recognizes its own app and every impersonation is refused.
 
-Interface language is Simplified Chinese and English, and the machinery is shared: `useDict(yourDictionaries)` gives you `t` / `tn` bound to the language the user picked (system detection until they override it in-app), and `<LangSelect />` is the switcher. Your app supplies one `{ en: {...}, zh: {...} }` dictionary; detection, per-app persistence and `<html lang>` are handled for you.
+Interface language is Simplified Chinese and English, and the machinery is shared: `useDict(yourDictionaries)` gives you `t` / `tn` bound to the language the user picked (system detection until they override it in-app). The language switcher is drawn by your app in your own style: the SDK supplies the vocabulary (`LANG_MODES` / `LANG_MODE_LABEL` / `LANG_LABEL`) and `useLang().setMode` does the storing. Your app supplies one `{ en: {...}, zh: {...} }` dictionary; detection, per-app persistence and `<html lang>` are handled for you.
 
-Common exports: `createAirshipApp`, `useTheme`, `useDict` / `useLang` / `LangSelect`, `Titlebar` / `IconButton` / `Glyph`, `AIRSHIP_CSP`.
+Common exports: `createAirshipApp`, `useTheme`, `useDict` / `useLang`, `Titlebar` / `IconButton` / `Glyph`, `AIRSHIP_CSP`.
 
 ## Subpath entries
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TestAirship, mountUi } from '@airship/sdk/testing'
 import AirshipIconApp from '../AirshipIconApp.tsx'
 import { app } from '../app.ts'
+import pkg from '../package.json'
 import { describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from '../ico.ts'
 import { handle } from '../backendStore'
 import { PNG_SIGNATURE } from './helpers/png.ts'
@@ -244,7 +245,9 @@ describe('Icon Helper output', () => {
 describe('Icon Helper speaks Chinese (the SDK language machinery, book lang.md)', () => {
   it('IC-023 switching to 简体中文 turns the whole first screen Chinese', async () => {
     const { m } = await open()
+    await m.press('Settings')
     await m.select('Language', 'zh')
+    await m.press('返回')
     expect(m.text()).toContain('选择 SVG 文件')
     expect(m.text()).toContain('来源：暂无')
     expect(m.text()).toContain('把 .svg 拖进来、按「选择 SVG 文件」，或把源码粘贴到下面的输入框。')
@@ -256,14 +259,18 @@ describe('Icon Helper speaks Chinese (the SDK language machinery, book lang.md)'
     const { m } = await open([null])
     await m.press('Pick an SVG file')
     expect(m.text()).toContain('No file was picked; nothing changed.')
+    await m.press('Settings')
     await m.select('Language', 'zh')
+    await m.press('返回')
     expect(m.text()).toContain('没有选择文件；什么都没变。')
     m.unmount()
   })
 
   it('IC-025 pure-module sentences are translated at display time too', async () => {
     const { m } = await open(['/out/icon.png'])
+    await m.press('Settings')
     await m.select('Language', 'zh')
+    await m.press('返回')
     await m.type('SVG 源码', GOOD_SVG)
     await m.settle()
     await m.type('PNG 边长', '4')
@@ -280,6 +287,7 @@ describe('Icon Helper speaks Chinese (the SDK language machinery, book lang.md)'
 
   it('IC-026 the language choice is remembered by this app alone', async () => {
     const { fake, m } = await open()
+    await m.press('Settings')
     await m.select('Language', 'zh')
     expect(fake.settingsStore['lang']).toBe('zh')
     m.unmount()
@@ -289,6 +297,60 @@ describe('Icon Helper speaks Chinese (the SDK language machinery, book lang.md)'
     const m2 = await mountUi(<AirshipIconApp api={fake2.api} />, { fake: fake2 })
     await m2.settle()
     expect(m2.text()).toContain('来源：暂无')
+    m2.unmount()
+  })
+})
+
+describe('Icon Helper settings view', () => {
+  it('IC-027 "Settings" opens the view; its lines read in both languages and Back returns', async () => {
+    const { m } = await open()
+    await m.press('Settings')
+    expect(m.field('Language')).not.toBeNull()
+    expect(m.field('Theme')).not.toBeNull()
+    expect(m.text()).toContain('Back')
+    expect(m.text()).toContain('Version')
+
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain('语言')
+    expect(m.text()).toContain('主题')
+    expect(m.text()).toContain('返回')
+    expect(m.text()).toContain('版本')
+
+    await m.press('返回')
+    expect(m.text()).toContain('选择 SVG 文件')
+    m.unmount()
+  })
+
+  it('IC-028 the version line reads the version the app package.json declares', async () => {
+    const { m } = await open()
+    await m.press('Settings')
+    expect(m.text()).toContain(`Version ${pkg.version}`)
+    expect(m.text().split(pkg.version).length - 1).toBe(1)
+
+    await m.select('Language', 'zh')
+    expect(m.text()).toContain(`版本 ${pkg.version}`)
+    m.unmount()
+  })
+
+  it('IC-029 choosing Dark paints the document dark, and the choice survives a relaunch', async () => {
+    const { fake, m } = await open()
+    await m.press('Settings')
+    await m.select('Theme', 'light')
+    await m.settle()
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    await m.select('Theme', 'dark')
+    await m.settle()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    // The mode lands in this app's own settings (window chrome family, like the title-bar button)
+    expect(fake.settingsStore['theme']).toEqual({ mode: 'dark' })
+    m.unmount()
+
+    const fake2 = makeFake([])
+    fake2.settingsStore['theme'] = { mode: 'dark' }
+    const m2 = await mountUi(<AirshipIconApp api={fake2.api} />, { fake: fake2 })
+    await m2.settle()
+    expect(document.documentElement.dataset.theme).toBe('dark')
     m2.unmount()
   })
 })

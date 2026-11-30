@@ -4,6 +4,7 @@ import { act } from 'react'
 import { TestAirship, type BackendCtl } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import VcpApp from '../VcpApp'
+import { version as pkgVersion } from '../package.json'
 import { answerFileCall } from './helpers/fakeFiles'
 import { placeCard } from '../HelpTip'
 import { ACODECS, HELP, VCODECS, type HelpKey } from '../help'
@@ -48,6 +49,8 @@ interface Options {
   /** Different ffmpeg output per probed path: only switching the source inside one UI exercises the level fallback */
   stderrFor?: Record<string, string>
   files?: Record<string, string>
+  /** System-preset theme for the relaunch leg of VC-092 (the stored mode still wins over it) */
+  theme?: { mode: 'system' | 'dark' | 'light'; resolved: 'light' | 'dark' }
 }
 
 /** The streaming job in the case's hands: push a chunk of output into this window / report an exit (no result = clean exit) */
@@ -62,6 +65,7 @@ function rig(opts: Options = {}): { fake: TestAirship; api: AppApi; calls: strin
   const exe = 'ffmpeg' in opts ? (opts.ffmpeg ?? null) : FFMPEG
   const fake = new TestAirship({
     id: 'airship-ffmpeg',
+    theme: opts.theme,
     picks: opts.picks ?? [[SOURCE]],
     files: { [SOURCE]: 'k'.repeat(2 * 1048576), ...(opts.files ?? {}) },
     backend: (method, payload, ctl: BackendCtl, test: TestAirship) => {
@@ -107,6 +111,19 @@ async function mount(api: AppApi, fake: TestAirship): Promise<Mount> {
 async function openVideo(m: Mount): Promise<void> {
   await m.press('Open video')
   await m.settle(12)
+}
+
+/** The language switcher and the theme select live in the in-window settings view */
+async function openSettings(m: Mount): Promise<void> {
+  await m.press('Settings')
+}
+
+/** Theme picks resolve one promise deeper than a change event (setTheme publishes in a .then): the outer
+ * act keeps that late subscriber update inside act, or React logs an unwrapped-update warning */
+async function pickTheme(m: Mount, mode: string): Promise<void> {
+  await act(async () => {
+    await m.select('Theme', mode)
+  })
 }
 
 /** The row of toggles on the processing chain: the order is the on-screen order (Scale is #0) */
@@ -775,6 +792,7 @@ describe('Language switcher: the UI speaks English or Simplified Chinese', () =>
   it('VC-086 Choosing「简体中文」turns the main screen Chinese', async () => {
     const { fake, api } = rig()
     const m = await mount(api, fake)
+    await openSettings(m)
     await m.select('Language', 'zh')
 
     expect(m.has('打开视频')).toBe(true)
@@ -796,6 +814,7 @@ describe('Language switcher: the UI speaks English or Simplified Chinese', () =>
     expect(m.text()).toContain('Running 0%')
     expect(m.text()).toContain('Running 1')
 
+    await openSettings(m)
     await m.select('Language', 'zh')
     expect(m.has('进行中 0%')).toBe(true)
     expect(m.has('进行 1')).toBe(true)
@@ -807,6 +826,7 @@ describe('Language switcher: the UI speaks English or Simplified Chinese', () =>
     const { fake, api } = rig()
     const m = await mount(api, fake)
     await openVideo(m)
+    await openSettings(m)
     await m.select('Language', 'zh')
 
     await hoverHelp(m, 'scale')
@@ -825,6 +845,7 @@ describe('Language switcher: the UI speaks English or Simplified Chinese', () =>
   it('VC-089 The language choice persists: a fresh launch starts in the chosen language', async () => {
     const { fake, api } = rig()
     const m = await mount(api, fake)
+    await openSettings(m)
     await m.select('Language', 'zh')
     expect(fake.settingsStore['lang']).toBe('zh')
     m.unmount()
@@ -835,6 +856,66 @@ describe('Language switcher: the UI speaks English or Simplified Chinese', () =>
     const m2 = await mount(again.api, again.fake)
     expect(m2.has('打开视频')).toBe(true)
     expect(document.documentElement.lang).toBe('zh-CN')
+    m2.unmount()
+  })
+})
+
+describe('Settings view: language, theme and the app version', () => {
+  it('VC-090「Settings」opens the view: language, theme and version lines, in both languages', async () => {
+    const { fake, api } = rig()
+    const m = await mount(api, fake)
+    await openSettings(m)
+
+    expect(m.has('Language')).toBe(true)
+    expect(m.has('Theme')).toBe(true)
+    const themeSelect = m.field('Theme') as HTMLSelectElement
+    expect([...themeSelect.options].map((o) => o.textContent)).toEqual(['Follow system', 'Dark', 'Light'])
+    expect(m.text()).toContain(`Version ${pkgVersion}`)
+
+    await m.select('Language', 'zh')
+    expect(m.has('设置')).toBe(true)
+    expect(m.has('主题')).toBe(true)
+    expect(m.has('返回')).toBe(true)
+    expect(m.text()).toContain(`版本 ${pkgVersion}`)
+    // The three theme names are the host's own words: they stay English in a Chinese UI
+    expect([...(m.field('主题') as HTMLSelectElement).options].map((o) => o.textContent)).toEqual([
+      'Follow system',
+      'Dark',
+      'Light'
+    ])
+
+    // One button returns to the main screen
+    await m.press('返回')
+    expect(m.field('主题')).toBeNull()
+    m.unmount()
+  })
+
+  it('VC-091 The version line reads this app package.json version verbatim', async () => {
+    const { fake, api } = rig()
+    const m = await mount(api, fake)
+    await openSettings(m)
+    expect(pkgVersion).toBeTruthy()
+    expect(m.text()).toContain(`Version ${pkgVersion}`)
+    m.unmount()
+  })
+
+  it('VC-092 Choosing「Dark」leaves the document dark and survives relaunch', async () => {
+    const { fake, api } = rig()
+    const m = await mount(api, fake)
+    await openSettings(m)
+    await pickTheme(m, 'light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await pickTheme(m, 'dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(fake.settingsStore['theme']).toEqual({ mode: 'dark' })
+    m.unmount()
+
+    // Relaunch on the same settings store: the stored dark wins over a light system preset,
+    // and the settings view never had to be opened for it to land
+    const again = rig({ theme: { mode: 'system', resolved: 'light' } })
+    again.fake.settingsStore['theme'] = { mode: 'dark' }
+    const m2 = await mount(again.api, again.fake)
+    expect(document.documentElement.dataset.theme).toBe('dark')
     m2.unmount()
   })
 })

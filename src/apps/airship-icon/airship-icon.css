@@ -155,3 +155,33 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* Settings view: same panel idiom as the preview row */
+.airship-icon .settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sidebar);
+}
+
+.airship-icon .setting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.airship-icon .setting-name {
+  min-width: 92px;
+  font-size: 13px;
+  color: var(--fg-dim);
+}
+
+.airship-icon .version {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+}

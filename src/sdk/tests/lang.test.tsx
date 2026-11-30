@@ -3,13 +3,25 @@ import { act } from 'react'
 import { describe, expect, it } from 'vitest'
 import { TestAirship } from '@airship/sdk/testing'
 import { mountUi } from '@airship/sdk/testing'
-import { LangSelect, pickLang, t as lookup, tn as lookupCount, useDict, type Dict } from '@airship/sdk'
+import {
+  LANG_LABEL,
+  LANG_MODE_LABEL,
+  LANG_MODES,
+  pickLang,
+  t as lookup,
+  tn as lookupCount,
+  useDict,
+  useLang,
+  type Dict,
+  type LangMode
+} from '@airship/sdk'
 
 /**
  * LA-001 ~ LA-008: the shared bilingual machinery (src/sdk/ui/lang.tsx).
  *
  * The dictionaries here are fixture data: this suite pins the machinery, each app's own wording
- * is pinned in that app's book.
+ * is pinned in that app's book. The switcher below is the same fixture every app draws for itself:
+ * the SDK ships the vocabulary, the widget belongs to the app.
  */
 
 const DICT: Dict = {
@@ -37,6 +49,26 @@ function Probe({ tag }: { tag: string }) {
   )
 }
 
+/** The app-drawn switcher the book assumes: the three modes from the SDK vocabulary */
+function Switcher() {
+  const { mode, lang, setMode } = useLang()
+  return (
+    <select
+      className="select"
+      aria-label={LANG_LABEL[lang]}
+      title={LANG_LABEL[lang]}
+      value={mode}
+      onChange={(e) => setMode(e.target.value as LangMode)}
+    >
+      {LANG_MODES.map((m) => (
+        <option key={m} value={m}>
+          {LANG_MODE_LABEL[lang][m]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 /** Replace navigator with own properties: mountUi's clipboard install spreads what is there now, so these survive it */
 function setSystemLangs(tags: string[]): void {
   Object.defineProperty(globalThis, 'navigator', {
@@ -53,7 +85,7 @@ async function mountProbe(id = 'lang-probe', tags = ['en-US']) {
     <>
       <Probe tag="A" />
       <Probe tag="B" />
-      <LangSelect />
+      <Switcher />
     </>,
     { fake }
   )
@@ -123,7 +155,7 @@ describe('the choice survives a restart, and words never go blank', () => {
     const m = await mountUi(
       <>
         <Probe tag="A" />
-        <LangSelect />
+        <Switcher />
       </>,
       { fake }
     )

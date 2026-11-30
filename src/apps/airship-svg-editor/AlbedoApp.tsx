@@ -7,7 +7,7 @@ import './airship-svg-editor.css'
  * Albedo's React shell: it only draws the static skeleton (a Photoshop-style layout);
  * the real editor lives in `svgEditorWorkspace.ts` — stage, gestures, inspector and document state are all there.
  *
- * Five layout blocks: the top option bar (save state / undo-redo / file actions / language), the
+ * Five layout blocks: the top option bar (save state / undo-redo / file actions / settings entry), the
  * vertical icon tool rail on the left, the canvas area in the middle (assist bar + dark grey canvas
  * surface + bottom status bar), and the docked panel on the right (properties above, layers below).
  * The shell is fixed to dark — dark grey metal is what this tool looks like; the theme lands on dark
@@ -55,11 +55,7 @@ export default function AlbedoApp({ api }: { api: AppApi }): JSX.Element {
 
         <span className="tb-spacer"></span>
 
-        <select id="langSelect" className="lang-select" data-i18n-aria="lang.label" aria-label="语言" defaultValue="auto">
-          <option value="auto" data-i18n="lang.auto">自动</option>
-          <option value="zh" data-i18n="lang.zh">简体中文</option>
-          <option value="en" data-i18n="lang.en">English</option>
-        </select>
+        <button type="button" id="settingsBtn" className="tb-btn" data-i18n="settings.title" data-i18n-aria="settings.title" aria-label="设置">设置</button>
       </header>
 
       <div className="workspace">
@@ -251,6 +247,35 @@ export default function AlbedoApp({ api }: { api: AppApi }): JSX.Element {
           <footer className="modal-foot">
             <button type="button" className="modal-btn" data-close-canvas data-i18n="action.cancel">取消</button>
             <button type="button" id="canvasApplyBtn" className="modal-btn primary" data-i18n="action.applySize">应用尺寸</button>
+          </footer>
+        </section>
+      </div>
+
+      {/* In-app settings view: dark modal idioms, no new window or route. Holds the language
+          switch (moved here from the top bar, same #langSelect the workspace binds) and the
+          version line, whose text is filled by applyLanguage from the baked package version. */}
+      <div id="settingsView" className="modal-root" hidden>
+        <div className="modal-backdrop" data-close-settings></div>
+        <section className="modal-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+          <header className="modal-head">
+            <div>
+              <div className="modal-eyebrow">ALBEDO · SETTINGS</div>
+              <h2 id="settingsTitle" data-i18n="settings.title">设置</h2>
+            </div>
+          </header>
+          <div className="settings-row">
+            <span className="settings-label" data-i18n="lang.label">语言</span>
+            <select id="langSelect" className="lang-select" data-i18n-aria="lang.label" aria-label="语言" defaultValue="auto">
+              <option value="auto" data-i18n="lang.auto">自动</option>
+              <option value="zh" data-i18n="lang.zh">简体中文</option>
+              <option value="en" data-i18n="lang.en">English</option>
+            </select>
+          </div>
+          <div className="settings-row">
+            <p id="settingsVersion" className="settings-version"></p>
+          </div>
+          <footer className="modal-foot">
+            <button type="button" id="settingsBackBtn" className="modal-btn primary" data-i18n="settings.back">返回</button>
           </footer>
         </section>
       </div>

@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
-import { LangSelect, useAppAutotest, useDict } from '@airship/sdk'
+import {
+  LANG_LABEL,
+  LANG_MODE_LABEL,
+  LANG_MODES,
+  THEME_LABEL,
+  THEME_ORDER,
+  useAppAutotest,
+  useDict,
+  useLang,
+  useTheme,
+  type LangMode,
+  type ThemeMode
+} from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
+import { version as appVersion } from './package.json'
 import { Help } from './HelpTip'
 import { speak, speakJoin, STR, type Msg } from './lang'
 import { ACODECS, VCODECS } from './help'
@@ -51,8 +64,67 @@ import './airship-ffmpeg.css'
  * (command.ts checks, jobs.ts statuses and notes, state.ts subTitle) are stored and shown verbatim, then
  * translated at display time with speak()/speakJoin() — the ffmpeg command line itself is never touched.
  */
+/** Language switcher inside the settings view; the words are the SDK's shared vocabulary (LA-002) */
+function LangSwitch({ className = 'select' }: { className?: string }) {
+  const { mode, lang, setMode } = useLang()
+  return (
+    <select
+      className={className}
+      aria-label={LANG_LABEL[lang]}
+      title={LANG_LABEL[lang]}
+      value={mode}
+      onChange={(e) => setMode(e.target.value as LangMode)}
+    >
+      {LANG_MODES.map((m) => (
+        <option key={m} value={m}>
+          {LANG_MODE_LABEL[lang][m]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+/** In-window settings panel (VC-090~092): language, theme, app version; no new window, no route */
+function SettingsView({ theme, onBack }: { theme: { mode: ThemeMode; setMode: (mode: ThemeMode) => void }; onBack(): void }): JSX.Element {
+  const { t } = useDict(STR)
+  return (
+    <div className="vcp__settings">
+      <section className="card vcp__settings-card">
+        <h2 className="card__title">{t('set.title')}</h2>
+        <div className="field-grid">
+          <label>{t('set.lang')}</label>
+          <LangSwitch />
+          <label>{t('set.theme')}</label>
+          {/* The three mode names are the host's own words (titlebar vocabulary), never re-translated here */}
+          <select
+            className="select"
+            aria-label={t('set.theme')}
+            title={t('set.theme')}
+            value={theme.mode}
+            onChange={(e) => theme.setMode(e.target.value as ThemeMode)}
+          >
+            {THEME_ORDER.map((mode) => (
+              <option key={mode} value={mode}>{THEME_LABEL[mode]}</option>
+            ))}
+          </select>
+          <div className="vcp__settings-version">{t('set.version', { version: appVersion })}</div>
+        </div>
+        <div className="row">
+          <span className="spacer" />
+          <button type="button" className="btn" aria-label={t('btn.back')} onClick={onBack}>
+            {t('btn.back')}
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
   const { lang, t } = useDict(STR)
+  // Mounted at the app root (not only in the settings view) so a stored theme lands on the document at launch
+  const theme = useTheme()
+  const [showSettings, setShowSettings] = useState(false)
   const stateRef = useRef<AppState>(createState())
   const [, bump] = useReducer((x: number) => x + 1, 0)
   const mut = useCallback(
@@ -459,8 +531,12 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
         <span className="spacer" />
         {ffmpegReady === false && <span className="chip chip--bad">{t('chip.bad')}</span>}
         {ffmpegReady === true && <span className="chip chip--ok">{t('chip.ok')}</span>}
-        <LangSelect />
+        <button type="button" className="btn" aria-label={t('btn.settings')} onClick={() => setShowSettings(true)}>
+          {t('btn.settings')}
+        </button>
       </header>
+
+      {showSettings && <SettingsView theme={theme} onBack={() => setShowSettings(false)} />}
 
       {error && <div className="vcp__error">{say(error)}</div>}
 

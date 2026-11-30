@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react'
-import { LangSelect, useDict, useTheme } from '@airship/sdk'
+import {
+  LANG_LABEL,
+  LANG_MODE_LABEL,
+  LANG_MODES,
+  THEME_LABEL,
+  THEME_ORDER,
+  useDict,
+  useLang,
+  useTheme,
+  type LangMode,
+  type ThemeMode
+} from '@airship/sdk'
 import {
   GRID_LINE_MIN_PX,
   GRID_SIZES,
@@ -17,6 +28,7 @@ import {
 } from './airship-life-game'
 import { patternById, patternPlacement, patternsOf, GROUPS, type Pattern, type PatternGroup } from './patterns'
 import { STR } from './lang'
+import { version as appVersion } from './package.json'
 import './airship-life-game.css'
 
 /**
@@ -62,8 +74,28 @@ function startBoard(n: number, edge: Edge): Board {
   return stamp(emptyBoard(n, edge), glider, at.x, at.y)
 }
 
+/** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002) */
+function LangSwitch({ className = 'select' }: { className?: string }) {
+  const { mode, lang, setMode } = useLang()
+  return (
+    <select
+      className={className}
+      aria-label={LANG_LABEL[lang]}
+      title={LANG_LABEL[lang]}
+      value={mode}
+      onChange={(e) => setMode(e.target.value as LangMode)}
+    >
+      {LANG_MODES.map((m) => (
+        <option key={m} value={m}>
+          {LANG_MODE_LABEL[lang][m]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export default function LifeApp(): JSX.Element {
-  const { resolved } = useTheme()
+  const { mode: themeMode, resolved, setMode: setThemeMode } = useTheme()
   const { t } = useDict(STR)
 
   const [n, setN] = useState<number>(GRID_SIZES[0]!)
@@ -77,6 +109,8 @@ export default function LifeApp(): JSX.Element {
   /** The accordion group currently expanded; null = all collapsed */
   const [openGroup, setOpenGroup] = useState<PatternGroup | null>(GROUPS[0]!.id)
   const [notice, setNotice] = useState<Msg | null>(null)
+  /** Settings view: an overlay inside this window — no second window, no route */
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -436,7 +470,15 @@ export default function LifeApp(): JSX.Element {
         <div className="life__stat mono" data-test="stat">
           {t('stat.line', { gen, live, n, cellPx })}
         </div>
-        <LangSelect className="select life__lang" />
+        <Key testId="settings" label={t('settings.title')} onClick={() => setSettingsOpen(true)}>
+          <svg {...glyph}>
+            <circle cx="8" cy="8" r="2.6" {...strokeCfg} />
+            <path
+              d="M8 1.6v2M8 12.4v2M1.6 8h2M12.4 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"
+              {...strokeCfg}
+            />
+          </svg>
+        </Key>
       </div>
 
       <div className="life__main">
@@ -504,6 +546,48 @@ export default function LifeApp(): JSX.Element {
           </div>
         </aside>
       </div>
+
+      {settingsOpen && (
+        <div className="life__settings" data-test="settings-view">
+          <div className="life__settings-title">{t('settings.title')}</div>
+          <div className="life__settings-row">
+            <span className="life__settings-label">{t('settings.language')}</span>
+            <LangSwitch className="select life__lang" />
+          </div>
+          <div className="life__settings-row">
+            <span className="life__settings-label">{t('settings.theme')}</span>
+            {/* The three mode names are the SDK's shared vocabulary (same words as the host titlebar): they stay English */}
+            <select
+              className="select life__lang"
+              data-test="theme-mode"
+              aria-label={t('settings.theme')}
+              title={t('settings.theme')}
+              value={themeMode}
+              onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
+            >
+              {THEME_ORDER.map((mode) => (
+                <option key={mode} value={mode}>
+                  {THEME_LABEL[mode]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="life__settings-row">
+            <span className="life__settings-label">{t('settings.appVersion')}</span>
+            <span className="life__settings-value mono" data-test="app-version">
+              {t('settings.version', { version: appVersion })}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn life__settings-close"
+            data-test="settings-close"
+            onClick={() => setSettingsOpen(false)}
+          >
+            {t('settings.back')}
+          </button>
+        </div>
+      )}
 
       {notice && (
         <div className="life__notice" data-test="notice">

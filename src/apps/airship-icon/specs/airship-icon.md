@@ -152,3 +152,24 @@ The English sentences above stay what the interface speaks while the language is
 #### Scenario: IC-026 the language choice is remembered by this app alone
 - **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
 - **THEN** this app's settings entry `lang` reads `zh`, and the first painted status line is the Chinese one
+
+### Requirement: Settings is a view inside the same window
+Basis: one app one window (AGENTS.md); language, theme and the app's own version sit behind one
+Settings entry in the head row. The version line reads the version this app's package declares —
+a number copied into the interface would go stale on the next release.
+
+#### Scenario: IC-027 "Settings" opens the view; its lines read in both languages and "Back" returns
+- **WHEN** "Settings" is pressed in the head row
+- **THEN** the lines "Language", "Theme" and "Back" are readable, and a version line is present
+- **AND** after switching to 「简体中文」 the same view reads 「主题」 and 「返回」
+- **AND** pressing "Back" brings the main view back ("Pick an SVG file" is readable again)
+
+#### Scenario: IC-028 the version line reads the version the app's package declares
+- **WHEN** the settings view is open
+- **THEN** the line reads "Version " followed by exactly the version this app's package declares
+- **AND** nowhere else on screen does a second copy of that number appear
+
+#### Scenario: IC-029 choosing Dark paints the document dark, and the choice survives a relaunch
+- **WHEN** "Dark" is chosen on the theme line
+- **THEN** the document is painted dark (its theme attribute reads `dark`)
+- **AND** a fresh launch against the same settings paints dark without another click

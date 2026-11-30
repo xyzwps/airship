@@ -360,11 +360,11 @@ The copy exists once per entry, two sentences only, in `help.ts`; the question m
 - **THEN** in the first case the card sits below the ? with its caret pointing up at it; in the second the card flips above the ? and the caret follows, pointing down
 - **AND** when the viewport's left/right edge squeezes the card sideways off-center, the caret still lines up with the ? column instead of the card's center
 
-### Requirement: The interface speaks English or Simplified Chinese from a header switcher, and the choice survives restarts
+### Requirement: The interface speaks English or Simplified Chinese from a switcher in the settings view, and the choice survives restarts
 Every renderer sentence lives under both languages in the app's dictionary; sentences composed by the pure modules (checks, statuses, notes) are translated where they are displayed. Media metadata tags, the ffmpeg command line, subtitle content and the bundled backend's own error lines are never translated.
 
 #### Scenario: VC-086 Choosing「简体中文」turns the main screen Chinese
-- **WHEN** the header language switcher is set to「简体中文」
+- **WHEN** the settings view's language switcher is set to「简体中文」
 - **THEN** the open button reads「打开视频」, the streams card reads「要保留的轨道」and the queue reads「队列里没有任何任务。」
 - **AND** the checks card reads「还没有打开任何视频。」and the document's language attribute becomes zh-CN
 
@@ -380,3 +380,19 @@ Every renderer sentence lives under both languages in the app's dictionary; sent
 #### Scenario: VC-089 The language choice persists: a fresh launch starts in the chosen language
 - **WHEN** after choosing「简体中文」the app is reopened with the same settings store
 - **THEN** the settings entry `lang` reads `zh` and the first painted screen already reads「打开视频」
+
+### Requirement: Settings live in the main window: the header「Settings」button opens a view holding language, theme and this app's version
+The view needs no second window and no route; the row captions speak the language currently on screen, while the three theme mode names stay the host's own words. One button returns to the main screen.
+
+#### Scenario: VC-090 The Settings button opens the view: language, theme and version lines, in both languages
+- **WHEN** the header「Settings」is clicked, then the language is switched to「简体中文」
+- **THEN** before the switch the view reads「Language」and「Theme」, its theme dropdown lists「Follow system」「Dark」「Light」, and a version line begins「Version」
+- **AND** after the switch the same view reads「设置」「主题」「返回」and the version line begins「版本」, the three theme names unchanged
+
+#### Scenario: VC-091 The version line reads this app's package manifest
+- **WHEN** the settings view opens
+- **THEN** the line reads `Version v`, where `v` is this app's `package.json` version field verbatim
+
+#### Scenario: VC-092 Choosing「Dark」leaves the document dark and survives relaunch
+- **WHEN** the theme dropdown is set to「Dark」, then the app is reopened with the same settings store
+- **THEN** the document's theme attribute reads `dark` both times, on the relaunch without opening the settings view again

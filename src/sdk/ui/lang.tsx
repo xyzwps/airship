@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useState } from 'react'
 
 /**
  * The shared bilingual mechanism: every app speaks Simplified Chinese and English.
@@ -22,16 +22,17 @@ export type LangMode = 'auto' | Lang
 /** The settings key this app's language mode lives under; 'auto' means "no stored entry" */
 export const LANG_SETTINGS_KEY = 'lang'
 
-/** The three modes. The switcher lists them in this order. */
+/** The three modes, in the order a switcher lists them. */
 export const LANG_MODES: LangMode[] = ['auto', 'zh', 'en']
 
-/** User-visible copy of the switcher itself, keyed by the resolved language; the specs pin these words verbatim */
+/** The shared vocabulary of a language switcher, keyed by the resolved language; the specs pin these
+ * words verbatim. The SDK ships the words, not the widget - each app draws its own switcher. */
 export const LANG_MODE_LABEL: Record<Lang, Record<LangMode, string>> = {
   zh: { auto: '跟随系统', zh: '简体中文', en: 'English' },
   en: { auto: 'Follow system', zh: '简体中文', en: 'English' }
 }
 
-/** The switcher's own accessible name in each language */
+/** The accessible name a language switcher carries in each language */
 export const LANG_LABEL: Record<Lang, string> = { zh: '语言', en: 'Language' }
 
 const ZH_TAGS = new Set(['zh', 'zh-hans', 'zh-cn', 'zh-sg'])
@@ -182,24 +183,4 @@ export function useDict(dict: Dict): {
     t: (key, vars) => t(lang, dict, key, vars),
     tn: (key, count, vars) => tn(lang, dict, key, count, vars)
   }
-}
-
-/** The switcher: three modes, labeled by the language currently spoken; lands as <select class="select"> */
-export function LangSelect({ className = 'select' }: { className?: string } = {}): JSX.Element {
-  const { mode, lang, setMode } = useLang()
-  return (
-    <select
-      className={className}
-      aria-label={LANG_LABEL[lang]}
-      title={LANG_LABEL[lang]}
-      value={mode}
-      onChange={(e) => setMode(e.target.value as LangMode)}
-    >
-      {LANG_MODES.map((m) => (
-        <option key={m} value={m}>
-          {LANG_MODE_LABEL[lang][m]}
-        </option>
-      ))}
-    </select>
-  )
 }

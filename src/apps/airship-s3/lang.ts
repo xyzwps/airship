@@ -86,7 +86,12 @@ export const STR: Dict = {
     'dlg.uploadTitle': 'Choose files to upload',
     'dlg.saveTo': 'Save to',
     'drop.hintRoot': 'Drop to upload to {bucket} (root)',
-    'drop.hintAt': 'Drop to upload to {bucket}/{prefix}'
+    'drop.hintAt': 'Drop to upload to {bucket}/{prefix}',
+    'btn.settings': 'Settings',
+    'btn.back': 'Back',
+    'set.language': 'Language',
+    'set.theme': 'Theme',
+    'set.version': 'Version {version}'
   },
   zh: {
     'src.add': '添加来源',
@@ -164,7 +169,12 @@ export const STR: Dict = {
     'dlg.uploadTitle': '选择要上传的文件',
     'dlg.saveTo': '保存到',
     'drop.hintRoot': '松手即上传到 {bucket}（根目录）',
-    'drop.hintAt': '松手即上传到 {bucket}/{prefix}'
+    'drop.hintAt': '松手即上传到 {bucket}/{prefix}',
+    'btn.settings': '设置',
+    'btn.back': '返回',
+    'set.language': '语言',
+    'set.theme': '主题',
+    'set.version': '版本 {version}'
   }
 }
 

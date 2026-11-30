@@ -1,5 +1,7 @@
 import type { AppApi } from '@airship/contract'
 import { t as translate, tn, pickLang, type Lang } from './i18n.ts'
+// vite bakes this string at build time; the settings view is the only reader (AL-062)
+import { version as appVersion } from './package.json'
 import {
   COMMAND_TYPES,
   GRID_SIZES,
@@ -335,7 +337,8 @@ export class AlbedoWorkspace {
       'coordStatus', 'shapeStatus', 'nodeStatus', 'canvasTip', 'emptyCanvas', 'artboardWrap', 'stageBody',
       'zoomInBtn', 'zoomOutBtn', 'zoomFitBtn', 'zoomFitScreenBtn', 'zoomLabel', 'canvasSizeBtn', 'canvasSizeLabel',
       'canvasModal', 'canvasWidthInput', 'canvasHeightInput', 'canvasRatioChip', 'canvasSizeError', 'canvasApplyBtn',
-      'undoBtn', 'redoBtn', 'newBtn', 'copyBtn', 'exportBtn', 'exportPngBtn', 'gridToggle', 'gridSize', 'snapToggle', 'langSelect', 'toast'
+      'undoBtn', 'redoBtn', 'newBtn', 'copyBtn', 'exportBtn', 'exportPngBtn', 'gridToggle', 'gridSize', 'snapToggle', 'langSelect',
+      'settingsBtn', 'settingsView', 'settingsBackBtn', 'settingsVersion', 'toast'
     ]
     for (const id of ids) {
       const el = this.host.querySelector(`#${id}`)
@@ -727,6 +730,8 @@ export class AlbedoWorkspace {
     const auto = select.querySelector('option[value="auto"]')
     if (auto) auto.textContent = this.t('lang.auto')
     select.setAttribute('aria-label', this.t('lang.label'))
+    // the version line is the one data-i18n sentence that needs a variable: re-read on every swap
+    this.el('settingsVersion').textContent = this.t('settings.version', { version: appVersion })
     this.setSaveStatus(st.saveStatus)
   }
 
@@ -1946,6 +1951,11 @@ export class AlbedoWorkspace {
       preset.classList.toggle('active', preset.dataset.preset === raw)
     }
     this.el('canvasSizeError').textContent = ''
+  }
+
+  /** In-app settings view: open/close is just the hidden flag; the language switch inside is the same #langSelect */
+  setSettings(open: boolean): void {
+    this.el('settingsView').hidden = !open
   }
 
   openCanvasModal(trigger: HTMLElement | null): void {
@@ -3995,6 +4005,11 @@ export class AlbedoWorkspace {
     const opts = this.listenOpts
 
     ;(this.el('langSelect') as HTMLSelectElement).addEventListener('change', () => this.setLang((this.el('langSelect') as HTMLSelectElement).value as 'auto' | 'zh' | 'en'), opts)
+    this.el('settingsBtn').addEventListener('click', () => this.setSettings(true), opts)
+    this.el('settingsBackBtn').addEventListener('click', () => this.setSettings(false), opts)
+    this.el('settingsView').addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-close-settings]')) this.setSettings(false)
+    }, opts)
     this.win.addEventListener('languagechange', () => {
       if (st.langMode === 'auto') this.setLang('auto', { persist: false })
     }, opts)
@@ -4511,6 +4526,13 @@ export class AlbedoWorkspace {
   onKeyDown(e: KeyboardEvent): void {
     const st = this.state
     const target = e.target as HTMLElement | null
+    if (!this.el('settingsView').hidden) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        this.setSettings(false)
+      }
+      return
+    }
     if (!this.el('canvasModal').hidden) {
       if (e.key === 'Escape') {
         e.preventDefault()

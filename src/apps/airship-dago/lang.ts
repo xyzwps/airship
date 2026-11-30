@@ -50,7 +50,12 @@ export const STR: Dict = {
     'fmt.stamp': '{month} {day} {clock}',
     'fmt.header': '{month} {day} · {wd}',
     'time.added': '{stamp} added',
-    'time.done': '{stamp} done'
+    'time.done': '{stamp} done',
+    'btn.settings': 'Settings',
+    'btn.back': 'Back',
+    'set.language': 'Language',
+    'set.theme': 'Theme',
+    'set.version': 'Version {version}'
   },
   zh: {
     'head.count': '今日 {done} / {total}',
@@ -91,7 +96,12 @@ export const STR: Dict = {
     'fmt.stamp': '{month}{day}日 {clock}',
     'fmt.header': '{month}{day}日 · {wd}',
     'time.added': '{stamp} 添加',
-    'time.done': '{stamp} 完成'
+    'time.done': '{stamp} 完成',
+    'btn.settings': '设置',
+    'btn.back': '返回',
+    'set.language': '语言',
+    'set.theme': '主题',
+    'set.version': '版本 {version}'
   }
 }
 

@@ -384,6 +384,24 @@ switch touches it.
 - **WHEN** 「简体中文」 is chosen, then a fresh launch reads the same settings back
 - **THEN** this app's settings entry `lang` reads `zh`, and the first painted left rail title is 「存储桶」
 
+### Requirement: One settings view holds language, theme and the app's own version
+Rationale: the console's own switches live behind one entry instead of scattered over the bar.
+「Settings」 opens it in place — the same centered shape as the connection card, no second
+window — and 「Back」 closes it again. Whatever comes from the endpoint never passes through it.
+
+#### Scenario: OS-070 「Settings」 opens a view with the language, theme and version lines
+- **WHEN** 「Settings」 is pressed in the top bar, and the language switcher inside is set to 「简体中文」
+- **THEN** the view reads the lines 「Language」 and 「Theme」, a line starting 「Version 」, and 「Back」 closes it
+- **AND** after the switch the same two lines read 「语言」 and 「主题」
+
+#### Scenario: OS-071 the version line reads the version this app is packaged with
+- **WHEN** the settings view is open
+- **THEN** the line reads 「Version 」 followed by the version carried by this app's own package, not a hand-copied number
+
+#### Scenario: OS-072 choosing Dark keeps the interface dark and survives relaunch
+- **WHEN** 「Dark」 is chosen in the settings view, and the app is closed and reopened
+- **THEN** the interface is dark again, and opening the view the theme line still reads 「Dark」
+
 ---
 
 Note: **OS-011 (one page of 500, "and more" continuing pages) was explicitly deleted on 2026-11-20**.

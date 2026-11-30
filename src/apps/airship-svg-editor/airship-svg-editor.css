@@ -824,6 +824,19 @@ kbd {
 .modal-btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 600; }
 .modal-btn.primary:hover { background: var(--acc-hi); }
 
+/* ---------- settings view (reuses the modal shell; only these bits are new) ---------- */
+.settings-panel { width: 340px; }
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.settings-label { font-size: 11px; letter-spacing: 0.06em; color: var(--tx3); }
+.settings-version { margin: 0; font-family: var(--mono); font-size: 11.5px; color: var(--tx2); }
+
 /* ---------- toast ---------- */
 #toast {
   position: fixed;

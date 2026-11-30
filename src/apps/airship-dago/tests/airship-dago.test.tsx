@@ -4,6 +4,7 @@ import { act } from 'react'
 import { TestAirship } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
 import DagogoApp from '../DagogoApp'
+import { version as pkgVersion } from '../package.json'
 import { isToday } from '../time'
 import { normalizeImportedTasks } from '../types'
 import { loadTasks } from '../storage'
@@ -441,7 +442,9 @@ describe('The interface speaks Simplified Chinese when asked', () => {
   it('DG-023 switching to 简体中文 turns the whole first screen Chinese', async () => {
     const fake = shell()
     const m = await mount(fake)
+    await m.press('Settings')
     await m.select('Language', 'zh')
+    await m.press('返回')
     expect(m.text()).toContain('添加')
     expect(m.text()).toContain('数据')
     expect(m.text()).toContain('还没有待办。在上面写一条，按回车。')
@@ -470,6 +473,7 @@ describe('The interface speaks Simplified Chinese when asked', () => {
     await m.press('Import from file')
     expect(m.text()).toContain('Imported 2 tasks')
 
+    await m.press('Settings')
     await m.select('Language', 'zh')
     expect(m.text()).toContain('导入了 2 条待办')
     m.unmount()
@@ -482,7 +486,9 @@ describe('The interface speaks Simplified Chinese when asked', () => {
     const m = await mount(fake)
     expect(m.container.querySelector('.dagogo__date')?.textContent).toMatch(/^[A-Z][a-z]{2} \d+ · [A-Z][a-z]{2}$/)
 
+    await m.press('Settings')
     await m.select('Language', 'zh')
+    await m.press('返回')
     expect(m.container.querySelector('.dagogo__date')?.textContent).toMatch(/^\d+月\d+日 · 周/)
     expect(m.text()).toMatch(/\d+月\d+日 08:05 添加/)
     expect(m.text()).toContain('· 09:06 完成')
@@ -492,6 +498,7 @@ describe('The interface speaks Simplified Chinese when asked', () => {
   it('DG-026 the language choice is remembered by this app alone', async () => {
     const fake = shell()
     const m = await mount(fake)
+    await m.press('Settings')
     await m.select('Language', 'zh')
     expect(fake.settingsStore['lang']).toBe('zh')
     m.unmount()
@@ -514,9 +521,62 @@ describe('The interface speaks Simplified Chinese when asked', () => {
     const m = await mount(fake)
     expect(fake.trayState?.tooltip).toBe('Dago · 1 checked off today, 2 total')
 
+    await m.press('Settings')
     await m.select('Language', 'zh')
     await m.settle()
     expect(fake.trayState?.tooltip).toBe('Dago · 今天已勾 1 项，共 2 项')
     m.unmount()
+  })
+
+  it('DG-028 "Settings" opens the view with its language, theme and version lines', async () => {
+    const fake = shell()
+    const m = await mount(fake)
+    await m.press('Settings')
+    expect(m.field('Language')).not.toBeNull()
+    expect(m.field('Theme')).not.toBeNull()
+    expect(m.text()).toContain('Language')
+    expect(m.text()).toContain('Theme')
+    expect(m.text()).toContain(`Version ${pkgVersion}`)
+    await m.press('Back')
+    expect(m.field('Theme')).toBeNull()
+
+    await m.press('Settings')
+    await m.select('Language', 'zh')
+    await m.settle()
+    expect(m.text()).toContain('语言')
+    expect(m.text()).toContain('主题')
+    expect(m.text()).toContain(`版本 ${pkgVersion}`)
+    expect(m.field('主题')).not.toBeNull()
+    m.unmount()
+  })
+
+  it("DG-029 the version line reads this app's own version, nothing else", async () => {
+    const fake = shell({ [DATA]: seedTasks([{ id: 'a', title: '一件' }]) })
+    const m = await mount(fake)
+    expect(m.text()).not.toContain(pkgVersion)
+
+    await m.press('Settings')
+    expect(m.text()).toContain(`Version ${pkgVersion}`)
+    expect(m.text().split(pkgVersion).length - 1).toBe(1)
+    m.unmount()
+  })
+
+  it('DG-030 choosing Dark there leaves the document dark and survives relaunch', async () => {
+    const fake = shell()
+    const m = await mount(fake)
+    await m.press('Settings')
+    await m.select('Theme', 'dark')
+    await m.settle()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(m.container.querySelector('.dagogo')?.getAttribute('data-mode')).toBe('dark')
+    expect((fake.settingsStore['theme'] as { mode: string }).mode).toBe('dark')
+    m.unmount()
+
+    const again = shell()
+    again.settingsStore['theme'] = { mode: 'dark' }
+    const m2 = await mount(again)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(m2.container.querySelector('.dagogo')?.getAttribute('data-mode')).toBe('dark')
+    m2.unmount()
   })
 })

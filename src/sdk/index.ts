@@ -5,7 +5,8 @@
  * comes from here:
  *
  *   createAirshipApp({ meta, component, icon })   mount into its own document (title bar, theme, spacing, placeholder)
- *   useTheme() · useLang() · useDict() · LangSelect   the host's look - an app never picks its own palette or language machinery
+ *   useTheme() · useLang() · useDict()   the host's look - an app never picks its own palette or language machinery;
+ *                                        language switchers are drawn by each app from the exported vocabulary constants
  *   IconButton · Titlebar
  *   markPerf() · useAppAutotest()                 verification tooling: timing marks and auto-import
  *   renderTrayIcon()                              how the tray badge bitmap is produced
@@ -29,7 +30,6 @@ export { useTheme, THEME_ORDER, THEME_LABEL, nextThemeMode, type ThemeMode } fro
 export {
   useLang,
   useDict,
-  LangSelect,
   t,
   tn,
   pickLang,

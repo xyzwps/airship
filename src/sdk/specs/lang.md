@@ -2,18 +2,19 @@
 
 ## Purpose
 The shared bilingual mechanism the SDK hands every app: the interface speaks Simplified Chinese and English.
-This book pins the machinery only - detection, switching, persistence, fallback; each app's own wording is pinned
-in its own book.
+This book pins the machinery only - detection, switching, persistence, fallback, and the shared vocabulary a
+language switcher shows; the switcher widget itself is drawn by each app in its own style, and each app's own
+wording is pinned in its own book.
 
 ### Requirement: the interface language follows the system until the app says otherwise
 #### Scenario: LA-001 a fresh launch picks its language from the system locale list
 - **WHEN** the app has no stored language choice and the system asks for a zh-family locale
 - **THEN** the interface opens in Chinese; a system list with no zh or en tag opens in English instead
 
-#### Scenario: LA-002 the switcher offers three modes and labels itself in the language it is in
-- **WHEN** the language switcher is read while the interface speaks Chinese, then English
+#### Scenario: LA-002 the language vocabulary offers three modes and labels itself in the language it is in
+- **WHEN** a language switcher is read while the interface speaks Chinese, then English
 - **THEN** the options read 「跟随系统」「简体中文」「English」, then 「Follow system」「简体中文」「English」
-- **AND** the switcher's own accessible name reads 「语言」, then 「Language」
+- **AND** the switcher's accessible name reads 「语言」, then 「Language」
 
 #### Scenario: LA-003 choosing a language flips every dictionary-backed sentence at once
 - **WHEN** the mode is switched to 「简体中文」

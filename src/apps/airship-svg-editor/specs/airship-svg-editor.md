@@ -341,3 +341,18 @@ when the visible area cannot be measured it falls back to 100% rather than compu
 - **WHEN** the visible area is 1400 × 900 and the canvas is 960 × 640, and 「适应屏幕」 is clicked
 - **THEN** the zoom label reads 「118%」
 - **AND** that button's hover note reads 「适应屏幕（Ctrl + 1）」
+
+### Requirement: settings live in an in-app view, and the shell stays fixed dark
+Basis: the language choice and the version read-out belong to the app, not to the host chrome; there is
+no theme control here — the dark shell is the decision. The view opens and closes in place.
+
+#### Scenario: AL-061 the top bar 「设置」 opens a view holding the language choice
+- **WHEN** 「设置」 is clicked in the top bar
+- **THEN** the view reads 「语言」 beside a choice offering 「自动」 「简体中文」 「English」, and has a 「返回」 button
+- **AND** choosing English in it rewords the view itself (「Settings」 / 「Language」 / 「Back」), and 「返回」 closes it
+- **AND** on an English interface the same entry button reads 「Settings」
+
+#### Scenario: AL-062 the version line reads the app's own package version
+- **WHEN** the settings view is opened
+- **THEN** on the Chinese side it reads 「版本 {version}」 and on the English side 「Version {version}」
+- **AND** that number equals the version in this app's own package.json, on both sides

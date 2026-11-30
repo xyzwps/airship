@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
-import { LangSelect, useDict, useTheme } from '@airship/sdk'
+import {
+  LANG_LABEL,
+  LANG_MODE_LABEL,
+  LANG_MODES,
+  THEME_LABEL,
+  THEME_ORDER,
+  useDict,
+  useLang,
+  useTheme,
+  type LangMode,
+  type ThemeMode
+} from '@airship/sdk'
 import { useAppAutotest } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
@@ -17,6 +28,7 @@ import {
 import { formatHeaderDate, formatTaskTimes, isToday } from './time'
 import { phrase, STR } from './lang'
 import { createId, DEFAULT_ENCOURAGEMENT, type Task } from './types'
+import { version as appVersion } from './package.json'
 import './airship-dago.css'
 
 /**
@@ -39,8 +51,28 @@ import './airship-dago.css'
 /** What a notice holds: a dictionary entry (optionally plural) or a backend sentence shown as-is */
 type Msg = { key: string; vars?: Record<string, unknown>; count?: number } | { raw: string }
 
+/** This app draws its own language switcher (lives in the settings view); the words are the SDK's shared vocabulary (LA-002) */
+function LangSwitch({ className = 'select' }: { className?: string }) {
+  const { mode, lang, setMode } = useLang()
+  return (
+    <select
+      className={className}
+      aria-label={LANG_LABEL[lang]}
+      title={LANG_LABEL[lang]}
+      value={mode}
+      onChange={(e) => setMode(e.target.value as LangMode)}
+    >
+      {LANG_MODES.map((m) => (
+        <option key={m} value={m}>
+          {LANG_MODE_LABEL[lang][m]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
-  const { resolved } = useTheme()
+  const { mode: themeMode, resolved, setMode: setThemeMode } = useTheme()
   const { lang, t, tn } = useDict(STR)
 
   const [tasks, setTasks] = useState<Task[]>([])
@@ -55,6 +87,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
   const [background, setBackground] = useState<string | null>(null)
   const [bgUrl, setBgUrl] = useState<string | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Msg | null>(null)
 
@@ -327,14 +360,59 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
 
           <div className="row">
             <span className="dagogo__count">{t('head.count', { done: doneToday, total: tasks.length })}</span>
-            <LangSelect />
+            <button
+              type="button"
+              className="btn btn--ghost"
+              aria-label={t('btn.settings')}
+              onClick={() => setSettingsOpen((v) => !v)}
+            >
+              {t('btn.settings')}
+            </button>
             <button type="button" className="btn btn--ghost" onClick={() => setPanelOpen((v) => !v)}>
               {panelOpen ? t('btn.hide') : t('btn.data')}
             </button>
           </div>
         </header>
 
-        {panelOpen && (
+        {settingsOpen && (
+          <div className="dagogo__settings card">
+            <div className="dagogo__settings-row">
+              <span className="dagogo__settings-label">{t('set.language')}</span>
+              <LangSwitch />
+            </div>
+            <div className="dagogo__settings-row">
+              <span className="dagogo__settings-label">{t('set.theme')}</span>
+              <select
+                className="select"
+                aria-label={t('set.theme')}
+                title={t('set.theme')}
+                value={themeMode}
+                onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
+              >
+                {THEME_ORDER.map((m) => (
+                  <option key={m} value={m}>
+                    {THEME_LABEL[m]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="dagogo__settings-row">
+              <span className="dagogo__settings-label">{t('set.version', { version: appVersion })}</span>
+            </div>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                aria-label={t('btn.back')}
+                onClick={() => setSettingsOpen(false)}
+              >
+                {t('btn.back')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!settingsOpen && panelOpen && (
           <div className="dagogo__panel card">
             <div className="row row--wrap">
               <button type="button" className="btn" disabled={busy} onClick={() => void runExport()}>
@@ -362,51 +440,60 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
         {notice && <div className="dagogo__notice">{say(notice)}</div>}
         {loadError && <div className="dagogo__notice dagogo__notice--bad">{t('err.loadFailed', { msg: loadError })}</div>}
 
-        <div className="dagogo__add row">
-          <input
-            className="input dagogo__add-input"
-            placeholder={t('add.placeholder')}
-            value={draft}
-            disabled={!hydrated}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
-          />
-          <button type="button" className="btn btn--primary" disabled={!hydrated || !draft.trim()} onClick={handleAdd}>
-            {t('btn.add')}
-          </button>
-        </div>
+        {!settingsOpen && (
+          <>
+            <div className="dagogo__add row">
+              <input
+                className="input dagogo__add-input"
+                placeholder={t('add.placeholder')}
+                value={draft}
+                disabled={!hydrated}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+              />
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={!hydrated || !draft.trim()}
+                onClick={handleAdd}
+              >
+                {t('btn.add')}
+              </button>
+            </div>
 
-        {!hydrated ? (
-          <div className="placeholder">
-            <div className="spinner" />
-          </div>
-        ) : tasks.length === 0 ? (
-          <div className="dagogo__empty">{t('empty.hint')}</div>
-        ) : (
-          <div className="dagogo__lists">
-            <TaskSection
-              lang={lang}
-              label={t('section.todo')}
-              tasks={pending}
-              onToggle={handleToggle}
-              onDelete={handleDelete}
-              onEdit={(t) => {
-                setEditingTask(t)
-                setEditDraft(t.title)
-              }}
-            />
-            <TaskSection
-              lang={lang}
-              label={t('section.done')}
-              tasks={done}
-              onToggle={handleToggle}
-              onDelete={handleDelete}
-              onEdit={(t) => {
-                setEditingTask(t)
-                setEditDraft(t.title)
-              }}
-            />
-          </div>
+            {!hydrated ? (
+              <div className="placeholder">
+                <div className="spinner" />
+              </div>
+            ) : tasks.length === 0 ? (
+              <div className="dagogo__empty">{t('empty.hint')}</div>
+            ) : (
+              <div className="dagogo__lists">
+                <TaskSection
+                  lang={lang}
+                  label={t('section.todo')}
+                  tasks={pending}
+                  onToggle={handleToggle}
+                  onDelete={handleDelete}
+                  onEdit={(t) => {
+                    setEditingTask(t)
+                    setEditDraft(t.title)
+                  }}
+                />
+                <TaskSection
+                  lang={lang}
+                  label={t('section.done')}
+                  tasks={done}
+                  onToggle={handleToggle}
+                  onDelete={handleDelete}
+                  onEdit={(t) => {
+                    setEditingTask(t)
+                    setEditDraft(t.title)
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
 
