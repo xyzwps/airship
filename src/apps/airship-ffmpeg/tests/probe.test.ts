@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { parseProbe, parseStreams, subSnippet } from '../probe'
 
 /**
- * 移植自 SelfTest.cs [3c] 字幕开头文字，以及 [3b] 轨道名解析。
- * [3b] 原版跑真实 multi_sub.mkv；这里用合成的 ffmpeg stderr 文本，
- * 断言的是解析器本身（title / language / 不串流），不依赖素材。
+ * Ported from SelfTest.cs [3c] subtitle opening text and [3b] track-name parsing.
+ * The original [3b] ran the real multi_sub.mkv; here synthesized ffmpeg stderr text is used,
+ * asserting the parser itself (title / language / no cross-stream bleed) without depending on the media.
  */
 
 const STDERR = `Input #0, matroska,webm, from 'multi_sub.mkv':
@@ -19,8 +19,8 @@ const STDERR = `Input #0, matroska,webm, from 'multi_sub.mkv':
   Stream #0:3(jpn): Subtitle: subrip
 `
 
-describe('[3c] 字幕开头文字', () => {
-  it('srt：取前两句、去掉 <i> 标签', () => {
+describe('[3c] Subtitle opening text', () => {
+  it('srt: take the first two cues, strip <i> tags', () => {
     expect(
       subSnippet(
         '1\n00:00:00,000 --> 00:00:02,000\n第一条\n\n2\n00:00:02,000 --> 00:00:04,000\nsecond <i>line</i>\n\n3\n'
@@ -28,7 +28,7 @@ describe('[3c] 字幕开头文字', () => {
     ).toBe('第一条 ／ second line')
   })
 
-  it('ass：只取 Dialogue 的文本列，去掉 {} 和 \\N', () => {
+  it('ass: take only the text column of Dialogue rows, strip {} and \\N', () => {
     expect(
       subSnippet(
         '[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\an2}中文第一句\nDialogue: 0,0:00:04.00,0:00:06.00,Default,,0,0,0,,第二句\\N换行\n'
@@ -36,15 +36,15 @@ describe('[3c] 字幕开头文字', () => {
     ).toBe('中文第一句 ／ 第二句 换行')
   })
 
-  it('vtt：跳过 WEBVTT/Kind 头', () => {
+  it('vtt: skip the WEBVTT/Kind header', () => {
     expect(subSnippet('WEBVTT\nKind: subtitles\nLanguage: en\n\n00:00:00.000 --> 00:00:02.000\nhello there\n')).toBe(
       'hello there'
     )
   })
 })
 
-describe('[3b] 轨道名解析', () => {
-  it('语言码与 Metadata title（含中文）', () => {
+describe('[3b] Track-name parsing', () => {
+  it('Language codes and Metadata titles (Chinese included)', () => {
     const streams = parseStreams(STDERR)
     const subs = streams.filter((s) => s.type === 'subtitle')
     expect(subs.length).toBe(3)
@@ -52,7 +52,7 @@ describe('[3b] 轨道名解析', () => {
     expect(subs.map((s) => s.title).join(',')).toBe('English,简体中文,')
   })
 
-  it('title 没串到别的流上', () => {
+  it('A title never bleeds onto another stream', () => {
     const streams = parseStreams(STDERR)
     expect(
       streams
@@ -62,10 +62,10 @@ describe('[3b] 轨道名解析', () => {
     ).toBe('')
   })
 
-  it('VC-002 parseProbe 取时长与格式', () => {
+  it('VC-002 parseProbe extracts duration and format', () => {
     const info = parseProbe(STDERR, { path: 'T:/multi_sub.mkv', name: 'multi_sub.mkv', dir: 'T:', size: 1 })
     expect(info.duration).toBe(10)
-    // 格式只取到第一个逗号，和原版正则一致
+    // The format stops at the first comma, matching the original regex
     expect(info.format).toBe('matroska')
     expect(info.streams.length).toBe(4)
   })

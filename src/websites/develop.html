@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>开发教程 · 你的第一个应用</title>
-    <meta name="description" content="四段走完：npx 造出带后端的最小应用 → 把内存计数升级成落盘的待办 → 开发模式 → 每用户安装器。命令与输出都是本机实走记录。" />
+    <title>Tutorial · Your first app</title>
+    <meta name="description" content="Four steps to the end: scaffold a minimal app with a backend via npx → upgrade the in-memory counter to a persisted to-do list → run in dev mode → a per-user installer. Every command and output was actually run on this machine." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
   <body>
-    <a class="skip" href="#main">跳到正文</a>
+    <a class="skip" href="#main">Skip to content</a>
 
     <header class="site-header">
       <div class="wrap bar">
@@ -23,11 +23,11 @@
           </svg>
           <span class="zh">Airship</span>
         </a>
-        <nav class="site-nav" aria-label="主导航">
-          <a href="./index.html">首页</a>
-          <a href="./docs.html">文档</a>
-          <a href="./apps.html">预置应用</a>
-          <a href="./develop.html" aria-current="page">开发教程</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="./index.html">Home</a>
+          <a href="./docs.html">Docs</a>
+          <a href="./apps.html">Bundled apps</a>
+          <a href="./develop.html" aria-current="page">Tutorial</a>
         </nav>
         <button class="theme-btn" id="theme-toggle" type="button">◐</button>
       </div>
@@ -35,75 +35,75 @@
 
     <main id="main">
       <div class="wrap docs-layout">
-        <nav class="toc" aria-label="本页目录">
-          <a href="#prep">准备环境</a>
-          <a href="#goal">我们的目标</a>
-          <a href="#create">第一步 · 创建一个最小应用</a>
-          <a class="sub" href="#install">装上依赖</a>
-          <a class="sub" href="#run">第一扇窗口</a>
-          <a class="sub" href="#minimal">读一读起点</a>
-          <a href="#todo">第二步 · 编写应用代码</a>
-          <a class="sub" href="#todoapp">后端靠约定</a>
-          <a class="sub" href="#backend">后端程序</a>
-          <a class="sub" href="#frontend">前端怎么调</a>
-          <a class="sub" href="#todopack">打进包里的证据</a>
-          <a href="#dev">第三步 · 以开发模式运行程序</a>
-          <a class="sub" href="#devrules">哪样走包、哪样走源码</a>
-          <a class="sub" href="#devstart">直跑与装好后同路</a>
-          <a href="#nsis">第四步 · 发布！</a>
-          <a class="sub" href="#ico">icon.ico 自备</a>
-          <a class="sub" href="#installer">产安装器</a>
-          <a class="sub" href="#ship">分发出去之后</a>
-          <div class="part">留下来用</div>
-          <a href="#errors">报错对照表</a>
-          <a href="#next">接下来读什么</a>
+        <nav class="toc" aria-label="On this page">
+          <a href="#prep">Prepare the environment</a>
+          <a href="#goal">What we are building</a>
+          <a href="#create">Step 1 · Create a minimal app</a>
+          <a class="sub" href="#install">Install dependencies</a>
+          <a class="sub" href="#run">The first window</a>
+          <a class="sub" href="#minimal">Read the starting point</a>
+          <a href="#todo">Step 2 · Write the app code</a>
+          <a class="sub" href="#todoapp">The backend is convention</a>
+          <a class="sub" href="#backend">The backend program</a>
+          <a class="sub" href="#frontend">How the frontend calls it</a>
+          <a class="sub" href="#todopack">Proof it went into the package</a>
+          <a href="#dev">Step 3 · Run in dev mode</a>
+          <a class="sub" href="#devrules">What comes from the package, what from source</a>
+          <a class="sub" href="#devstart">Direct run and installed take the same road</a>
+          <a href="#nsis">Step 4 · Ship it!</a>
+          <a class="sub" href="#ico">icon.ico is on you</a>
+          <a class="sub" href="#installer">What the installer does</a>
+          <a class="sub" href="#ship">After you hand it out</a>
+          <div class="part">Keep around</div>
+          <a href="#errors">Error reference table</a>
+          <a href="#next">What to read next</a>
         </nav>
 
         <article class="doc">
           <div class="part-head" id="walk">
-            <div class="part-kicker">教程</div>
-            <h2>开发你的第一个应用</h2>
+            <div class="part-kicker">Tutorial</div>
+            <h2>Develop your first app</h2>
           </div>
 
-          <h2 class="sub" id="prep">准备环境</h2>
+          <h2 class="sub" id="prep">Prepare the environment</h2>
           <ul>
-            <li>安装 airship runtime：<code>airship-runtime-Setup-&lt;版本&gt;-x64.exe</code>，下载地址：<em>（留空，待定）</em>。</li>
-            <li>安装 Node.js：<code>&gt;= 24</code>。</li>
+            <li>Install the airship runtime: <code>airship-runtime-Setup-&lt;version&gt;-x64.exe</code>, download address: <em>(left blank, TBD)</em>.</li>
+            <li>Install Node.js: <code>&gt;= 24</code>.</li>
           </ul>
 
-          <h2 class="sub" id="goal">我们的目标</h2>
-          <p>开发一个简单的 todo 应用。它包含一个页面，可以在里面管理你自己的 todo。</p>
+          <h2 class="sub" id="goal">What we are building</h2>
+          <p>A simple todo app. It has one page where you manage your own todos.</p>
 
-          <h2 class="sub" id="create">第一步 · 创建一个最小应用</h2>
+          <h2 class="sub" id="create">Step 1 · Create a minimal app</h2>
           <p>
-            应用 id 就是项目 <code>package.json</code> 的 <code>name</code>——手脚架把它落成目录名（小写字母开头，小写字母、数字与连字符，最长 32 位）。
-            后面每条命令都不带 id，认的就是它。
+            The app id is the project <code>package.json</code>'s <code>name</code> — the scaffold lands it as the directory name (starting with a
+            lowercase letter, 1-32 characters of lowercase letters, digits and hyphens). From here on, no command takes an id: they all read that.
           </p>
           <pre><code>$ npx create-airship-app my-todo
-已建 minimal 项目：C:\Users\…\Temp\my-todo
+Created minimal project at C:\Users\…\Temp\my-todo
 
-下一步（都在 my-todo 里跑）：
-  npm install       装上 @airship/sdk、@airship/cli 与 react/vite
-  npm run dev       开发模式起窗——改 src 下的源码，窗口里刷新即见
-  npm run start     直跑构建好的产物，与装好后双击快捷方式同一条路
-  npm run pack      产 dist-apps/my-todo.airship
-  npm run installer 产每用户安装器（这台机器要先有 NSIS：winget install nsis.nsis）</code></pre>
-          <p>落下来的项目一共十一个文件，起点就带一份随包后台：</p>
+Next steps (all run inside my-todo):
+  npm install       install @airship/sdk, @airship/cli and react/vite
+  npm run dev       open a window in dev mode — edit sources under src, refresh to see changes
+  npm run start     run the built artifact directly, the same path as double-clicking the installed shortcut
+  npm run pack      produce dist-apps/my-todo.airship
+  npm run installer produce the per-user installer (this machine needs NSIS first: winget install nsis.nsis)</code></pre>
+          <p>The project that lands has eleven files in total, and the starting point already ships a bundled backend:</p>
           <pre><code>my-todo/
-  package.json          name 就是应用 id，version 就是安装器的版本号
+  package.json          name is the app id, version is the installer's version number
   README.md
   .gitignore
   src/
-    app.ts              纯数据清单：name / description（id 不写，真源是 package.json 的 name）
-    App.tsx             组件本体，宿主把 api 当 prop 递进来
-    app.css             版心：配色只用宿主给的 CSS 变量
-    backend.ts          随包后台的入口：这份文件在，包根就有 backend.js（约定）
-    index.html          入口文档，引 ./main.tsx；里面不写 CSP
-    main.tsx            一行 createAirshipApp({ meta, component, icon })
-    icon.png            包根那张源图：只认 png，不套底板
-    icon.ico            外壳图标：自己备一张多尺寸的（见第四步）</code></pre>
+    app.ts              the pure-data manifest: name / description (no id — its source of truth is package.json's name)
+    App.tsx             the component itself; the host passes api in as a prop
+    app.css             the layout: colors only from the host's CSS variables
+    backend.ts          the bundled backend's entry: with this file present, the package root gets backend.js (convention)
+    index.html          the entry document, referencing ./main.tsx; no CSP written inside
+    main.tsx            one line: createAirshipApp({ meta, component, icon })
+    icon.png            the source image at the package root: png only, no backing plate
+    icon.ico            the shell icon: bring your own multi-size one (see Step 4)</code></pre>
 
-          <h2 class="sub" id="install">装上依赖，产第一个包</h2>
+          <h2 class="sub" id="install">Install dependencies, produce the first package</h2>
           <pre><code>$ cd my-todo
 $ npm install
 added 30 packages, and audited 31 packages in 7s
@@ -113,41 +113,45 @@ $ npm run pack
 &gt; my-todo@0.1.0 pack
 &gt; airship pack
 
-已产包 C:\Users\…\my-todo\dist-apps\my-todo.airship</code></pre>
+packed: C:\Users\…\my-todo\dist-apps\my-todo.airship</code></pre>
           <p>
-            开头那两行 <code>&gt; my-todo@0.1.0 pack</code> / <code>&gt; airship pack</code> 是 npm 在念 <code>package.json</code> 的 <code>scripts</code>——
-            <code>npm run xx</code> 跑的就是 <code>airship</code> 那四个动词，后面各段为省地方不再重复这两行回显。
+            The first two lines <code>&gt; my-todo@0.1.0 pack</code> / <code>&gt; airship pack</code> are npm reading the project's
+            <code>scripts</code> — <code>npm run xx</code> runs one of the four <code>airship</code> verbs; to save space, later sections skip
+            repeating these two echo lines.
           </p>
-          <p><code>my-todo.airship</code> 就是 zip 归档换了扩展名；<code>manifest.json</code> 不是手写的，是 <code>app.ts</code> 那份纯数据的投影——改清单永远改 <code>app.ts</code>。</p>
+          <p><code>my-todo.airship</code> is just a zip archive wearing a different extension; <code>manifest.json</code> is not hand-written — it is the projection of that <code>app.ts</code> pure data. Editing the manifest always means editing <code>app.ts</code>.</p>
 
-          <h2 class="sub" id="run">第一扇窗口</h2>
+          <h2 class="sub" id="run">The first window</h2>
           <pre><code>$ npm run start
 [airship] C:\Users\…\dist-apps\my-todo.airship → C:\Users\…\.airship\runtime\airship.exe
-2026-11-24T13:53:13.523Z INFO  [runtime] 命令行指来的包 {"id":"my-todo","archive":"…\\dist-apps\\my-todo.airship"}
-2026-11-24T13:53:13.528Z INFO  [runtime] 启动 {"version":"0.4.3",…}
+2026-11-24T13:53:13.523Z INFO  [runtime] package handed in by the command line {"id":"my-todo","archive":"…\\dist-apps\\my-todo.airship"}
+2026-11-24T13:53:13.528Z INFO  [runtime] startup {"version":"0.4.3",…}
 …
-2026-11-24T13:53:13.914Z INFO  [my-todo] 后端程序已落盘 {"entry":"backend.js"}
-2026-11-24T13:53:13.915Z INFO  [my-todo] 启动后端程序 {"entry":"backend.js"}
-2026-11-24T13:53:13.920Z INFO  [my-todo] 应用窗口已打开</code></pre>
+2026-11-24T13:53:13.914Z INFO  [my-todo] backend program extracted to disk {"entry":"backend.js"}
+2026-11-24T13:53:13.915Z INFO  [my-todo] starting backend program {"entry":"backend.js"}
+2026-11-24T13:53:13.920Z INFO  [my-todo] app window opened</code></pre>
           <p>
-            开出来的一屏：标题栏念「my-todo」，正文一句档位提示、一句「按了 0 次。」与一颗「点我」。
-            这个 0 不是前端自存的——开窗时页面 <code>invoke('get')</code> 从后端进程取现值，点一下是一次 <code>inc</code> 请求-回话，日志里那三条后端行就是这么来的。
-            之后双击快捷方式跑装好的应用，走的就是这同一条路。
+            What the window shows: the title bar reads "my-todo", the body has one theme-level line, "Clicked 0 times." and a "Click me" button.
+            That 0 is not kept by the frontend — when the window opens the page calls <code>invoke('get')</code> to read the current value from the
+            backend process, and each click is one <code>inc</code> request/reply round trip; those three backend log lines came from exactly that.
+            Later, double-clicking the shortcut to run the installed app takes this very same path.
           </p>
           <div class="note">
-            <b>这一屏要装好的 runtime 带 backend 通道。</b>停在更早版本的机器上，界面会念「The backend exited mid-flight; <code>get</code> never got an answer (the next call starts a fresh one)」——装最新安装包即可，不是包坏了。
+            <b>This screen needs a runtime that carries the backend channel.</b> On a machine pinned to an older version, the UI will read
+            "The backend exited mid-flight; <code>get</code> never got an answer (the next call starts a fresh one)" — just install the latest
+            runtime package; the package itself is fine.
           </div>
 
-          <h2 class="sub" id="minimal">读一读这个起点</h2>
-          <p>清单只写这个应用自己的事实——<code>id</code> 不在里面（真源是根 <code>package.json</code> 的 <code>name</code>，产包时注入 <code>manifest.json</code>），被驳回过的字段（<code>iconPath</code>、<code>order</code>）也不在，后台更不在这里：</p>
-          <pre><code>// src/app.ts（手脚架起点）
+          <h2 class="sub" id="minimal">Read the starting point</h2>
+          <p>The manifest writes only this app's own facts — <code>id</code> is not in it (its single source of truth is the root <code>package.json</code>'s <code>name</code>, injected into <code>manifest.json</code> at packing time), and the fields that were rejected (<code>iconPath</code>, <code>order</code>) are not either; nor is the backend:</p>
+          <pre><code>// src/app.ts (the scaffold starting point)
 import type { AppMeta } from '@airship/contract'
 
 export const app: AppMeta = {
   name: 'my-todo',
-  description: '一句话说清这个应用是干什么的'
+  description: 'One sentence saying what this app does'
 }</code></pre>
-          <p>入口脚本把清单与组件交给 SDK 宿主，这是应用侧唯一知道"外面有个 runtime"的地方：</p>
+          <p>The entry script hands the manifest and the component to the SDK host — the one place the app side acknowledges "there is a runtime out there":</p>
           <pre><code>// src/main.tsx
 import { createAirshipApp } from '@airship/sdk'
 import { app } from './app.ts'
@@ -155,27 +159,33 @@ import App from './App.tsx'
 
 createAirshipApp({ meta: app, component: App, icon: './icon.png' })</code></pre>
           <p>
-            组件就是普通 React。两条纪律：配色只用 <code>var(--fg)</code>、<code>var(--bg-elev)</code> 这一族宿主 CSS 变量，别写死颜色（否则与标题栏那颗主题键打架）；
-            想碰系统就经 <code>api.</code> 的对应域；边界是<strong>一道身份闸</strong>——主进程按来源窗口反查归属，冒充别人一律拒绝，且拒绝时界面收到的是一句人话；碰盘、联网、跑这台机器上的外部程序都写在随包自带的 <code>backend.ts</code> 里，桥面上没有文件面，runtime 也不认识任何具体工具。
+            The component is plain React. Two disciplines: colors only from the host's CSS variable family — <code>var(--fg)</code>,
+            <code>var(--bg-elev)</code> and the rest — never hardcode them (or they fight the title bar's theme key); to touch the system go through
+            the matching <code>api.</code> domain. The boundary is <strong>one identity gate</strong> — the main process attributes each call by
+            reverse-lookup of its source window, anyone impersonating another app is rejected outright, and when rejected the UI receives a
+            plain-language sentence; touching disk, the network or an external program on this machine all live in the package's own
+            <code>backend.ts</code> — the bridge has no file surface, and the runtime knows no specific tool.
           </p>
           <p>
-            那颗计数器的数字住在 <code>src/backend.ts</code> 的内存里。整份文件就这么长——启动后第一件事报就绪，来一条 <code>{ seq, method }</code> 回一条 <code>{ seq, ok, value }</code>：
+            The counter's number lives in the memory of <code>src/backend.ts</code>. That file is all this long — the first thing after startup it
+            announces readiness, and each <code>{ seq, method }</code> in gets one <code>{ seq, ok, value }</code> back:
           </p>
           <pre><code>// src/backend.ts
 <span class="c">/**
- * my-todo 的后端：随包自带、由 runtime 起成它自己的一份进程。
+ * The backend of my-todo: shipped inside the package, started by the runtime as its own process.
  *
- * 有它靠的是约定，不是清单：这个文件由产包流水编成包根那份 `backend.js`，
- * runtime 在包里看到那个条目才起进程。删掉这个文件，应用就没有后台。
+ * Its presence is convention, not manifest: the packing pipeline compiles this file into
+ * backend.js at the package root, and the runtime starts a process only when that entry is in
+ * the package. Delete this file and the app has no backend.
  *
- * 线与规矩（契约见 airship 文档的 backend 一节）：
- *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
- *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 这个计数住在内存里：窗口一关进程就收掉，数字归零。
- *     要跨重启留住数字，写 `AIRSHIP_DATA_DIR`——todo 模板的 backend.ts 就是那么办的。
+ * The wire and the rules (contract: the backend section of the airship docs):
+ *   - as the **very first thing** after startup, send `{ ready: true }`; only then does the runtime feed calls in;
+ *   - the runtime sends `{ seq, method, payload }`; reply `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ *   - this counter lives in memory: when the window closes the process is torn down and the count resets.
+ *     To keep the count across restarts, write to `AIRSHIP_DATA_DIR` — the todo template's backend.ts does exactly that.
  */</span>
 
-<span class="c">/** runtime（utilityProcess）给的消息端口——Electron 那份类型不在模板依赖里，这里自己声明够用的形状 */</span>
+<span class="c">/** The message port given by the runtime (utilityProcess) — Electron's typings are not a template dependency, so declare just enough shape here */</span>
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string } }) =&gt; void): void
   postMessage(message: unknown): void
@@ -183,7 +193,7 @@ interface ParentPort {
 
 const parent = (process as unknown as { parentPort: ParentPort }).parentPort
 
-<span class="c">/** 计数：这个应用唯一的数字，它在这里——前端不自存一份，每次读的都是进程里这一个 */</span>
+<span class="c">/** The counter: this app's only number, and it lives here — the frontend keeps no copy, every read hits the one in the process */</span>
 let count = 0
 
 const handlers: Record&lt;string, () =&gt; unknown&gt; = {
@@ -195,50 +205,57 @@ parent.on('message', (event) =&gt; {
   const { seq, method } = event.data ?? {}
   try {
     const handler = method ? handlers[method] : undefined
-    if (!handler) throw new Error(`后端不认的方法：${method}`)
+    if (!handler) throw new Error(`Method the backend does not know: ${method}`)
     parent.postMessage({ seq, ok: true, value: handler() })
   } catch (e) {
-    <span class="c">// 回给前端的 error 就是要念给用户听的人话——别回堆栈</span>
+    <span class="c">// The error sent back to the frontend is the plain-language sentence the user will hear — never a stack trace</span>
     parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
   }
 })
 
 parent.postMessage({ ready: true })</code></pre>
 
-          <h2 class="part-head" id="todo">第二步 · 编写应用代码</h2>
+          <h2 class="part-head" id="todo">Step 2 · Write the app code</h2>
           <p>
-            起点的计数住在后端内存里，窗口一关就归零。把它升级成待办清单，动的还是那三份文件：<code>App.tsx</code> 与 <code>app.css</code> 换成待办界面、<code>backend.ts</code> 从内存计数改成写磁盘 JSON——清单不为后台加一行。
-            airship 里"有没有后端"是包形状的事实，不是授权：应用目录里有这份文件，产包流水就把它编成包根那份 <code>backend.js</code>；runtime 在包里看到那个条目，
-            才把它起成<strong>它自己的一份进程</strong>（Electron utilityProcess），前后端走消息做请求-回话；它崩了不拖累窗口，窗口关掉它也退出。（<code>npx create-airship-app &lt;目录&gt; --template todo</code> 就是这三份文件的成品版，拿来对照最方便。）
+            The starting point's counter lives in the backend's memory and resets when the window closes. Upgrading it into a to-do list still
+            touches only those three files: <code>App.tsx</code> and <code>app.css</code> become the to-do UI, and <code>backend.ts</code> changes
+            from an in-memory counter to a JSON file on disk — the manifest gains not one line. In airship, "is there a backend" is a fact about the
+            package shape, not a grant of permission: with that file in the app directory, the packing pipeline compiles it into
+            <code>backend.js</code> at the package root; only when the runtime sees that entry in the package does it start it as
+            <strong>its own process</strong> (an Electron utilityProcess), front and back exchanging request/reply over messages; a crash never
+            drags the window down, and closing the window exits it. (<code>npx create-airship-app &lt;dir&gt; --template todo</code> is the finished
+            version of exactly these three files — the easiest thing to diff against.)
           </p>
-          <p>界面上加一条待办，它就落进 <code>~\.airship\data\my-todo\todos.json</code>——每个应用独享 <code>data\&lt;id&gt;</code> 那一族（后端进程里就是 <code>AIRSHIP_DATA_DIR</code>），别的应用碰不到，卸载也不跟着删。</p>
+          <p>Add a todo in the UI and it lands in <code>~\.airship\data\my-todo\todos.json</code> — every app gets its own <code>data\&lt;id&gt;</code> corner (in the backend process that is <code>AIRSHIP_DATA_DIR</code>), other apps cannot touch it, and uninstalling does not delete it.</p>
 
-          <h2 class="sub" id="todoapp">后端靠约定，不进清单</h2>
-          <p>清单只把显示名和描述换成待办那两行，别的一行不加：有没有后台不靠声明，它由包形状决定——<code>src/backend.ts</code> 在，就有后台。从起点到待办，清单都是这两行。</p>
+          <h2 class="sub" id="todoapp">The backend is convention, not manifest</h2>
+          <p>The manifest only swaps the display name and description to the two to-do lines and adds nothing else: having a backend is not declared, it is decided by the package shape — <code>src/backend.ts</code> present means a backend. From the starting point to the to-do version, the manifest is these same two lines.</p>
           <pre><code>// src/app.ts
 import type { AppMeta } from '@airship/contract'
 
 export const app: AppMeta = {
-  name: '待办清单',
-  description: '数据由随包自带的后端写进磁盘 JSON 的待办清单'
+  name: 'Todo List',
+  description: 'A to-do list whose data the bundled backend persists to a JSON file on disk'
 }</code></pre>
 
-          <h2 class="sub" id="backend">后端程序</h2>
-          <p>普通 TypeScript 模块，没有框架。把起点那份内存计数整份换成模板里这份（注释是自带的），逐字贴进 <code>src/backend.ts</code> 就能跑：</p>
+          <h2 class="sub" id="backend">The backend program</h2>
+          <p>An ordinary TypeScript module, no framework. Replace the starting point's in-memory counter wholesale with the template's version (comments included) — paste it verbatim into <code>src/backend.ts</code> and it runs:</p>
           <pre><code>// src/backend.ts
 <span class="c">/**
- * 待办清单 的后端：随包自带、由 runtime 起成它自己的一份进程。
+ * The backend of Todo List: shipped inside the package, started by the runtime as its own process.
  *
- * 有它靠的是约定，不是清单：这个文件由产包流水编成包根那份 `backend.js`，
- * runtime 在包里看到那个条目才起进程。删掉这个文件，应用就没有后台。
- * 复杂应用在这份文件之下自己组织目录——import 都会被编进同一条文件。
+ * Its presence is convention, not manifest: the packing pipeline compiles this file into
+ * backend.js at the package root, and the runtime starts a process only when that entry is in
+ * the package. Delete this file and the app has no backend.
+ * A complex app may organize directories underneath this file — all imports compile into the same one.
  *
- * 线与规矩（契约见 airship 文档的 backend 一节）：
- *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
- *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 数据目录从 `AIRSHIP_DATA_DIR` 拿——只有这个应用那一族碰得到，卸载也不跟着删。
+ * The wire and the rules (contract: the backend section of the airship docs):
+ *   - as the **very first thing** after startup, send `{ ready: true }`; only then does the runtime feed calls in;
+ *   - the runtime sends `{ seq, method, payload }`; reply `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ *   - the data directory comes from `AIRSHIP_DATA_DIR` — only this app's own corner of disk, and uninstalling does not delete it.
  *
- * 它崩了不拖累窗口：在途的调用会听到「后端程序中途退出」，下一次调用拉起新的进程。
+ * A crash never drags the window down: in-flight calls hear "the backend process exited mid-flight",
+ * and the next call starts a fresh process.
  */</span>
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -250,7 +267,7 @@ interface Item {
   done: boolean
 }
 
-<span class="c">/** runtime（utilityProcess）给的消息端口——Electron 那份类型不在模板依赖里，这里自己声明够用的形状 */</span>
+<span class="c">/** The message port given by the runtime (utilityProcess) — Electron's typings are not a template dependency, so declare just enough shape here */</span>
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: { text?: string; id?: number } } }) =&gt; void): void
   postMessage(message: unknown): void
@@ -273,7 +290,7 @@ const handlers: Record&lt;string, (payload?: { text?: string; id?: number }) =&g
   list: () =&gt; load(),
   add: (payload) =&gt; {
     const text = String(payload?.text ?? '').trim()
-    if (text === '') throw new Error(<span class="k">'不能加一条空待办'</span>)
+    if (text === '') throw new Error(<span class="k">'Cannot add an empty todo'</span>)
     const items = load()
     const item: Item = { id: items.reduce((max, t) =&gt; Math.max(max, t.id), 0) + 1, text, done: false }
     items.push(item)
@@ -283,7 +300,7 @@ const handlers: Record&lt;string, (payload?: { text?: string; id?: number }) =&g
   toggle: (payload) =&gt; {
     const items = load()
     const item = items.find((t) =&gt; t.id === payload?.id)
-    if (!item) throw new Error('没有这条待办')
+    if (!item) throw new Error('No such todo')
     item.done = !item.done
     save(items)
     return item
@@ -291,7 +308,7 @@ const handlers: Record&lt;string, (payload?: { text?: string; id?: number }) =&g
   remove: (payload) =&gt; {
     const items = load()
     const kept = items.filter((t) =&gt; t.id !== payload?.id)
-    if (kept.length === items.length) throw new Error('没有这条待办')
+    if (kept.length === items.length) throw new Error('No such todo')
     save(kept)
     return kept
   }
@@ -301,30 +318,32 @@ parent.on('message', (event) =&gt; {
   const { seq, method, payload } = event.data ?? {}
   try {
     const handler = method ? handlers[method] : undefined
-    if (!handler) throw new Error(`后端不认的方法：${method}`)
+    if (!handler) throw new Error(`Method the backend does not know: ${method}`)
     parent.postMessage({ seq, ok: true, value: handler(payload) })
   } catch (e) {
-    <span class="c">// 回给前端的 error 就是要念给用户听的人话——别回堆栈</span>
+    <span class="c">// The error sent back to the frontend is the plain-language sentence the user will hear — never a stack trace</span>
     parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
   }
 })
 
 parent.postMessage({ ready: true })</code></pre>
-          <p>消息一览：</p>
+          <p>The message list:</p>
           <table>
-            <thead><tr><th>方向</th><th>那一行消息</th><th>什么时候</th></tr></thead>
+            <thead><tr><th>Direction</th><th>The line on the wire</th><th>When</th></tr></thead>
             <tbody>
-              <tr><td>runtime → 后端</td><td><code>{ seq, method, payload }</code></td><td>前端每次 <code>invoke</code> 一条</td></tr>
-              <tr><td>后端 → runtime</td><td><code>{ ready: true }</code></td><td>启动后第一件事，10 秒内必须发</td></tr>
-              <tr><td>后端 → runtime</td><td><code>{ seq, ok: true, value }</code> / <code>{ seq, ok: false, error }</code></td><td>对上一条的回话</td></tr>
-              <tr><td>后端 → runtime</td><td><code>{ event: true, method, payload }</code></td><td>后端主动推给界面（不需要人问）</td></tr>
+              <tr><td>runtime → backend</td><td><code>{ seq, method, payload }</code></td><td>once per frontend <code>invoke</code></td></tr>
+              <tr><td>backend → runtime</td><td><code>{ ready: true }</code></td><td>the very first thing after startup, within 10 seconds</td></tr>
+              <tr><td>backend → runtime</td><td><code>{ seq, ok: true, value }</code> / <code>{ seq, ok: false, error }</code></td><td>the reply to the line above</td></tr>
+              <tr><td>backend → runtime</td><td><code>{ event: true, method, payload }</code></td><td>the backend pushes to the UI on its own (nobody asked)</td></tr>
             </tbody>
           </table>
-          <p>环境变量：<code>AIRSHIP_APP_ID</code>、<code>AIRSHIP_DATA_DIR</code>、<code>AIRSHIP_CACHE_DIR</code>。后端要 npm 依赖就写在应用的 <code>package.json</code> 里，随包带着走。</p>
+          <p>Environment variables: <code>AIRSHIP_APP_ID</code>, <code>AIRSHIP_DATA_DIR</code>, <code>AIRSHIP_CACHE_DIR</code>. If the backend needs npm dependencies, declare them in the app's <code>package.json</code> — they travel inside the package.</p>
 
-          <h2 class="sub" id="frontend">前端怎么调</h2>
+          <h2 class="sub" id="frontend">How the frontend calls it</h2>
           <p>
-            前端只渲染状态、只发调用，不碰磁盘。一次 <code>invoke</code> 就是一次请求-回话：await 到的就是 handler 的返回值，后端回的 <code>ok: false</code> 原样 reject 成那句人话。整份 <code>src/App.tsx</code>：
+            The frontend renders state and issues calls only — it never touches disk. One <code>invoke</code> is one request/reply round trip: what
+            you await is the handler's return value, and a backend <code>ok: false</code> rejects with that same plain-language sentence. The whole
+            of <code>src/App.tsx</code>:
           </p>
           <pre><code>// src/App.tsx
 import { useEffect, useState, type JSX } from 'react'
@@ -333,16 +352,16 @@ import './app.css'
 
 type Item = { id: number; text: string; done: boolean }
 
-<span class="c">/** 把 invoke 的失败收成那句人话：后端回的 error 原样就是给用户的 */</span>
+<span class="c">/** Collapse an invoke failure into the plain-language sentence: the error the backend replies with is meant for the user as-is */</span>
 function reasonOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
 <span class="c">/**
- * 前端这一半：只渲染状态、只发调用，不碰磁盘。
+ * The frontend half: renders state and issues calls only — never touches disk.
  *
- * 每一次 `api.backend.invoke(method, payload)` 是一次请求-回话：
- * await 到的就是后端 handler 的返回值；后端回的失败会原样 reject 成那句人话。
+ * Every `api.backend.invoke(method, payload)` is one request/reply round trip:
+ * the awaited value is the backend handler's return; a backend failure rejects with that same plain-language sentence.
  */</span>
 export default function App({ api }: { api: AppApi }): JSX.Element {
   const [items, setItems] = useState&lt;Item[]&gt;([])
@@ -396,7 +415,7 @@ export default function App({ api }: { api: AppApi }): JSX.Element {
 
   return (
     &lt;div className="app"&gt;
-      &lt;h2&gt;待办清单&lt;/h2&gt;
+      &lt;h2&gt;Todo List&lt;/h2&gt;
       &lt;form
         className="add"
         onSubmit={(e) =&gt; {
@@ -406,10 +425,10 @@ export default function App({ api }: { api: AppApi }): JSX.Element {
       &gt;
         &lt;input
           value={text}
-          placeholder="想做点什么？"
+          placeholder="What needs doing?"
           onChange={(e) =&gt; setText(e.target.value)}
         /&gt;
-        &lt;button type="submit"&gt;加上&lt;/button&gt;
+        &lt;button type="submit"&gt;Add&lt;/button&gt;
       &lt;/form&gt;
       {error &amp;&amp; &lt;p className="error"&gt;{error}&lt;/p&gt;}
       &lt;ul className="list"&gt;
@@ -420,17 +439,17 @@ export default function App({ api }: { api: AppApi }): JSX.Element {
               &lt;span&gt;{item.text}&lt;/span&gt;
             &lt;/label&gt;
             &lt;button type="button" className="del" onClick={() =&gt; void remove(item.id)}&gt;
-              删掉
+              Delete
             &lt;/button&gt;
           &lt;/li&gt;
         ))}
-        {items.length === 0 &amp;&amp; &lt;li className="empty"&gt;还没有待办，加一条。&lt;/li&gt;}
+        {items.length === 0 &amp;&amp; &lt;li className="empty"&gt;No todos yet — add one.&lt;/li&gt;}
       &lt;/ul&gt;
     &lt;/div&gt;
   )
 }</code></pre>
-          <p>样式整份换掉 <code>src/app.css</code>——计数器那套类名对不上待办界面了。配色仍旧只用宿主那族 CSS 变量（第 0 步说过的纪律），主题三档由标题栏那颗键切：</p>
-          <pre><code>/* 应用自己的版心。配色一律用宿主给的变量，别在这里写死颜色（主题三档由标题栏那颗键改）。 */
+          <p>The styles also get replaced wholesale in <code>src/app.css</code> — the counter's class names no longer fit the to-do UI. Colors still come only from the host's CSS variable family (the discipline from Step 1), and the three theme levels switch via the title bar's theme key:</p>
+          <pre><code>/* The app's own layout. Colors come from the host's CSS variables — never hardcode them here (the three theme levels switch via the title bar's theme key). */
 
 .app {
   display: flex;
@@ -504,168 +523,186 @@ export default function App({ api }: { api: AppApi }): JSX.Element {
   background: none;
   color: var(--fg-faint);
 }</code></pre>
-          <p>两份入口不用动：<code>main.tsx</code> 与 <code>index.html</code> 在计数器版和待办版之间一字不差——<code>createAirshipApp</code> 照旧把清单、组件、图标接在一起。</p>
-          <p>往空输入框点「加上」，handler 里那句 <code>throw new Error('不能加一条空待办')</code> 一路原样回到界面。<strong>措辞由后端定</strong>，前端只是搬运。</p>
+          <p>The two entry files stay untouched: <code>main.tsx</code> and <code>index.html</code> are byte-for-byte the same between the counter version and the to-do version — <code>createAirshipApp</code> still wires manifest, component and icon together.</p>
+          <p>Click "Add" with the input empty and the handler's <code>throw new Error('Cannot add an empty todo')</code> travels all the way back to the UI unchanged. <strong>The wording is the backend's call</strong>; the frontend only ferries it.</p>
 
-          <h2 class="sub" id="todopack">打进包里的证据</h2>
+          <h2 class="sub" id="todopack">Proof it went into the package</h2>
           <pre><code>$ npm run pack
-已产包 C:\Users\…\my-todo\dist-apps\my-todo.airship</code></pre>
-          <p>归档条目——后端入口进去了（它不在前端模块图里，vite 不搬，是产包流水把 <code>src/backend.ts</code> 单独编成包根这一份的）：</p>
+packed: C:\Users\…\my-todo\dist-apps\my-todo.airship</code></pre>
+          <p>The archive entries — the backend entry is in there (it is not in the frontend module graph, vite never carries it; the packing pipeline compiles <code>src/backend.ts</code> into this one file at the package root on its own):</p>
           <pre><code>assets/index-BUvjHg-n.js,  assets/index-BnLxDDbL.css,  <span class="k">backend.js</span>,
 icon.ico,  icon.png,  index.html,  manifest.json</code></pre>
 
-          <h2 class="part-head" id="dev">第三步 · 以开发模式运行程序</h2>
+          <h2 class="part-head" id="dev">Step 3 · Run in dev mode</h2>
           <pre><code>$ npm run dev
-[airship] 构建 my-todo 的包（注册期只读清单与图标）
-[airship] dev server http://127.0.0.1:5177 —— 改 C:\Users\…\my-todo\src 下的源码，窗口里刷新即见
-[airship] runtime C:\Users\…\.airship\runtime\airship.exe（窗口数据在 .airship-dev/my-todo，不碰日常的 ~/.airship）</code></pre>
+[airship] building the package for my-todo (registration only reads the manifest and the icon)
+[airship] dev server http://127.0.0.1:5177 — edit sources under C:\Users\…\my-todo\src, refresh in the window to see them
+[airship] runtime C:\Users\…\.airship\runtime\airship.exe (window data lives in .airship-dev/my-todo, the everyday ~/.airship is untouched)</code></pre>
           <p>
-            这条路上同时有 dev server、被拉起的 runtime、一扇加载 dev server 源码的窗口。<strong>终端别急着关</strong>——它退出时窗口与 dev server 一起收，留着就是为了看报错。
-            窗口数据在项目里的 <code>.airship-dev/my-todo</code>（换的是整个家，不抢日常那一份的单实例锁）。
+            On this road there is a dev server, a runtime started alongside, and one window loading the dev server's source. <strong>Do not close
+            the terminal</strong> — when it exits, the window and the dev server go with it; keeping it open is exactly what lets you read errors.
+            The window's data lives in the project's <code>.airship-dev/my-todo</code> (the whole home moves there — it does not contend for the
+            daily instance's single-instance lock).
           </p>
 
-          <h2 class="sub" id="devrules">哪样走包、哪样走源码</h2>
+          <h2 class="sub" id="devrules">What comes from the package, what from source</h2>
           <ul>
             <li>
-              <strong>前端源码走 dev server</strong>：改 <code>App.tsx</code>、<code>app.css</code> 刷新即见，不用重新产包。
+              <strong>Frontend source comes from the dev server</strong>: edit <code>App.tsx</code> or <code>app.css</code>, refresh and see it —
+              no repacking needed.
             </li>
             <li>
-              <strong>清单、图标与后端走包</strong>：窗口标题与尺寸都是 <code>app.ts</code> 的投影，后端进程跑的也是<strong>包里</strong>那份 <code>backend.js</code>——产包流水把 <code>src/backend.ts</code> 现编出来的就是它。
-              所以改了 <code>app.ts</code> 或 <code>src/backend.ts</code> 要<strong>重跑 <code>dev</code></strong>（它开局重新产一次包），只刷新界面没用。
+              <strong>The manifest, the icon and the backend come from the package</strong>: the window title and size are projections of
+              <code>app.ts</code>, and the backend process runs <strong>the package's</strong> <code>backend.js</code> — the one the packing
+              pipeline just compiled from <code>src/backend.ts</code>. So after editing <code>app.ts</code> or
+              <code>src/backend.ts</code> you must <strong>rerun <code>dev</code></strong> (it repacks at startup); refreshing the UI alone does
+              nothing.
             </li>
             <li>
-              dev 的端口默认 <code>5177</code> 且<strong>不许静默换端口</strong>：同时开两个应用的 dev，给第二个 <code>npm run dev -- --port 5178</code>（<code>--</code> 之后的参数 npm 原样交给脚本）。
+              The dev port defaults to <code>5177</code> and <strong>must not silently switch</strong>: to run two apps' dev at once, give the
+              second one <code>npm run dev -- --port 5178</code> (everything after <code>--</code> is passed through to the script verbatim).
             </li>
           </ul>
-          <h2 class="sub" id="devstart">直跑与装好后同路</h2>
+          <h2 class="sub" id="devstart">Direct run and installed take the same road</h2>
           <p>
-            想看"和装好后一模一样"的那条路用 <code>npm run start</code>：文档从包里加载（<code>airship://&lt;id&gt;/index.html</code>），不起 dev server。
-            第一步那三条后端日志就是这条路跑出来的——后端进程随窗口退出而退出，内存里的计数归零；要留住的是写进 <code>AIRSHIP_DATA_DIR</code> 的东西。
+            To see the "identical to installed" path, use <code>npm run start</code>: the document loads from the package
+            (<code>airship://&lt;id&gt;/index.html</code>) and no dev server starts. The three backend log lines from Step 1 came out of exactly
+            this path — the backend process exits with the window and the in-memory count resets to zero; what stays is whatever was written into
+            <code>AIRSHIP_DATA_DIR</code>.
           </p>
 
-          <h2 class="part-head" id="nsis">第四步 · 发布！</h2>
-          <p>产安装器要这台机器有 NSIS（产包和 dev 都不需要）。没装的话第一条命令会把话说到脸上：</p>
+          <h2 class="part-head" id="nsis">Step 4 · Ship it!</h2>
+          <p>Producing the installer needs NSIS on this machine (neither packing nor dev needs it). Without it, the first command says it to your face:</p>
           <pre><code>$ npm run installer
-<span class="k">找不到 makensis：装一份 NSIS（例如 winget install nsis.nsis —— 或让 AI 装：「帮我安装 NSIS 并让 makensis 进 PATH」），
-或用 --makensis &lt;路径&gt; / 环境变量 AIRSHIP_MAKENSIS 指到它。</span></code></pre>
-          <p>三条路：<code>winget install nsis.nsis</code>（或让 AI 装）、设 <code>AIRSHIP_MAKENSIS</code>、每次给 <code>--makensis</code>。指到机器上已有的那份也行：</p>
+<span class="k">makensis not found: install NSIS (e.g. winget install nsis.nsis — or have an AI do it: install NSIS and put makensis on PATH),
+or point at it with --makensis &lt;path&gt; / the AIRSHIP_MAKENSIS environment variable.</span></code></pre>
+          <p>Three roads: <code>winget install nsis.nsis</code> (or let an AI install it), set <code>AIRSHIP_MAKENSIS</code>, or pass <code>--makensis</code> each time. Pointing at one already on the machine works too:</p>
           <pre><code>$ npm run installer -- --makensis "C:\Users\xyzwp\AppData\Local\tauri\NSIS\makensis.exe"
-已产安装器 C:\Users\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
+installer built: C:\Users\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
 SHA256 26bf86dab56782fcf170c4c25286b30fe2fe2b417caae3045b3917b05cb701f9
-安装器就绪：C:\Users\…\release\apps\my-todo-Setup-0.1.0.exe（分发给别人前注意：第一次运行会被 SmartScreen 拦一道——没有代码签名）</code></pre>
+installer ready: C:\Users\…\release\apps\my-todo-Setup-0.1.0.exe (before distributing: the first run will trip SmartScreen — there is no code signing)</code></pre>
 
-          <h2 class="sub" id="ico">icon.ico 由你自备</h2>
+          <h2 class="sub" id="ico">icon.ico is on you</h2>
           <p>
-            任务栏与快捷方式那颗外壳图标只认磁盘上的 <code>.ico</code>——runtime 不会现场转格式。模板各带一张占位 <code>icon.ico</code>，发版前换成你自己的<strong>多尺寸</strong>
-            <code>.ico</code>（16 / 32 / 48 / 256 齐）。源图只认那张 <code>icon.png</code>（svg / jpg / webp 那批 2026-11-26 起退场，留着产包会点名拒绝），<code>.ico</code> 不算源图、与它同放包根是正常形状。缺了它，产包响亮失败：
+            The taskbar and shortcut shell icon only accepts a <code>.ico</code> on disk — the runtime never converts formats on the spot. Each
+            template ships a placeholder <code>icon.ico</code>; before releasing, replace it with your own
+            <strong>multi-size</strong> <code>.ico</code> (16 / 32 / 48 / 256 all present). The source image is only ever that
+            <code>icon.png</code> (svg / jpg / webp retired on 2026-11-26 — leaving one around gets you named and rejected at packing time), and
+            <code>.ico</code> is not a source image: sitting beside it at the package root is the normal shape. Miss it and packing fails loudly:
           </p>
           <pre><code>no icon.ico at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico</code></pre>
 
-          <h2 class="sub" id="installer">安装器都干了什么</h2>
+          <h2 class="sub" id="installer">What the installer does</h2>
           <ul>
             <li>
-              <strong>每用户，不要管理员</strong>：装进 <code>~\.airship\apps\my-todo\</code>（runtime 在同一棵树的 <code>runtime\</code> 下），桌面与开始菜单各一枚快捷方式（目标是 runtime 的 <code>airship.exe</code> + 包路径）。
-              它先找 runtime，找不到就中止念出来——装应用不重新送 runtime。
+              <strong>Per-user, no administrator</strong>: installs into <code>~\.airship\apps\my-todo\</code> (the runtime sits under
+              <code>runtime\</code> in the same tree), leaving one shortcut each on the desktop and in the Start menu (target: the runtime's
+              <code>airship.exe</code> + the quoted package path).
+              It first looks for the runtime and aborts out loud if it cannot find one — installing an app never re-ships the runtime.
             </li>
             <li>
-              <strong>运行期没有任何确认闸门</strong>：欢迎页念安装落点；归档根带 <code>backend.js</code> 的多念一句「runs its bundled backend program」（<code>BACKEND_PHRASE</code>，从包形状读，措辞在契约层）。装完双击快捷方式直接开窗口。
+              <strong>No confirmation gate at runtime</strong>: the welcome page reads out the install location; a package whose root carries
+              <code>backend.js</code> also reads one more line, "runs its bundled backend program" (<code>BACKEND_PHRASE</code> — read from the
+              package shape, the wording lives in the contract layer). After installing, double-clicking the shortcut opens the window directly.
             </li>
             <li>
-              版本号读项目根 <code>package.json</code> 的 <code>version</code>（要盖一次给 <code>--version</code>）；<code>.exe</code> 旁落同名 <code>.sha256</code>；旧包先删再产——<strong>宁可报错没有，不许旧包冒充新包</strong>。
+              The version number comes from the project root <code>package.json</code>'s <code>version</code> (override once with
+              <code>--version</code>); a matching <code>.sha256</code> lands beside the <code>.exe</code>; old packages are deleted before
+              producing new ones — <strong>better a loud error of "none" than an old package posing as a new one</strong>.
             </li>
-            <li>没有代码签名，SmartScreen 会拦第一次。</li>
+            <li>No code signing, so SmartScreen blocks the first run.</li>
           </ul>
 
-          <h2 class="sub" id="ship">分发出去之后</h2>
-          <p>收到 <code>my-todo-Setup-0.1.0.exe</code> 的人只需装过 runtime。他的数据在 <code>~\.airship\data\my-todo\todos.json</code>，卸载应用不删它，重装回来待办还在。</p>
+          <h2 class="sub" id="ship">After you hand it out</h2>
+          <p>Whoever receives <code>my-todo-Setup-0.1.0.exe</code> only needs the runtime installed. Their data sits at <code>~\.airship\data\my-todo\todos.json</code>; uninstalling the app does not delete it, and reinstalling brings the todos back.</p>
 
-          <h2 class="sub" id="errors">报错对照表</h2>
-          <p>本轮实走撞出的，原文照录：</p>
+          <h2 class="sub" id="errors">Error reference table</h2>
+          <p>Hit while actually walking this tutorial; the texts are quoted verbatim from the current sources (the runtime, contract and scaffold lines are already English; a few <code>@airship/cli</code> lines have not finished their English migration yet and stay as they print):</p>
           <table>
-            <thead><tr><th>念出来的话</th><th>为什么</th><th>怎么办</th></tr></thead>
+            <thead><tr><th>What it reads</th><th>Why</th><th>What to do</th></tr></thead>
             <tbody>
               <tr>
-                <td><code>This package cannot run: &lt;文件名&gt;</code>，下面逐条「哪个归档：为什么」</td>
-                <td>注册判据不合格的统一报法（缺清单、坏 JSON、引用越出包…都从这句出）。</td>
-                <td>逐条原因就写在下面，照着改清单或产物；改完重跑 <code>pack</code>。</td>
+                <td><code>This package cannot run: &lt;file name&gt;</code>, followed by one indented line per archive — "which reason: why"</td>
+                <td>The unified report for a registration check that failed (missing manifest, broken JSON, a reference escaping the package… all start from this line).</td>
+                <td>The reasons are listed right below it; fix the manifest or the build output per line, then rerun <code>pack</code>.</td>
               </tr>
               <tr>
-                <td><code>找不到 makensis：装一份 NSIS（例如 winget install nsis.nsis …）</code></td>
-                <td>这台机器没有 NSIS（产包不需要，只有安装器需要）。</td>
-                <td>三条路见第四步：winget 装、<code>AIRSHIP_MAKENSIS</code>、<code>--makensis</code>。</td>
+                <td><code>makensis not found: install NSIS (e.g. winget install nsis.nsis …)</code></td>
+                <td>This machine has no NSIS (packing never needs it; only the installer does).</td>
+                <td>The three roads are in Step 4: winget, <code>AIRSHIP_MAKENSIS</code>, <code>--makensis</code>.</td>
               </tr>
               <tr>
                 <td><code>no icon.ico at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico</code></td>
-                <td>产包期查（外部作者的包不会替你现转格式）。</td>
-                <td>应用目录放一张多尺寸 <code>icon.ico</code> 再产包；<code>.ico</code> 是产物，不算第二张图标。</td>
+                <td>Checked at packing time (an external author's package will not have its icon format converted for them).</td>
+                <td>Put a multi-size <code>icon.ico</code> in the app directory and repack; the <code>.ico</code> is a prepared artifact, not a second icon.</td>
               </tr>
               <tr>
                 <td><code>exactly one backend entry: both backend.ts and backend.js exist — keep one; this file organizes its own directory</code></td>
-                <td><code>src/</code> 下同时放了两份后端入口，产包流水不知道该编哪一份——有它靠约定，约定只认一处。</td>
-                <td>留一份（模板那份叫 <code>backend.ts</code>），删掉另一份再产包。</td>
+                <td>Two backend entries sit side by side under <code>src/</code> and the packing pipeline cannot pick — having a backend is convention, and the convention honors exactly one place.</td>
+                <td>Keep one (the template's is called <code>backend.ts</code>), delete the other, then repack.</td>
               </tr>
               <tr>
                 <td><code>The backend exited mid-flight; &lt;method&gt; never got an answer (the next call starts a fresh one)</code></td>
-                <td>后端进程在回话之前没了：自己崩了，或装好的 runtime 还停在带 backend 通道之前的版本。</td>
-                <td>先看 <code>backend.ts</code> 有没有在报就绪之前抛；runtime 旧就装最新安装包。</td>
+                <td>The backend process died before replying: it crashed on its own, or the installed runtime predates the backend channel.</td>
+                <td>First check whether <code>backend.ts</code> throws before announcing readiness; if the runtime is old, install the latest package.</td>
               </tr>
               <tr>
-                <td><code>airship pack 不接 id：id 念的是项目 package.json 的 name，把 "my-todo" 去掉就行</code></td>
-                <td>四个动词都不接 id——id 的唯一真源是项目根 <code>package.json</code> 的 <code>name</code>。</td>
-                <td>命令行去掉 id，直接 <code>npm run pack</code>。</td>
+                <td><code>airship pack takes no id: the id is the project's package.json name — just drop "my-todo"</code></td>
+                <td>None of the four verbs take an id — the id's single source of truth is the project root <code>package.json</code>'s <code>name</code>.</td>
+                <td>Drop the id from the command line and just run <code>npm run pack</code>.</td>
               </tr>
               <tr>
-                <td><code>没有 C:\…\package.json：airship 命令要在应用项目的根目录跑</code></td>
-                <td>命令在项目根之外跑，找不到那份 <code>package.json</code>。</td>
-                <td><code>cd</code> 进项目根再跑。</td>
+                <td><code>no C:\…\package.json: airship commands must run from the app project's root directory</code></td>
+                <td>The command ran outside the project root, so that <code>package.json</code> is not there.</td>
+                <td><code>cd</code> into the project root and rerun.</td>
               </tr>
               <tr>
-                <td><code>…\src\app.ts 不该再写 id：清单的 id 由产包从 package.json 的 name 注入（唯一真源），把这一行删掉</code></td>
-                <td>id 只许一处说了算——写两遍就有写岔的机会，所以产包直接从根 <code>package.json</code> 的 <code>name</code> 注入 <code>manifest.json</code>。</td>
-                <td>删掉 <code>app.ts</code> 里的 <code>id</code> 那一行，再产包。</td>
+                <td><code>…\src\app.ts should not declare id: the packager injects the manifest's id from package.json's name (the single source of truth) — delete this line</code></td>
+                <td>The id may only be spoken for in one place — writing it twice creates a chance to write it wrong, so the packager injects <code>manifest.json</code> straight from the root <code>package.json</code>'s <code>name</code>.</td>
+                <td>Delete the <code>id</code> line from <code>app.ts</code> and repack.</td>
               </tr>
               <tr>
-                <td><code>没有 C:\…\dist-apps\my-todo.airship：先跑 airship pack</code></td>
-                <td>安装器吃的是已产好的包，包还没产。</td>
-                <td>先 <code>npm run pack</code>，再 <code>npm run installer</code>。</td>
+                <td><code>no C:\…\dist-apps\my-todo.airship: run airship pack first</code></td>
+                <td>The installer eats an already-produced package, and no package exists yet.</td>
+                <td><code>npm run pack</code> first, then <code>npm run installer</code>.</td>
               </tr>
               <tr>
-                <td><code>目录名 "My_Todo" 当不了应用 id：只能是 1 到 32 位，小写字母开头，其后只用小写字母、数字与连字符。</code></td>
-                <td>目录名就是 id，产包、注册、数据目录同用这一个名字。</td>
-                <td>换个目录名重来。</td>
+                <td><code>Directory name "My_Todo" cannot be the app id: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only. …</code></td>
+                <td>The directory name becomes the id — packing, registration and the data directory all share that one name.</td>
+                <td>Start over with a compliant directory name; the display name accepts any characters in <code>src/app.ts</code>.</td>
               </tr>
               <tr>
-                <td><code>C:\…\my-todo 已经存在且不是空目录，手脚架不往里盖东西</code></td>
-                <td>防止盖掉你已有的改动。</td>
-                <td>换目录名，或先把那个目录清空。</td>
+                <td><code>C:\…\my-todo already exists and is not an empty directory; the scaffold will not write into it</code></td>
+                <td>To avoid clobbering changes you already have there.</td>
+                <td>Pick another directory name, or empty that one first.</td>
               </tr>
             </tbody>
           </table>
 
-          <h2 class="sub" id="next">接下来读什么</h2>
+          <h2 class="sub" id="next">What to read next</h2>
           <div class="cards">
             <a class="card i1" href="./docs.html">
-              <div class="tag">文档</div>
-              <h3>为什么这样搭，规矩是什么</h3>
-              <p>系统组成、依赖方向、包格式的判据、分层与边界图，以及规格册与用例互相钉住的那套做法。</p>
-              <span class="more">读文档 →</span>
+              <div class="tag">Docs</div>
+              <h3>Why it is built this way, and what the rules are</h3>
+              <p>The system's composition, the dependency direction, the package-format criteria, the layering-and-boundary diagram, and the way spec books and tests pin each other down.</p>
+              <span class="more">Read the docs →</span>
             </a>
             <a class="card i2" href="./apps.html">
-              <div class="tag">预置应用</div>
-              <h3>看八个真应用怎么写</h3>
-              <p>各自的窗口实拍与边界名单。想知道名单空着起步长什么样，看 airship-life-game；想知道外部程序怎么发现与拉起，看 airship-ffmpeg 与 airship-wsld。</p>
-              <span class="more">看应用 →</span>
+              <div class="tag">Bundled apps</div>
+              <h3>See how eight real apps are written</h3>
+              <p>Each with its window screenshot and its boundary list. Want to see what starting with an empty list looks like — read airship-life-game; want to see how an external program is found and launched — read airship-ffmpeg and airship-wsld.</p>
+              <span class="more">See the apps →</span>
             </a>
           </div>
-          <a class="backtop" href="#walk">↑ 回到这一页开头</a>
+          <a class="backtop" href="#walk">↑ Back to the top of this page</a>
         </article>
       </div>
     </main>
 
     <footer class="site-footer">
       <div class="wrap cols">
-        <span>本页命令、输出与报错原文来自 2026-11-22/23/24 本机实走（长路径与个别无关行用"…"省略，<code>npm run</code> 的两行回显只在首次出现处保留，其余逐字照抄；直跑那屏在独立数据目录的一份实例上取证，避开正在使用的 runtime）；示例项目走完后已删除。</span>
-        <span><a href="./index.html">首页</a> · <a href="./docs.html">文档</a> · <a href="./apps.html">预置应用</a></span>
+        <span>The commands, outputs and error texts on this page come from actual runs on this machine on 2026-11-22/23/24 (long paths and a few irrelevant lines are elided as "…"; the two <code>npm run</code> echo lines are kept only at their first occurrence, everything else is verbatim; the direct-run screen was captured on an instance in an isolated data directory, avoiding the runtime in daily use). The example project was deleted after the walk-through.</span>
+        <span><a href="./index.html">Home</a> · <a href="./docs.html">Docs</a> · <a href="./apps.html">Bundled apps</a></span>
       </div>
     </footer>
 

@@ -1,25 +1,28 @@
 /**
- * 墨读的后端：随包自带、由 runtime 起成它自己的一份进程。
+ * Reader's backend: shipped inside the package, started by the runtime as its own process.
  *
- * 有它靠的是约定，不是清单：产包流水把这份文件（连同它 import 的 `library/backendStore.ts`）
- * 编成包根那份 `backend.js`，runtime 在包里看到那个条目才起进程。
- * 书库的事全在这里——索引、判重、封面、进度、书本体的字节，
- * 渲染侧只剩书架与阅读器两块界面，桥面上因此不再要 fs 那一面。
+ * It exists by convention, not by manifest: the packaging pipeline compiles this file (together
+ * with the `library/backendStore.ts` it imports) into `backend.js` at the package root, and the
+ * runtime only starts a process when it sees that entry in the package.
+ * Everything library-related lives here — the index, dedup, covers, progress, and the bytes of
+ * the book bodies. All that remains on the renderer side are the two UIs, shelf and reader, so
+ * the bridge no longer needs the fs surface.
  *
- * 线与规矩（契约见 airship 文档的 backend 一节）：
- *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
- *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 数据目录从 `AIRSHIP_DATA_DIR` 拿——与渲染侧说的是同一个目录，老数据原地不动；
- *   - 字节过消息面用 base64（`range` 一截、`cover` 一张图），渲染侧解一次就交给 foliate。
+ * The wire and the rules (contract: the backend section of the airship docs):
+ *   - the **first** thing after start is `{ ready: true }`; only then does the runtime feed calls in;
+ *   - the runtime sends `{ seq, method, payload }`; reply `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ *   - the data directory comes from `AIRSHIP_DATA_DIR` — the same directory the renderer side sees, old data stays put;
+ *   - bytes cross the message plane as base64 (`range` for a slice, `cover` for one image); the renderer decodes once and hands off to foliate.
  *
- * 它崩了不拖累窗口：在途的调用听到「后端程序中途退出」，下一次调用拉起新的进程。
+ * If it dies the window keeps working: in-flight calls hear "The backend exited mid-flight",
+ * and the next call spawns a fresh process.
  */
 
 import { copyFile, mkdir, open, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { handle, type LibraryIo } from './library/backendStore'
 
-/** runtime（utilityProcess）给的消息端口——Electron 那份类型不在这里，声明够用的形状 */
+/** The message port from the runtime (utilityProcess) — Electron's types aren't here, so declare the shape we use */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: unknown } }) => void): void
   postMessage(message: unknown): void
@@ -27,12 +30,12 @@ interface ParentPort {
 
 const parent = (process as unknown as { parentPort: ParentPort }).parentPort
 const DATA_DIR = process.env.AIRSHIP_DATA_DIR ?? '.'
-/** 书库根目录：数据目录下的 library/ */
+/** Library root: library/ under the data directory */
 const LIBRARY_ROOT = join(DATA_DIR, 'library')
 
 const view = (buf: Buffer): Uint8Array => new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
 
-/** 真盘上的 io：写之前把父目录带出来，读不到给 null 而不是抛 */
+/** The real-disk io: create parent directories before writing; a miss reads as null instead of throwing */
 const io: LibraryIo = {
   libraryPath: (...segments) => join(LIBRARY_ROOT, ...segments),
 
@@ -45,7 +48,7 @@ const io: LibraryIo = {
     }
   },
 
-  /** 只取要的那一截：几百 MB 的书为读一节整本进内存是不划算的 */
+  /** Only the slice we asked for: pulling a several-hundred-MB book fully into memory to read one section is not worth it */
   readRange: async (path, start, length) => {
     let fh: import('node:fs/promises').FileHandle | null = null
     try {
@@ -78,7 +81,7 @@ const io: LibraryIo = {
       const fh = await open(path, 'r')
       try {
         const st = await fh.stat()
-        // 目录不算文件，读不到的源文件与选中的文件夹念同一句
+        // A directory is not a file: an unreadable source file and a picked folder read as the same message
         return st.isFile() ? st.size : null
       } finally {
         await fh.close()
@@ -94,7 +97,7 @@ parent.on('message', (event) => {
   void handle(String(method), payload, io)
     .then((value) => parent.postMessage({ seq, ok: true, value }))
     .catch((e: unknown) => {
-      // 回给前端的 error 就是要念给用户听的人话——别回堆栈
+      // The error sent back to the frontend is the plain words the user will read — never send a stack
       parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
     })
 })

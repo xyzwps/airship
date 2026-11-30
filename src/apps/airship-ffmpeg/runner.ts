@@ -3,18 +3,19 @@ import { statFile } from './fileBridge'
 import type { JobQueue, JobSpec } from './jobs'
 
 /**
- * 任务运行器：把 JobQueue 接到应用自带的后端进程上（同目录那份 `backend.ts`）。
+ * Job runner: wires JobQueue onto the app's bundled backend process (`backend.ts` in this directory).
  *
- * 渲染侧只剩 `api.backend.invoke`：ffmpeg 在哪、怎么起、怎么杀都归后端，runtime 不认识这个工具。
- * 流式任务提交就已应答（`invoke` 只等 30 秒回话，转码动辄几十分钟），进度与结束经
- * `backend:event` 的 `job:chunk` / `job:exit` 推回来。
+ * The renderer side only keeps `api.backend.invoke`: where ffmpeg is, how to start it, how to kill it —
+ * all the backend's business; the runtime does not know this tool.
+ * Streaming jobs are answered at submit time (`invoke` waits only 30 s for a reply while transcoding easily
+ * runs tens of minutes); progress and completion arrive via `backend:event`'s `job:chunk` / `job:exit`.
  *
- * 进度解析对应 Avalonia 版 Ffmpeg.Job.Feed：
- * ffmpeg 用 `-progress pipe:1` 往 stdout 打 key=value 行，
- * out_time / speed / frame / progress=end 四种是我们要的。
+ * Progress parsing mirrors the Avalonia version's Ffmpeg.Job.Feed:
+ * ffmpeg prints key=value lines to stdout through `-progress pipe:1`;
+ * out_time / speed / frame / progress=end are the four we want.
  *
- * stderr 只留最近 200 行非空行，失败时取最后 6 行当报错——
- * 全量 stderr 在长任务里能到几十 MB，没必要留。
+ * stderr keeps only the most recent 200 non-empty lines; on failure the last 6 lines become the error —
+ * full stderr can reach tens of MB on long jobs, no need to keep it.
  */
 
 const TIME_RE = /^(?:out_time|time)=(\d+:\d+:\d+\.\d+)/
@@ -37,7 +38,7 @@ export function feedProgress(j: JobSpec, line: string): void {
   void FRAME_RE.exec(line)
 }
 
-/** 后端 run 的回话形状（写在这份文件里的是应用自己的读法） */
+/** Shape of the backend run reply (the app's own reading of it is written in this file) */
 export interface FfmpegRun {
   code: number | null
   signal: string | null
@@ -57,16 +58,16 @@ interface JobChunk extends JobRef {
 interface JobExit extends JobRef {
   code: number | null
   signal: string | null
-  /** 起不来时的原因（连进程都没开成，没有退出码） */
+  /** Why it never started (the process itself failed to launch, so there is no exit code) */
   error?: string
 }
 
 export interface RunnerOptions {
   api: AppApi
   queue: JobQueue
-  /** 界面刷新回调 */
+  /** UI refresh callback */
   onChange(): void
-  /** 任务结束（含失败）时清理它的临时文件 */
+  /** Clean up a job's temp files when it finishes (failure included) */
   onFinished(j: JobSpec): void
 }
 
@@ -85,23 +86,23 @@ export class Runner {
     this.onFinished = options.onFinished
   }
 
-  /** 问后端要 ffmpeg 的位置；界面拿它判顶栏那枚就绪/不可用 */
+  /** Ask the backend where ffmpeg lives; the UI uses it for the ready/unavailable chip in the top bar */
   init(): Promise<string | null> {
     return this.api.backend.invoke<string | null>('locate')
   }
 
-  /** 一次性跑完拿完整输出：探测、抽字幕、取字幕预览 */
+  /** Run to completion for full output: probe, extract subtitles, grab a subtitle preview */
   run(args: string[]): Promise<FfmpegRun> {
     return this.api.backend.invoke<FfmpegRun>('run', { args })
   }
 
-  /** 订阅后端推来的任务输出 */
+  /** Subscribe to the job output the backend pushes */
   attach(): void {
     this.unsub = this.api.on((event) => {
       if (event.kind === 'backend:exited') {
-        // 后端进程没了，在跑的那条就地判死——否则它永远停在"进行中"
+        // The backend process is gone; the running job dies right here — otherwise it stays "Running" forever
         const running = this.queue.running
-        if (running) this.handleExit(running.id, null, '后端程序中途退出')
+        if (running) this.handleExit(running.id, null, 'The backend process exited midway')
         return
       }
       if (event.kind !== 'backend:event') return
@@ -150,10 +151,10 @@ export class Runner {
         })
         .catch(() => undefined)
     } else if (j.state === 'running') {
-      // 被 kill 的任务在 kill() 里就已经是 'killed'，走不到这里
+      // A killed job already became 'killed' inside kill() and never reaches here
       j.state = 'error'
       const log = this.stderrLog.get(j.id) ?? []
-      j.error = log.slice(-6).join('\n') || why || `ffmpeg 退出码 ${code}`
+      j.error = log.slice(-6).join('\n') || why || `ffmpeg exited with code ${code}`
     }
 
     if (this.queue.running === j) this.queue.running = null
@@ -162,7 +163,7 @@ export class Runner {
     void this.pump()
   }
 
-  /** 取下一个排队任务开跑 */
+  /** Take the next queued job and start it */
   async pump(): Promise<void> {
     if (this.queue.running) return
     const next = this.queue.nextReady()
@@ -175,7 +176,7 @@ export class Runner {
 
     const args = ['-hide_banner', '-nostats', '-progress', 'pipe:1', ...next.args]
     try {
-      // 找不到 ffmpeg 由后端念出原因（那句措辞只在 backend.ts 写一份），这里原样落到这条任务上
+      // If ffmpeg cannot be found, the backend states why (that wording exists once, in backend.ts); it lands verbatim on this job
       await this.api.backend.invoke('start', { jobId: next.id, args })
     } catch (err) {
       next.state = 'error'

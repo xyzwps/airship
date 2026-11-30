@@ -1,4 +1,4 @@
-/** 数据模型与 Expo 版完全一致，导出文件互通。 */
+/** Data model identical to the Expo version, so export files stay interchangeable. */
 export type Task = {
   id: string
   title: string
@@ -11,12 +11,13 @@ export type TaskFile = {
   tasks: Task[]
 }
 
+/** `app: '打勾勾'` is the mobile app's data-file literal — renaming it would break cross-import (DG-004). */
 export type ExportFile = TaskFile & {
   app: '打勾勾'
   exportedAt: string
 }
 
-export const DEFAULT_ENCOURAGEMENT = '一件一件，慢慢来'
+export const DEFAULT_ENCOURAGEMENT = 'One thing at a time, no rush.'
 
 export function createId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -37,9 +38,9 @@ export function isTask(value: unknown): value is Task {
 }
 
 /**
- * 导入归一化。和 Expo 版同一套规则：
- * 接受裸数组或 { tasks: [] }；跳过非法项和空标题；
- * id 缺失或重复时重新生成，避免主键冲突把整份数据卡死。
+ * Import normalization. Same rules as the Expo version:
+ * accept a bare array or { tasks: [] }; skip malformed entries and empty titles;
+ * regenerate missing or duplicate ids so a key clash can't wedge the whole file.
  */
 export function normalizeImportedTasks(value: unknown): Task[] {
   const source = Array.isArray(value)
@@ -48,7 +49,7 @@ export function normalizeImportedTasks(value: unknown): Task[] {
       ? value.tasks
       : null
 
-  if (!source) throw new Error('文件不是打勾勾的 JSON 数据')
+  if (!source) throw new Error('this file is not Dago JSON data')
 
   const seen = new Set<string>()
   const tasks: Task[] = []
@@ -65,6 +66,6 @@ export function normalizeImportedTasks(value: unknown): Task[] {
     tasks.push({ ...item, id, title })
   }
 
-  if (tasks.length === 0) throw new Error('文件里没有可导入的待办')
+  if (tasks.length === 0) throw new Error('no importable to-dos in the file')
   return tasks
 }

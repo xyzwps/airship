@@ -1,322 +1,343 @@
 # airship-svg-editor
 
 ## Purpose
-Albedo 管的是"把一份 SVG 画出来、改回去、再交出去"：画布上的形状与路径命令栈怎么变、
-改坏了怎么退回去、什么时候落在本机、交出去的东西长什么样，以及中英两边各念什么话。
-界面观感（配色、圆角、手柄好不好看）不在这里，走 `just shot` 截图。
-册内措辞的单一真源是 `i18n.ts`；这里的每一句都要能在界面上原样读到。
-
-### Requirement: 首启给一份可撤回的示例，不是一张空页
-依据：新机器上打开就该看见"这东西能画什么"；示例在第一次真实编辑前不算用户数据。
-
-#### Scenario: AL-001 首次启动画布上有三个示例图形
-- **WHEN** 本机没有存过文档时打开 Albedo
-- **THEN** 状态栏读得到「3 个图形」，图层计数读得到「03」
-- **AND** 图层列表第一行念「贝塞尔曲线 1」（最上层）
-
-#### Scenario: AL-002 第一次编辑把它落进数据区，重开时保住编辑
-- **WHEN** 在示例画布上加一个矩形、等自动保存走完，再关掉重开
-- **THEN** 画布上还是那四个图形，图层计数读「04」
-- **AND** 保存状态灯读「已保存」
-
-### Requirement: 自动保存走 `api.settings`，状态灯说实话
-依据：包自持——文档存本应用命名空间（`api.settings`），不再有"另一个浏览器才有"的 localStorage。
-
-#### Scenario: AL-003 改动之后先念"保存中…"再念"已保存"
-- **WHEN** 添加一个矩形
-- **THEN** 保存状态先读得到「保存中…」，约 320 毫秒后改读「已保存」
-
-#### Scenario: AL-004 保存失败只打灯，不弹窗、不重试
-- **WHEN** 落盘抛错（比如数据区写不进去）
-- **THEN** 保存状态读「未保存」并带 error 态，界面上不出现错误弹窗
-- **AND** 下一次改动会再次尝试
-
-### Requirement: 画布没有名字
-依据：一份画布就是一份自动保存的当前稿，不需要起名也不需要按名找——名称框、`Doc.name` 字段、
-标题栏中段那份名字、导出里的 `<title>` 与按名生成的默认文件名一起退场（2026-11-07，AL-030 随之删除）。
-旧存档里残留的 name 读到就忽略，不迁移。
-
-#### Scenario: AL-056 顶栏读不到名称框，标题栏中段也没被写过
-- **WHEN** 打开 Albedo 并加一个矩形
-- **THEN** 顶栏读不到「未命名画布」这句话，界面上也没有名称输入框
-- **AND** 标题栏中段的标题从头到尾没被写过（读不到任何应用给的标题）
-
-### Requirement: 历史以"一次动作"为粒度
-依据：全量文档快照进栈（上限 70 条）；一次拖动、一段连续输入、一次按键各算一条。
-
-#### Scenario: AL-005 删除可以撤销，撤销有话
-- **WHEN** 删掉「矩形 1」，再点撤销
-- **THEN** 提示先读「已删除矩形 1」，撤销后读「已撤销」，图层里它回来了
-
-#### Scenario: AL-006 没有可撤销时那颗键按不动
-- **WHEN** 刚打开应用、还没做过任何改动
-- **THEN** 撤销键处于不可用态
-
-#### Scenario: AL-007 方向键每按一次是一条历史
-- **WHEN** 选中一个矩形按两次下箭头，再撤销两次
-- **THEN** 画布上它的 y 回到起手前的值（每次按键各挪 1 个单位）
-
-#### Scenario: AL-008 连续改同一个数字框只产一条历史
-- **WHEN** 在 W 输入框里连续键入几个值并停下超过 650 毫秒，再撤销一次
-- **THEN** 撤销一次就回到这段键入之前的宽度（不会退回中间某个值）
-
-### Requirement: 添加图形按类型取默认值，位置级联错开
-依据：连续点同一个键不该叠出一个像素上的形状；默认数沿用单文件版常数。
-
-#### Scenario: AL-009 点「矩形」加出第一个矩形
-- **WHEN** 空画布上点插入栏的「矩形」
-- **THEN** 提示读「已添加矩形 1」，画布上出现一个填充为 #f2c75c 的 rect
-- **AND** 图层计数读「01」
-
-#### Scenario: AL-010 快捷键只在焦点不在输入框时生效
-- **WHEN** 焦点在检查器的 X 输入框里按 R，再把焦点移开按 R
-- **THEN** 前者图形数不变，后者加出一个矩形
-
-### Requirement: 路径按命令栈编辑
-依据：命令栈是这个应用的核心数据；起点不可删、闭合只许一次、线段是闭合的前提。
-
-#### Scenario: AL-011 起点命令删不掉
-- **WHEN** 选中一个路径看命令卡列表
-- **THEN** 第一张卡的删除键不可用，悬停说明读「起点命令不可删除」
-
-#### Scenario: AL-012 没有线段时闭合被拒
-- **WHEN** 一条只有起点 M 的路径上点「闭合」
-- **THEN** 提示读「至少需要一条线段才能闭合」，命令数不变
-
-#### Scenario: AL-013 闭合过的路径不能再闭合
-- **WHEN** 已有 Z 的命令栈上再点「闭合」
-- **THEN** 提示读「路径已经闭合」
-
-#### Scenario: AL-014 命令栈预览与画布用的是同一串
-- **WHEN** 选中一个路径
-- **THEN** 检查器 path d 预览的文字与画布 path 元素的 d 属性逐字相等
-- **AND** 改任一坐标数字后两处一起变
-
-#### Scenario: AL-015 复制 path d 进剪贴板
-- **WHEN** 选中路径点「复制 path d」
-- **THEN** 剪贴板里就是那串 d，提示读「path d 已复制」
-
-### Requirement: 覆盖层上的可拖点抓得住
-依据：覆盖层整块不吃鼠标（不然选中框会挡住图形点击），每个要按得住的点各自声明吃鼠标——
-漏一个，按下去抓到的就是它下面的图形，"改形状"变成"搬走"（2026-11-08 拆包时漏带这批声明，手柄全线失灵）。
-
-#### Scenario: AL-057 按住角上的手柄拖动改变图形大小
-- **WHEN** 选中 200 × 120 的矩形，在右下角手柄上按住、向右下各拖 50 与 30 后松开
-- **THEN** 检查器宽度框读「250」、高度框读「150」，画布 rect 的 width 与 height 同为 250 与 150
-
-#### Scenario: AL-058 一次手柄拖动只留一条历史
-- **WHEN** 完成一次角手柄拖动后点撤销
-- **THEN** 宽度框与高度框回到「200」与「120」，提示读「已撤销」
-
-#### Scenario: AL-059 覆盖层上的可拖点各自吃鼠标
-- **WHEN** 选中图形、进入路径节点编辑、或进桌布调整态，按下去手柄那一点
-- **THEN** 抓住的是可拖点本身：八向手柄、锚点、控制点、桌布本体与桌布四角吃鼠标
-- **AND** 虚线框、尺寸标签、控制杆与桌布边框不吃鼠标（按下去落到下面的图形）
-
-#### Scenario: AL-060 拖路径的控制点改变曲线
-- **WHEN** 选中一条 `Q` 控制点在 (150, 50) 的路径，按住控制点向右下各拖 40 与 25 后松开
-- **THEN** 命令栈里该段 x1 读「190」、y1 读「75」
-- **AND** 检查器 path d 预览与画布 path 的 d 逐字相等
-
-### Requirement: 检查器改什么，画布立刻是什么
-依据：数值口径两位小数；样式项按形状类型出现（直线没有填充可改）。
-
-#### Scenario: AL-016 宽度框改完即画即存
-- **WHEN** 把矩形的 W 从 240 改成 300 并移开焦点
-- **THEN** 画布 rect 的 width 读 300，落盘的文档里同一形状 w 为 300
-
-#### Scenario: AL-017 填充可以置"无"
-- **WHEN** 选中矩形点填充行的「无」
-- **THEN** 画布 rect 的 fill 读 none，「无」那颗呈选中态
-
-#### Scenario: AL-018 直线不给填充行
-- **WHEN** 选中一条直线
-- **THEN** 检查器样式区读不到「填充」这个标签，只读得到「描边」
-
-#### Scenario: AL-019 多边形改边数按中心重生成
-- **WHEN** 把五边形的边数改成 7
-- **THEN** 提示读「多边形已改为 7 边」，顶点区出现 7 行（P1…P7）
-
-### Requirement: 图层表倒着念，顺序只靠拖动改
-依据：列表第一行 = 最上层 = 文档最后一个形状。行上的「上移一层」「下移一层」两颗键于 2026-11-07 退场
-（AL-021 随之删除）：拖动本来就能落到任意位置，两颗只挪一格的键既占地方又给不出"越界不可用"之外的价值，
-排序从此只有拖动一条路，一次拖动一条历史。
-
-#### Scenario: AL-020 列表第一行是最上层
-- **WHEN** 依次添加矩形、椭圆
-- **THEN** 图层第一行念「椭圆 1」，第二行念「矩形 1」
-
-#### Scenario: AL-022 图层行上的删除只删它自己
-- **WHEN** 两个图层时点第一行的删除
-- **THEN** 提示读「已删除椭圆 1」，图层计数读「01」
-
-#### Scenario: AL-053 拖一行落到另一行下面，两行对调且能撤销
-- **WHEN** 两个图层时把第一行拖到第二行上松手
-- **THEN** 第一行改念「矩形 1」、第二行念「椭圆 1」，图形数仍是 2
-- **AND** 撤销一次回到「椭圆 1」「矩形 1」
-
-### Requirement: 隐藏是编辑时的清场，不是删除
-依据：眼睛键只改画布上画不画与能不能点着；文档数据、图形计数、图层计数、导出内容一概不动它——
-交出去的 SVG 与 PNG 里它照样画着，导出的字节也不因隐藏而变。
-
-#### Scenario: AL-054 隐藏后画布上不画，那颗键改念"显示图层"
-- **WHEN** 两个图层时点第一行的眼睛键
-- **THEN** 画布上读不到那根图形，图层计数仍读「02」，状态栏仍读「2 个图形」
-- **AND** 那颗键的悬停说明读「显示图层」，再点一次画布上它回来
-
-#### Scenario: AL-055 隐藏的图形照样进导出，导出串逐字不变
-- **WHEN** 导入带 `stroke-dasharray="4 2"` 的 rect，先导出一次，隐藏它再导出一次
-- **THEN** 两次导出串逐字相等，且都含那根带 `stroke-dasharray="4 2"` 的 rect
-
-### Requirement: 多选、对齐与布尔按选区说话
-依据：单选对齐参照画布，多选参照选区并集；布尔按图层序折叠、开放路径按闭合区域算。
-
-#### Scenario: AL-023 多选的检查器念得清数量与操作
-- **WHEN** 选中两个图形
-- **THEN** 检查器标题读「2 个图形」，出现并集/差集/交集/排除四颗键与六颗对齐键
-
-#### Scenario: AL-024 左对齐把选区里全部拉到同一条 x
-- **WHEN** 两个 x 不同的矩形同被选中，点「左对齐」
-- **THEN** 画布上两个 rect 的 x 相等，提示读「左对齐」
-
-#### Scenario: AL-025 等距分布少于三个按不动
-- **WHEN** 只选中两个图形
-- **THEN** 水平等距与垂直等距两颗键都不可用
-
-#### Scenario: AL-026 交集把两个图形合成一条路径
-- **WHEN** 两个重叠矩形全选，点「交集」
-- **THEN** 图形数比原来少 1，新形状是 path，提示读「已生成交集」
-- **AND** 它的填充沿用选中里最上层那份
-
-#### Scenario: AL-027 算不出面积就说算不出
-- **WHEN** 两个互不重叠的图形做差集
-- **THEN** 提示读「运算结果为空」，图形数不变
-
-#### Scenario: AL-028 直线不陪布尔玩
-- **WHEN** 选区里含一条直线
-- **THEN** 四颗布尔键全部不可用
-
-### Requirement: 交出去的东西有规格
-依据：导出 = 对话框选落点 + 写盘，复制 = 剪贴板；
-文字必须描轮廓才离开本机；未改动的原图元素连属性顺序都不变。
-PNG 与 SVG 交出去的是同一份内容（同一道字体闸、同样不带背景与桌布），只是最后多一步位图化。
-画布没有名字：交出去的串里不写 `<title>`，另存为的默认名固定 `albedo.svg` / `albedo.png`，真名字由使用者在对话框里打。
-
-#### Scenario: AL-029 导出走系统另存为并把串写进去
-- **WHEN** 画布有一个矩形，按「导出 SVG」并在对话框选中一个路径
-- **THEN** 该文件以 `<?xml version="1.0" encoding="UTF-8"?>` 开头，含 `<svg` 与那个 rect，且整串读不到 `<title>`
-- **AND** 提示读「SVG 已导出」
-
-#### Scenario: AL-031 没选字体的文字层拦住导出
-- **WHEN** 画布上有文字形状且 fontFamily 未指定，按「导出 SVG」
-- **THEN** 没有文件写出，提示读「文字层「{名字}」还没有选择字体，导出前请先指定」
-
-#### Scenario: AL-032 复制 SVG 进剪贴板
-- **WHEN** 按「复制 SVG」
-- **THEN** 剪贴板内容以 `<?xml` 开头，提示读「SVG 代码已复制」
-
-#### Scenario: AL-033 画布背景和桌布都不进导出
-- **WHEN** 背景改成 #00ff00 且导入了桌布，导出一个空画布
-- **THEN** 导出串里读不到 00FF00，也读不到 data:image——界面里那句承诺兑现
-
-#### Scenario: AL-034 导入过且没改动的元素原样保留
-- **WHEN** 导入一个带 `stroke-dasharray="4 2"` 的 rect，不改动再导出
-- **THEN** 导出串里那根 rect 仍带 `stroke-dasharray="4 2"`，属性没有被重排成通用形状
-
-#### Scenario: AL-050 导出 PNG 走系统另存为并写出位图字节
-- **WHEN** 画布有一个矩形，按「导出 PNG」并在对话框选中一个 .png 路径
-- **THEN** 那个文件写出的是 PNG 字节，提示读「PNG 已导出」
-- **AND** 交给位图化的宽高是画布的 960 × 640，串里含那根 rect
-
-#### Scenario: AL-051 没选字体的文字层同样拦住 PNG 导出
-- **WHEN** 画布上有文字形状且 fontFamily 未指定，按「导出 PNG」
-- **THEN** 没有 .png 写出，提示读「文字层「{名字}」还没有选择字体，导出前请先指定」
-
-### Requirement: 导入只收矢量，渐变拍平要说话
-依据：能改的才是资产；位图归桌布管。
-
-#### Scenario: AL-035 导入两个图形并接管文件尺寸
-- **WHEN** 空画布导入一个 500×300、含 rect 与 path 的 SVG
-- **THEN** 提示读「已导入 2 个图形」，画布尺寸标记读「500 × 300」
-- **AND** 图层里两个新形状念「文件名 1」「文件名 2」
-
-#### Scenario: AL-036 没有可导入图形的文件不动画布
-- **WHEN** 导入一个只有 `<g>` 与注释的 SVG
-- **THEN** 提示读「SVG 中没有可导入的图形」，图形数不变
-
-#### Scenario: AL-037 渐变被拍平时追加一句
-- **WHEN** 导入一个填充 linearGradient 的图形
-- **THEN** 提示以「 · 渐变已简化为纯色」结尾
-
-#### Scenario: AL-038 解析不了的串有原话
-- **WHEN** 导入一段非法 XML
-- **THEN** 提示读「SVG 文件无法解析」，画布不变
-
-### Requirement: 桌布只借来描，不跟作品走
-依据：它是参考不是内容；"较大"闸量的是 dataURL 字符数（3,199,000 / 3,200,000）。
-
-#### Scenario: AL-039 导入桌布即进调整态
-- **WHEN** 给画布导入一张 80×60 的小图
-- **THEN** 桌布图层出现 image 元素，提示读「桌布已导入 · 拖动调整位置」
-- **AND** 面板 meta 行读「80 × 60 px」
-
-#### Scenario: AL-040 大图能描但不自动存，只提醒一次
-- **WHEN** 导入一张 dataURL 超过 3,199,000 字符的图
-- **THEN** 提示读「桌布图片较大，无法自动保存；本次会话内仍可正常描图」
-- **AND** 面板 meta 改读「未自动保存 · 仅本次会话」
-
-#### Scenario: AL-041 隐藏桌布时调整键按不动
-- **WHEN** 点「可见」把桌布藏起
-- **THEN** 提示读「桌布已隐藏」，画布上 image 消失，「调整位置」不可用
-
-#### Scenario: AL-042 桌布不进文档数据
-- **WHEN** 导入桌布后等自动保存完成
-- **THEN** 落盘的文档数据里读不到 data:image，桌布只存它自己那份
-
-### Requirement: 界面话术跟语言档走，默认名跟着翻译
-依据：默认名烧的是写下那一刻的语言；切换时认双语候选改写，用户自定义名不动。
-
-#### Scenario: AL-043 切到英文整面话术跟着换
-- **WHEN** 语言从简体中文切到 English
-- **THEN** 顶栏那颗主键读「Export SVG」，空检查器读不到「没有选中对象」
-
-#### Scenario: AL-044 默认名跟着翻译，自定义名不动
-- **WHEN** 有「矩形 1」与改名为「招牌底稿」的两个矩形，切到英文
-- **THEN** 前者变「Rect 1」，后者原样
-
-#### Scenario: AL-045 语言选择本身也自动保存
-- **WHEN** 显式选「简体中文」
-- **THEN** 设置里存的是 zh；改回「自动」时那条被删掉
-
-### Requirement: 画布尺寸只裁不缩图形
-依据：模态文案向用户承诺"已有图形保持原位"；校验三级各有原话。
-下限 2026-11-26 由 64 降到 8——画布要能收成图标那一档尺寸（应用源图建议 256 以内，小图也画得出来），上限不变。
-
-#### Scenario: AL-046 空输入与非法值各有各的话
-- **WHEN** 宽度框清空点「应用尺寸」；再填 4 点一次
-- **THEN** 前者错误条读「请输入画布的宽度和高度。」，后者读「尺寸需在 8 – 10000 px 之间。」
-
-#### Scenario: AL-047 应用尺寸只动画布
-- **WHEN** 当前 960×640 改为 800×600 并应用
-- **THEN** 画布 viewBox 读「0 0 800 600」，提示读「画布已调整为 800 × 600」，矩形坐标一格没动
-
-### Requirement: 网格与吸附是开关，不是模式
-依据：吸附阈值 6 个屏幕像素换算；格线粗细不随缩放变（vector-effect）——可观察的是"有没有、按没按下去"。
-
-#### Scenario: AL-048 开网格后画布上有网
-- **WHEN** 点「网格」开关
-- **THEN** 舞台 defs 里出现名为 gridPattern 的图案，网格层铺一张满布面的格线矩形
-- **AND** 再点一次两者都消失
-
-#### Scenario: AL-049 吸附开关的状态读得到
-- **WHEN** 点掉「吸附」
-- **THEN** 那颗键的 aria-pressed 读 false，按钮的按下态类消失
-
-### Requirement: 适应屏幕按可视区给倍率
-依据：缩放 1 时画板宽钳在 980，窗口更宽时并没有铺满可视区——"适应屏幕"跟布局用同一把尺，
-所以它可能给出大于 100% 的倍率；量不到可视区时回落 100%，不算出 Infinity。
-
-#### Scenario: AL-052 点「适应屏幕」后标签念按可视区算出的倍率
-- **WHEN** 可视区 1400 × 900、画布 960 × 640，点「适应屏幕」
-- **THEN** 缩放标签读「118%」
-- **AND** 那颗键的悬停说明读「适应屏幕（Ctrl + 1）」
+Albedo covers "draw one SVG, edit it back, hand it out": how the shapes and the path command stack on
+the canvas change, how to get back a broken edit, when it lands on this machine, what the thing handed
+out looks like, and which sentences are read on the Chinese side and on the English side.
+Look and feel (palette, corner radii, whether the handles are pretty) is not here — that is the
+`just shot` screenshots' business.
+The single source of truth for the wording inside this booklet is `i18n.ts`; every sentence quoted here
+has to be readable on screen exactly as quoted.
+
+### Requirement: first start-up gives an undoable example, not an empty page
+Basis: opening it on a fresh machine should already show "what this thing can draw"; the example does not
+count as user data before the first real edit.
+
+#### Scenario: AL-001 the first start-up shows three sample shapes on the canvas
+- **WHEN** Albedo is opened on a machine that never stored a document
+- **THEN** the status bar reads 「3 个图形」 and the layer count reads 「03」
+- **AND** the first row of the layer list reads 「贝塞尔曲线 1」 (topmost)
+
+#### Scenario: AL-002 the first edit lands in the data area and reopening keeps it
+- **WHEN** a rectangle is added to the example canvas, autosave runs to the end, then the app is closed and reopened
+- **THEN** the canvas still holds those four shapes and the layer count reads 「04」
+- **AND** the save-state light reads 「已保存」
+
+### Requirement: autosave goes through `api.settings` and the state light tells the truth
+Basis: the package is self-contained — the document is stored in this app's namespace (`api.settings`);
+there is no localStorage that "only another browser has" anymore.
+
+#### Scenario: AL-003 after a change it reads 「保存中…」 first and then 「已保存」
+- **WHEN** a rectangle is added
+- **THEN** the save state first reads 「保存中…」 and about 320 ms later switches to 「已保存」
+
+#### Scenario: AL-004 a failed save only changes the light: no dialog, no retry
+- **WHEN** persisting throws (for instance the data area cannot be written)
+- **THEN** the save state reads 「未保存」 in its error state and no error dialog appears on screen
+- **AND** the next change tries again
+
+### Requirement: the canvas has no name
+Basis: one canvas is the autosaved current draft; it needs neither a name nor lookup by name — the name
+box, the `Doc.name` field, the name in the middle of the title bar, the `<title>` inside the export and the
+default file name derived from it all retired together (2026-11-07, AL-030 deleted along with them).
+A name left over in an old save is ignored when read, not migrated.
+
+#### Scenario: AL-056 no name box in the top bar, and the title bar middle is never written
+- **WHEN** Albedo is opened and a rectangle is added
+- **THEN** the top bar does not read 「未命名画布」 and there is no name input anywhere on screen
+- **AND** the title in the middle of the title bar was never written (no application-provided title can be read)
+
+### Requirement: history is granular at "one action"
+Basis: whole document snapshots go onto the stack (ceiling 70 entries); one drag, one run of consecutive
+typing and one key press each count as one entry.
+
+#### Scenario: AL-005 a delete can be undone, and the undo says so
+- **WHEN** 「矩形 1」 is deleted and undo is clicked
+- **THEN** the toast first reads 「已删除矩形 1」, then 「已撤销」 after undoing, and the layer row is back
+
+#### Scenario: AL-006 with nothing left to undo that button does nothing
+- **WHEN** the app has just been opened and no change was made yet
+- **THEN** the undo button is in its disabled state
+
+#### Scenario: AL-007 every arrow key press is one history entry
+- **WHEN** a selected rectangle gets two down-arrow presses and then two undos
+- **THEN** its y on the canvas is back to the value before the first press (each press moved it 1 unit)
+
+#### Scenario: AL-008 editing the same numeric field repeatedly produces one history entry
+- **WHEN** several values are typed into the W input with pauses longer than 650 ms, then undo is pressed once
+- **THEN** that single undo returns to the width from before this run of typing (it does not land on some middle value)
+
+### Requirement: adding shapes takes per-type defaults and cascades the position
+Basis: clicking the same button twice should not stack two shapes onto the same pixels; the defaults keep
+the single-file version's constants.
+
+#### Scenario: AL-009 clicking 「矩形」 adds the first rectangle
+- **WHEN** the insert rail's 「矩形」 is clicked on an empty canvas
+- **THEN** the toast reads 「已添加矩形 1」 and the canvas gains a rect filled with #f2c75c
+- **AND** the layer count reads 「01」
+
+#### Scenario: AL-010 shortcuts only apply when focus is not inside an input
+- **WHEN** R is pressed while focus is inside the inspector's X input, then focus moves away and R is pressed again
+- **THEN** the first press leaves the shape count alone and the second adds a rectangle
+
+### Requirement: paths are edited as a command stack
+Basis: the command stack is this app's core data; the start command cannot be deleted, closing is allowed
+exactly once, and a line segment is the precondition for closing.
+
+#### Scenario: AL-011 the start command cannot be deleted
+- **WHEN** a path is selected and its command cards are listed
+- **THEN** the first card's delete button is disabled and its hover note reads 「起点命令不可删除」
+
+#### Scenario: AL-012 closing is refused while there is no line segment
+- **WHEN** 「闭合」 is clicked on a path that only has its start M
+- **THEN** the toast reads 「至少需要一条线段才能闭合」 and the command count does not change
+
+#### Scenario: AL-013 a path that is already closed cannot be closed again
+- **WHEN** 「闭合」 is clicked again on a command stack that already has a Z
+- **THEN** the toast reads 「路径已经闭合」
+
+#### Scenario: AL-014 the command stack preview and the canvas use the same string
+- **WHEN** a path is selected
+- **THEN** the text of the inspector's path d preview equals the d attribute of the canvas path element, character for character
+- **AND** changing any coordinate number moves both together
+
+#### Scenario: AL-015 copying path d into the clipboard
+- **WHEN** a selected path uses 「复制 path d」
+- **THEN** the clipboard holds that very d string and the toast reads 「path d 已复制」
+
+### Requirement: the draggable points on the overlay can actually be grabbed
+Basis: the overlay as a whole refuses the mouse (otherwise the selection frame would block shape clicks), so
+every point that must take a press declares that it takes the mouse — miss one and pressing there grabs the
+shape underneath instead: "reshape" silently becomes "move" (the 2026-11-08 repack dropped this batch of
+declarations and every handle stopped working).
+
+#### Scenario: AL-057 dragging a corner handle changes the shape size
+- **WHEN** a 200 × 120 rectangle is selected and its lower-right handle is pressed, dragged 50 right and 30 down, then released
+- **THEN** the inspector's width field reads 「250」 and the height field 「150」, and the canvas rect's width and height are 250 and 150
+
+#### Scenario: AL-058 one handle drag leaves exactly one history entry
+- **WHEN** undo is clicked after one corner-handle drag
+- **THEN** the width and height fields are back to 「200」 and 「120」, and the toast reads 「已撤销」
+
+#### Scenario: AL-059 each draggable point on the overlay claims its own mouse behaviour
+- **WHEN** a shape is selected, path node editing is entered, or the underlay enters adjust mode, and a handle point is pressed
+- **THEN** what gets grabbed is the draggable point itself: the eight-direction handles, anchors, control points, the underlay body and the underlay corners all take the mouse
+- **AND** the dashed frame, the size label, the control arms and the underlay border refuse the mouse (a press there falls through to the shape below)
+
+#### Scenario: AL-060 dragging a path control point changes the curve
+- **WHEN** a path whose `Q` control point is at (150, 50) is selected, and the control point is pressed, dragged 40 right and 25 down, then released
+- **THEN** that segment in the command stack reads x1 「190」 and y1 「75」
+- **AND** the inspector's path d preview and the canvas path's d stay equal character for character
+
+### Requirement: whatever the inspector changes is on the canvas immediately
+Basis: the numeric convention is two decimals; style rows appear per shape type (a line has no fill to change).
+
+#### Scenario: AL-016 editing the width field repaints and saves immediately
+- **WHEN** a rectangle's W goes from 240 to 300 and focus moves away
+- **THEN** the canvas rect's width reads 300 and the same shape's w is 300 in the persisted document
+
+#### Scenario: AL-017 the fill can be set to none
+- **WHEN** a selected rectangle's fill row gets the 「无」 button
+- **THEN** the canvas rect's fill reads none and that 「无」 button shows the selected state
+
+#### Scenario: AL-018 a line gets no fill row
+- **WHEN** a line is selected
+- **THEN** the inspector's style area does not read the 「填充」 label, only 「描边」
+
+#### Scenario: AL-019 changing the side count regenerates a polygon about its centre
+- **WHEN** a pentagon's side count becomes 7
+- **THEN** the toast reads 「多边形已改为 7 边」 and the vertex area shows 7 rows (P1…P7)
+
+### Requirement: the layer list reads top-down, and order changes only by dragging
+Basis: first row = topmost layer = the document's last shape. The row's 「上移一层」 and 「下移一层」 buttons
+retired on 2026-11-07 (AL-021 deleted along with them): dragging already reaches any position, and two
+buttons that move one step take space without adding anything beyond "disabled at the boundary".
+Reordering therefore has exactly one road: a drag, one history entry per drag.
+
+#### Scenario: AL-020 the first row is the topmost layer
+- **WHEN** a rectangle and then an ellipse are added
+- **THEN** the first layer row reads 「椭圆 1」 and the second 「矩形 1」
+
+#### Scenario: AL-022 the delete on a layer row deletes only that row
+- **WHEN** with two layers the delete on the first row is clicked
+- **THEN** the toast reads 「已删除椭圆 1」 and the layer count reads 「01」
+
+#### Scenario: AL-053 dragging one row below another swaps the two and it can be undone
+- **WHEN** with two layers the first row is dragged onto the second and released
+- **THEN** the first row now reads 「矩形 1」 and the second 「椭圆 1」, and the shape count is still 2
+- **AND** one undo returns to 「椭圆 1」 「矩形 1」
+
+### Requirement: hiding is a view-time clear-out, not a deletion
+Basis: the eye button only changes whether the canvas paints the shape and whether it can be clicked; document
+data, shape count, layer count and export content are untouched by it — the SVG and PNG handed out still paint
+it, and the exported bytes do not change because of a hide.
+
+#### Scenario: AL-054 a hidden shape is not painted and that button switches to the show-layer wording
+- **WHEN** with two layers the eye button on the first row is clicked
+- **THEN** that shape cannot be read on the canvas, the layer count still reads 「02」 and the status bar still reads 「2 个图形」
+- **AND** the button's hover note reads 「显示图层」, and clicking again brings it back onto the canvas
+
+#### Scenario: AL-055 a hidden shape still goes into the export and the string stays byte-for-byte the same
+- **WHEN** a rect with `stroke-dasharray="4 2"` is imported, exported once, then hidden and exported again
+- **THEN** the two export strings are equal character for character, and both contain that rect with `stroke-dasharray="4 2"`
+
+### Requirement: multi-selection, alignment and booleans speak about the selection
+Basis: single-selection alignment references the canvas, multi-selection references the union of the selection;
+booleans fold in layer order and open paths are computed as closed regions.
+
+#### Scenario: AL-023 the multi-selection inspector states the count and the operations
+- **WHEN** two shapes are selected
+- **THEN** the inspector title reads 「2 个图形」, and the union/difference/intersection/exclude buttons plus six alignment buttons appear
+
+#### Scenario: AL-024 left align pulls everything in the selection onto one x
+- **WHEN** two rectangles with different x are both selected and 「左对齐」 is clicked
+- **THEN** the two rect elements on the canvas have equal x and the toast reads 「左对齐」
+
+#### Scenario: AL-025 distributing fewer than three shapes does nothing
+- **WHEN** only two shapes are selected
+- **THEN** both the horizontal and the vertical even-distribution buttons are disabled
+
+#### Scenario: AL-026 intersect merges two shapes into a single path
+- **WHEN** two overlapping rectangles are fully selected and 「交集」 is clicked
+- **THEN** there is one shape fewer than before, the new shape is a path, and the toast reads 「已生成交集」
+- **AND** its fill follows the topmost style in the selection
+
+#### Scenario: AL-027 when no area comes out it says there is no result
+- **WHEN** a difference is taken between two shapes that do not overlap
+- **THEN** the toast reads 「运算结果为空」 and the shape count is unchanged
+
+#### Scenario: AL-028 a line refuses to play with booleans
+- **WHEN** the selection contains a line
+- **THEN** all four boolean buttons are disabled
+
+### Requirement: what gets handed out has a specification
+Basis: export = pick the destination in a dialog + write to disk, copy = the clipboard;
+text must be outlined before it may leave this machine; an untouched imported element keeps even its attribute
+order. PNG and SVG hand out the same content (the same font gate, neither background nor underlay inside), with
+only one extra rasterization step for the bitmap.
+The canvas has no name: the exported string carries no `<title>`, and the save-as default name is fixed to
+`albedo.svg` / `albedo.png`; the real name is typed by the user in the dialog.
+
+#### Scenario: AL-029 export goes through the system save dialog and writes the string in
+- **WHEN** the canvas holds one rectangle, 「导出 SVG」 is used and a path is picked in the dialog
+- **THEN** that file starts with `<?xml version="1.0" encoding="UTF-8"?>`, contains `<svg` and that rect, and the whole string carries no `<title>`
+- **AND** the toast reads 「SVG 已导出」
+
+#### Scenario: AL-031 a text layer without a chosen font blocks the export
+- **WHEN** the canvas has a text shape with fontFamily unspecified and 「导出 SVG」 is used
+- **THEN** no file is written and the toast reads 「文字层「{名字}」还没有选择字体，导出前请先指定」
+
+#### Scenario: AL-032 copying the SVG into the clipboard
+- **WHEN** 「复制 SVG」 is used
+- **THEN** the clipboard content starts with `<?xml` and the toast reads 「SVG 代码已复制」
+
+#### Scenario: AL-033 neither the canvas background nor the underlay is exported
+- **WHEN** the background becomes #00ff00, an underlay is imported, and an empty canvas is exported
+- **THEN** the exported string contains neither 00FF00 nor data:image — the promise made by that sentence on screen is kept
+
+#### Scenario: AL-034 imported elements that were not touched stay exactly as they were
+- **WHEN** a rect with `stroke-dasharray="4 2"` is imported and exported again without any change
+- **THEN** that rect in the exported string still carries `stroke-dasharray="4 2"`, and its attributes were not rewritten into a generic shape
+
+#### Scenario: AL-050 PNG export goes through the system save dialog and writes bitmap bytes
+- **WHEN** the canvas holds one rectangle, 「导出 PNG」 is used and a .png path is picked in the dialog
+- **THEN** the file that gets written holds PNG bytes and the toast reads 「PNG 已导出」
+- **AND** the width and height handed to rasterization are the canvas's 960 × 640, and the string contains that rect
+
+#### Scenario: AL-051 a text layer without a chosen font blocks the PNG export as well
+- **WHEN** the canvas has a text shape with fontFamily unspecified and 「导出 PNG」 is used
+- **THEN** no .png is written and the toast reads 「文字层「{名字}」还没有选择字体，导出前请先指定」
+
+### Requirement: import only takes vectors, and flattened gradients are announced
+Basis: only what can be edited is an asset; bitmaps are the underlay's business.
+
+#### Scenario: AL-035 importing two shapes takes over the file dimensions
+- **WHEN** an empty canvas imports a 500×300 SVG containing a rect and a path
+- **THEN** the toast reads 「已导入 2 个图形」 and the canvas size marker reads 「500 × 300」
+- **AND** the two new shapes in the layer list read 「文件名 1」 and 「文件名 2」
+
+#### Scenario: AL-036 a file with nothing importable leaves the canvas alone
+- **WHEN** an SVG containing only `<g>` elements and comments is imported
+- **THEN** the toast reads 「SVG 中没有可导入的图形」 and the shape count is unchanged
+
+#### Scenario: AL-037 flattening a gradient appends one more sentence
+- **WHEN** a shape filled with a linearGradient is imported
+- **THEN** the toast ends with 「 · 渐变已简化为纯色」
+
+#### Scenario: AL-038 an unparseable string has a sentence of its own
+- **WHEN** invalid XML is imported
+- **THEN** the toast reads 「SVG 文件无法解析」 and the canvas is unchanged
+
+### Requirement: the underlay is borrowed for tracing, it does not travel with the work
+Basis: it is a reference, not content; the "rather large" gate measures dataURL characters (3,199,000 / 3,200,000).
+
+#### Scenario: AL-039 importing an underlay enters adjust mode immediately
+- **WHEN** an 80×60 image is imported onto the canvas
+- **THEN** an image element appears in the underlay layer and the toast reads 「桌布已导入 · 拖动调整位置」
+- **AND** the panel's meta row reads 「80 × 60 px」
+
+#### Scenario: AL-040 a large image can still be traced but is not autosaved, and the warning comes once
+- **WHEN** an image whose dataURL exceeds 3,199,000 characters is imported
+- **THEN** the toast reads 「桌布图片较大，无法自动保存；本次会话内仍可正常描图」
+- **AND** the panel's meta row switches to 「未自动保存 · 仅本次会话」
+
+#### Scenario: AL-041 with the underlay hidden the adjust button does nothing
+- **WHEN** 「可见」 is clicked to hide the underlay
+- **THEN** the toast reads 「桌布已隐藏」, the image disappears from the canvas, and 「调整位置」 is disabled
+
+#### Scenario: AL-042 the underlay is not in the document data
+- **WHEN** an underlay is imported and autosave runs to the end
+- **THEN** the persisted document data contains no data:image; the underlay only stores its own record
+
+### Requirement: the wording on screen follows the language profile, and default names are translated along
+Basis: a default name burns in the language of the moment it was written; on a switch the bilingual candidates
+are recognised and rewritten, while a user-chosen name stays untouched.
+
+#### Scenario: AL-043 switching to English changes every sentence on screen
+- **WHEN** the language goes from 简体中文 to English
+- **THEN** the primary button in the top bar reads 「Export SVG」, and the empty inspector no longer reads 「没有选中对象」
+
+#### Scenario: AL-044 default names get translated, custom names do not
+- **WHEN** there are two rectangles, 「矩形 1」 and one renamed to 「招牌底稿」, and the language switches to English
+- **THEN** the first becomes 「Rect 1」 and the second stays as it was
+
+#### Scenario: AL-045 the language choice itself is autosaved
+- **WHEN** 「简体中文」 is chosen explicitly
+- **THEN** the stored setting is zh, and switching back to 「自动」 deletes that entry
+
+### Requirement: the canvas size only crops, it never shrinks the shapes
+Basis: the modal copy promises the user "existing shapes stay where they are"; each of the three validation
+levels has its own sentence.
+The floor dropped from 64 to 8 on 2026-11-26 — the canvas must be shrinkable to icon sizes (app source images
+are recommended at 256 or less, so small images have to be drawable too); the ceiling stayed.
+
+#### Scenario: AL-046 empty input and illegal values each have their own sentence
+- **WHEN** the width field is cleared and 「应用尺寸」 is clicked, then 4 is typed and clicked again
+- **THEN** the first makes the error bar read 「请输入画布的宽度和高度。」 and the second reads 「尺寸需在 8 – 10000 px 之间。」
+
+#### Scenario: AL-047 applying a size only changes the canvas
+- **WHEN** the current 960×640 is changed to 800×600 and applied
+- **THEN** the canvas viewBox reads 「0 0 800 600」, the toast reads 「画布已调整为 800 × 600」, and not one rectangle coordinate moved
+
+### Requirement: grid and snap are switches, not modes
+Basis: the snap threshold is 6 screen pixels converted; grid lines keep their stroke width under zoom
+(vector-effect) — what is observable is "is it there, is the switch pressed".
+
+#### Scenario: AL-048 switching the grid on puts a grid on the canvas
+- **WHEN** the 「网格」 switch is clicked
+- **THEN** a pattern named gridPattern appears in the stage defs and the grid layer holds one pattern rect covering the whole surface
+- **AND** clicking again makes both disappear
+
+#### Scenario: AL-049 the state of the snap switch is readable
+- **WHEN** the 「吸附」 switch is clicked off
+- **THEN** its aria-pressed reads false and the button's pressed-state class is gone
+
+### Requirement: fit to screen derives its factor from the visible area
+Basis: at zoom 1 the artboard's width is clamped at 980, so in a wider window it does not fill the visible
+area — "fit to screen" uses the same ruler as the layout, which is why it can hand out a factor above 100%;
+when the visible area cannot be measured it falls back to 100% rather than computing Infinity.
+
+#### Scenario: AL-052 clicking 「适应屏幕」 makes the label read the factor computed from the visible area
+- **WHEN** the visible area is 1400 × 900 and the canvas is 960 × 640, and 「适应屏幕」 is clicked
+- **THEN** the zoom label reads 「118%」
+- **AND** that button's hover note reads 「适应屏幕（Ctrl + 1）」

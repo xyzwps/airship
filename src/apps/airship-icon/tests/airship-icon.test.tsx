@@ -9,28 +9,29 @@ import { PNG_SIGNATURE } from './helpers/png.ts'
 import { squarePng } from './helpers/png.ts'
 
 /**
- * 界面层（册子：specs/airship-icon.md）。
+ * The UI layer (booklet: specs/airship-icon.md).
  *
- * jsdom 没有 2D 画布，所以光栅化那一步换成替身：它按真判据 `mayTaintCanvas` 决定念哪句话，
- * 帧内容给的是 `helpers/png.ts` 造的真 PNG（签名与 IHDR 都真），于是 `ico.ts` 那套判据
- * 在这条链上跑的与真机同一份。"像素真画出来了没有"归截图走查。
+ * jsdom has no 2D canvas, so the rasterization step is swapped for a stand-in: it decides which
+ * sentence to speak using the real criterion `mayTaintCanvas`, and the frame content is a real PNG
+ * built by `helpers/png.ts` (real signature, real IHDR), so the judgments in `ico.ts` run exactly as
+ * on the real machine along this chain. "Were the pixels really painted" stays with the screenshot walkthrough.
  */
-const TAINTED = '画不动这份 SVG：它含 foreignObject 或外部引用，浏览器不把像素交出来。'
-const BROKEN = '这份 SVG 读不开：根标签没闭合，或语法有问题。'
+const TAINTED = "Can't draw this SVG: it contains foreignObject or external references, and the browser won't give up its pixels."
+const BROKEN = "This SVG won't load: the root tag is unclosed, or the syntax is broken."
 
 const raster = vi.hoisted(() => ({ calls: [] as Array<{ sizes: number[]; text: string }> }))
 
 vi.mock('../rasterize.ts', async () => {
   const { mayTaintCanvas } = await import('../svgFit.ts')
-  const TAINTED_MESSAGE = '画不动这份 SVG：它含 foreignObject 或外部引用，浏览器不把像素交出来。'
-  const BROKEN_SVG_MESSAGE = '这份 SVG 读不开：根标签没闭合，或语法有问题。'
+  const TAINTED_MESSAGE = "Can't draw this SVG: it contains foreignObject or external references, and the browser won't give up its pixels."
+  const BROKEN_SVG_MESSAGE = "This SVG won't load: the root tag is unclosed, or the syntax is broken."
   return {
     TAINTED_MESSAGE,
     BROKEN_SVG_MESSAGE,
     svgToFrames: async (svgText: string, sizes: number[]) => {
       raster.calls.push({ sizes: [...sizes], text: svgText })
       if (mayTaintCanvas(svgText)) throw new Error(TAINTED_MESSAGE)
-      // 真机那条是 img.onerror：根标签没闭合时图片加载不开。替身按同一条件抛同一句
+      // The real path is img.onerror: an unclosed root tag won't load. The stand-in throws the same sentence on the same condition
       if (/<svg\b/i.test(svgText) && !/<\/svg>/i.test(svgText)) throw new Error(BROKEN_SVG_MESSAGE)
       return sizes.map((size) => ({ size, png: squarePng(size) }))
     },
@@ -49,7 +50,7 @@ function makeFake(picks: Array<string[] | string | null> = [], files: Record<str
     id: app.id,
     picks,
     files,
-    // 盘上的事接到替身那卷内存：跑的是 backendStore 那份真 handle
+    // Disk work lands on the fake's memory volume: it runs backendStore's real handle
     backend: (method, payload, _ctl, test) =>
       handle(method, payload, {
         readBytes: async (path) => {
@@ -75,166 +76,166 @@ beforeEach(() => {
   raster.calls.length = 0
 })
 
-describe('Icon Helper 的输入', () => {
-  it('IC-001 第一屏读得到三条来路', async () => {
+describe('Icon Helper input', () => {
+  it('IC-001 The first screen reads out all three input routes', async () => {
     const { m } = await open()
     expect(m.text()).toContain('Icon Helper')
-    expect(m.text()).toContain('选 SVG 文件')
-    expect(m.text()).toContain('拖一份 .svg 进来、按「选 SVG 文件」，或把源码贴进下面那个框。')
+    expect(m.text()).toContain('Pick an SVG file')
+    expect(m.text()).toContain('Drop a .svg in, press "Pick an SVG file", or paste the source into the box below.')
     m.unmount()
   })
 
-  it('IC-002 根标签没有 svg 的就拒在门口', async () => {
+  it('IC-002 Without a svg root tag it is refused at the door', async () => {
     const { m } = await open()
-    await m.type('SVG 源码', 'hello world')
+    await m.type('SVG source', 'hello world')
     await m.settle()
-    expect(m.text()).toContain('那不是 SVG：根标签里没有 <svg>。')
-    expect(m.text()).toContain('还没有可预览的东西')
+    expect(m.text()).toContain("That's not an SVG: there's no <svg> root tag.")
+    expect(m.text()).toContain('Nothing to preview yet')
     m.unmount()
   })
 
-  it('IC-003 选了文件，来源那行念得出文件名，预览出六档', async () => {
+  it('IC-003 After picking a file the source line reads its name, and the preview shows six sizes', async () => {
     const { m } = await open([['/in/demo.svg']], { '/in/demo.svg': GOOD_SVG })
-    await m.press('选 SVG 文件')
-    expect(m.text()).toContain('来源：demo.svg')
+    await m.press('Pick an SVG file')
+    expect(m.text()).toContain('Source: demo.svg')
     for (const size of [15, 16, 32, 64, 128, 256]) expect(m.text()).toContain(`${size}px`)
     m.unmount()
   })
 
-  it('IC-004 取消选择什么都不改', async () => {
+  it('IC-004 Cancelling the picker changes nothing', async () => {
     const { m } = await open([null])
-    await m.press('选 SVG 文件')
-    expect(m.text()).toContain('没选中文件，什么都没改。')
-    expect(m.text()).toContain('来源：还没有')
+    await m.press('Pick an SVG file')
+    expect(m.text()).toContain('No file was picked; nothing changed.')
+    expect(m.text()).toContain('Source: none yet')
     m.unmount()
   })
 
-  it('IC-005 拖进来那份读不出字节时指回合法来路', async () => {
+  it('IC-005 When the dropped file yields no bytes, point back to a legal route', async () => {
     const { m } = await open()
     await m.dropFiles('.svg-src', [new File([''], 'empty.svg', { type: 'image/svg+xml' })])
     expect(m.text()).toContain(
-      '拖进来的那份读不出字节（这个窗口的 File 对象只是张标签）。请改用「选 SVG 文件」，或把源码贴进下面那个框。'
+      'The dropped file gave no bytes (the File object in this window is only a label). Use "Pick an SVG file" instead, or paste the source into the box below.'
     )
     m.unmount()
   })
 
-  it('IC-022 选中那份读不出来时念得出原话', async () => {
-    // 对话框给了路径，盘上却没有这个文件（选完就被移走 / 选中的是个目录）
+  it('IC-022 When the picked file can not be read, the original sentence is speakable', async () => {
+    // The dialog handed back a path the disk doesn't have (moved away right after picking / a directory was picked)
     const { m } = await open(['/in/没了.svg'])
-    await m.press('选 SVG 文件')
+    await m.press('Pick an SVG file')
     await m.settle()
-    expect(m.text()).toContain('那份 SVG 读不出来（不在盘上了，或它是个目录）。')
-    expect(m.text()).toContain('来源：还没有')
+    expect(m.text()).toContain("That SVG couldn't be read (it's off disk now, or it's a directory).")
+    expect(m.text()).toContain('Source: none yet')
     m.unmount()
   })
 
-  it('IC-006 有 viewBox 就读它', async () => {    const { m } = await open()
-    await m.type('SVG 源码', GOOD_SVG)
+  it('IC-006 With a viewBox, read the viewBox', async () => {    const { m } = await open()
+    await m.type('SVG source', GOOD_SVG)
     await m.settle()
-    expect(m.text()).toContain('原始比例 24 : 24（来自 viewBox）')
+    expect(m.text()).toContain('Original ratio 24 : 24 (from viewBox)')
     m.unmount()
   })
 
-  it('IC-007 只有根标签宽高也认，px 后缀也认', async () => {
+  it('IC-007 Root-tag width/height alone also counts, px suffixes too', async () => {
     const { m } = await open()
-    await m.type('SVG 源码', ATTR_SVG)
+    await m.type('SVG source', ATTR_SVG)
     await m.settle()
-    expect(m.text()).toContain('原始比例 96 : 64（来自根标签的 width/height）')
+    expect(m.text()).toContain("Original ratio 96 : 64 (from the root tag's width/height)")
     m.unmount()
   })
 
-  it('IC-008 两样都没写就按方图并念出来', async () => {
+  it('IC-008 With neither present, fall back to a square and say so', async () => {
     const { m } = await open()
-    await m.type('SVG 源码', BARE_SVG)
+    await m.type('SVG source', BARE_SVG)
     await m.settle()
-    expect(m.text()).toContain('这份 SVG 没写 viewBox，也没写数字宽高，按 100 × 100 的方图出。')
+    expect(m.text()).toContain('This SVG has no viewBox and no numeric width/height; output as a 100 × 100 square.')
     m.unmount()
   })
 })
 
-describe('Icon Helper 的出图', () => {
-  it('IC-009 选好落点后，盘上读回来的开头是 PNG 签名', async () => {
+describe('Icon Helper output', () => {
+  it('IC-009 After choosing a target, what reads back from disk starts with the PNG signature', async () => {
     const { fake, m } = await open(['/out/icon.png'])
-    await m.type('SVG 源码', GOOD_SVG)
+    await m.type('SVG source', GOOD_SVG)
     await m.settle()
-    await m.type('PNG 边长', '512')
-    await m.press('出 icon.png')
+    await m.type('PNG side', '512')
+    await m.press('Make icon.png')
 
     const written = fake.vol.get('/out/icon.png') as Uint8Array
     expect(Array.from(written.slice(0, 8))).toEqual(PNG_SIGNATURE)
-    expect(m.text()).toContain('icon.png 已写到 /out/icon.png')
+    expect(m.text()).toContain('icon.png written to /out/icon.png')
     expect(raster.calls.at(-1)?.sizes).toEqual([512])
     m.unmount()
   })
 
-  it('IC-010 边长不合范围就不出图', async () => {
+  it('IC-010 A side length out of range renders nothing', async () => {
     const { fake, m } = await open(['/out/icon.png'])
-    await m.type('SVG 源码', GOOD_SVG)
+    await m.type('SVG source', GOOD_SVG)
     await m.settle()
     const before = fake.vol.size
-    await m.type('PNG 边长', '4')
-    await m.press('出 icon.png')
+    await m.type('PNG side', '4')
+    await m.press('Make icon.png')
 
-    expect(m.text()).toContain('PNG 边长要在 8 – 1024 px 之间。')
+    expect(m.text()).toContain('PNG side length must be between 8 and 1024 px.')
     expect(fake.vol.size).toBe(before)
     expect(raster.calls).toEqual([])
     m.unmount()
   })
 
-  it('IC-011 落点取消就没有文件', async () => {
+  it('IC-011 Cancelling the target means no file', async () => {
     const { fake, m } = await open([null])
-    await m.type('SVG 源码', GOOD_SVG)
+    await m.type('SVG source', GOOD_SVG)
     await m.settle()
-    await m.press('出 icon.ico')
+    await m.press('Make icon.ico')
 
-    expect(m.text()).toContain('没选落点，文件没写。')
+    expect(m.text()).toContain('No save target picked; the file was not written.')
     expect(fake.vol.has('/out/icon.ico')).toBe(false)
     m.unmount()
   })
 
-  it('IC-012 写完之后从盘上读回目录，7 帧升序且每帧 32 位 PNG', async () => {
+  it('IC-012 After writing, the directory reads back from disk: 7 frames ascending, each a 32-bit PNG', async () => {
     const { fake, m } = await open(['/out/icon.ico'])
-    await m.type('SVG 源码', GOOD_SVG)
+    await m.type('SVG source', GOOD_SVG)
     await m.settle()
-    await m.press('出 icon.ico')
+    await m.press('Make icon.ico')
 
     const ico = fake.vol.get('/out/icon.ico') as Uint8Array
     const entries = describeIco(ico)
     expect(frameSizesPhrase(entries)).toBe(ICON_FRAME_SIZES.join('/'))
     expect(entries.every((e) => e.bitCount === 32 && e.png)).toBe(true)
-    // 256 那一帧在目录里存 0，读回函数换算回来
+    // The 256 frame stores 0 in the directory; the reader converts it back
     expect(ico[6 + 6 * 16]).toBe(0)
     expect(ico[6 + 6 * 16 + 1]).toBe(0)
-    expect(m.text()).toContain('16/24/32/48/64/128/256，每帧 32 位 PNG')
+    expect(m.text()).toContain('16/24/32/48/64/128/256, 32-bit PNG per frame')
     expect(raster.calls.at(-1)?.sizes).toEqual([...ICON_FRAME_SIZES])
     m.unmount()
   })
 
-  it('IC-013 状态条念得出实际帧清单与大小', async () => {
+  it('IC-013 The status line reads out the actual frame list and size', async () => {
     const { m } = await open(['/out/icon.ico'])
-    await m.type('SVG 源码', GOOD_SVG)
+    await m.type('SVG source', GOOD_SVG)
     await m.settle()
-    await m.press('出 icon.ico')
-    expect(m.text()).toContain('icon.ico 已写到 /out/icon.ico（16/24/32/48/64/128/256，每帧 32 位 PNG，')
+    await m.press('Make icon.ico')
+    expect(m.text()).toContain('icon.ico written to /out/icon.ico (16/24/32/48/64/128/256, 32-bit PNG per frame,')
     m.unmount()
   })
 
-  it('IC-020 画布交不出像素时念那句原话', async () => {
+  it('IC-020 When the canvas will not hand over pixels, the original sentence is read', async () => {
     const { fake, m } = await open(['/out/icon.png'])
-    await m.type('SVG 源码', FOREIGN_SVG)
+    await m.type('SVG source', FOREIGN_SVG)
     await m.settle()
-    await m.press('出 icon.png')
+    await m.press('Make icon.png')
 
     expect(m.text()).toContain(TAINTED)
     expect(fake.vol.has('/out/icon.png')).toBe(false)
     m.unmount()
   })
 
-  it('IC-021 SVG 加载不开时念那句原话', async () => {
+  it('IC-021 When the SVG will not load, the original sentence is read', async () => {
     const { m } = await open(['/out/icon.png'])
-    await m.type('SVG 源码', UNCLOSED_SVG)
+    await m.type('SVG source', UNCLOSED_SVG)
     await m.settle()
-    await m.press('出 icon.png')
+    await m.press('Make icon.png')
     expect(m.text()).toContain(BROKEN)
     m.unmount()
   })

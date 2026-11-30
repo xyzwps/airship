@@ -26,11 +26,11 @@ export type ThemeMode = ThemeSnapshot['mode']
  */
 export const THEME_ORDER: ThemeMode[] = ['system', 'dark', 'light']
 
-/** User-visible copy, not code naming: the specs pin these three words, so they stay in the UI language */
+/** User-visible copy, not code naming: the specs pin these three words verbatim */
 export const THEME_LABEL: Record<ThemeMode, string> = {
-  system: '跟随系统',
-  dark: '暗色',
-  light: '亮色'
+  system: 'Follow system',
+  dark: 'Dark',
+  light: 'Light'
 }
 
 /** Which mode a click lands on */

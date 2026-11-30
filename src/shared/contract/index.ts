@@ -1,9 +1,10 @@
 /**
- * @airship/contract 的唯一入口。
+ * The single entry point of @airship/contract.
  *
- * 契约层是依赖图的叶子：只有类型、常量与人读的措辞，不 import 任何别的东西。
- * 外面一律 ，不许摸包内文件——
- * 与共享包同一条规矩（I-6），由 tests/architecture.test.ts 扫 import 图挡住。
+ * The contract layer is a leaf of the dependency graph: types, constants and
+ * human-readable wording only, importing nothing else. Outside callers go through
+ * this entry only and may not reach into files inside the package — the same rule
+ * as for shared packages (I-6), blocked by tests/architecture.test.ts scanning the import graph.
  */
 export * from './protocol.ts'
 export * from './app.ts'

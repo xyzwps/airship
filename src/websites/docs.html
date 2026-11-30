@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>文档 · Airship 的架构与开发方式</title>
-    <meta name="description" content="两部分：airship 的系统架构——runtime 与包如何分层、七条不变量、进程与窗口模型、契约与边界、包格式、构建出包；以及怎样为本项目开发软件——从范本加一个应用、规格册与用例、三档验证。" />
+    <title>Docs · Airship's architecture and ways of working</title>
+    <meta name="description" content="Two parts: airship's system architecture — how the runtime and packages layer, the seven invariants, the process and window model, contracts and boundaries, the package format, building and shipping; and how to develop for this project — adding an app from the template, spec books and tests, the three tiers of verification." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
   <body>
-    <a class="skip" href="#main">跳到正文</a>
+    <a class="skip" href="#main">Skip to content</a>
 
     <header class="site-header">
       <div class="wrap bar">
@@ -23,11 +23,11 @@
           </svg>
           <span class="zh">Airship</span>
         </a>
-        <nav class="site-nav" aria-label="主导航">
-          <a href="./index.html">首页</a>
-          <a href="./docs.html" aria-current="page">文档</a>
-          <a href="./apps.html">预置应用</a>
-          <a href="./develop.html">开发教程</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="./index.html">Home</a>
+          <a href="./docs.html" aria-current="page">Docs</a>
+          <a href="./apps.html">Bundled apps</a>
+          <a href="./develop.html">Tutorial</a>
         </nav>
         <button class="theme-btn" id="theme-toggle" type="button">◐</button>
       </div>
@@ -35,460 +35,512 @@
 
     <main id="main">
       <div class="wrap docs-layout">
-        <nav class="toc" aria-label="文档目录">
-          <div class="part">第一部分</div>
-          <a href="#architecture">本项目架构</a>
-          <a class="sub" href="#composition">系统组成</a>
-          <a class="sub" href="#layers">五个区与依赖方向</a>
-          <a class="sub" href="#invariants">七条不变量</a>
-          <a class="sub" href="#boundary">分层与边界图</a>
-          <a class="sub" href="#process">进程与窗口模型</a>
-          <a class="sub" href="#bridge">契约桥与 API 面</a>
-          <a class="sub" href="#gates">边界与放行</a>
-          <a class="sub" href="#package">包格式与文档加载</a>
-          <a class="sub" href="#data">数据与存储</a>
-          <a class="sub" href="#ui">界面与主题</a>
-          <a class="sub" href="#build">构建与出包</a>
-          <a class="sub" href="#metrics">实测数字</a>
+        <nav class="toc" aria-label="Contents">
+          <div class="part">Part one</div>
+          <a href="#architecture">This project's architecture</a>
+          <a class="sub" href="#composition">System composition</a>
+          <a class="sub" href="#layers">The five zones and the dependency direction</a>
+          <a class="sub" href="#invariants">Seven invariants</a>
+          <a class="sub" href="#boundary">Layering and boundary diagram</a>
+          <a class="sub" href="#process">Process and window model</a>
+          <a class="sub" href="#bridge">The contract bridge and the API surface</a>
+          <a class="sub" href="#gates">Boundaries and gates</a>
+          <a class="sub" href="#package">Package format and document loading</a>
+          <a class="sub" href="#data">Data and storage</a>
+          <a class="sub" href="#ui">UI and theme</a>
+          <a class="sub" href="#build">Building and shipping</a>
+          <a class="sub" href="#metrics">Measured numbers</a>
 
-          <div class="part">第二部分</div>
-          <a href="#develop">如何为本项目开发软件</a>
-          <a class="sub" href="#start">环境与起步</a>
-          <a class="sub" href="#rules">动手之前的规矩</a>
-          <a class="sub" href="#commands">命令只走 justfile</a>
-          <a class="sub" href="#newapp">加一个应用</a>
-          <a class="sub" href="#manifest">清单怎么写</a>
-          <a class="sub" href="#code">代码怎么写</a>
-          <a class="sub" href="#spec">规格册</a>
-          <a class="sub" href="#tests">用例与替身</a>
-          <a class="sub" href="#verify">三档验证</a>
-          <a class="sub" href="#release">出包与分发</a>
-          <a class="sub" href="#versioning">版本号规矩</a>
-          <a class="sub" href="#pitfalls">踩过的坑</a>
-          <a class="sub" href="#checklist">收尾检查单</a>
+          <div class="part">Part two</div>
+          <a href="#develop">How to develop software for this project</a>
+          <a class="sub" href="#start">Environment and getting started</a>
+          <a class="sub" href="#rules">Rules before touching anything</a>
+          <a class="sub" href="#commands">Commands only through the justfile</a>
+          <a class="sub" href="#newapp">Adding an app</a>
+          <a class="sub" href="#manifest">How to write a manifest</a>
+          <a class="sub" href="#code">How to write code</a>
+          <a class="sub" href="#spec">Spec books</a>
+          <a class="sub" href="#tests">Tests and the fake runtime</a>
+          <a class="sub" href="#verify">Three tiers of verification</a>
+          <a class="sub" href="#release">Shipping and distribution</a>
+          <a class="sub" href="#versioning">Version-number rules</a>
+          <a class="sub" href="#pitfalls">Pits already fallen into</a>
+          <a class="sub" href="#checklist">Wrap-up checklist</a>
         </nav>
 
         <article class="doc">
           <div class="part-head" id="architecture">
-            <div class="part-kicker">第一部分</div>
-            <h2>本项目架构</h2>
+            <div class="part-kicker">Part one</div>
+            <h2>This project's architecture</h2>
             <p>
-              这一部分讲<strong>为什么这样搭</strong>，以及搭的时候撞过哪些坑。用户可见的契约（界面上读得到哪句话、落盘文件是什么形状）在仓库的规格册里；还没做 /
-              做不了 / 这期不做的事集中在 <code>docs/todo.md</code>。这一页只讲结构与依据。
+              This part explains <strong>why it is built this way</strong>, and which pits were hit while building it. The user-visible contract
+              (which sentence the UI reads, what shape the file on disk has) lives in the repository's spec books; not-yet-done / cannot-do /
+              not-this-round items are consolidated in <code>docs/todo.md</code>. This page only covers structure and rationale.
             </p>
           </div>
 
-          <h2 class="sub" id="composition">系统组成</h2>
+          <h2 class="sub" id="composition">System composition</h2>
           <p>
-            Airship 是一个 <strong>Electron app runtime + 外挂应用</strong> 的结构，像 JVM / .NET 那样：运行时只装一份、大家共用，应用是各自独立安装、各自带一个启动快捷方式的小包。八个预置应用的清单与边界名单在<a href="./apps.html">预置应用</a>那一页。
+            Airship is an <strong>Electron app runtime + bolt-on apps</strong> structure, like the JVM / .NET: the runtime installs once and everyone
+            shares it, while apps are small packages each installed independently with their own launch shortcut. The eight bundled apps' manifests
+            and boundary lists are on the <a href="./apps.html">Bundled apps</a> page.
           </p>
           <figure class="figure">
-            <pre><code>airship runtime（一个 Electron 进程，src/runtime/，@airship/runtime）
-  ├─ 主进程：注册命令行指来的包、开窗口、系统面实现、包协议、单实例转发
-  ├─ preload：只暴露 window.airship 这一面
-  └─ 没有自己的界面：不画启动器，不扫磁盘找应用
+            <pre><code>airship runtime (one Electron process, src/runtime/, @airship/runtime)
+  ├─ main process: registers the packages handed in by the command line, opens windows, system-surface implementations, the package protocol, single-instance forwarding
+  ├─ preload: exposes exactly one surface — window.airship
+  └─ no UI of its own: it draws no launcher and never scans disk looking for apps
 
-应用（八个，src/apps/&lt;id&gt;/，各自一个 airship 包）
+apps (eight, src/apps/&lt;id&gt;/, each its own airship package)
   airship-reader Reader · airship-dago Dago · airship-life-game Life Game
   airship-ffmpeg FFmpeg · airship-wsld WSLD · airship-svg-editor SVG Editor · airship-s3 S3 · airship-icon Icon Helper
-  每个应用 = &lt;id&gt;.airship 归档 + 它自己的每用户安装器 + 一枚快捷方式</code></pre>
+  each app = an &lt;id&gt;.airship archive + its own per-user installer + one shortcut</code></pre>
           </figure>
           <p>
-            runtime 装一次，钉死在 <code>~\.airship\runtime</code>（<code>perMachine: false</code>，不要管理员）。应用由<strong>它自己的安装器</strong>装进同一棵树的
-            <code>~\.airship\apps\&lt;id&gt;\</code>（同样不要管理员），安装器在桌面与开始菜单留一枚快捷方式，目标就是 runtime 的 <code>airship.exe</code>
-            加上那份包的绝对路径。双击快捷方式 → runtime 注册那份包 → 开出这个应用的窗口。
+            The runtime installs once, nailed to <code>~\.airship\runtime</code> (<code>perMachine: false</code>, no administrator). Each app is
+            installed by <strong>its own installer</strong> into the same tree at <code>~\.airship\apps\&lt;id&gt;\</code> (also no administrator);
+            the installer leaves one shortcut each on the desktop and in the Start menu, targeting the runtime's <code>airship.exe</code> plus the
+            absolute path of that package. Double-click the shortcut → the runtime registers that package → the app's window opens.
           </p>
           <p>
-            <strong>runtime 不认识任何具体应用。</strong>跑哪些包由命令行决定（<code>airship.exe &lt;id&gt;.airship</code>，可以一次指多份），注册一份、开一个窗口；没带包路径就念一句用法退出，不存在"开一个空启动器等人挑"这条路。安装包的产物里没有一行应用代码，runtime
-            自己也没有渲染目标。加 / 更新 / 卸一个应用都不动 runtime。
+            <strong>The runtime knows no specific app.</strong> Which packages run is decided by the command line
+            (<code>airship.exe &lt;id&gt;.airship</code>, several at once is fine): register one, open one window; with no package path it reads a
+            usage line and exits — there is no "open an empty launcher and wait for a pick". The installer's artifact contains not one line of app
+            code, and the runtime itself has no render target. Adding / updating / removing an app never touches the runtime.
           </p>
 
-          <h2 class="sub" id="layers">五个区与依赖方向</h2>
+          <h2 class="sub" id="layers">The five zones and the dependency direction</h2>
           <table>
-            <thead><tr><th>区</th><th>包名</th><th>管什么</th></tr></thead>
+            <thead><tr><th>Zone</th><th>Package name</th><th>What it owns</th></tr></thead>
             <tbody>
-              <tr><td><code>src/runtime</code></td><td><code>@airship/runtime</code></td><td>主进程、preload、窗口、系统面实现、包协议、单实例转发</td></tr>
-              <tr><td><code>src/sdk</code></td><td><code>@airship/sdk</code></td><td>宿主（标题栏 / 主题落地 / 留白 / 占位）、图标键、CSP、工装钩子；将来独立发布的那一份</td></tr>
-              <tr><td><code>src/apps/&lt;id&gt;</code></td><td><code>@airship/&lt;id&gt;</code></td><td>八个应用，各自自持 <code>index.html</code> + <code>main.tsx</code></td></tr>
-              <tr><td><code>src/shared/contract</code></td><td><code>@airship/contract</code></td><td>契约、清单类型、拒绝措辞、注册与包形状的规矩</td></tr>
-              <tr><td><code>src/shared/textdecode</code></td><td><code>@airship/textdecode</code></td><td>中文解码</td></tr>
+              <tr><td><code>src/runtime</code></td><td><code>@airship/runtime</code></td><td>main process, preload, windows, system-surface implementations, the package protocol, single-instance forwarding</td></tr>
+              <tr><td><code>src/sdk</code></td><td><code>@airship/sdk</code></td><td>the host (title bar / theme landing / margins / placeholders), icon keys, CSP, workbench hooks; the piece that will one day be published on its own</td></tr>
+              <tr><td><code>src/apps/&lt;id&gt;</code></td><td><code>@airship/&lt;id&gt;</code></td><td>the eight apps, each self-owning its <code>index.html</code> + <code>main.tsx</code></td></tr>
+              <tr><td><code>src/shared/contract</code></td><td><code>@airship/contract</code></td><td>contracts, manifest types, rejection wording, the registration and package-shape rules</td></tr>
+              <tr><td><code>src/shared/textdecode</code></td><td><code>@airship/textdecode</code></td><td>Chinese text decoding (GBK and friends)</td></tr>
             </tbody>
           </table>
           <figure class="figure">
-            <pre><code>应用（src/apps/&lt;id&gt;）  ──依赖──▶  SDK（src/sdk）  ──依赖──▶  契约（src/shared/contract）
+            <pre><code>apps (src/apps/&lt;id&gt;)  ──depends──▶  SDK (src/sdk)  ──depends──▶  contract (src/shared/contract)
        │                            │                            ▲
-       └──────依赖──────────────────┴────────────────────────────┘
+       └──────depends───────────────┴────────────────────────────┘
                                     │
-                          共享包（library / textdecode）──依赖──▶ 契约
-runtime（src/runtime）──依赖──▶ 契约 + SDK（宿主那一份 DOM）</code></pre>
-            <figcaption>方向不许反：契约层在最底下，谁都可以依赖它，它不依赖任何上层。</figcaption>
+        shared packages (library / textdecode) ──depends──▶  contract
+runtime (src/runtime) ──depends──▶  contract + SDK (the host's DOM)</code></pre>
+            <figcaption>The direction must not reverse: the contract layer sits at the very bottom — anyone may depend on it, it depends on no one above.</figcaption>
           </figure>
           <ul>
             <li>
-              <strong>应用与 SDK 不许 import <code>src/runtime/**</code></strong>（用例 AP-013 守着）。runtime 也不 import 任何具体应用——名单来自命令行指来的包。这条由
-              node 的解析器守：说明符一律写包名（<code>@airship/...</code>），手写别名已全部拆掉。
+              <strong>Apps and the SDK must not import <code>src/runtime/**</code></strong> (test AP-013 guards it). The runtime also imports no
+              specific app — the roster comes from the packages the command line hands in. Node's resolver now enforces this: specifiers are always
+              written as package names (<code>@airship/...</code>), all hand-written aliases have been removed.
             </li>
             <li>
-              契约层里 <code>protocol.ts</code> 是 runtime 与应用之间的接口契约（<code>AirshipBridge</code>），这是 airship 唯一重要的文件：应用能调的每一面全部由这里声明——能调不等于放行，剩下的边界只有一道身份闸；preload
-              只按这张表暴露，主进程只按这张表实现。
+              Inside the contract layer, <code>protocol.ts</code> is the interface contract between runtime and app (the
+              <code>AirshipBridge</code>) — airship's single most important file: every surface an app may call is declared here — may-call is not
+              same-as-granted, and the only remaining boundary is the identity gate; preload exposes exactly this table, the main process
+              implements exactly this table.
             </li>
             <li>
-              共享包属于依赖图的下层，反过来依赖 runtime 的界面代码就破了自己定的规则——所以 <code>AppApi</code>（契约 + 自己的 id）放在契约层而不是 runtime 的 UI 层。
+              Shared packages belong to the lower half of the dependency graph; having them depend back on runtime's UI code would break our own
+              rule — which is why <code>AppApi</code> (contract + the app's own id) sits in the contract layer, not in runtime's UI layer.
             </li>
             <li>
-              <strong>SDK 是将来要独立发布的那一份</strong>，改它的导出等于改公开面。runtime 给应用窗口的 DOM 只有 SDK 那一份——<code>src/runtime</code> 里没有
-              <code>AppHost</code>，也没有 <code>app.html</code>，更没有启动器。
+              <strong>The SDK is the piece that will one day be published on its own</strong>; changing its exports means changing the public
+              surface. The only DOM the runtime gives an app window is the SDK's — <code>src/runtime</code> has no <code>AppHost</code>, no
+              <code>app.html</code>, and certainly no launcher.
             </li>
           </ul>
           <p>
-            每个区都是一个 npm workspace 包。根 <code>package.json</code> 只声明 <code>workspaces</code>，<strong>没有 scripts</strong>；命令只走 justfile。各包的 SDK 与
-            react 记在 <code>devDependencies</code>——它们被构建进包，运行时不需要机器上装着（AP-016 钉这条）。
+            Every zone is an npm workspace package. The root <code>package.json</code> declares only <code>workspaces</code> and has
+            <strong>no scripts</strong>; commands only go through the justfile. In each package, the SDK and react are listed under
+            <code>devDependencies</code> — they are built into the package, so nothing needs to be installed on the machine at run time (AP-016
+            pins this).
           </p>
 
-          <h2 class="sub" id="invariants">七条不变量</h2>
-          <p>这几条是"不照做就会做错"的硬约束，多数有册子编号或用例守着。</p>
+          <h2 class="sub" id="invariants">Seven invariants</h2>
+          <p>These are the hard constraints where "not following them will make it wrong"; most are guarded by spec-book numbers or tests.</p>
           <ul class="invariants">
-            <li><span class="no">I-1</span><p><strong>一个应用一个窗口一个渲染进程。</strong>隔离是窗口化真正买到的东西：一个应用崩了不带崩别人，改一个应用不用管其余七个。</p></li>
-            <li><span class="no">I-2</span><p><strong>应用只能通过 <code>window.airship</code> 碰系统。</strong>看不到 <code>ipcRenderer</code>，桥上也没有文件面——读字节、写产物、复制删除都归应用随包自带的后端用 <code>node:fs</code> 做；能碰什么由身份判定守着，冒充别人一律拒绝并给出读得懂的原因（措辞在 <code>@airship/contract</code>）。</p></li>
-            <li><span class="no">I-3</span><p><strong>身份由 runtime 绑定注入，应用冒充不了别人。</strong>preload 从启动参数注入 id，主进程再用 <code>event.sender</code> 反查归属二次确认。应用代码从不传自己的 id。</p></li>
-            <li><span class="no">I-4</span><p><strong>数据由 runtime 统一托管。</strong>各应用的数据落在 <code>~\.airship\data\&lt;id&gt;\</code> 下它自己那一族，应用不自己挑落盘位置。</p></li>
-            <li><span class="no">I-5</span><p><strong>加一个应用不改 runtime 侧任何文件。</strong>名单来自命令行指来的包，不是写死的 id 表。契约层刻意不维护 id 名单（<code>AppId = string</code>，运行期校验）。AP-010 守着：runtime 产品代码里不许出现具体应用 id 的字面量。</p></li>
-            <li><span class="no">I-6</span><p><strong>应用与 SDK 不许 import runtime。</strong>边界由 node 的解析器守（说明符一律写包名），不靠注释。AP-013 守着这条。</p></li>
-            <li><span class="no">I-7</span><p><strong>外部程序由应用随包自带的后端去起。</strong>"这台机器上有没有 ffmpeg / wslc、它在哪"是应用的知识，不是契约的知识：runtime 不认识任何具体工具名，也没有工具登记表。runtime 只管后端进程本身的生死，后端名下的子进程归后端自己收。</p></li>
+            <li><span class="no">I-1</span><p><strong>One app, one window, one renderer process.</strong> Isolation is what windowing actually buys: one app crashing does not take the others down, and changing one app means ignoring the other seven.</p></li>
+            <li><span class="no">I-2</span><p><strong>Apps may only touch the system through <code>window.airship</code>.</strong> No sight of <code>ipcRenderer</code>, and the bridge has no file surface either — reading bytes, writing artifacts, copying and deleting all belong to the backend shipped inside the package, using <code>node:fs</code>; what may be touched is guarded by the identity check — impersonating another app is rejected outright with a readable reason (the wording lives in <code>@airship/contract</code>).</p></li>
+            <li><span class="no">I-3</span><p><strong>Identity is bound and injected by the runtime; an app cannot impersonate another.</strong> preload injects the id from the launch arguments, and the main process confirms it a second time by reverse-looking-up attribution from <code>event.sender</code>. App code never passes its own id.</p></li>
+            <li><span class="no">I-4</span><p><strong>Data is custodied uniformly by the runtime.</strong> Each app's data lands in its own corner under <code>~\.airship\data\&lt;id&gt;\</code>; apps never pick their own on-disk location.</p></li>
+            <li><span class="no">I-5</span><p><strong>Adding an app changes no file on the runtime side.</strong> The roster comes from the packages the command line hands in, not a hardcoded id table. The contract layer deliberately keeps no id list (<code>AppId = string</code>, validated at run time). AP-010 guards it: no specific app-id literal may appear in runtime product code.</p></li>
+            <li><span class="no">I-6</span><p><strong>Apps and the SDK must not import the runtime.</strong> The boundary is enforced by node's resolver (specifiers are always package names), not by comments. AP-013 guards this.</p></li>
+            <li><span class="no">I-7</span><p><strong>External programs are launched by the backend shipped inside the app's package.</strong> "Whether this machine has ffmpeg / wslc, and where it is" is the app's knowledge, not the contract's: the runtime recognizes no specific tool name and keeps no tool registry. The runtime only manages the backend process's own life and death; child processes under the backend are reaped by that backend itself.</p></li>
           </ul>
 
-          <h2 class="sub" id="boundary">分层与边界图</h2>
+          <h2 class="sub" id="boundary">Layering and boundary diagram</h2>
           <p>
-            上面七条不变量画在一张图上：从上到下就是<strong>依赖方向</strong>，珊瑚色那四条是<strong>边界</strong>——每一道都写着"不照做就会做错"的那件事，以及守着它的用例编号。
-            放行与否只剩<strong>一道身份闸</strong>，加上一条包约定（包里有 <code>backend.js</code> 才起后端），全画在中间那层。
+            The seven invariants above, drawn on one diagram: top to bottom is the <strong>dependency direction</strong>; the four coral bands are
+            the <strong>boundaries</strong> — each one states the thing that "will go wrong if not followed", plus the test number guarding it.
+            Whether a call is let through comes down to <strong>one identity gate</strong>, plus one package convention (a backend starts only when
+            the package contains <code>backend.js</code>), all drawn in the middle layer.
           </p>
 
           <figure class="diagram">
             <figcaption class="dg-cap">
-              图 1 · airship 的分层与边界（判据编号取自规格册与架构文档；窄屏下自动折成一列，方向不变）
+              Figure 1 · airship's layers and boundaries (criteria numbers taken from the spec books and the architecture doc; on narrow screens the rows fold into a single column, the direction unchanged)
             </figcaption>
 
             <div class="dg-layer">
-              <p class="dg-title"><span class="no">I-1</span>应用区 · 一个应用一个窗口一个渲染进程</p>
-              <p class="dg-sub">各自一个 <code>@airship/&lt;id&gt;</code> 包、各自一本册子；改一个不用管其余七个，一个崩了不带崩别人。</p>
+              <p class="dg-title"><span class="no">I-1</span>App zone · one app, one window, one renderer process</p>
+              <p class="dg-sub">Each its own <code>@airship/&lt;id&gt;</code> package, each its own spec book; change one and ignore the other seven, one crashing takes nobody else down.</p>
               <div class="dg-row win">
-                <div class="dg-cell app"><b>Reader airship-reader</b>600×800 · 书库落在自己数据目录，字节走随包后端</div>
-                <div class="dg-cell app"><b>FFmpeg airship-ffmpeg</b>自带后端找 <code>ffmpeg</code> 并起它</div>
-                <div class="dg-cell app"><b>WSLD airship-wsld</b><code>platforms: ['windows']</code> · 自带后端找 <code>wslc</code> 并起它</div>
-                <div class="dg-cell app"><b>Life Game airship-life-game</b>名单空着——没有要记住的上次那张图</div>
-                <div class="dg-cell app"><b>你的应用 hello</b><code>just new-app</code> 从范本造</div>
+                <div class="dg-cell app"><b>Reader airship-reader</b>600×800 · the library lives in its own data directory, bytes via the bundled backend</div>
+                <div class="dg-cell app"><b>FFmpeg airship-ffmpeg</b>ships a backend that locates <code>ffmpeg</code> and starts it</div>
+                <div class="dg-cell app"><b>WSLD airship-wsld</b><code>platforms: ['windows']</code> · ships a backend that locates <code>wslc</code> and starts it</div>
+                <div class="dg-cell app"><b>Life Game airship-life-game</b>empty boundary list — no "remember last picture" to keep</div>
+                <div class="dg-cell app"><b>Your app hello</b>built from the template with <code>just new-app</code></div>
               </div>
               <div class="dg-row" style="margin-top: 10px">
-                <div class="dg-cell pkg"><b>包自持</b><span class="mono">airship://&lt;id&gt;/index.html</span> · 归档 <code>&lt;id&gt;.airship</code>（一个 zip 换了扩展名）· 入口里的引用不许越出包（PK-006）</div>
-                <div class="dg-cell pkg"><b>清单 app.ts</b><span class="mono">name · description · platforms · flush · default*（id 由产包注入）</span> 只写这个应用自己的事实</div>
+                <div class="dg-cell pkg"><b>Package self-contained</b><span class="mono">airship://&lt;id&gt;/index.html</span> · the archive <code>&lt;id&gt;.airship</code> (a zip wearing a different extension) · references in the entry may not escape the package (PK-006)</div>
+                <div class="dg-cell pkg"><b>Manifest app.ts</b><span class="mono">name · description · platforms · flush · default* (id injected at packing)</span> only this app's own facts</div>
               </div>
             </div>
 
-            <div class="dg-flow">依赖方向：应用 ──▶ SDK ──▶ 契约（方向不许反）</div>
+            <div class="dg-flow">Dependency direction: apps ──▶ SDK ──▶ contract (must not reverse)</div>
 
             <div class="dg-bound">
-              <span class="dg-id">I-6 / AP-013</span>应用与 SDK 不许 import <code>src/runtime/**</code>
-              <span class="dg-note">说明符一律写包名 <code>@airship/...</code>，手写别名已全部拆掉——边界由 node 的解析器守，不靠注释。</span>
+              <span class="dg-id">I-6 / AP-013</span>Apps and the SDK must not import <code>src/runtime/**</code>
+              <span class="dg-note">Specifiers are always written as package names <code>@airship/...</code>, all hand-written aliases removed — the boundary is enforced by node's resolver, not by comments.</span>
             </div>
 
             <div class="dg-layer">
-              <p class="dg-title"><span class="no">宿主</span>SDK 与契约</p>
-              <p class="dg-sub">runtime 给应用窗口的 DOM 只有 SDK 那一份；契约层是最底下那份，谁都可以依赖它，它不依赖任何上层。</p>
+              <p class="dg-title"><span class="no">Host</span>SDK and contract</p>
+              <p class="dg-sub">The only DOM the runtime gives app windows is the SDK's; the contract layer is the very bottom one — anyone may depend on it, it depends on no one above.</p>
               <div class="dg-row">
-                <div class="dg-cell host"><b><code>@airship/sdk</code> 宿主</b>标题栏 · 主题落地 · 窗口留白 · 占位图 · <code>useAppApi()</code> · <code>IconButton</code> · <code>renderTrayIcon()</code> · 产包期注入 CSP</div>
-                <div class="dg-cell host"><b><code>@airship/contract</code> 契约</b><code>protocol.ts</code>（<code>AirshipBridge</code>）· <code>AppMeta</code> 与 <code>APP_ID_PATTERN</code> · 拒绝措辞原文 · 注册与包形状的规矩</div>
+                <div class="dg-cell host"><b><code>@airship/sdk</code> the host</b>title bar · theme landing · window margins · placeholder art · <code>useAppApi()</code> · <code>IconButton</code> · <code>renderTrayIcon()</code> · CSP injected at packing time</div>
+                <div class="dg-cell host"><b><code>@airship/contract</code> the contract</b><code>protocol.ts</code> (the <code>AirshipBridge</code>) · <code>AppMeta</code> and <code>APP_ID_PATTERN</code> · the rejection wording verbatim · the registration and package-shape rules</div>
               </div>
             </div>
 
-            <div class="dg-flow down">调用往下、事件往上，都只走这一道</div>
+            <div class="dg-flow down">Calls go down, events go up — everything through this one channel</div>
 
             <div class="dg-bound">
-              <span class="dg-id">I-2 / I-3</span><code>window.airship</code> 是应用碰系统的唯一入口，身份由 runtime 绑定注入
+              <span class="dg-id">I-2 / I-3</span><code>window.airship</code> is the app's only way to touch the system; identity is bound and injected by the runtime
               <span class="dg-note">
-                渲染侧拿不到 <code>ipcRenderer</code>；绝对路径只能由 preload 的 <code>webUtils.getPathForFile(file)</code> 换出来。id 由该窗口 preload 从启动参数注入，主进程再用
-                <code>event.sender</code> 反查归属二次确认——应用代码从不传自己的 id，也就冒充不了别人。
+                The renderer side gets no <code>ipcRenderer</code>; absolute paths can only be produced by preload's
+                <code>webUtils.getPathForFile(file)</code>. The id is injected by that window's preload from the launch arguments, and the main
+                process confirms attribution a second time via <code>event.sender</code> — app code never passes its own id, so it cannot impersonate anyone.
               </span>
             </div>
 
             <div class="dg-layer">
-              <p class="dg-title"><span class="no">边界</span>身份闸 + 包约定</p>
+              <p class="dg-title"><span class="no">Boundary</span>Identity gate + package convention</p>
               <p class="dg-sub">
-                渲染进程没有沙箱，位图式的声明拦不住想绕的人，settings / log / tray / notify 又是个个要用的基础功能——放行只由身份决定，加上一条包约定（包里有 <code>backend.js</code> 才起后端）。
-                被拒时界面上读得到的是契约层那句中文，不是 "Error invoking remote method"。
+                The renderer has no sandbox, a bitmap-style declaration cannot stop someone who wants to route around it, and settings / log / tray /
+                notify are basics every app needs — so passing is decided by identity alone, plus one package convention (a backend starts only when
+                the package contains <code>backend.js</code>). When a call is rejected, what the UI reads is the contract layer's own sentence —
+                "Identity mismatch: request rejected" — not "Error invoking remote method".
               </p>
 
               <div class="dg-group">
-                <div class="dg-g">数据</div>
+                <div class="dg-g">Data</div>
                 <div>
-                  <div class="dg-chips"><span class="dg-chip">settings</span><span class="dg-chip">主题</span></div>
-                  <p class="dg-why">设置落 <code>~\.airship\data\&lt;id&gt;\settings.json</code>，一个应用一份，读写自己的设置不须经任何声明；主题三档按应用各记各的。</p>
+                  <div class="dg-chips"><span class="dg-chip">settings</span><span class="dg-chip">theme</span></div>
+                  <p class="dg-why">Settings land at <code>~\.airship\data\&lt;id&gt;\settings.json</code>, one file per app; reading and writing your own settings needs no declaration; the three theme levels are remembered per app.</p>
                 </div>
               </div>
 
               <div class="dg-group">
-                <div class="dg-g">文件</div>
+                <div class="dg-g">Files</div>
                 <div>
-                  <div class="dg-chips"><span class="dg-chip">files.pathFor</span><span class="dg-chip bypass">桥上没有文件面</span></div>
-                  <p class="dg-why">读字节、写产物、复制删除都在应用随包自带的后端里用 <code>node:fs</code> 做；桥上留的那一个 <code>files.pathFor</code> 只把浏览器已经递来的 <code>File</code> 换成绝对路径交给后端，不过闸也不授予什么。</p>
+                  <div class="dg-chips"><span class="dg-chip">files.pathFor</span><span class="dg-chip bypass">no file surface on the bridge</span></div>
+                  <p class="dg-why">Reading bytes, writing artifacts, copying and deleting all happen in the backend shipped inside the package via <code>node:fs</code>; the one call kept on the bridge, <code>files.pathFor</code>, only turns a <code>File</code> the browser already handed over into an absolute path for the backend — it passes no gate and grants nothing.</p>
                 </div>
               </div>
 
               <div class="dg-group">
-                <div class="dg-g">外部程序</div>
+                <div class="dg-g">External programs</div>
                 <div>
-                  <div class="dg-chips"><span class="dg-chip">backend.invoke</span><span class="dg-chip bypass">runtime 不登记工具</span></div>
-                  <p class="dg-why"><b>I-7</b>：要跑这台机器上的命令行程序（<code>ffmpeg</code> / <code>wslc</code> 之类），应用随包带一份 <code>backend.ts</code>，发现（<code>AIRSHIP_&lt;NAME&gt;_PATH</code> &gt; PATH &gt; 已知落点）与拉起都写在那一份里。runtime 不认识任何具体工具名，清单里也没有那一栏；后端名下的子进程归后端自己收。</p>
+                  <div class="dg-chips"><span class="dg-chip">backend.invoke</span><span class="dg-chip bypass">the runtime registers no tools</span></div>
+                  <p class="dg-why"><b>I-7</b>: to run a command-line program on this machine (<code>ffmpeg</code> / <code>wslc</code> and friends), the app ships its own <code>backend.ts</code>, and both discovery (<code>AIRSHIP_&lt;NAME&gt;_PATH</code> &gt; PATH &gt; known locations) and launch are written in that one file. The runtime recognizes no specific tool name and the manifest has no column for it; child processes under the backend are reaped by the backend itself.</p>
                 </div>
               </div>
 
               <div class="dg-group">
-                <div class="dg-g">系统</div>
+                <div class="dg-g">System</div>
                 <div>
                   <div class="dg-chips"><span class="dg-chip">tray</span><span class="dg-chip">notify</span><span class="dg-chip">log</span></div>
-                  <p class="dg-why">托盘、通知、日志是个个要用的基础功能；剪贴板干脆不进桥，窗口本来就是浏览器，读写走 <code>navigator.clipboard</code>。后端推的任务进度与托盘点击这类事件只投归属那个窗口，没有全局广播；日志按应用分命名空间、按天分文件。</p>
+                  <p class="dg-why">Tray, notifications and logging are basics every app needs; the clipboard never enters the bridge at all — the window is a browser anyway, read and write go through <code>navigator.clipboard</code>. Task progress pushed by the backend and tray-click events are delivered only to the owning window, never broadcast; logs are namespaced per app and split by day.</p>
                 </div>
               </div>
 
               <div class="dg-group">
-                <div class="dg-g">身份</div>
+                <div class="dg-g">Identity</div>
                 <div>
-                  <div class="dg-chips"><span class="dg-chip">event.sender 反查</span></div>
-                  <p class="dg-why">每一道闸判定之前，主进程先按 <code>event.sender</code> 反查这扇窗归属哪个应用——应用代码从不传自己的 id，冒充不了别人。</p>
+                  <div class="dg-chips"><span class="dg-chip">event.sender reverse-lookup</span></div>
+                  <p class="dg-why">Before every gate decision, the main process first reverse-looks-up which app owns this window from <code>event.sender</code> — app code never passes its own id, so it cannot impersonate anyone.</p>
                 </div>
               </div>
 
               <div class="dg-group">
-                <div class="dg-g">窗口面</div>
+                <div class="dg-g">Window surface</div>
                 <div>
                   <div class="dg-chips"><span class="dg-chip">paths</span><span class="dg-chip">theme</span><span class="dg-chip">setTheme</span><span class="dg-chip">window</span><span class="dg-chip">on</span></div>
-                  <p class="dg-why">这一族作用于本窗口，没有闸门可过：主题按应用各记各的，由 <code>theme:set</code> 这条窗口面通道写。</p>
+                  <p class="dg-why">This family acts on this very window — no gate to pass: the theme is remembered per app, written through the window-surface channel <code>theme:set</code>.</p>
                 </div>
               </div>
 
               <div class="dg-group">
-                <div class="dg-g">网络</div>
+                <div class="dg-g">Network</div>
                 <div>
-                  <div class="dg-chips"><span class="dg-chip bypass">窗口不发请求</span><span class="dg-chip">外连走随包自带的后台进程</span></div>
-                  <p class="dg-why">要连外部服务的应用随包带一份 <code>backend.js</code>，请求由那个独立进程发，CSP 与同源策略一概不放宽。"有没有后台"是包形状的事实，不是授权（见开发文档的后端一节）。</p>
+                  <div class="dg-chips"><span class="dg-chip bypass">the window issues no requests</span><span class="dg-chip">external calls go through the bundled backend process</span></div>
+                  <p class="dg-why">An app that needs an external service ships its own <code>backend.js</code>; requests leave from that separate process, and the CSP and same-origin policy are relaxed for nothing. "Whether there is a backend" is a fact about the package shape, not a grant of permission (see the backend section of the development docs).</p>
                 </div>
               </div>
             </div>
 
-            <div class="dg-flow down">外部面全由 runtime 出手：名单与身份判定也只在这一侧</div>
+            <div class="dg-flow down">Every external surface is acted on by the runtime: the rosters and identity decisions live only on this side</div>
 
             <div class="dg-bound">
-              <span class="dg-id">I-4</span>数据与外部世界由 runtime 统一托管，应用不自己挑落盘位置
-              <span class="dg-note">落盘原子写，坏文件挪成 <code>.bad</code> 不致命；卸载（应用安装器与 runtime 都算）不动这份数据。</span>
+              <span class="dg-id">I-4</span>Data and the outside world are custodied by the runtime; apps never pick their own on-disk location
+              <span class="dg-note">Writes to disk are atomic; a corrupt file is moved aside as <code>.bad</code> rather than being fatal; uninstalling (either the app installer or the runtime) does not touch this data.</span>
             </div>
 
             <div class="dg-layer">
-              <p class="dg-title"><span class="no">I-5</span>runtime 主进程 ⇄ 外部世界</p>
-              <p class="dg-sub">runtime 自己不画界面：没有启动器，也没有 renderer 目标。</p>
+              <p class="dg-title"><span class="no">I-5</span>runtime main process ⇄ the outside world</p>
+              <p class="dg-sub">The runtime draws no UI of its own: no launcher, no renderer target.</p>
               <div class="dg-row">
-                <div class="dg-cell rt"><b>主进程</b>从 argv 注册包 → <strong>活动包表</strong>（只装这次指来的那几份，不扫磁盘）· 按契约表实现每个方法 · 包协议 <code>airship://</code> · 单实例转发 · 关窗收后端进程与托盘</div>
-                <div class="dg-cell rt"><b>不认识具体应用</b>名单来自命令行指来的包，不是写死的 id 表；契约层 <code>AppId = string</code>，运行期校验（AP-010 扫产品代码里的应用 id 字面量）</div>
-                <div class="dg-cell world"><b>磁盘</b><code>~\.airship\data\&lt;id&gt;\</code> 各家数据（reader 的书库在自己那族里） · 包落 <code>~\.airship\apps\&lt;id&gt;\</code></div>
-                <div class="dg-cell world"><b>外部</b>这台机器上的程序 <code>ffmpeg</code> / <code>wslc</code>（由随包自带的后端起） · 系统托盘 · 通知 · 外部服务（由随包自带的后台进程连，窗口不发请求） · 剪贴板（浏览器原生面，不经 runtime）</div>
+                <div class="dg-cell rt"><b>main process</b>registers packages from argv → the <strong>active package table</strong> (only the ones handed in this time, no disk scanning) · implements every method per the contract table · the package protocol <code>airship://</code> · single-instance forwarding · on window close, reaps backend processes and the tray</div>
+                <div class="dg-cell rt"><b>knows no specific app</b>the roster comes from the command-line packages, not a hardcoded id table; contract keeps <code>AppId = string</code>, validated at run time (AP-010 scans product code for app-id literals)</div>
+                <div class="dg-cell world"><b>disk</b><code>~\.airship\data\&lt;id&gt;\</code> each app's data (the reader's library lives in its own corner) · packages land at <code>~\.airship\apps\&lt;id&gt;\</code></div>
+                <div class="dg-cell world"><b>outside</b>programs on this machine <code>ffmpeg</code> / <code>wslc</code> (started by the bundled backend) · the system tray · notifications · external services (connected by the bundled backend process; the window issues no requests) · the clipboard (a native browser surface, not through the runtime)</div>
               </div>
             </div>
 
             <div class="dg-bound" style="margin-top: 12px">
-              <span class="dg-id">I-5 / AP-010</span>runtime 不 import 任何应用，安装包是纯 runtime
-              <span class="dg-note">加 / 更新 / 卸一个应用都不动 runtime：<code>resources/</code> 里只有 <code>app.asar</code>，出包自检反过来钉"不该有任何 airship 包"与"不该有 <code>out/renderer</code>"。</span>
+              <span class="dg-id">I-5 / AP-010</span>the runtime imports no app; the installer is pure runtime
+              <span class="dg-note">Adding / updating / removing an app never touches the runtime: <code>resources/</code> contains only <code>app.asar</code>, and the post-build self-check pins the reverse — "no airship package in there" and "no <code>out/renderer</code>".</span>
             </div>
 
             <div class="dg-legend">
-              <span><i class="l-app"></i>应用区（渲染进程）</span>
-              <span><i class="l-host"></i>SDK 与契约</span>
-              <span><i class="l-rt"></i>runtime 主进程</span>
-              <span><i class="l-world"></i>外部面</span>
-              <span><i class="l-bound"></i>边界（不许穿过去）</span>
-              <span>编号：<code>I-n</code> 不变量 · <code>AP-nnn</code> / <code>PK-nnn</code> / <code>BR-nnn</code> 册子判据</span>
+              <span><i class="l-app"></i>App zone (renderer processes)</span>
+              <span><i class="l-host"></i>SDK and contract</span>
+              <span><i class="l-rt"></i>runtime main process</span>
+              <span><i class="l-world"></i>External surfaces</span>
+              <span><i class="l-bound"></i>Boundary (do not pass through)</span>
+              <span>Numbers: <code>I-n</code> invariants · <code>AP-nnn</code> / <code>PK-nnn</code> / <code>BR-nnn</code> spec-book criteria</span>
             </div>
           </figure>
 
           <p>
-            图上只画边界与判据编号；每条边界的完整理由在下面的小节里——<a href="#process">进程与窗口模型</a>讲身份注入与事件路由，<a href="#bridge">契约桥</a>讲那句中文从哪儿来，
-            <a href="#gates">边界与放行</a>讲剩下的几道边界各自的判据，<a href="#package">包格式</a>讲"引用不许越出包"为什么是硬要求。
+            The diagram only draws boundaries and criterion numbers; each boundary's full rationale is in the sections below —
+            <a href="#process">Process and window model</a> covers identity injection and event routing,
+            <a href="#bridge">the contract bridge</a> covers where the rejection sentence comes from,
+            <a href="#gates">Boundaries and gates</a> covers the criteria each remaining boundary enforces,
+            <a href="#package">Package format</a> covers why "references may not escape the package" is a hard requirement.
           </p>
 
-          <h2 class="sub" id="process">进程与窗口模型</h2>
-          <p><strong>单 runtime 进程。</strong>所有应用窗口住在同一个 Electron 主进程里，各自一个渲染进程。没有启动器窗口，runtime 自己不画任何界面。</p>
-          <h3>启动流程</h3>
+          <h2 class="sub" id="process">Process and window model</h2>
+          <p><strong>A single runtime process.</strong> All app windows live in the same Electron main process, each with its own renderer process. There is no launcher window; the runtime draws no interface of its own.</p>
+          <h3>Startup sequence</h3>
           <ol class="steps">
-            <li><h4>落点由主进程开头两句钉死</h4><p><code>app.setName('airship')</code> 让日志与外壳身份念得对（Electron 的默认名会取包名 <code>@airship/runtime</code>）；<code>app.setPath('userData', profileDir())</code> 把浏览器档单独收到 <code>~\.airship\profile</code>。<strong>数据布局不跟 userData 走</strong>——paths.ts 从 <code>airshipHome()</code> 派生，改任何一边都要想到另一边。</p></li>
-            <li><h4>抢单实例锁，在 <code>whenReady</code> 之前</h4><p>抢不到不是错误——argv 会由 Electron 自动交给第一实例的 <code>second-instance</code>，这次直接 <code>app.quit()</code>。<code>whenReady</code> 首行 <code>if (!GOT_LOCK) return</code>：不然第二实例也会把启动跑完、开出一扇重复的窗再退出（真机抓到过：两扇 airship-dago 各开一次）。</p></li>
-            <li><h4>挂协议、注册 IPC、接事件路由</h4><p>包协议处理器、IPC 方法、把后端推来的事件接到"只投归属窗口"的路由上。</p></li>
-            <li><h4>从 argv 挑包路径</h4><p>挑出以 <code>.airship</code> 结尾的路径（相对路径按 cwd 解）。一份都没有 → 念用法 + <code>app.exit(1)</code>，不开任何界面。</p></li>
-            <li><h4>逐份注册</h4><p>读归档里的清单、校验形状与引用边界、装进<strong>活动包表</strong>。不合格响亮退出（弹错误框 + exit 1），不静默少一个窗口。</p></li>
-            <li><h4>逐份开窗口</h4><p>运行期没有任何确认闸门，直跑就是开窗口。一个窗口都没开出来（全都开失败）→ <code>app.quit()</code>，没有理由继续占着进程。</p></li>
+            <li><h4>The landing spots are nailed by two calls at the very start of the main process</h4><p><code>app.setName('airship')</code> makes logs and the shell identity read correctly (Electron's default would take the package name <code>@airship/runtime</code>); <code>app.setPath('userData', profileDir())</code> parks the browser profile separately at <code>~\.airship\profile</code>. <strong>The data layout does not follow userData</strong> — paths.ts derives from <code>airshipHome()</code>, and changing either side means thinking about the other.</p></li>
+            <li><h4>Grab the single-instance lock, before <code>whenReady</code></h4><p>Failing to grab it is not an error — Electron hands the argv to the first instance's <code>second-instance</code> automatically, and this run just <code>app.quit()</code>s. The first line inside <code>whenReady</code> is <code>if (!GOT_LOCK) return</code>: otherwise the second instance would also run the whole startup, open a duplicate window, and only then quit (caught on a real machine: two airship-dago windows, each opened once).</p></li>
+            <li><h4>Mount the protocol, register IPC, wire up event routing</h4><p>The package-protocol handler, the IPC methods, and connecting backend-pushed events to the "deliver only to the owning window" router.</p></li>
+            <li><h4>Pick package paths out of argv</h4><p>Take the paths ending in <code>.airship</code> (relative paths resolve against cwd). Not a single one → read the usage + <code>app.exit(1)</code>, and open no interface at all.</p></li>
+            <li><h4>Register them one by one</h4><p>Read the manifest from the archive, validate the shape and the reference boundaries, install into the <strong>active package table</strong>. Anything that fails exits loudly (error dialog + exit 1) — never silently one window short.</p></li>
+            <li><h4>Open the windows one by one</h4><p>There is no confirmation gate at run time; a direct run just opens windows. If not a single window opened (every open failed) → <code>app.quit()</code>: no reason to keep holding the process.</p></li>
           </ol>
           <p>
-            <strong>活动包表是进程级的，只装 argv 指来的那几份包</strong>，不扫磁盘。"这台机器上装了哪些应用"不是 runtime 要知道的事——它只知道"这次被要求跑哪些包"。
+            <strong>The active package table is process-level and holds only the packages argv handed in this time</strong>; it does not scan disk.
+            "Which apps are installed on this machine" is not something the runtime is to know — it only knows "which packages I was asked to run".
           </p>
-          <h3>单实例转发</h3>
+          <h3>Single-instance forwarding</h3>
           <p>
-            第二次启动的 argv 转发给已在跑的那一份。相对路径按<strong>第二实例的 cwd</strong> 解，快捷方式给的是绝对路径不受影响。同 id 同归档 → 复用表里那一份、聚焦窗口；同 id
-            异归档 → 拒（措辞在契约层）；新包 → 直接开窗口。
+            The second launch's argv is forwarded to the already-running instance. Relative paths resolve against <strong>the second instance's
+            cwd</strong>; shortcuts pass absolute paths, so they are unaffected. Same id + same archive → reuse the table's entry and focus the
+            window; same id + different archive → rejected (the wording is in the contract layer); new package → open a window directly.
           </p>
-          <h3>窗口、事件与收尾</h3>
+          <h3>Windows, events and wrap-up</h3>
           <ul>
-            <li><strong>窗口</strong>：无边框（<code>frame: false</code>，标题栏由 SDK 画），尺寸只认清单（没写就跟 runtime 默认 1100×740），位置不记、每次由系统摆。台账判"开新的还是聚焦旧的"。清单 <code>platforms</code> 不含本机的应用根本不开窗口，响亮念出原因。</li>
-            <li><strong>事件只投归属窗口</strong>：后端推的任务进度、托盘点击这类事件只回到归属那个窗口，没有全局广播；窗口没了事件就丢弃。这条抽成纯函数是为了能被测试——隔离的最后一环就是它。</li>
-            <li><strong>崩溃隔离</strong>：一个渲染进程崩了不带崩主进程与别的窗口。主进程的未捕获异常 / 未处理拒绝写日志不致命。</li>
-            <li><strong>关窗收尾</strong>：<code>window-all-closed</code> → 收掉每扇窗名下的后端进程、清托盘、退出。后端自己起的程序由那份后端在退出钩子里收。截图模式例外——它逐个开窗、关窗再下一个，<code>window-all-closed</code> 在该模式下直接 return，否则截完第一个就退出。</li>
-            <li><strong>任务栏身份今天是假绿</strong>（TD-001）：<code>window.setAppUserModelId?.(...)</code> 是空操作（那方法只挂在 <code>app</code> 上，BrowserWindow 没有），八个应用的任务栏按钮仍共用一个 runtime 身份。</li>
+            <li><strong>Windows</strong>: frameless (<code>frame: false</code>, the title bar is drawn by the SDK), size read only from the manifest (no entry means the runtime default 1100×740), position never remembered — the system places it each time. The ledger decides "open a new one or focus the old one". An app whose manifest <code>platforms</code> excludes this machine does not get a window at all, and the reason is read out loudly.</li>
+            <li><strong>Events go only to the owning window</strong>: task progress pushed by the backend, tray clicks — these events return only to the window that owns them, never broadcast; if the window is gone the event is dropped. Extracting this as a pure function is exactly so it can be tested — it is the last link of isolation.</li>
+            <li><strong>Crash isolation</strong>: a renderer crashing does not take down the main process or other windows. The main process's uncaught exceptions / unhandled rejections go to the log and are not fatal.</li>
+            <li><strong>Window-close wrap-up</strong>: <code>window-all-closed</code> → reap each window's backend processes, clear the tray, quit. Programs the backend started itself are reaped by that backend in its exit hook. Screenshot mode is the exception — it opens a window, screenshots, closes it, moves on, so <code>window-all-closed</code> returns immediately in that mode, otherwise the run stops after the first shot (a regression caught after the launcher retired).</li>
+            <li><strong>The taskbar identity is green-on-tests-but-fake today</strong> (TD-001): <code>window.setAppUserModelId?.(...)</code> is a no-op (that method hangs off <code>app</code> only, BrowserWindow has no such thing), so all eight apps' taskbar buttons still share one runtime identity.</li>
           </ul>
           <div class="note">
-            <b>一条踩过代价的运行时不变量</b>：名单来源从构建期改成运行期之后，任何"首次调用时把应用目录 / 名单快照下来"的缓存都必须跟着作废，否则症状是每个应用报读不到数据（册子 ST-008 钉的就是这个）。
+            <b>One runtime invariant paid for in blood</b>: after the roster's source moved from build time to run time, any cache that "snapshots the app directory / roster on first call" had to be invalidated along with it — otherwise the symptom is every app reporting it cannot read its data (spec-book criterion ST-008 pins exactly this).
           </div>
 
-          <h2 class="sub" id="bridge">契约桥与 API 面</h2>
+          <h2 class="sub" id="bridge">The contract bridge and the API surface</h2>
           <p>
-            <code>AirshipBridge</code> 声明应用能碰的全部面：<code>paths</code> / <code>theme</code> / <code>setTheme</code> / <code>settings</code> /
-            <code>dialog</code> / <code>fs</code> / <code>backend</code> / <code>tray</code> / <code>notify</code> /
-            <code>log</code> / <code>window</code> / <code>on</code>。
-            <strong>没有 app 参数</strong>：身份由该窗口的 preload 从启动参数注入，主进程再用 <code>event.sender</code> 反查归属二次确认。应用既看不到"传 id"这个动作，也就没法冒充别的应用。线格式（preload ↔ 主进程）仍然带 id，那是实现细节，不进契约。
+            <code>AirshipBridge</code> declares every surface an app may touch: <code>paths</code> / <code>theme</code> / <code>setTheme</code> /
+            <code>settings</code> / <code>dialog</code> / <code>fs</code> / <code>backend</code> / <code>tray</code> / <code>notify</code> /
+            <code>log</code> / <code>window</code> / <code>on</code>.
+            <strong>No app parameter</strong>: identity is injected by the window's preload from the launch arguments, and the main process confirms attribution a second time by reverse-lookup of <code>event.sender</code>. The app can neither see the act of "passing an id" nor impersonate another app. The wire format (preload ↔ main process) still carries the id — that is an implementation detail, not part of the contract.
           </p>
           <ul>
-            <li><code>AppApi = AirshipBridge &amp; { id }</code>：id 只用于显示与日志，不参与任何权限判定。</li>
-            <li>preload 只暴露 <code>window.airship</code> 这一面。渲染侧拿不到 <code>ipcRenderer</code>，也拿不到绝对路径——路径只能由 preload 的 <code>webUtils.getPathForFile(file)</code> 换出来（拖文件进窗口时用）。</li>
-            <li>主进程按契约表实现每个方法，按 <code>event.sender</code> 反查归属——那是唯一一道闸。拒绝的措辞跟着接口走：<code>@airship/contract</code> 的 <code>bridge.ts</code> 供 <code>AirshipBridge</code> 那一面的拒绝句，包与注册的规矩句在同包的 <code>packageRules.ts</code> / <code>registryRules.ts</code>（原文照录，不出现 "Error invoking remote method" 这类 Electron 内部措辞）。</li>
-            <li>安装页要念的话都在契约层——找到 runtime 那句 <code>runtimeNotFound</code>、带后台应用的多念一句的 <code>BACKEND_PHRASE</code>——<strong>界面上与 NSI 里不许再抄一遍</strong>。</li>
-            <li>事件频道 <code>ShellEvent</code>：<code>tray:click</code> / <code>window:maximized</code> / <code>backend:event</code> / <code>backend:exited</code>。后端主动推的东西装在 <code>backend:event</code> 里，里面的 method 名由应用与它的后端约好，runtime 只搬运不解释。<strong>没有 <code>theme:changed</code> 全局广播</strong>——主题按应用各记各的，不需要广播。</li>
+            <li><code>AppApi = AirshipBridge &amp; { id }</code>: the id is for display and logging only and plays no part in any permission decision.</li>
+            <li>preload exposes exactly the one surface <code>window.airship</code>. The renderer side gets no <code>ipcRenderer</code> and no absolute paths — paths can only be produced by preload's <code>webUtils.getPathForFile(file)</code> (used when a file is dragged into the window).</li>
+            <li>The main process implements every method per the contract table and reverse-looks-up attribution from <code>event.sender</code> — that is the one and only gate. The rejection wording travels with the interface: <code>@airship/contract</code>'s <code>bridge.ts</code> supplies the rejection sentences for the <code>AirshipBridge</code> surface, and the package/registration rule sentences live in the same package's <code>packageRules.ts</code> / <code>registryRules.ts</code> (quoted verbatim; no Electron internals like "Error invoking remote method" ever reach the UI).</li>
+            <li>Every sentence the installer pages must read lives in the contract layer — the found-runtime sentence <code>runtimeNotFound</code>, the extra line for backend apps <code>BACKEND_PHRASE</code> — <strong>never copy them again in the UI or the NSI</strong>.</li>
+            <li>Event channels <code>ShellEvent</code>: <code>tray:click</code> / <code>window:maximized</code> / <code>backend:event</code> / <code>backend:exited</code>. Whatever the backend pushes rides inside <code>backend:event</code>; the method names inside are agreed between an app and its own backend — the runtime ferries, never interprets. <strong>There is no <code>theme:changed</code> global broadcast</strong> — the theme is remembered per app, no broadcast needed.</li>
           </ul>
 
-          <h2 class="sub" id="gates">边界与放行</h2>
+          <h2 class="sub" id="gates">Boundaries and gates</h2>
           <p>
-            位图式的授权面立不起来：渲染进程没有沙箱，声明拦不住想绕的人，
-            settings / log / tray / notify 又是个个要用的基础功能。真正的边界是几道各立的闸，各有册子守着：
+            A bitmap-style grant surface cannot stand: the renderer has no sandbox, declarations cannot stop someone who wants to route around them,
+            and settings / log / tray / notify are basics every app needs. The real boundary is a few independently standing gates, each with its
+            spec book:
           </p>
           <table>
-            <thead><tr><th>边界</th><th>管什么</th><th>判据在哪</th></tr></thead>
+            <thead><tr><th>Boundary</th><th>What it governs</th><th>Where the criteria live</th></tr></thead>
             <tbody>
-              <tr><td>随包自带的后端</td><td>要跑这台机器上的命令行程序（<code>ffmpeg</code> / <code>wslc</code> 之类），发现与拉起写在应用自己的 <code>backend.ts</code> 里；runtime 不登记任何工具名，清单里也没有那一栏</td><td>BE 册 · I-7</td></tr>
-              <tr><td>包形状</td><td>归档根里有 <code>backend.js</code> 才起后台进程——"有没有后台"是包的构成物，清单里没有这个键</td><td>PK-040 / PK-041</td></tr>
-              <tr><td>身份</td><td>每一道闸判定之前，主进程先按 <code>event.sender</code> 反查这扇窗归属哪个应用——冒充不了别人</td><td>BR 册</td></tr>
+              <tr><td>The backend shipped inside the package</td><td>to run a command-line program on this machine (<code>ffmpeg</code> / <code>wslc</code> and friends), discovery and launch are written in the app's own <code>backend.ts</code>; the runtime registers no tool names and the manifest has no column for it</td><td>BE book · I-7</td></tr>
+              <tr><td>Package shape</td><td>a backend process starts only when the archive root contains <code>backend.js</code> — "whether there is a backend" is a constituent of the package; the manifest has no such key</td><td>PK-040 / PK-041</td></tr>
+              <tr><td>Identity</td><td>before every gate decision, the main process reverse-looks-up which app owns this window from <code>event.sender</code> — nobody can be impersonated</td><td>BR book</td></tr>
             </tbody>
           </table>
-          <h3>网络在哪里</h3>
+          <h3>Where is the network</h3>
           <p>
-            没有"不经桥"的例外：窗口不发请求。要连外部服务的应用随包带一份后端程序（<code>backend.js</code>），
-            runtime 为它单独起进程，请求从那个进程出去——对象存储响应里缺跨源许可这类事实在因此与 runtime 无关，
-            CSP 与同源策略不为任何应用放宽。（2026-11-24 起网络活整段搬进后端进程，窗口侧从来不留放宽的口子。）
+            There is no "not through the bridge" exception: the window issues no requests. An app that must reach an external service ships its own
+            backend program (<code>backend.js</code>); the runtime starts a separate process for it and requests leave from that process — facts
+            like a missing cross-origin grant in an object-storage response are therefore nothing to do with the runtime, and the CSP and same-origin
+            policy are relaxed for no app. (Since 2026-11-24 the whole network surface moved into the backend process; the window side never kept a
+            loosened opening.)
           </p>
-          <h3>文件在哪里读写</h3>
+          <h3>Where files are read and written</h3>
           <p>
-            桥上没有文件面：渲染进程只管渲染，读字节、写产物、复制删除都在应用随包自带的后端里用 <code>node:fs</code> 做。对话框选中文件后，绝对路径由 preload 的
-            <code>webUtils.getPathForFile(file)</code> 换出来（<code>api.files.pathFor</code>）交给后端，那份文件的字节归后端去读。
-            落点由 runtime 递进后端进程的环境变量 <code>AIRSHIP_DATA_DIR</code> / <code>AIRSHIP_CACHE_DIR</code>，应用不自己挑——桥上的声明拦不住一段没有约束的 Node 代码，分层上它也不属于渲染。
+            There is no file surface on the bridge: the renderer only renders; reading bytes, writing artifacts, copying and deleting all happen in
+            the backend shipped inside the package via <code>node:fs</code>. After the dialog picks a file, the absolute path is produced by
+            preload's <code>webUtils.getPathForFile(file)</code> (<code>api.files.pathFor</code>) and handed to the backend, which reads that
+            file's bytes. The landing spots are passed into the backend process by the runtime as environment variables
+            <code>AIRSHIP_DATA_DIR</code> / <code>AIRSHIP_CACHE_DIR</code> — the app never picks them; a declaration on the bridge cannot restrain
+            an unconstrained piece of Node code anyway, and layering-wise it does not belong to the renderer.
           </p>
-          <h3>外部程序在哪里跑</h3>
+          <h3>Where external programs run</h3>
           <p>
-            窗口不能起进程，也没有一条"跑个命令"的通道：要跑这台机器上的命令行程序，应用随包带一份 <code>backend.ts</code>，
-            <strong>发现（环境变量 <code>AIRSHIP_&lt;NAME&gt;_PATH</code> &gt; PATH &gt; 已知落点）与拉起都写在那一份里</strong>。
-            名单不进契约——做一个 docker 或 kubectl 的外壳，不该先回头给 runtime 登记工具；要加一档发现规则也不必动 runtime。
+            A window cannot start a process, and there is no "run a command" channel: to run a command-line program on this machine the app ships its
+            own <code>backend.ts</code>, and <strong>both discovery (environment variable <code>AIRSHIP_&lt;NAME&gt;_PATH</code> &gt; PATH &gt;
+            known locations) and launch are written in that one file</strong>.
+            The roster never enters the contract — building a docker or kubectl shell should not require first registering the tool with the
+            runtime; adding a discovery rule should not require touching the runtime either.
           </p>
           <p>
-            一次调用有 30 秒时限，所以长任务在应用侧走"提交即应答"：<code>backend.invoke('start', …)</code> 立刻回一个 jobId，
-            进度与结束由后端推 <code>backend:event</code> 回本窗口（渲染侧 <code>api.on</code> 订阅），要中断就发 <code>kill</code>。
-            关窗收掉的是后端进程本身，它名下的子进程归后端自己收。
+            One call has a 30-second time limit, so long tasks use "submit and answer immediately" on the app side: <code>backend.invoke('start', …)</code> replies with a jobId at once, and progress and completion are pushed back to the owning window via <code>backend:event</code> (subscribe on the renderer side with <code>api.on</code>); to interrupt, send <code>kill</code>. What window close reaps is the backend process itself; its child processes are reaped by the backend itself.
           </p>
 
-          <h2 class="sub" id="package">包格式与文档加载</h2>
+          <h2 class="sub" id="package">Package format and document loading</h2>
           <p>
-            归档文件名 <code>&lt;id&gt;.airship</code>——里面是一个 zip，条目名就是包内路径。<code>manifest.json</code> 由产包器从 <code>app.ts</code>
-            投影：注入 <code>id</code>（唯一真源是项目 <code>package.json</code> 的 <code>name</code>，<code>app.ts</code> 不写）、补上
-            <code>schemaVersion</code>（runtime 只认 1）与 <code>sdkVersion</code>。id 的形状、引用不许越出包，产包器与 runtime 注册侧过的是
-            <code>@airship/contract</code> 那同一份判据。
+            The archive is named <code>&lt;id&gt;.airship</code> — inside is a zip whose entry names are the in-package paths.
+            <code>manifest.json</code> is projected from <code>app.ts</code> by the packager: it injects <code>id</code> (its single source of
+            truth is the project <code>package.json</code>'s <code>name</code>; <code>app.ts</code> does not write it) and fills in
+            <code>schemaVersion</code> (the runtime accepts only 1) and <code>sdkVersion</code>. The id shape and "references may not escape the
+            package" pass through the very same criteria in <code>@airship/contract</code> on both the packing side and the runtime registration
+            side.
           </p>
           <p>
-            为什么有两份判据：Node 自己解不开本仓 TS 里那种不带扩展名的相对 import，所以 <code>.mjs</code> 引不了 <code>.ts</code>。也因此，被 Node
-            直接加载的那几个源码包（<code>@airship/sdk</code>、<code>@airship/contract</code> 等）内部的相对 import
-            <strong>必须写扩展名</strong>（<code>./csp.ts</code>）。
+            Why there are two sets of judgment code is history: Node itself cannot resolve this repo's TS-style extensionless relative imports, so a
+            <code>.mjs</code> could not import a <code>.ts</code>. For that reason, inside the source packages Node loads directly
+            (<code>@airship/sdk</code>, <code>@airship/contract</code> and friends) relative imports <strong>must carry extensions</strong>
+            (<code>./csp.ts</code>) — tsc rewrites them to <code>.js</code> at compile time.
           </p>
           <p>
-            <strong>包里的东西只能在包内互相引用</strong>（PK-006）：入口 html 的 <code>src</code> / <code>href</code> 出现 <code>http(s)://…</code>、<code>//cdn…</code>、以
-            <code>/</code> 开头的绝对路径、或解析后越出包根的 <code>../…</code>，产包期直接失败；<code>data:</code>、<code>blob:</code> 与锚点放行。理由：包要能在别人机器上离线跑起来，装到机器上的东西不能依赖网络，也不能依赖
-            runtime 目录树的形状。
+            <strong>Things inside a package may only reference each other inside the package</strong> (PK-006): if an <code>src</code> /
+            <code>href</code> in the entry html shows <code>http(s)://…</code>, <code>//cdn…</code>, an absolute path starting with
+            <code>/</code>, or a <code>../…</code> that resolves outside the package root, packing fails outright; <code>data:</code>,
+            <code>blob:</code> and anchors are let through. The reason: the package must run offline on someone else's machine — what installs on a
+            machine cannot depend on the network, nor on the shape of the runtime's directory tree.
           </p>
           <p>
-            文档面走自定义方案 <code>airship://&lt;id&gt;/&lt;entry&gt;</code>：一个应用只读到它自己那一个包。方案属性在 <code>app ready</code>
-            之前注册，处理器在 <code>whenReady</code> 里挂。EPUB 的章节样式表是 <code>blob:airship://airship-reader/…</code>。
+            The document surface runs on the custom scheme <code>airship://&lt;id&gt;/&lt;entry&gt;</code>: one app can read only its own one
+            package. Scheme attributes are registered before <code>app ready</code>, and the handler is mounted inside <code>whenReady</code>. An
+            EPUB's chapter stylesheet is <code>blob:airship://airship-reader/…</code>.
           </p>
           <div class="note">
-            <b>CSP 的一个坑</b>：<code>airship://</code> 下 <code>blob:</code> 的 URL 不再被 <code>'self'</code> 覆盖——<code>style-src</code> 不写
-            <code>blob:</code> 就被拦掉（截图走查抓到过一次）。CSP 由 SDK 产包时按清单注入，应用的 <code>index.html</code> 里不写 CSP。
+            <b>A CSP pit</b>: under <code>airship://</code> a <code>blob:</code> URL is no longer covered by <code>'self'</code> — if
+            <code>style-src</code> does not list <code>blob:</code>, it gets blocked (caught once during a screenshot walkthrough). The CSP is
+            injected by the SDK at packing time per the manifest; the app's own <code>index.html</code> writes no CSP.
           </div>
           <p>
-            归档读取用 fflate：<code>unzipSync(data, { filter })</code> 只解需要的那个条目，列条目名时 filter 一律返回 false、不解压内容。别改成整包解压——八个包全展开是白给的内存。
+            Archive reading uses fflate: <code>unzipSync(data, { filter })</code> decompresses only the entry you need, and when listing entry
+            names the filter returns false for everything — no content is inflated. Do not switch to unzipping whole archives — expanding all eight
+            packages is memory handed over for free.
           </p>
 
-          <h2 class="sub" id="data">数据与存储</h2>
-          <p>全部在 <code>~\.airship</code> 这一棵树里（整棵树可换家：<code>AIRSHIP_HOME</code> 指哪就是哪，dev 用它隔离到项目里的 <code>.airship-dev/&lt;id&gt;</code>，截图模式整份落到 <code>~\.airship-shot</code>）：</p>
+          <h2 class="sub" id="data">Data and storage</h2>
+          <p>All of it sits in the one tree <code>~\.airship</code> (the whole tree can move house: <code>AIRSHIP_HOME</code> decides where — dev uses it to isolate into the project's <code>.airship-dev/&lt;id&gt;</code>, screenshot mode parks it all at <code>~\.airship-shot</code>):</p>
           <pre><code>~\.airship/
-  runtime/                     runtime 自己的安装（主 exe 是 airship.exe）
-  apps/&lt;id&gt;/&lt;id&gt;.airship       应用安装器放进去的那份包
-  data/&lt;id&gt;/settings.json      应用私有设置（含它自己的主题档）
-  data/&lt;id&gt;/                   应用私有数据（扁平：文件直接放这一层）
-  data/&lt;id&gt;/cache/             可随时整体删除重建（所以 cache 是保留名）
-  icons/&lt;id&gt;.ico               交给外壳的任务栏图标
-  logs/                        按日期的日志
-  profile/                     Electron 自己的浏览器档（userData 钉在这里）</code></pre>
+  runtime/                     the runtime's own install (main exe is airship.exe)
+  apps/&lt;id&gt;/&lt;id&gt;.airship       the package the app's installer put there
+  data/&lt;id&gt;/settings.json      the app's private settings (including its own theme record)
+  data/&lt;id&gt;/                   the app's private data (flat: files directly at this level)
+  data/&lt;id&gt;/cache/             can be deleted and rebuilt wholesale anytime (which is why cache is a reserved name)
+  icons/&lt;id&gt;.ico               the taskbar icon handed to the shell
+  logs/                        logs by date
+  profile/                     Electron's own browser profile (userData is pinned here)</code></pre>
           <p>
-            <strong>没有 runtime 级的 settings.json</strong>：从前那份全局设置随启动器退场——主题按应用各记各的，要显式指某个程序的路径就走环境变量（读它的是应用自己的后端）。目录布局只依赖 airship
-            家的根与 id，<strong>不需要知道"现在有哪些应用"</strong>（这条是踩过来的：<code>build()</code> 曾遍历当时的注册表建一张表并缓存，一开机就读失败）。
+            <strong>There is no runtime-level settings.json</strong>: the old global settings file retired with the launcher — the theme is
+            remembered per app, and to point explicitly at some program's path you use an environment variable (the one reading it is the app's own
+            backend). The directory layout depends only on the airship home and the id, and <strong>never needs to know "which apps exist
+            now"</strong> (this one was paid for: <code>build()</code> once walked the registry at that moment to cache a table, and every read at
+            startup failed).
           </p>
-          <p>落盘原子写（写暂存名再改名），坏文件挪成 <code>.bad</code> 不致命。应用安装器卸载不动这份数据；runtime 卸载也不动。</p>
+          <p>Disk writes are atomic (write a staging name, then rename), and a corrupt file is moved aside as <code>.bad</code> rather than being fatal. The app's installer does not touch this data on uninstall; neither does a runtime uninstall.</p>
 
-          <h2 class="sub" id="ui">界面与主题</h2>
+          <h2 class="sub" id="ui">UI and theme</h2>
           <p>
-            runtime 自己没有界面。应用窗口的 DOM 只有 SDK 那一份宿主：标题栏、主题落地、窗口留白、占位图。应用作者只写自己的正文，标题栏中段念"正在看什么"（书名是应用内容，不是窗口名字）。
+            The runtime itself has no interface. The app window's DOM is the SDK's single host: title bar, theme landing, window margins,
+            placeholder art. App authors write only their own body content; the title bar's middle section reads "what is being looked at" (the
+            book title is app content, not the window's name).
           </p>
           <p>
-            <strong>主题按应用</strong>：三档（亮 / 暗 / 跟随系统）由 SDK 标题栏那颗主题键改，各应用各记各的，落在它自己那份 <code>settings.json</code>，由
-            <code>theme:set</code> 这条窗口面通道写，不走应用的设置面。"跟随系统"的亮暗判定在 SDK 用 <code>matchMedia</code> 算（主进程没有
-            matchMedia，不该去猜），<code>setTheme(mode, resolvedHint)</code> 把算好的亮暗传进来。改一个应用的主题不影响别的窗口。
+            <strong>The theme is per app</strong>: three levels (light / dark / follow system) are switched by the SDK title bar's theme key, each
+            app remembering its own in its own <code>settings.json</code>, written through the window-surface channel <code>theme:set</code> — not
+            through the app's settings surface. The light/dark decision for "follow system" is computed in the SDK with <code>matchMedia</code> (the
+            main process has no matchMedia and should not guess), and <code>setTheme(mode, resolvedHint)</code> passes the computed light/dark in.
+            Changing one app's theme affects no other window.
           </p>
-          <p>runtime <strong>不记窗口状态</strong>（尺寸与位置都不记）：宽高每次按清单的 <code>defaultWidth</code> / <code>defaultHeight</code>，位置每次由系统摆。所以改这两个数立刻生效，也不需要先清掉什么记忆。</p>
+          <p>The runtime <strong>remembers no window state</strong> (neither size nor position): width and height follow the manifest's <code>defaultWidth</code> / <code>defaultHeight</code> every time, and the system places the window every time. So editing those two numbers takes effect immediately, and there is no memory to clear first.</p>
 
-          <h2 class="sub" id="build">构建与出包</h2>
-          <p>两个分发物，互不包含：</p>
+          <h2 class="sub" id="build">Building and shipping</h2>
+          <p>Two distribution artifacts, neither containing the other:</p>
           <ul>
             <li>
-              <strong>runtime 安装包</strong> = 清场 → 编译 → NSIS → 自检 + 写 <code>.sha256</code>。<code>perMachine: false</code>（每用户，不要管理员），落点钉死
-              <code>~\.airship\runtime</code>（目录唯一真源在安装器脚本的 <code>customInit</code>）。因为出包项目根是 <code>src/runtime</code>，安装包文件名只由
-              <code>src/runtime/package.json</code> 的 <code>version</code> 决定（<code>airship-runtime-Setup-&lt;版本&gt;-x64.exe</code>，主 exe 叫
-              <code>airship.exe</code>）。runtime 自己没有界面，不留快捷方式，只留控制面板卸载项。
+              <strong>The runtime installer</strong> = clear → compile → NSIS → self-check + write <code>.sha256</code>. <code>perMachine:
+              false</code> (per-user, no administrator), landing nailed to <code>~\.airship\runtime</code> (the directory's single source of truth
+              is <code>customInit</code> in the installer script). Because the packing project root is <code>src/runtime</code>, the installer file
+              name is decided only by <code>src/runtime/package.json</code>'s <code>version</code>
+              (<code>airship-runtime-Setup-&lt;version&gt;-x64.exe</code>, main exe <code>airship.exe</code>). The runtime has no UI and leaves no
+              shortcut — only a Control Panel uninstall entry.
             </li>
             <li>
-              <strong>应用安装器</strong> = 先产那一个应用的包，再裹成<strong>每用户</strong>安装器（<code>RequestExecutionLevel user</code>，不要管理员），落
-              <code>~\.airship\apps\&lt;id&gt;\</code>（与 runtime 同一棵树），桌面 + 开始菜单各一枚快捷方式（目标 runtime 的 <code>airship.exe</code> + 引号包路径 + 应用的
-              <code>icon.ico</code>）。版本读 <code>src/apps/&lt;id&gt;/package.json</code>。
+              <strong>An app installer</strong> = first produce that one app's package, then wrap it into a <strong>per-user</strong> installer
+              (<code>RequestExecutionLevel user</code>, no administrator), landing at <code>~\.airship\apps\&lt;id&gt;\</code> (the same tree as the
+              runtime), with one shortcut each on the desktop and in the Start menu (target: the runtime's <code>airship.exe</code> + the quoted
+              package path + the app's <code>icon.ico</code>). The version is read from <code>src/apps/&lt;id&gt;/package.json</code>.
             </li>
           </ul>
           <p>
-            <code>just build-apps</code> 的产物只落在 <code>dist-apps/</code>，<strong>不进 runtime 安装包</strong>：安装包是纯的，<code>resources/</code>
-            里只有 <code>app.asar</code>。出包自检因此钉的是反面——<code>resources/</code> 里不该有任何 airship 包，runtime 产物里也不该有 <code>out/renderer</code>
-            或启动器通道。
+            <code>just build-apps</code>' output lands only in <code>dist-apps/</code> and <strong>does not enter the runtime installer</strong>:
+            the installer is pure, <code>resources/</code> holds only <code>app.asar</code>. Which is why the post-build self-check pins the
+            reverse — there must be no airship package in <code>resources/</code>, and no <code>out/renderer</code> or launcher channel in the
+            runtime's output.
           </p>
           <p>
-            <strong>装包只有一条路：跑应用自己的安装器</strong>。安装器先找 runtime（<code>AIRSHIP_PATH</code> &gt; 固定目录，找不到念一句 <code>runtimeNotFound</code>
-            中止），欢迎页念落点，带后台的多念一句功能。装包只有一条路，装完不弹任何确认——从前"把归档拖到启动器上"那一族随启动器退场了。
+            <strong>Installing a package has exactly one road: run the app's own installer.</strong> The installer first looks for the runtime
+            (<code>AIRSHIP_PATH</code> &gt; the fixed directory; not found → reads <code>runtimeNotFound</code> and aborts), the welcome page reads
+            out the landing spot, and a backend app gets one extra feature line. There is one road in, and after installing there is no confirmation
+            popup — the old "drag the archive onto the launcher" family retired along with the launcher.
           </p>
-          <p><strong>清场</strong>是出包入口的第一步：删掉 <code>release/</code> 里上一次留下的安装包。规矩是<strong>宁可响亮报错没有，不许旧包冒充新包</strong>。没有代码签名，第一次运行会被 SmartScreen 拦一道。</p>
+          <p><strong>Clearing</strong> is the first step of every packaging entry point: delete the installers last run left in <code>release/</code>. The rule is <strong>better a loud error of "none" than an old package posing as a new one</strong>. There is no code signing, so the first run gets blocked once by SmartScreen.</p>
 
-          <h2 class="sub" id="metrics">实测数字</h2>
+          <h2 class="sub" id="metrics">Measured numbers</h2>
           <p>
-            性能按<strong>用户可感知的指标</strong>报，并且要有实测数字（截图配方逐窗口采样，同时是"包真能被 runtime 跑起来"的端到端凭据）。下表是 2026-11-19 一轮编译产物直跑的结果（DPI
-            1.5，截图模式每扇窗在隔离状态下采样，不是八扇全开的累计）：
+            Performance is reported as <strong>metrics the user can feel</strong>, and only with measured numbers (the screenshot recipe samples
+            every window and doubles as the end-to-end proof "the package really runs on the runtime"). The table below is one round of direct runs
+            of a 2026-11-19 build (DPI 1.5; in screenshot mode each window is sampled in isolation — not the total with all eight open):
           </p>
           <table>
-            <thead><tr><th>窗口</th><th>工作集</th><th>首屏挂载</th></tr></thead>
+            <thead><tr><th>Window</th><th>Working set</th><th>First paint mounted</th></tr></thead>
             <tbody>
               <tr><td>Dago</td><td>88 MB</td><td>140 ms</td></tr>
               <tr><td>Reader</td><td>100 MB</td><td>132 ms</td></tr>
-              <tr><td>WSLD</td><td>99 MB</td><td>—（wslc 定位 136 ms）</td></tr>
+              <tr><td>WSLD</td><td>99 MB</td><td>— (wslc located in 136 ms)</td></tr>
               <tr><td>Life Game</td><td>101 MB</td><td>—</td></tr>
               <tr><td>SVG Editor</td><td>113 MB</td><td>—</td></tr>
               <tr><td>S3</td><td>105 MB</td><td>157 ms</td></tr>
@@ -496,265 +548,292 @@ runtime（src/runtime）──依赖──▶ 契约 + SDK（宿主那一份 DOM
             </tbody>
           </table>
           <p>
-            首屏挂载只有报了就绪标记的那几扇有数字。EPUB 翻页延迟没单独采样（TD-012）——现在只有"打开到首屏"的数字。界面观感（真排版好不好看）不在这里，靠截图走查。
+            First-paint numbers only exist for the windows that report a ready marker. EPUB page-turn latency was not sampled separately (TD-012) —
+            only the "open to first screen" numbers exist. Visual quality of the layout (whether the real typesetting looks good) is not here — that
+            is the screenshot walkthrough's job.
           </p>
-          <a class="backtop" href="#architecture">↑ 回到第一部分开头</a>
+          <a class="backtop" href="#architecture">↑ Back to the start of Part one</a>
 
           <div class="part-head" id="develop">
-            <div class="part-kicker">第二部分</div>
-            <h2>如何为本项目开发软件</h2>
+            <div class="part-kicker">Part two</div>
+            <h2>How to develop software for this project</h2>
             <p>
-              这一部分讲怎么在这套规矩下干活：命令走哪里、加一个应用要动哪几份文件、功能怎么先写成契约再写成用例、验证有哪三档、哪些坑已经踩过别再踩一次。开发者的日常对象是<strong>一个应用区</strong>——按 I-1 与
-              I-5，改它不需要知道其余七个怎么写的。
+              This part is about working under these rules: where commands go, which files an added app touches, how a feature is written as a
+              contract first and a test second, which three tiers verify it, and which pits have already been paid for — do not fall in again. A
+              developer's daily object is <strong>one app zone</strong> — by I-1 and I-5, changing it requires no knowledge of how the other seven
+              are written.
             </p>
           </div>
 
-          <h2 class="sub" id="start">环境与起步</h2>
-          <p>要 Windows、Node.js <code>^20.19.0 || &gt;=22.12.0</code>、<a href="https://github.com/casey/just">just</a> 和 Git Bash。</p>
-          <pre><code>npm install            <span class="c"># 各区是 npm workspaces，装完自动软链</span>
-just                   <span class="c"># 不带参数列出全部配方</span>
-just dev airship-life-game          <span class="c"># 直跑那一个应用：文档热更，清单与图标走包</span>
-just check             <span class="c"># 类型 + 单测 + 册子差集</span></code></pre>
+          <h2 class="sub" id="start">Environment and getting started</h2>
+          <p>Needs Windows, Node.js <code>^20.19.0 || &gt;=22.12.0</code>, <a href="https://github.com/casey/just">just</a>, and Git Bash.</p>
+          <pre><code>npm install            <span class="c"># each zone is an npm workspace; install auto-links them</span>
+just                   <span class="c"># with no argument, lists every recipe</span>
+just dev airship-life-game          <span class="c"># run that one app directly: docs hot-reload, manifest and icon come from the package</span>
+just check             <span class="c"># types + unit tests + spec-book/test diff</span></code></pre>
           <p>
-            <code>just dev</code> 与截图配方都吃 <code>dist-apps/</code>：改了 <code>app.ts</code>（清单）要重跑一次 <code>just build-apps</code> 才生效，只改组件源码不用——应用的<strong>文档</strong>在
-            dev 下走 vite dev server，<strong>清单与图标</strong>走包。要看"与装好的 runtime 最接近的一条路"用 <code>just start &lt;id&gt;</code>（文档从包里加载）。
+            <code>just dev</code> and the screenshot recipe both eat <code>dist-apps/</code>: after editing <code>app.ts</code> (the manifest) you
+            must rerun <code>just build-apps</code> for it to take effect, but component-source-only changes do not — the app's <strong>document</strong>
+            comes from the vite dev server under dev, while the <strong>manifest and icon</strong> come from the package. For "the path closest to
+            an installed runtime", use <code>just start &lt;id&gt;</code> (the document loads from the package).
           </p>
 
-          <h2 class="sub" id="rules">动手之前的规矩</h2>
+          <h2 class="sub" id="rules">Rules before touching anything</h2>
           <ul>
-            <li><strong>命令只走 justfile。</strong><code>package.json</code> 里没有 <code>scripts</code>，别再往回加。</li>
-            <li><strong>改之前先读对应的规格册</strong>（<code>src/&lt;区&gt;/&lt;名&gt;/specs/*.md</code>）。册子是契约，用例是它的影子，不是反过来。</li>
-            <li><strong>待办只看 <code>docs/todo.md</code></strong>，别处不留零碎待办；编号 <code>TD-###</code> 稳定不复用，做完整条删掉而不是标完成。<strong>没人做决定时不要擅自加条目。</strong></li>
-            <li><strong>clean break：不写旧数据迁移、不写兼容垫片</strong>。删功能就删干净——整族函数、册子里的契约条目（编号显式删除并写清为什么不再成立）、文档里的行与注释一起收。</li>
-            <li><strong>工作树里可能有使用者自己正在改的东西</strong>：不是这一轮改的文件别动；发现冲突先说清"发布物是否已包含它"，由人挑。</li>
-            <li><strong>提交由使用者发起</strong>，改完停在"未提交"，除非他明说提交。</li>
-            <li><strong>系统级动作只给命令</strong>（覆盖安装、删 <code>~\.airship</code> 下的旧数据、重启 explorer 等），由使用者执行。</li>
-            <li><strong>汇报口径</strong>：性能按用户可感知的指标报且要有实测数字；没解决就说没解决，别用"符合设计"辩护；外部引用（法条、格式规范、他人库的行为）先查原文再断言。</li>
+            <li><strong>Commands only through the justfile.</strong> The root <code>package.json</code> has no <code>scripts</code> — do not add them back.</li>
+            <li><strong>Read the matching spec book first</strong> (<code>src/&lt;zone&gt;/&lt;name&gt;/specs/*.md</code>). The book is the contract and the test is its shadow — not the other way around.</li>
+            <li><strong>For todos, read only <code>docs/todo.md</code></strong>; no scattered todos anywhere else. The numbers <code>TD-###</code> are stable and never reused; when done, delete the whole entry rather than marking it complete. <strong>When nobody has made a decision, do not add entries on your own.</strong></li>
+            <li><strong>Clean break: no old-data migrations, no compatibility shims.</strong> Deleting a feature means deleting it whole — the function family, the contract entries in the spec book (numbers explicitly deleted with why the contract no longer holds), and the lines and comments in the docs, all collected together.</li>
+            <li><strong>The working tree may hold the owner's own in-flight changes</strong>: do not touch files outside this round's scope; on finding a conflict, first state clearly "whether the release already contains it" and let the human decide.</li>
+            <li><strong>Commits are initiated by the owner</strong> — after changes, stop at "uncommitted" unless he explicitly says to commit.</li>
+            <li><strong>System-level actions only get commands</strong> (overwrite-install, deleting old data under <code>~\.airship</code>, restarting explorer, etc.), to be run by the owner.</li>
+            <li><strong>Reporting standard</strong>: performance is reported as user-perceivable metrics and must have measured numbers; if it is not solved, say it is not solved — never defend with "by design"; external references (laws, format specs, other libraries' behavior) — check the source text before asserting.</li>
           </ul>
 
-          <h2 class="sub" id="commands">命令只走 justfile</h2>
+          <h2 class="sub" id="commands">Commands only through the justfile</h2>
           <table>
-            <thead><tr><th>配方</th><th>做什么</th></tr></thead>
+            <thead><tr><th>Recipe</th><th>What it does</th></tr></thead>
             <tbody>
-              <tr><td><code>just build-apps</code></td><td>产各应用的 airship 包到 <code>dist-apps/</code>（每应用一次独立构建）</td></tr>
-              <tr><td><code>just compile</code></td><td>编译 runtime 的两个目标 → <code>src/runtime/out/{main,preload}</code>（没有 renderer）</td></tr>
-              <tr><td><code>just dev &lt;id&gt;</code></td><td>直跑那一个应用（先 build-apps；文档热更，清单与图标走包）</td></tr>
-              <tr><td><code>just start &lt;id&gt;</code></td><td>跑构建好的产物，文档从包里加载</td></tr>
-              <tr><td><code>just new-app &lt;id&gt; &lt;名&gt;</code></td><td>从 <code>templates/app</code> 造一个新应用</td></tr>
-              <tr><td><code>just shot</code></td><td>逐窗口截图（先 compile + build-apps），打每窗口内存与首屏耗时</td></tr>
-              <tr><td><code>just site [端口]</code></td><td>本地预览官网（<code>src/websites</code> 是纯静态的，没有构建步骤；默认 4321，只绑 127.0.0.1）</td></tr>
-              <tr><td><code>just typecheck</code> / <code>just test</code> / <code>just casecov</code></td><td>两个 tsconfig / 全部单测 / 册子编号与用例编号的双向差集</td></tr>
-              <tr><td><code>just check</code></td><td>提交前一轮：类型 + 单测 + 差集</td></tr>
-              <tr><td><code>just app-installer &lt;id&gt;</code></td><td>产那一个应用的每用户安装器 → <code>release/apps/&lt;id&gt;-Setup-&lt;版本&gt;.exe</code></td></tr>
-              <tr><td><code>just build-runtime</code> / <code>just build</code></td><td>打 runtime 安装包 / 两条一起跑（产物互不包含）</td></tr>
-              <tr><td><code>just verify-installer</code></td><td>已存在安装包时单独跑一次出包自检</td></tr>
-              <tr><td><code>just e2e</code> / <code>just wsld-real</code></td><td>要真环境的那两档（本机 ffmpeg / 本机 wslc）</td></tr>
+              <tr><td><code>just build-apps</code></td><td>produce each app's airship package into <code>dist-apps/</code> (one independent build per app)</td></tr>
+              <tr><td><code>just compile</code></td><td>compile the runtime's two targets → <code>src/runtime/out/{main,preload}</code> (there is no renderer)</td></tr>
+              <tr><td><code>just dev &lt;id&gt;</code></td><td>run that one app directly (build-apps first; docs hot-reload, manifest and icon from the package)</td></tr>
+              <tr><td><code>just start &lt;id&gt;</code></td><td>run the built artifact; the document loads from the package</td></tr>
+              <tr><td><code>just new-app &lt;id&gt; &lt;name&gt;</code></td><td>create a new app from <code>templates/app</code></td></tr>
+              <tr><td><code>just shot</code></td><td>screenshot every window (compile + build-apps first), printing per-window memory and first-paint time</td></tr>
+              <tr><td><code>just site [port]</code></td><td>preview the website locally (<code>src/websites</code> is purely static, no build step; defaults to 4321, bound to 127.0.0.1 only)</td></tr>
+              <tr><td><code>just typecheck</code> / <code>just test</code> / <code>just casecov</code></td><td>the two tsconfigs / all unit tests / the two-way diff between spec-book numbers and test numbers</td></tr>
+              <tr><td><code>just check</code></td><td>the pre-commit round: types + tests + diff</td></tr>
+              <tr><td><code>just app-installer &lt;id&gt;</code></td><td>produce that one app's per-user installer → <code>release/apps/&lt;id&gt;-Setup-&lt;version&gt;.exe</code></td></tr>
+              <tr><td><code>just build-runtime</code> / <code>just build</code></td><td>build the runtime installer / run both roads together (the artifacts never contain each other)</td></tr>
+              <tr><td><code>just verify-installer</code></td><td>run the post-build self-check alone when an installer already exists</td></tr>
+              <tr><td><code>just e2e</code> / <code>just wsld-real</code></td><td>the two tiers that need a real environment (this machine's ffmpeg / this machine's wslc)</td></tr>
             </tbody>
           </table>
           <p>
-            两条不变式靠配方依赖钉住，不靠人记得住：<code>build-runtime</code> 以清场开头，以上一次那颗不可能活着躺在 <code>release/</code> 里冒充新包；以出包自检收尾，没有"忘了自检"这条路。
+            Two invariants are pinned by recipe dependencies, not by anyone remembering: <code>build-runtime</code> begins with clearing, so the
+            previous installer cannot possibly be alive in <code>release/</code> posing as a new one; and it ends with the post-build self-check —
+            there is no road called "forgot the self-check".
           </p>
 
-          <h2 class="sub" id="newapp">加一个应用</h2>
-          <p>别手抄，用范本。<strong>runtime 侧任何文件都不用改。</strong>想照着一步一步走（含真实输出与报错原文），看<a href="./develop.html">开发教程</a>。</p>
-          <pre><code>just new-app hello 你好     <span class="c"># 复制 templates/app → src/apps/hello，换名、链 workspace、只产它的包</span>
-<span class="c"># 改三处：app.ts（清单）、hello.css（样式）、specs/hello.md（册子）</span>
-just build-apps            <span class="c"># 产 dist-apps/hello.airship</span>
-just dev hello             <span class="c"># 开窗口看，改代码热更</span>
-just shot                  <span class="c"># 逐窗口截图走查</span>
-just app-installer hello   <span class="c"># 产 release/apps/hello-Setup-&lt;版本&gt;.exe</span></code></pre>
-          <h3>一个应用该有的文件</h3>
+          <h2 class="sub" id="newapp">Adding an app</h2>
+          <p>Do not hand-copy; use the template. <strong>No file on the runtime side changes.</strong> To walk it step by step with real outputs and error texts, see the <a href="./develop.html">tutorial</a>.</p>
+          <pre><code>just new-app hello 你好     <span class="c"># copies templates/app → src/apps/hello, renames, links the workspace, builds only its package</span>
+<span class="c"># edit three places: app.ts (the manifest), hello.css (the styles), specs/hello.md (the spec book)</span>
+just build-apps            <span class="c"># produces dist-apps/hello.airship</span>
+just dev hello             <span class="c"># open the window; code changes hot-reload</span>
+just shot                  <span class="c"># screenshot walkthrough, window by window</span>
+just app-installer hello   <span class="c"># produces release/apps/hello-Setup-&lt;version&gt;.exe</span></code></pre>
+          <h3>The files one app must have</h3>
           <table>
-            <thead><tr><th>文件</th><th>规矩</th></tr></thead>
+            <thead><tr><th>File</th><th>The rule</th></tr></thead>
             <tbody>
-              <tr><td><code>package.json</code></td><td>包名 <code>@airship/&lt;id&gt;</code>；SDK、契约、react 记在 <code>devDependencies</code>（构建进包，运行时不需要机器上装着）</td></tr>
-              <tr><td><code>app.ts</code></td><td>纯数据清单，导出 <code>app: AppMeta</code>；主进程也要读它，所以不带任何组件引用</td></tr>
-              <tr><td><code>index.html</code></td><td>入口文档，引 <code>./main.tsx</code>（相对路径）；<strong>里面不写 CSP</strong></td></tr>
-              <tr><td><code>main.tsx</code></td><td>一行 <code>createAirshipApp({ meta, component, icon })</code></td></tr>
-              <tr><td><code>icon.png</code></td><td><strong>只认这一张源图</strong>，不套底板，颜色烘进图里；缺了产包期炸。svg / jpg / jpeg / webp 那批格式 2026-11-26 起退场——不是忽略，是点名拒绝（PK-004 / AP-002）</td></tr>
-              <tr><td><code>icon.ico</code></td><td>任务栏那颗外壳图标：一张<strong>多尺寸（16~256）</strong>的 ico，<strong>存成文件放在这里</strong>——产包只把它随源图搬进包根，全仓不转格式；缺了产包期响亮失败</td></tr>
-              <tr><td><code>specs/&lt;名&gt;.md</code> + <code>tests/*.test.tsx</code></td><td>册子与用例跟着它们管的代码放在这个区里</td></tr>
+              <tr><td><code>package.json</code></td><td>package name <code>@airship/&lt;id&gt;</code>; the SDK, the contract and react are listed under <code>devDependencies</code> (built into the package; nothing extra needs to be installed on the machine at run time)</td></tr>
+              <tr><td><code>app.ts</code></td><td>the pure-data manifest, exporting <code>app: AppMeta</code>; the main process reads it too, so it references no component code</td></tr>
+              <tr><td><code>index.html</code></td><td>the entry document, referencing <code>./main.tsx</code> (relative path); <strong>no CSP written inside</strong></td></tr>
+              <tr><td><code>main.tsx</code></td><td>one line: <code>createAirshipApp({ meta, component, icon })</code></td></tr>
+              <tr><td><code>icon.png</code></td><td><strong>the only source image accepted</strong> — no backing plate, colors baked in; missing it blows up at packing. The svg / jpg / jpeg / webp family retired on 2026-11-26 — not ignored, named and rejected (PK-004 / AP-002)</td></tr>
+              <tr><td><code>icon.ico</code></td><td>the taskbar's shell icon: one <strong>multi-size (16~256)</strong> .ico, <strong>stored as a file right here</strong> — packing only carries it alongside the source image into the package root; nothing in the repo converts formats; missing it fails packing loudly</td></tr>
+              <tr><td><code>specs/&lt;name&gt;.md</code> + <code>tests/*.test.tsx</code></td><td>the spec book and its tests live in the zone next to the code they govern</td></tr>
             </tbody>
           </table>
           <p>
-            清单缺哪件产包期炸哪件；图标路径不写进清单（那是文件约定），排序不存在（没有启动器格子要排）。<code>templates/app/</code> 不参与 <code>just casecov</code>
-            的双向差集、也不被 vitest 跑，复制进 <code>src/apps/&lt;id&gt;/</code> 之后才归这套规矩管。
+            Whatever the manifest lacks, packing blows up on; the icon path is never written into the manifest (that is a file convention), and
+            ordering does not exist (there are no launcher slots to arrange). <code>templates/app/</code> does not participate in
+            <code>just casecov</code>'s two-way diff and is not run by vitest; only after being copied into <code>src/apps/&lt;id&gt;/</code> does it
+            come under these rules.
           </p>
 
-          <h2 class="sub" id="manifest">清单怎么写</h2>
-          <p>清单只写"这个应用自己的事实"：</p>
+          <h2 class="sub" id="manifest">How to write a manifest</h2>
+          <p>The manifest writes only "this app's own facts":</p>
           <pre><code>export const app: AppMeta = {
-                                  <span class="c">// id 不写：唯一真源是 package.json 的 name（^[a-z][a-z0-9-]{0,31}$），产包注入 manifest.json</span>
-  name: '你好',                    <span class="c">// 界面显示名，不限字符</span>
-  description: '一句话说清它是干什么的',
-  flush: true,                    <span class="c">// 可选：内容区去掉 runtime 给的默认内边距</span>
-  defaultWidth: 1000,             <span class="c">// 可选：不写就用 1100×740，两维各自独立</span>
+                                  <span class="c">// no id: its single source of truth is package.json's name (^[a-z][a-z0-9-]{0,31}$), injected into manifest.json at packing</span>
+  name: '你好',                    <span class="c">// the display name shown in the UI; any characters work</span>
+  description: 'one sentence saying what it does',
+  flush: true,                    <span class="c">// optional: strips the content area's default padding given by the runtime</span>
+  defaultWidth: 1000,             <span class="c">// optional: without them, 1100×740; the two dimensions are independent</span>
   defaultHeight: 720,
-  platforms: ['windows']          <span class="c">// 可选：不写 = 全平台</span>
+  platforms: ['windows']          <span class="c">// optional: absent = all platforms</span>
 }</code></pre>
           <p>
-            <strong>被明确驳回过的字段别加回来</strong>：<code>iconPath</code>（等于假定图标必须是某种形状）、<code>order</code>（顺序是应用之间的关系，单个应用决定不了自己的排位）、窗口状态的记忆（尺寸由
-            <code>defaultWidth/defaultHeight</code> 定，改了必须立刻生效）。
+            <strong>Do not add back fields that were explicitly rejected</strong>: <code>iconPath</code> (would assume the icon must be some shape),
+            <code>order</code> (order is a relation between apps — one app cannot decide its own rank), and window-state memory (size is decided by
+            <code>defaultWidth/defaultHeight</code>, and changing them must take effect immediately).
           </p>
           <p>
-            id 的字符集收严有四条硬理由，实测下来只有这四类会坏：<code>#</code> 与 <code>?</code> 把 URL 里的 id 截断；<code>%</code>
-            让校验用的串和要用的目录名分叉；<code>: &lt; &gt; " | * / \</code> 在 Windows 上做不了目录名；空白进 URL 段整个地址无效。全小写顺带把大小写折叠的撞名消掉。界面显示名在 <code>name</code>，那里不限字符。
+            Tightening the id character set has four hard reasons, and in practice only these four kinds break: <code>#</code> and <code>?</code>
+            truncate the id inside a URL; <code>%</code> forks the validated string away from the directory name actually used;
+            <code>: &lt; &gt; " | * / \</code> cannot be directory names on Windows; whitespace inside a URL segment invalidates the whole address.
+            All-lowercase additionally removes the case-folding name collisions. The display name lives in <code>name</code>, which accepts any
+            characters.
           </p>
 
-          <h2 class="sub" id="code">代码怎么写</h2>
+          <h2 class="sub" id="code">How to write code</h2>
           <ul>
             <li>
-              <strong>入口只有一行</strong>：<code>createAirshipApp({ meta, component, icon })</code> 把清单与组件交给 SDK 宿主，宿主画标题栏、落主题、按 <code>flush</code>
-              给不留白。应用侧除了这一行不需要知道 runtime 的存在——这就是"包自持"的意思。
+              <strong>The entry is one line</strong>: <code>createAirshipApp({ meta, component, icon })</code> hands the manifest and the component
+              to the SDK host, which draws the title bar, applies the theme and leaves (or skips, per <code>flush</code>) the margins. Beyond this
+              one line the app side never needs to know the runtime exists — that is what "the package is self-contained" means.
             </li>
             <li>
-              <strong>拿 API 用 <code>useAppApi()</code></strong>（<code>src/sdk/api.ts</code>）。它不存在时响亮念出"这个包不是由 airship runtime 打开的，或 preload 没加载成功"，而不是静默空操作。
+              <strong>Get the API via <code>useAppApi()</code></strong> (<code>src/sdk/api.ts</code>). When it is missing it reads out loud —
+              <code>this package was not opened by the airship runtime, or preload failed to load</code> — instead of silently no-op'ing.
             </li>
             <li>
-              <strong>身份是真闸</strong>：每一道调用之前主进程先按 <code>event.sender</code> 反查归属，冒充别人的调用被拒时，界面上读得到的是契约层那句中文，不是 Electron 内部措辞。碰盘、联网、跑这台机器上的外部程序都不写进清单，写在随包自带的 <code>backend.ts</code> 里。
+              <strong>Identity is a real gate</strong>: before every call the main process first reverse-looks-up attribution from
+              <code>event.sender</code>; when a call impersonating another app is rejected, the UI reads the contract layer's own sentence —
+              "Identity mismatch: request rejected" — not an Electron internal. Touching disk, the network or an external program is never written
+              into the manifest; it is written in the package's own <code>backend.ts</code>.
             </li>
             <li>
-              <strong>观感用宿主给的 CSS 变量与 <code>useTheme()</code></strong>，别另调一套配色。<code>IconButton</code> / <code>Titlebar</code> /
-              <code>renderTrayIcon()</code> 这些也从 SDK 拿。（Albedo 是"不跟壳主题联动"的显式例外，只此一家。）
+              <strong>Look-and-feel uses the host's CSS variables and <code>useTheme()</code></strong> — do not tune your own palette.
+              <code>IconButton</code> / <code>Titlebar</code> / <code>renderTrayIcon()</code> also come from the SDK. (Albedo is the one explicit
+              exception of "not linked to the shell theme", and the only one.)
             </li>
             <li>
-              <strong>需要"正在看什么"就 <code>api.window.setTitle(书名|null)</code></strong>：窗口中段念书名本身，任务栏那侧拼成「应用名 · 书名」。
+              <strong>If you need "what is being looked at", call <code>api.window.setTitle(bookTitle|null)</code></strong>: the title bar's middle
+              reads the book title itself, and the taskbar side composes "app name · book title".
             </li>
-            <li>
-              <strong>包内引用不许越出包</strong>：入口 html 里的 <code>src</code>/<code>href</code> 必须是相对路径，外部资源要么打进包、要么内联（<code>data:</code> / <code>blob:</code>）。
-            </li>
-            <li><strong>不要新增手写别名</strong>：说明符一律写包名 <code>@airship/...</code>，边界由 node 的解析器守。</li>
-            <li><strong>改 SDK 的导出等于改公开面</strong>（TD-013 挂着独立发布），要动先在架构文档那节说清理由。</li>
+            <li><strong>References inside the package may not escape it</strong>: every <code>src</code>/<code>href</code> in the entry html must be a relative path; an external resource is either packed in or inlined (<code>data:</code> / <code>blob:</code>).</li>
+            <li><strong>Add no new hand-written aliases</strong>: specifiers are always package names <code>@airship/...</code>; the boundary is enforced by node's resolver.</li>
+            <li><strong>Changing the SDK's exports means changing the public surface</strong> (TD-013 flags the standalone publication) — if you must, state the reason in the architecture doc's section first.</li>
           </ul>
 
-          <h2 class="sub" id="spec">规格册</h2>
+          <h2 class="sub" id="spec">Spec books</h2>
           <p>
-            每个功能在动之前先有一份规格册，四档结构：<strong>Purpose → Requirement → Scenario → WHEN/THEN</strong>。册子是用户可见契约的唯一清单，给人读、给人 review；可执行测试是它的影子，不是反过来。
+            Every feature gets a spec book before it is touched, in a four-tier structure: <strong>Purpose → Requirement → Scenario →
+            WHEN/THEN</strong>. The book is the sole inventory of the user-visible contract — written for humans to read and review; executable
+            tests are its shadow, not the other way around.
           </p>
-          <pre><code>#### Scenario: BK-032 MOBI 与 EPUB 走同一条打开动作，书名、作者与章节都落得下来
-- **WHEN** 打开一份 MOBI（<span class="c">code/make-mobi.py</span> 造的《道德經》全本样本：扉页 + 两册 + 八十一章）
-- **THEN** 读得出书名与作者，切成 84 节，且每一节都有内容（没有空节）
-- **AND** 第三节是「第一章」，正文读得到「道，可道也」；第四节读得到「天下皆知美之為美」</code></pre>
+          <pre><code>#### Scenario: BK-032 MOBI takes the same open action as EPUB; title, author and chapters all land
+- **WHEN** a MOBI is opened (<span class="c">code/make-mobi.py</span>'s 《道德經》 full-text sample: title page + two books + eighty-one chapters)
+- **THEN** the title and author read out, it splits into 84 sections, and every section has content (no empty section)
+- **AND** section three is 「第一章」, its body reads 「道，可道也」; section four reads 「天下皆知美之為美」</code></pre>
           <ul>
-            <li><strong>只写可观察结果</strong>：界面读得到哪句话、错误文案原文、交给外部 CLI 的命令行、落盘文件的形状。✗ <code>THEN settings 缓存命中</code>（键写错也能绿）→ ✓ <code>THEN 重启后读到的还是刚才那本的书号</code>。</li>
-            <li><strong>不写实现</strong>：不出现类名、方法名、控件名——实现变了册子不该变。唯一例外是系统边界上的契约：与 <code>ffmpeg</code> / <code>wslc</code> 的调用契约、与 runtime 的跨进程调用（错误文案原文）。</li>
-            <li><strong>一条 Scenario ≤ 5 行，只锁一个不变量。</strong></li>
-            <li><strong>编号是稳定句柄</strong>：形如 <code>BR-001</code>，按册子前缀分组；不复用、不重排，删除是显式动作，要说清这条契约为什么不再成立。新场景先选节、再取该前缀下的下一个号，所以全局 ID 不保证递增。</li>
-            <li><strong>界面观感不进册子</strong>（宽度、圆角、对齐、真排版好不好看）——那是 <code>just shot</code> 截图走查的事，产物不入代码库。</li>
-            <li><strong>写不出可执行判据的期望别进册子</strong>，记到 <code>docs/architecture.md</code> 对应小节；只能在真机上观察的东西（单实例锁、崩溃隔离、任务栏缩略图）也一样。</li>
-            <li><strong>bug fix 必须先补 Scenario</strong>（描述现象），再补可执行用例，再改代码。</li>
+            <li><strong>Observable results only</strong>: which sentence the UI reads, the error text verbatim, the command line handed to the external CLI, the shape of the file on disk. ✗ <code>THEN settings cache hit</code> (a wrong key could still show green) → ✓ <code>THEN after restart the read-back is the same book's id</code>.</li>
+            <li><strong>No implementation</strong>: no class names, method names or control names — when the implementation changes, the book should not. The one exception is contracts on the system edge: the calling contract with <code>ffmpeg</code> / <code>wslc</code>, the cross-process contract with the runtime (error texts verbatim).</li>
+            <li><strong>One Scenario ≤ 5 lines, locking exactly one invariant.</strong></li>
+            <li><strong>Numbers are stable handles</strong>: shaped like <code>BR-001</code>, grouped by book prefix; never reused, never renumbered, and deletion is an explicit act that must state why this contract no longer holds. A new scenario first picks its section, then takes the next free number under that prefix — so global ids are not guaranteed monotonic.</li>
+            <li><strong>Visual look-and-feel stays out of the book</strong> (widths, corner radii, alignment, whether the real typesetting looks good) — that is <code>just shot</code>'s screenshot walkthrough's job, and the screenshots never enter the repository.</li>
+            <li><strong>An expectation with no executable criterion does not go into a spec book</strong>; record it in the matching section of <code>docs/architecture.md</code> — same for anything only observable on a real machine (the single-instance lock, crash isolation, taskbar thumbnails).</li>
+            <li><strong>A bug fix must add the Scenario first</strong> (describing the symptom), then the executable test, then the code.</li>
           </ul>
           <p>
-            现有 23 本：runtime 7 本（backend / bridge / logging / runtime / storage / theme / tray）+ 应用区 2 本（app-model / package）+ 共享 1 本（textdecode）+ 应用 13 本（Reader 两本〈书架与阅读器 + 书库〉，Dago、Life Game、FFmpeg、SVG Editor、S3、Icon Helper 各一本，airship-wsld 五本）。索引与前缀表见 <code>docs/specs/index.md</code>——新册子的两字母前缀要取没被占用的，索引表里查。
+            There are 23 books today: runtime 7 (backend / bridge / logging / runtime / storage / theme / tray) + the app-zone 2 (app-model / package) + shared 1 (textdecode) + apps 13 (Reader has two — the shelf/reader book and the library book — Dago, Life Game, FFmpeg, SVG Editor, S3 and Icon Helper one each, airship-wsld five). The index and the prefix table are in <code>docs/specs/index.md</code> — a new book's two-letter prefix must be unclaimed; check the table.
           </p>
 
-          <h2 class="sub" id="tests">用例与替身</h2>
+          <h2 class="sub" id="tests">Tests and the fake runtime</h2>
           <p>
-            用例标题以同一个编号开头，<code>just casecov</code> 做双向差集：册里有号没用例 = 未实现，用例挂了号册里没有 = 私测（禁止）。差集只看"有没有"，不看次数；同一条契约要多条用例钉住时，编号重复出现即可。
+            Test titles start with the same number, and <code>just casecov</code> runs the two-way diff: a number in the book with no test = not
+            implemented; a test carrying a number that is not in the book = a private test (forbidden). The diff checks presence only, never counts;
+            when one contract needs several tests, just repeat the number.
           </p>
-          <pre><code><span class="c">// src/runtime/specs/backend.md 里那条叫「BE-011 关掉应用窗口，它名下的后端跟着收掉」，</span>
-<span class="c">// 钉它的用例在 src/runtime/tests/backend.test.ts：</span>
-it('BE-011 收掉一个应用的后端，别的应用的一条不碰', async () =&gt; { … })</code></pre>
+          <pre><code><span class="c">// the scenario in src/runtime/specs/backend.md is titled "BE-011 Closing the app window reaps the backend under it",</span>
+<span class="c">// and the test that pins it lives in src/runtime/tests/backend.ts:</span>
+it('BE-011 reaping one app\'s backend leaves every other app\'s untouched', async () =&gt; { … })</code></pre>
           <ul>
             <li>
-              <strong>替身住 SDK，不住 runtime 的测试目录</strong>：<code>@airship/sdk/testing</code> 的 <code>TestAirship</code> 与
-              <code>mountUi</code>。应用不许引 runtime，用例也不能——否则"包自持"在测试里是假的；而且外部作者复制范本出去后要拿到同一个替身。
+              <strong>The fake lives in the SDK, not in runtime's test directory</strong>: <code>TestAirship</code> and <code>mountUi</code> from
+              <code>@airship/sdk/testing</code>. Apps may not import the runtime, and neither may their tests — otherwise "the package is
+              self-contained" is fake in the tests; and an external author who copies the template out must get the same fake.
             </li>
             <li>
-              <strong>替身只能实现真 API 面上存在的方法</strong>。两条教训：替身窗口写过 <code>setAppUserModelId</code>（BrowserWindow 上根本没有这个方法），用例绿着而真机没生效；<code>window.x?.()</code>
-              这种可选链会把"方法不存在"吞成静默空操作——缺什么要喊出来，别默默跳过。
+              <strong>The fake may only implement methods that exist on the real API surface.</strong> Two lessons: a fake window once had
+              <code>setAppUserModelId</code> (a method BrowserWindow simply does not have), tests green while the real machine did nothing; and
+              <code>window.x?.()</code> swallows "method missing" into a silent no-op — what is missing must be shouted, never skipped quietly.
             </li>
             <li>
-              <strong>挂载器按"用户看得见的话"断言</strong>，故意不引第三方测试库：<code>mountUi(&lt;App api={fake.api} /&gt;, { fake })</code> →
-              <code>m.text()</code> / <code>m.type(...)</code> / <code>m.press('添加')</code>。异步链路靠 <code>settle()</code> 把微任务与定时器跑干净再断言。
+              <strong>The mounters assert in "the words the user can see"</strong>, deliberately pulling in no third-party test library:
+              <code>mountUi(&lt;App api={fake.api} /&gt;, { fake })</code> → <code>m.text()</code> / <code>m.type(...)</code> /
+              <code>m.press('Add')</code>. Async chains rely on <code>settle()</code> to drain microtasks and timers before asserting.
             </li>
-            <li><strong>jsdom 没有 2D canvas</strong>：画布类判据只断言文字、状态与几何数字，"真画出来了"归 <code>just shot</code>。</li>
-            <li><strong>整面 <code>vi.mock('@airship/sdk', ...)</code> 会把 SDK 的其他导出一起抹掉</strong>（踩过：<code>useTheme</code> 凭空不见）。要部分替换就用 <code>vi.mock('@airship/sdk', async (importOriginal) =&gt; ({ ...(await importOriginal()), ... }))</code>。</li>
-            <li><strong>真素材跟着用例走</strong>，放在该区 <code>tests/fixtures/</code>；仓库根不留 <code>fixtures/</code>。</li>
-            <li><strong>需要真环境的用例门控</strong>：按环境变量跳过（<code>VCP_E2E=1</code>、<code>AIRSHIP_WSLD_INTEGRATION=1</code>），标题里照样带编号——静态扫描算它已实现，跑没跑由那档变量决定。外部服务的替身要<strong>被证明真接住了请求</strong>：S3 那条链路起一个真跑在 <code>127.0.0.1</code> 上的假 S3 服务——网络活在包自带后端进程里的 AWS SDK 上过，拦调用方全局对象的 <code>fetch</code> 拦不到它，早期版本因此把请求发到了真端点。</li>
+            <li><strong>jsdom has no 2D canvas</strong>: canvas-side criteria only assert text, state and geometry numbers; "actually drawn" belongs to <code>just shot</code>.</li>
+            <li><strong>A blanket <code>vi.mock('@airship/sdk', ...)</code> wipes the SDK's other exports with it</strong> (fallen into: <code>useTheme</code> vanished into thin air). For a partial swap use <code>vi.mock('@airship/sdk', async (importOriginal) =&gt; ({ ...(await importOriginal()), ... }))</code>.</li>
+            <li><strong>Real fixtures travel with the tests</strong>, in the zone's <code>tests/fixtures/</code>; no <code>fixtures/</code> at the repository root.</li>
+            <li><strong>Tests needing a real environment are gated</strong>: skipped by environment variable (<code>VCP_E2E=1</code>, <code>AIRSHIP_WSLD_INTEGRATION=1</code>), and the title still carries the number — the static scan counts it as implemented; whether it ran is that variable's business. A stand-in for an external service must be <strong>proven to actually receive the request</strong>: the S3 chain runs a fake S3 service actually listening on <code>127.0.0.1</code> — the network lives inside the package's own backend process's AWS SDK, so stubbing the caller's global <code>fetch</code> never sees it, and an early version therefore sent requests to the real endpoint.</li>
           </ul>
 
-          <h2 class="sub" id="verify">三档验证</h2>
+          <h2 class="sub" id="verify">Three tiers of verification</h2>
           <table>
-            <thead><tr><th>档</th><th>命令</th><th>能验到哪</th></tr></thead>
+            <thead><tr><th>Tier</th><th>Command</th><th>How far it verifies</th></tr></thead>
             <tbody>
-              <tr><td>自动化</td><td><code>just check</code>（= typecheck + test + casecov）</td><td>逻辑与契约措辞、架构不变量的可执行版本（扫 import 图、扫 runtime 里不许出现具体应用 id）、册子与用例的双向差集</td></tr>
-              <tr><td>像素</td><td><code>just shot</code></td><td>逐窗口截图 + 每窗口内存与首屏耗时；同时是"包真能被 runtime 跑起来"的端到端凭据（窗口加载的是 <code>airship://&lt;id&gt;/index.html</code>）</td></tr>
-              <tr><td>真环境</td><td><code>just e2e</code> / <code>just wsld-real</code></td><td>本机 ffmpeg 真编码、本机 wslc 只读命令</td></tr>
+              <tr><td>Automated</td><td><code>just check</code> (= typecheck + test + casecov)</td><td>logic and contract wording, the executable version of the architecture invariants (import-graph scan, no specific app id allowed in runtime), the two-way diff between books and tests</td></tr>
+              <tr><td>Pixels</td><td><code>just shot</code></td><td>per-window screenshots + per-window memory and first-paint time; also the end-to-end proof "the package really runs on the runtime" (the window loads <code>airship://&lt;id&gt;/index.html</code>)</td></tr>
+              <tr><td>Real environment</td><td><code>just e2e</code> / <code>just wsld-real</code></td><td>this machine's ffmpeg doing a real encode, this machine's wslc read-only commands</td></tr>
             </tbody>
           </table>
-          <p>截图模式几条要记住的：</p>
+          <p>Things to remember about screenshot mode:</p>
           <ul>
-            <li><strong>只有截图那一条命令会先构建</strong>。裸跑截图命令截的是上一次留在 <code>out/</code> 的构建——看着像"改动没生效"。</li>
-            <li><strong>等待要够长</strong>：冷启动的外部命令实测可以到 2.5 s，等 1.5 s 永远截成空壳，看着像应用有 bug。报"某功能坏了"之前先排除工装时序与文件系统抖动，连跑两遍全绿再下结论。</li>
-            <li><strong>截图只拍视口</strong>；折叠线下的那一栏要临时改窗口高度，看完还原并重新构建。</li>
-            <li><strong>hover 才出现的东西，截图模式驱动不了鼠标</strong>：只能临时加一句"自动展开"，看完还原、重建，并确认 <code>git status</code> 里没有补丁残留。</li>
-            <li>喂真素材走 <code>AIRSHIP_AUTOTEST='{"app":"...","path":"C:/..."}'</code>（值是 JSON，<strong>路径必须写正斜杠</strong>；反斜杠解出来是 <code>\U</code>，解析失败后只打一句"忽略"，截图看起来像功能没做）。截图模式的整份家在 <code>~\.airship-shot</code>，写进日常那一份读不到。</li>
-            <li>验证报告要说清：哪一半靠用例、哪一半靠像素、哪一半没验到。<strong>临时补丁必须还原并重建后才算交付。</strong></li>
+            <li><strong>Only the screenshot command builds first.</strong> Running the screenshot binary bare shoots whatever build is still sitting in <code>out/</code> — which looks exactly like "my change had no effect".</li>
+            <li><strong>Wait long enough</strong>: a cold-start external command measured up to 2.5 s; waiting 1.5 s always shoots an empty shell and looks like an app bug. Before reporting "feature X is broken", rule out harness timing and filesystem jitter — run it twice, both green, then conclude.</li>
+            <li><strong>Screenshots capture the viewport only</strong>; for a row below the fold, temporarily change the window height, and restore + rebuild after looking.</li>
+            <li><strong>Anything that only appears on hover cannot be driven in screenshot mode</strong>: the only way is to temporarily add an "auto-expand" line, restore and rebuild after looking, and confirm <code>git status</code> shows no patch residue.</li>
+            <li>Feed real material via <code>AIRSHIP_AUTOTEST='{"app":"...","path":"C:/..."}'</code> (the value is JSON, and <strong>paths must use forward slashes</strong>; backslashes decode into <code>\U</code>, and after a parse failure it just prints "[shot] AIRSHIP_AUTOTEST is not valid JSON, ignored" — the screenshot then looks like the feature was never built). Screenshot mode moves the entire home to <code>~\.airship-shot</code>; writing into the daily tree is not visible to it.</li>
+            <li>A verification report must state: which half rests on tests, which half on pixels, which half went unverified. <strong>A temporary patch counts as delivered only after being reverted and rebuilt.</strong></li>
           </ul>
 
-          <h2 class="sub" id="release">出包与分发</h2>
-          <pre><code>just build-apps            <span class="c"># 八个包 → dist-apps/&lt;id&gt;.airship</span>
-just app-installer airship-reader   <span class="c"># 先产 airship-reader 那份包，再裹成每用户安装器</span>
-just build-runtime         <span class="c"># 清场 → 编译 → NSIS → 自检 + .sha256（纯 runtime）</span>
-just build                 <span class="c"># 两条一起跑</span></code></pre>
+          <h2 class="sub" id="release">Shipping and distribution</h2>
+          <pre><code>just build-apps            <span class="c"># the eight packages → dist-apps/&lt;id&gt;.airship</span>
+just app-installer airship-reader   <span class="c"># first airship-reader's package, then wrap it into a per-user installer</span>
+just build-runtime         <span class="c"># clear → compile → NSIS → self-check + .sha256 (pure runtime)</span>
+just build                 <span class="c"># both roads together</span></code></pre>
           <ul>
-            <li><strong>先跑过一次 <code>just build-runtime</code></strong> 再产应用安装器：应用安装器用的 <code>makensis</code> 是 electron-builder 缓存里那份。</li>
-            <li><strong>两个分发物互不包含</strong>：安装包是纯 runtime，应用包只落在 <code>dist-apps/</code> 并由各家自己的安装器装。</li>
-            <li><strong>运行期没有任何确认闸门</strong>：欢迎页念落点、带后台的多念一句功能（措辞由 <code>@airship/contract</code> 供，别在界面或 NSI 里另写一份），装完双击快捷方式直接开窗口。</li>
-            <li><code>src/runtime/out/</code>、<code>dist-apps/</code>、<code>release/</code>、<code>shots/</code> 都不入库，根目录保持干净；中间产物写到系统临时目录。</li>
-            <li>没有代码签名（TD-003），也没有自动更新链路（TD-004）。</li>
+            <li><strong>Run <code>just build-runtime</code> once first</strong> before producing app installers: the <code>makensis</code> the app installers use is the one in electron-builder's cache.</li>
+            <li><strong>The two distribution artifacts never contain each other</strong>: the installer is pure runtime; app packages land only in <code>dist-apps/</code> and are installed by each app's own installer.</li>
+            <li><strong>No confirmation gate at run time</strong>: the welcome page reads out the landing spot, a backend app gets one extra feature line (the wording comes from <code>@airship/contract</code> — write no second copy in the UI or the NSI), and after installing, double-clicking the shortcut opens the window directly.</li>
+            <li><code>src/runtime/out/</code>, <code>dist-apps/</code>, <code>release/</code>, <code>shots/</code> are all untracked — keep the root clean; intermediate artifacts go to the system temp directory.</li>
+            <li>No code signing (TD-003), and no auto-update chain (TD-004).</li>
           </ul>
 
-          <h2 class="sub" id="versioning">版本号规矩</h2>
-          <p>只有两条：</p>
+          <h2 class="sub" id="versioning">Version-number rules</h2>
+          <p>Only two:</p>
           <ul>
             <li>
-              <strong>根 <code>package.json</code> 与 <code>src/runtime/package.json</code> 保持一致</strong>——它们是同一个发布物，就该念同一个数（现 0.4.0）。产包器取<strong>根</strong>那份当包清单里的
-              <code>sdkVersion</code>，两处不一致等于清单在说谎。
+              <strong>The root <code>package.json</code> and <code>src/runtime/package.json</code> stay identical</strong> — same release artifact,
+              same number (currently 0.4.x). The packager takes <strong>the root's</strong> as the package manifest's <code>sdkVersion</code>;
+              the two disagreeing means the manifest is lying.
             </li>
-            <li><strong>各应用自己的 <code>package.json</code> 版本独立演化</strong>，不跟 runtime 跳：一个应用发自己的版不该惊动别的区和 runtime。</li>
+            <li><strong>Each app's own <code>package.json</code> version evolves independently</strong>, never jumping with the runtime: one app releasing should not disturb the other zones or the runtime.</li>
           </ul>
-          <p>runtime 的 <code>package.json</code> 里 electron 必须写<strong>固定版本</strong>（<code>45.2.3</code>，不带 <code>^</code>）——electron-builder 要按它下载对应平台的二进制，写范围会直接被拒。</p>
+          <p>In the runtime's <code>package.json</code>, electron must be a <strong>pinned version</strong> (<code>45.2.3</code>, no <code>^</code>) — electron-builder downloads the per-platform binary by it, and a range gets you outright rejected.</p>
 
-          <h2 class="sub" id="pitfalls">踩过的坑</h2>
+          <h2 class="sub" id="pitfalls">Pits already fallen into</h2>
           <table>
-            <thead><tr><th>症状</th><th>成因与规矩</th></tr></thead>
+            <thead><tr><th>Symptom</th><th>Cause and the rule</th></tr></thead>
             <tbody>
-              <tr><td><code>import * as x from '@airship/sdk/testing'</code> 拿到<strong>空对象</strong>而不是报错</td><td>源码包被 Node 直接加载时解不开省略扩展名的相对 import。这些包内部写 <code>./foo.ts</code> / <code>./foo.tsx</code>；vitest 那边还要 <code>server.deps.inline: [/^@airship\//]</code>。</td></tr>
-              <tr><td>包工装"静默失效"、注册表"安静地空着"</td><td><code>mkdtempSync</code> 在 <code>node:fs</code> 不在 <code>node:os</code>；从 os 引拿到 undefined。用例的包目录每次新开一个临时目录，不按 pid 复用——Windows 上 <code>rmSync(force)</code> 会把"删不掉"咽下去，旧格式残包留在原地。</td></tr>
-              <tr><td><code>useState</code> 读到 <code>null</code></td><td>workspace 软链进 <code>node_modules</code> 后，rollup 的 commonjs 互操作会把 react 各包一遍。三份构建配置都写了 <code>resolve.dedupe: ['react','react-dom','react/jsx-runtime']</code>，摘掉就崩——别按"看起来多余"删它。</td></tr>
-              <tr><td>一串 <code>TS1261 / differs only in casing</code></td><td>npm workspaces 的软链按调用进程的 cwd 拼法落盘。这台机器上真实目录是 <code>C:\Users\xyzwp\Develop\airship</code>，命令一律按这个拼法走；已经踩了就 <code>rm -rf node_modules/@airship &amp;&amp; npm install</code> 重建软链，再清 <code>node_modules/.vite</code>。npm 不清 lock 里已不存在的 workspace 孤儿条目，要手删那一块。</td></tr>
-              <tr><td>装一次 Electron 二进制要等很久 / 直接失败</td><td>Electron 与 electron-builder 的二进制走 npmmirror：<code>.npmrc</code> 里配了 <code>electron_mirror</code> 与 <code>electron_builder_binaries_mirror</code>，<code>build-runtime</code> 里也显式带上同名环境变量。</td></tr>
-              <tr><td>暗色模式下书叶还是白底</td><td>EPUB 自带 CSS 会盖过渲染器那层，只能往每节文档注入带 <code>!important</code> 的纸面样式，换主题时对已渲染页重打、新页在 <code>load</code> 里补。</td></tr>
-              <tr><td>封面画成破图</td><td>靠 <code>file:///</code> 拼地址会被应用窗口 CSP 拦掉；桥上没有文件面，改成随包自带的后端读字节（base64 过 <code>backend.invoke</code>）→ <code>data:</code> URL，<code>img-src</code> 已放行 <code>data:</code>。<code>airship://</code> 下 <code>blob:</code> 也不被 <code>'self'</code> 覆盖，用到它的 <code>style-src</code> 要写 <code>blob:</code>。</td></tr>
-              <tr><td>Python 脚本打印 <code>✓</code> 或韩文报 <code>UnicodeEncodeError</code></td><td>控制台默认 GBK：脚本里用 ASCII 或中文（GBK 能编码）；乱码输出不代表文件坏了。PowerShell 5.1 读无 BOM 的 UTF-8 <code>.ps1</code> 按 GBK 解，所以 <code>.ps1</code> 要纯 ASCII。Git Bash 的 MSYS 路径转换会破坏 NSIS 的 <code>/S</code>，静默安装走 <code>cmd //c "set VAR=...&amp;&amp; prog.exe /S"</code>。</td></tr>
-              <tr><td>图标格式转换</td><td><strong>仓里没有任何转图标的脚本</strong>（resvg、Pillow 那条路 2026-11-26 一起退场）。任务栏那颗 <code>.ico</code> 是存进仓库的文件：应用目录里一张多尺寸（16~256）的 <code>icon.ico</code>，产包只随源图搬进包根；改了源图要在外部工具里自己重出那张。</td></tr>
-              <tr><td><code>just dev</code> 里看到 <code>undefinedp</code> 这类怪值</td><td>先怀疑热更新：React Fast Refresh 会保住已挂载组件的 <code>useRef</code>，改了 state 形状后旧进程里还是老形状。截图模式每次是新进程，所以只有直跑那边会看到——重启一次，别写防御性代码。</td></tr>
-              <tr><td>界面上"设置像没存过"但画得好好的</td><td>截图模式整份家在 <code>~\.airship-shot</code>，要喂真数据得灌进那一棵树。</td></tr>
-              <tr><td>托盘徽标只更新了提示文字</td><td>Windows 托盘图标是位图，主进程没有画字的能力；要画出带数字的图标，应用侧用 <code>renderTrayIcon()</code> 生成 <code>iconDataUrl</code> 一起传。</td></tr>
+              <tr><td><code>import * as x from '@airship/sdk/testing'</code> yields an <strong>empty object</strong> instead of an error</td><td>When a source package is loaded directly by Node, extensionless relative imports cannot resolve. These packages write <code>./foo.ts</code> / <code>./foo.tsx</code> internally; vitest additionally needs <code>server.deps.inline: [/^@airship\//]</code>.</td></tr>
+              <tr><td>The fixture packager "silently stops working", the registry "quietly stays empty"</td><td><code>mkdtempSync</code> is in <code>node:fs</code>, not <code>node:os</code>; importing from os gives undefined. Each test's package directory opens a fresh temp directory — no reuse by pid: on Windows <code>rmSync(force)</code> swallows "could not delete", leaving an old-format package in place, and registration just reports "unknown app id".</td></tr>
+              <tr><td><code>useState</code> reads <code>null</code></td><td>Once workspace symlinks land in <code>node_modules</code>, rollup's commonjs interop wraps react packages once each. All three build configs set <code>resolve.dedupe: ['react','react-dom','react/jsx-runtime']</code> — remove it and it breaks; do not delete it as "looks redundant".</td></tr>
+              <tr><td>A string of <code>TS1261 / differs only in casing</code></td><td>npm workspaces' symlinks are written per the calling process's cwd casing. The real directory on this machine is <code>C:\Users\xyzwp\Develop\airship</code> — always run commands with that casing; if already bitten, <code>rm -rf node_modules/@airship &amp;&amp; npm install</code> to rebuild the links, then clear <code>node_modules/.vite</code>. npm install/prune does not remove dead workspace entries from the lock — delete that block by hand.</td></tr>
+              <tr><td>Installing an Electron binary takes forever / fails outright</td><td>Electron and electron-builder binaries come via npmmirror: the local <code>.npmrc</code> configures <code>electron_mirror</code> and <code>electron_builder_binaries_mirror</code>, and <code>build-runtime</code> also passes the same variables explicitly.</td></tr>
+              <tr><td>The book page is still white in dark mode</td><td>The EPUB's own CSS overrides the renderer layer — the only way is to inject a paper style with <code>!important</code> into each chapter document: re-apply it to already-rendered pages on theme switch, and add it in <code>load</code> for new pages.</td></tr>
+              <tr><td>The cover renders as a broken image</td><td>Assembling a <code>file:///</code> URL gets blocked by the app window's CSP; there is no file surface on the bridge, so the bundled backend reads the bytes instead (base64 through <code>backend.invoke</code>) → a <code>data:</code> URL, and <code>img-src</code> already allows <code>data:</code>. Under <code>airship://</code>, <code>blob:</code> is also not covered by <code>'self'</code> — any <code>style-src</code> using it must list <code>blob:</code>.</td></tr>
+              <tr><td>A Python script printing <code>✓</code> or Korean raises <code>UnicodeEncodeError</code></td><td>The console defaults to GBK: use ASCII or Chinese in scripts (GBK can encode Chinese); garbled output does not mean the file is broken. PowerShell 5.1 decodes a BOM-less UTF-8 <code>.ps1</code> as GBK, so <code>.ps1</code> files must be pure ASCII. Git Bash's MSYS path conversion breaks NSIS's <code>/S</code>; silent installs go through <code>cmd //c "set VAR=...&amp;&amp; prog.exe /S"</code>.</td></tr>
+              <tr><td>Icon format conversion</td><td><strong>The repository contains no icon-converting script whatsoever</strong> (the resvg / Pillow road retired together on 2026-11-26). The taskbar's <code>.ico</code> is a file stored in the repo: one multi-size (16~256) <code>icon.ico</code> in the app directory, carried into the package root alongside the source image; after editing the source image you must re-produce that <code>.ico</code> in an external tool.</td></tr>
+              <tr><td>Odd values like <code>undefinedp</code> seen under <code>just dev</code></td><td>Suspect hot reload first: React Fast Refresh preserves the <code>useRef</code> of already-mounted components, so after changing a state shape the old process still holds the old one. Screenshot mode starts a fresh process each time — only the direct run shows this. Restart once; do not write defensive code.</td></tr>
+              <tr><td>The UI shows "settings look unsaved" yet everything is drawn fine</td><td>Screenshot mode moves the entire home to <code>~\.airship-shot</code>; to feed real data, pour it into that tree.</td></tr>
+              <tr><td>The tray badge only updates its tooltip text</td><td>Windows tray icons are bitmaps and the main process cannot draw text; to show a numbered icon, the app side generates <code>iconDataUrl</code> with <code>renderTrayIcon()</code> and sends it along.</td></tr>
             </tbody>
           </table>
 
-          <h2 class="sub" id="checklist">收尾检查单</h2>
+          <h2 class="sub" id="checklist">Wrap-up checklist</h2>
           <ol>
-            <li>新改动有没有对应的册子场景？bug fix 先补 Scenario，再补用例，再改代码。</li>
-            <li><code>just check</code> 全绿（类型 + 单测 + 差集双向零缺漏）。</li>
-            <li>动了界面观感？跑 <code>just shot</code> 走查截图，确认临时补丁已还原并重建，<code>git status</code> 干净。</li>
-            <li>要跑外部程序？写进应用自己的 <code>backend.ts</code>，runtime 一行都不用改——它不认识任何具体工具。</li>
-            <li>改了 SDK 导出？等于改公开面，同步 <code>docs/architecture.md</code> 对应小节。</li>
-            <li>"还没做 / 做不了 / 这期不做"记进 <code>docs/todo.md</code>（只在有人做了决定时）；架构文档里只留状态标记，不另开一章。</li>
-            <li>停在"未提交"，把改动、验证口径（哪一半用例、哪一半像素、哪一半没验到）和实测数字讲清楚，由使用者决定提交。</li>
+            <li>Does the new change have a matching spec-book scenario? A bug fix adds the Scenario first, then the test, then the code.</li>
+            <li><code>just check</code> fully green (types + tests + a two-way diff with zero gaps).</li>
+            <li>Touched the visual layer? Run <code>just shot</code> for the screenshot walkthrough, confirm the temporary patch is reverted and rebuilt, and <code>git status</code> is clean.</li>
+            <li>Need to run an external program? Write it into the app's own <code>backend.ts</code> — not one line of the runtime changes; it knows no specific tools.</li>
+            <li>Changed the SDK's exports? That is changing the public surface — sync the matching section of <code>docs/architecture.md</code>.</li>
+            <li>"Not done yet / cannot do / not this round" goes into <code>docs/todo.md</code> (only when somebody has made a decision); the architecture doc keeps status markers only — no extra chapter.</li>
+            <li>Stop at "uncommitted"; present the changes, the verification standard (which half tests, which half pixels, which half unverified) and the measured numbers, and let the owner decide on committing.</li>
           </ol>
-          <a class="backtop" href="#develop">↑ 回到第二部分开头</a>
+          <a class="backtop" href="#develop">↑ Back to the start of Part two</a>
         </article>
       </div>
     </main>
 
     <footer class="site-footer">
       <div class="wrap cols">
-        <span>本页内容与仓库真源对齐：<code>docs/architecture.md</code>、<code>docs/specs/index.md</code>、<code>src/shared/contract/protocol.ts</code>、<code>justfile</code>、<code>README.md</code></span>
-        <span><a href="./index.html">首页</a> · <a href="./apps.html">预置应用</a> · <a href="./develop.html">开发教程</a></span>
+        <span>This page is kept aligned with the repository's sources of truth: <code>docs/architecture.md</code>, <code>docs/specs/index.md</code>, <code>src/shared/contract/protocol.ts</code>, <code>justfile</code>, <code>README.md</code></span>
+        <span><a href="./index.html">Home</a> · <a href="./apps.html">Bundled apps</a> · <a href="./develop.html">Tutorial</a></span>
       </div>
     </footer>
 

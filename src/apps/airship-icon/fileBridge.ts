@@ -1,9 +1,11 @@
 import type { AppApi } from '@airship/contract'
 
 /**
- * 渲染侧够不着盘：挑来的 SVG 与写出去的图标都翻成对随包后端的调用。
+ * The renderer can't reach the disk: both the picked SVG and the written icons become calls to the
+ * bundled backend.
  *
- * 这里只做递参数与解 base64 两件事，判据（读不到给 null）住在 `backendStore.ts`。
+ * This file only passes parameters and decodes base64; the decision (unreadable → null) lives in
+ * `backendStore.ts`.
  */
 
 const CHUNK = 0x8000
@@ -26,7 +28,7 @@ function fromB64(b64: string): Uint8Array {
   return out
 }
 
-/** 挑来的那份 SVG：读不到（不存在、是个目录）回 null */
+/** The picked SVG: unreadable (missing, or a directory) returns null */
 export async function readSvg(api: AppApi, path: string): Promise<string | null> {
   const b64 = await api.backend.invoke<string | null>('read', { path })
   return b64 === null ? null : new TextDecoder('utf-8').decode(fromB64(b64))

@@ -7,12 +7,13 @@ import { parseProbe, subSnippet } from '../probe'
 import { createState, type AppState } from '../state'
 
 /**
- * 真素材 / 真编码用例，对应 SelfTest.cs 的 [3][6][7][8]。
- * 默认跳过（just test 保持快），用 VCP_E2E=1 打开：
+ * Real-media / real-encoding cases, matching [3][6][7][8] of SelfTest.cs.
+ * Skipped by default (so `just test` stays fast); turn them on with VCP_E2E=1:
  *   just e2e
  *
- * 素材与 ffmpeg 位置用环境变量给，不给就回落到本机的已知位置，没有就跳过——
- * 不让测试因为环境差异假失败。
+ * The media directory and the ffmpeg path come from environment variables; without them it falls back to
+ * this machine's known locations, and skips when those are absent too — an environment gap must not
+ * masquerade as a false failure.
  */
 
 const FIXTURES =
@@ -79,13 +80,13 @@ afterAll(() => {
     try {
       rmSync(f, { force: true })
     } catch {
-      /* 清理失败不影响结论 */
+      /* a failed cleanup changes nothing about the conclusion */
     }
   }
 })
 
-describe.skipIf(!enabled)('[e2e] 真素材与真编码', () => {
-  it('[3] 探测 4k_demo.mp4', () => {
+describe.skipIf(!enabled)('[e2e] Real media and real encoding', () => {
+  it('[3] Probe 4k_demo.mp4', () => {
     const info = probe(join(FIXTURES, '4k_demo.mp4'))
     expect(Math.round(info.duration)).toBe(4)
     expect(info.streams.length).toBe(3)
@@ -96,7 +97,7 @@ describe.skipIf(!enabled)('[e2e] 真素材与真编码', () => {
     expect(aud.map((a) => a.isDefault).join(',')).toBe('true,false')
   })
 
-  it('[3b] multi_sub.mkv 的三条字幕轨', () => {
+  it('[3b] The three subtitle tracks of multi_sub.mkv', () => {
     const info = probe(join(FIXTURES, 'multi_sub.mkv'))
     const subs = info.streams.filter((s) => s.type === 'subtitle')
     expect(subs.length).toBe(3)
@@ -104,12 +105,12 @@ describe.skipIf(!enabled)('[e2e] 真素材与真编码', () => {
     expect(subs.map((s) => s.title).join(',')).toBe('English,简体中文,')
   })
 
-  it('[3c] 外挂字幕直接读文件', () => {
+  it('[3c] External subtitles are read straight from the file', () => {
     const raw = readFileSync(join(FIXTURES, '4k_demo.srt'), 'utf8')
     expect(subSnippet(raw)).toBe('第一条字幕 ／ second line')
   })
 
-  it('[6] 抽取内嵌字幕', () => {
+  it('[6] Extract an embedded subtitle', () => {
     const dest = join(FIXTURES, '_e2e_sub.srt')
     made.push(dest)
     const res = run(['-y', '-hide_banner', '-loglevel', 'error', '-i', join(FIXTURES, 'with_sub.mkv'), '-map', '0:s:0', dest])
@@ -117,7 +118,7 @@ describe.skipIf(!enabled)('[e2e] 真素材与真编码', () => {
     expect(readFileSync(dest, 'utf8')).toContain('第一条字幕')
   })
 
-  it('[7] 真实编码 4K → 1080p 档位 + 烧入字幕', async () => {
+  it('[7] Real encoding: 4K down to the 1080p level + burned-in subtitles', async () => {
     const subPath = join(FIXTURES, '_e2e_sub.srt')
     if (!existsSync(subPath)) {
       const r = run(['-y', '-hide_banner', '-loglevel', 'error', '-i', join(FIXTURES, 'with_sub.mkv'), '-map', '0:s:0', subPath])
@@ -160,14 +161,14 @@ describe.skipIf(!enabled)('[e2e] 真素材与真编码', () => {
 
     const out = probe(s.out.path)
     const cv = out.streams.find((x) => x.type === 'video')!
-    // 档位落在高上，宽按比例算并取偶数（scale=-2:1080）
+    // The level pins the height; width follows by aspect ratio and lands on an even number (scale=-2:1080)
     expect(cv.h).toBe(1080)
     expect(cv.w % 2).toBe(0)
     expect(out.streams.find((x) => x.type === 'audio')?.lang).toBe('chi')
     expect(out.streams.filter((x) => x.type === 'subtitle').length).toBe(0)
   }, 120000)
 
-  it('[8] 停止任务', async () => {
+  it('[8] Stop a job', async () => {
     const out = join(FIXTURES, '_e2e_long.mp4').replace(/\\/g, '/')
     made.push(out)
     const job = startJob([
@@ -177,7 +178,7 @@ describe.skipIf(!enabled)('[e2e] 真素材与真编码', () => {
     await new Promise((r) => setTimeout(r, 1500))
     job.kill()
     const code = await job.wait()
-    // 被 kill 的进程退出码非 0（或已被系统回收）
+    // A killed process exits non-zero (or the OS has already reclaimed it)
     expect(code).not.toBe(0)
   }, 30000)
 })

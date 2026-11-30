@@ -1,9 +1,9 @@
 /*
- * 飞船（airship）官网样式 —— 纯手写、无构建、无外部依赖。
+ * airship's website styles — hand-written, no build step, no external dependencies.
  *
- * 配色取自应用标题栏那颗徽标的四块色（src/sdk/Titlebar.tsx）：
- *   #f86e51 珊瑚 / #80b6a8 松绿 / #98a5e9 蓝 / #eba6b8 粉，底板 #e2e1f1。
- * 亮暗两套由 prefers-color-scheme 给默认，右上角那颗键可手动覆盖（结果存 localStorage）。
+ * The palette is taken from the four tiles of the app title bar's mark (src/sdk/Titlebar.tsx):
+ *   #f86e51 coral / #80b6a8 pine / #98a5e9 blue / #eba6b8 pink, on a #e2e1f1 plate.
+ * Light and dark default to prefers-color-scheme; the button at top right overrides manually (the choice is stored in localStorage).
  */
 
 :root {
@@ -114,12 +114,12 @@ pre {
 pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
 pre .c { color: #9a97ad; }
 pre .k { color: #ffb28a; }
-/* 高亮三族：关键字与 CSS 属性名同色，字符串绿，数字粉——都是品牌色板里的 */
+/* Three highlighting families: keywords share the CSS-property color, strings are green, numbers pink — all from the brand palette */
 pre .tok-kw, pre .tok-prop { color: #98a5e9; }
 pre .tok-str { color: #80b6a8; }
 pre .tok-num { color: #eba6b8; }
 
-/* 复制键：平时不占眼，悬浮在代码块上或键盘聚焦到它时才亮；键本身在热区里 */
+/* Copy button: quiet by default, lights up on code-block hover or keyboard focus; the button itself sits in the hot zone */
 .copy-btn {
   position: absolute;
   top: 8px;
@@ -148,7 +148,7 @@ pre:focus-within .copy-btn,
 }
 .skip:focus { left: 12px; top: 12px; }
 
-/* ---------- 顶栏 ---------- */
+/* ---------- Header bar ---------- */
 
 .site-header {
   position: sticky; top: 0; z-index: 20;
@@ -175,7 +175,7 @@ pre:focus-within .copy-btn,
 }
 .theme-btn:hover { border-color: var(--accent); color: var(--ink); }
 
-/* ---------- 主页 ---------- */
+/* ---------- Home page ---------- */
 
 .hero { padding: 68px 0 44px; }
 .hero .eyebrow {
@@ -216,13 +216,13 @@ h3 { font-size: 18px; margin: 28px 0 8px; }
 .card.i2 { border-top: 3px solid var(--blue); }
 .card.i3 { border-top: 3px solid var(--pine); }
 
-/* 首页那两枚入口卡：整张卡是个链接 */
+/* The home page's entry cards: the whole card is the link */
 a.card { display: block; color: inherit; }
 a.card:hover { border-color: var(--accent); text-decoration: none; }
 .card .more { display: inline-block; margin-top: 14px; font-size: 14.2px; font-weight: 500; color: var(--accent); }
 .entries { margin-top: 34px; }
 
-/* 首页：一个应用入口脚本的全文，与"怎么拿到手"那两行 */
+/* Home: the full text of one app entry script, plus the two "how to get it" lines */
 .entry-code { margin-top: 28px; max-width: 760px; }
 .installs { display: grid; gap: 8px; margin: 16px 0 0; max-width: 760px; }
 .installs > div {
@@ -234,7 +234,7 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
 .installs em { font-style: normal; font-size: 12.8px; color: var(--ink-faint); margin-left: auto; }
 @media (max-width: 720px) { .installs em { margin-left: 0; } }
 
-/* 预置应用页：一张卡一个应用，顶部是它自己窗口的实拍 */
+/* Bundled-apps page: one card per app, topped by a live screenshot of its own window */
 .app-cards { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
 .app-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 .app-card .shot { display: block; border-bottom: 1px solid var(--line); background: var(--bg-soft); line-height: 0; }
@@ -284,7 +284,7 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
 .site-footer .cols { display: flex; flex-wrap: wrap; gap: 12px 34px; }
 .site-footer code { font-size: 12.5px; }
 
-/* ---------- 能力与边界图 ---------- */
+/* ---------- Capability-and-boundary diagram ---------- */
 
 .diagram {
   margin: 22px 0 8px;
@@ -295,8 +295,8 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
   box-shadow: var(--shadow);
 }
 .diagram .dg-cap { font-size: 13.5px; color: var(--ink-faint); margin: 0 0 16px; }
-/* 窄屏（320 上下）里 `apps/<id>/settings.json` 这种长 token 不许把格子撑出去：
-   默认不换行的串会让整层横向溢出，图上读到的就是被切掉半句。 */
+/* On narrow screens (around 320) long tokens like `apps/<id>/settings.json` must not push the cells wider:
+   a non-wrapping string overflows the whole layer sideways and the diagram reads as half-cut sentences. */
 .diagram code, .diagram .dg-chip { overflow-wrap: anywhere; }
 .dg-layer {
   border: 1px solid var(--line);
@@ -324,7 +324,7 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
 .dg-cell.rt { border-top: 3px solid var(--blue); }
 .dg-cell.world { border-top: 3px solid var(--pink); }
 
-/* 边界条：一层与一层之间那道不许穿过去的线 */
+/* Boundary band: the line between layers that must not be crossed */
 .dg-bound {
   position: relative; margin: 0; padding: 11px 14px;
   border-left: 3px solid var(--coral);
@@ -361,23 +361,23 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
 .dg-legend .l-world { background: var(--pink); }
 .dg-legend .l-bound { background: color-mix(in srgb, var(--coral) 45%, transparent); }
 
-/* ---------- 文档页 ---------- */
+/* ---------- Docs pages ---------- */
 
 .docs-layout { display: grid; grid-template-columns: 244px minmax(0, 1fr); gap: 44px; padding: 34px 0 60px; }
 @media (max-width: 980px) {
   .docs-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .toc { position: static !important; max-height: none !important; }
 }
-/* 窄屏：表格不许把整页撑宽（table 的 min-content 宽度会顶穿容器），改成定宽列 + 换行；
-   长 token 的行内 code（AIRSHIP_AUTOTEST='{"…"}' 这种）同样放开换行 */
+/* Narrow screens: tables must not widen the page (a table's min-content width pokes through its container) — fixed-width columns plus wrapping;
+   inline code with long tokens (like AIRSHIP_AUTOTEST='{"…"}') is allowed to wrap too */
 @media (max-width: 720px) {
   code { overflow-wrap: anywhere; }
   .doc table, .app-table, .plain-table { table-layout: fixed; width: 100%; font-size: 13.4px; }
   .doc table th, .doc table td, .app-table th, .app-table td, .plain-table th, .plain-table td { padding: 9px 8px; overflow-wrap: anywhere; }
 }
 
-/* 顶栏四枚导航在 420 以下塞不进一行：让导航自己占一行，而不是把主题键挤出盒子右边
-   （320 宽实测：不换行时那颗键越出 6 px）。 */
+/* The header's four nav links no longer fit on one row below 420: give the nav its own row instead of pushing the theme button out of the box
+   (measured at 320: without wrapping the button overhangs by 6 px). */
 @media (max-width: 420px) {
   .site-header .bar { flex-wrap: wrap; height: auto; min-height: 62px; padding: 8px 0; row-gap: 4px; }
   .site-nav { order: 3; flex-basis: 100%; margin-left: 0; justify-content: space-between; gap: 0; }

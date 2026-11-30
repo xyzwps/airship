@@ -1,11 +1,11 @@
 /**
- * vcp 状态模型，逐字段对应 Avalonia 版 Logic/State.cs。
- * 命名保持原样（Rel/SubMode/Faststart…），方便和 84 条 selftest 对照。
+ * vcp state model, field-for-field mirroring the Avalonia version's Logic/State.cs.
+ * Names kept as-is (Rel/SubMode/Faststart…) so the 84 selftest cases stay comparable.
  */
 
 export interface StreamInfo {
   index: number
-  /** 同类型内的相对序号，命令里的 0:v:0 / 0:a:1 用它 */
+  /** Relative index within the same type; the command's 0:v:0 / 0:a:1 use this */
   rel: number
   type: 'video' | 'audio' | 'subtitle' | 'data' | string
   lang: string
@@ -34,12 +34,12 @@ const TEXT_SUB_CODECS = new Set([
   'microdvd'
 ])
 
-/** 位图字幕：ffmpeg 只能「文字→文字」「位图→位图」，这类轨只能 copy，转不了也烧不了 */
+/** Bitmap subtitle: ffmpeg only converts "text→text" and "bitmap→bitmap"; such tracks can only be copied — neither converted nor burned in */
 export function isBitmapSub(s: StreamInfo): boolean {
   return s.type === 'subtitle' && !TEXT_SUB_CODECS.has(s.codec.toLowerCase())
 }
 
-/** mkv 里的封面图会被报成一条 video 流，不是正片 */
+/** A cover image inside mkv is reported as a video stream; it is not the main feature */
 export function isCover(s: StreamInfo): boolean {
   return s.type === 'video' && s.attachedPic
 }
@@ -58,12 +58,12 @@ export interface ProbeInfo {
 
 export interface SubRef {
   embedded: boolean
-  /** 内嵌字幕的相对序号 */
+  /** Relative index of an embedded subtitle */
   rel: number
-  /** 外部字幕的编号 */
+  /** Number of an external subtitle */
   extId: number
   path: string
-  /** 轨道自己带的名字：title 标签 / 语言 / 文件名 */
+  /** The name the track carries itself: title tag / language / file name */
   name: string
 }
 
@@ -71,22 +71,22 @@ export function subKey(s: SubRef): string {
   return s.embedded ? `s${s.rel}` : `e${s.extId}`
 }
 
-/** 界面上认人用的名字：轨道 title → 语言 → 文件名 → 未命名 */
+/** Name for humans in the UI: track title → language → file name → Untitled */
 export function subTitle(s: SubRef): string {
   if (s.name.length > 0) return s.name
   if (!s.embedded && s.path.length > 0) return s.path.split(/[\\/]/).pop() ?? s.path
-  return '未命名'
+  return 'Untitled'
 }
 
-/** 命令里对应的写法，用来和底部那行 ffmpeg 参数对照 */
+/** How the command refers to it, for matching against the ffmpeg line at the bottom */
 export function subMap(s: SubRef): string {
   return s.embedded ? `s:${s.rel}` : `in:${s.extId}`
 }
 
-/** 缩放只有两档可挑 */
+/** Scaling offers exactly two levels */
 export type ScaleLevel = 1080 | 2160
 
-/** 一键修正里 0 表示"关掉缩放" */
+/** In the one-click fixes, 0 means "turn scaling off" */
 export type ScaleChoice = 0 | ScaleLevel
 
 export interface ScaleProc {
@@ -153,7 +153,7 @@ export interface OutState {
 export interface AppState {
   probe: ProbeInfo | null
   extSubs: SubRef[]
-  /** 内嵌字幕抽取后的临时文件 */
+  /** Temp files of extracted embedded subtitles */
   extracted: Record<string, string>
   keep: KeepState
   out: OutState
@@ -192,7 +192,7 @@ export function createState(): AppState {
     eq: { on: false, b: 0, c: 1, s: 1 },
     vol: { on: false, v: 1.5 },
     loud: { on: false },
-    text: { on: false, t: '水印', size: 32, pos: '右下' },
+    text: { on: false, t: 'Watermark', size: 32, pos: 'Bottom right' },
     pad: { on: false, w: 1080, h: 1920 }
   }
 }
@@ -213,7 +213,7 @@ export function anyVideoFilter(s: AppState): boolean {
   )
 }
 
-/** 批量提交用：换一份 Probe、重选流，处理与输出参数照抄 */
+/** For batch submits: swap in a new Probe, re-select streams, copy processing and output settings */
 export function cloneState(s: AppState): AppState {
   return {
     ...s,
@@ -238,7 +238,7 @@ export function cloneState(s: AppState): AppState {
   }
 }
 
-/** 字节数转人话 */
+/** Byte count to human-readable size */
 export function human(bytes: number): string {
   if (bytes > 1 << 30) return `${(bytes / 1073741824).toFixed(2)} GB`
   if (bytes > 1 << 20) return `${(bytes / 1048576).toFixed(1)} MB`

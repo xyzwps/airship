@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>预置应用 · Airship</title>
-    <meta name="description" content="跑在 Airship runtime 上的八个预置应用：各自的窗口实拍、边界名单与规格册。" />
+    <title>Bundled apps · Airship</title>
+    <meta name="description" content="The eight bundled apps that run on the Airship runtime: live screenshots of their windows, their boundary lists and their spec books." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
   <body>
-    <a class="skip" href="#main">跳到正文</a>
+    <a class="skip" href="#main">Skip to content</a>
 
     <header class="site-header">
       <div class="wrap bar">
@@ -23,11 +23,11 @@
           </svg>
           <span class="zh">Airship</span>
         </a>
-        <nav class="site-nav" aria-label="主导航">
-          <a href="./index.html">首页</a>
-          <a href="./docs.html">文档</a>
-          <a href="./apps.html" aria-current="page">预置应用</a>
-          <a href="./develop.html">开发教程</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="./index.html">Home</a>
+          <a href="./docs.html">Docs</a>
+          <a href="./apps.html" aria-current="page">Bundled apps</a>
+          <a href="./develop.html">Tutorial</a>
         </nav>
         <button class="theme-btn" id="theme-toggle" type="button">◐</button>
       </div>
@@ -36,92 +36,98 @@
     <main id="main">
       <div class="wrap">
         <section class="hero" style="border: 0">
-          <span class="eyebrow">八个应用 · 一个应用一个包 · 一个窗口一个渲染进程</span>
-          <h1>预置应用</h1>
+          <span class="eyebrow">Eight apps · one app, one package · one window, one renderer process</span>
+          <h1>Bundled apps</h1>
           <p class="lede">
-            这些是仓库里天天在用的工具（应用 id 统一带 <code>airship-</code> 前缀），每一个都是一个独立的 <code>&lt;id&gt;.airship</code> 包，跟外部写的应用走同一条路：
-            <code>just app-installer &lt;id&gt;</code> 出它自己的安装器，装进每用户目录，桌面与开始菜单各留一枚快捷方式。
-            下面每张卡是它自己窗口的实拍（<code>just shot</code> 抓的），清单照 <code>src/apps/&lt;id&gt;/app.ts</code> 原样念——
-            边界只有一道身份闸：调用按来源窗口反查归属，冒充别人的一律拒绝；碰盘、联网、跑本机程序都走应用随包自带的后端（<code>backend.ts</code>），runtime 不代管文件。
+            These are the tools used daily in this repository (every app id carries the <code>airship-</code> prefix), each one an independent
+            <code>&lt;id&gt;.airship</code> package taking the very same road as externally written apps:
+            <code>just app-installer &lt;id&gt;</code> produces its own installer, it installs into a per-user directory, leaving one shortcut each on
+            the desktop and in the Start menu. Every card below is a live screenshot of its own window (captured by <code>just shot</code>), and the
+            manifest lines are read straight from <code>src/apps/&lt;id&gt;/app.ts</code> —
+            the boundary is a single identity gate: each call is attributed by reverse-lookup of its source window, and anyone impersonating another
+            app is rejected; touching disk, the network or a local program all go through the backend shipped inside the package
+            (<code>backend.ts</code>) — the runtime never custodies files for you.
           </p>
 
           <div class="cards app-cards">
             <article class="card app-card">
-              <a class="shot" href="./assets/screens/books.png"><img src="./assets/screens/books.png" alt="Reader 的窗口实拍：三本书的封面格子" loading="lazy" /></a>
+              <a class="shot" href="./assets/screens/books.png"><img src="./assets/screens/books.png" alt="Live screenshot of Reader's window: a grid of three book covers" loading="lazy" /></a>
               <div class="body">
                 <h3>Reader <span class="id">airship-reader</span></h3>
-                <p>EPUB / MOBI 电子书书架与阅读器。</p>
-                <p class="app-meta">窗口 600×800 · 书库存在它自己数据目录的 <code>library/</code> 下 · 册子 BK + LB</p>
+                <p>An EPUB / MOBI e-book shelf and reader.</p>
+                <p class="app-meta">Window 600×800 · the library lives under <code>library/</code> in its own data directory · spec books BK + LB</p>
               </div>
             </article>
 
             <article class="card app-card">
-              <a class="shot" href="./assets/screens/dagogo.png"><img src="./assets/screens/dagogo.png" alt="Dago 的窗口实拍：两条待办与一条今天已完成" loading="lazy" /></a>
+              <a class="shot" href="./assets/screens/dagogo.png"><img src="./assets/screens/dagogo.png" alt="Live screenshot of Dago's window: two open todos and one done today" loading="lazy" /></a>
               <div class="body">
                 <h3>Dago <span class="id">airship-dago</span></h3>
-                <p>每天要做的事，勾掉就行。</p>
-                <p class="app-meta">自带后端程序写盘 · 窗口 600×800 · 托盘徽标由它占用 · 册子 DG</p>
+                <p>The things to do each day — just tick them off.</p>
+                <p class="app-meta">Ships its own backend program that writes to disk · window 600×800 · it holds the tray badge · spec book DG</p>
               </div>
             </article>
 
             <article class="card app-card">
-              <a class="shot" href="./assets/screens/life.png"><img src="./assets/screens/life.png" alt="Life Game 的窗口实拍：网格上一枚滑翔机与右侧图形面板" loading="lazy" /></a>
+              <a class="shot" href="./assets/screens/life.png"><img src="./assets/screens/life.png" alt="Live screenshot of Life Game's window: a glider on the grid with the pattern panel at right" loading="lazy" /></a>
               <div class="body">
                 <h3>Life Game <span class="id">airship-life-game</span></h3>
-                <p>在 100 / 200 / 300 的网格上跑康威生命游戏，经典图形随手放，格子自己画。</p>
-                <p class="app-meta">窗口 1000×720 · 边界名单一份都不写，也没有"记住上次那张图" · 册子 LF</p>
+                <p>Conway's Game of Life on 100 / 200 / 300 grids, classic patterns dropped freely, cells drawn by the app itself.</p>
+                <p class="app-meta">Window 1000×720 · not a single boundary-list entry, and no "remember last picture" · spec book LF</p>
               </div>
             </article>
 
             <article class="card app-card">
-              <a class="shot" href="./assets/screens/vcp.png"><img src="./assets/screens/vcp.png" alt="FFmpeg 的窗口实拍：载入一段 4K 样片后的流选择与处理链卡片" loading="lazy" /></a>
+              <a class="shot" href="./assets/screens/vcp.png"><img src="./assets/screens/vcp.png" alt="Live screenshot of FFmpeg's window: stream selection and pipeline cards after loading a 4K sample clip" loading="lazy" /></a>
               <div class="body">
                 <h3>FFmpeg <span class="id">airship-ffmpeg</span></h3>
-                <p>FFmpeg 编排台：选流、加处理链、看命令、跑队列。</p>
-                <p class="app-meta">尺寸跟 runtime 默认 · 自带后端程序负责找到 ffmpeg 并起它 · 册子 VC（真编码那几条门控 <code>VCP_E2E=1</code>）</p>
+                <p>An FFmpeg workbench: pick streams, build pipelines, read the command, run the queue.</p>
+                <p class="app-meta">Size follows the runtime default · its own backend program locates ffmpeg and starts it · spec book VC (the real-encode scenarios are gated behind <code>VCP_E2E=1</code>)</p>
               </div>
             </article>
 
             <article class="card app-card">
-              <a class="shot" href="./assets/screens/wsld.png"><img src="./assets/screens/wsld.png" alt="WSLD 的窗口实拍：六个 WSL 容器的列表与状态" loading="lazy" /></a>
+              <a class="shot" href="./assets/screens/wsld.png"><img src="./assets/screens/wsld.png" alt="Live screenshot of WSLD's window: a list of six WSL containers with their states" loading="lazy" /></a>
               <div class="body">
                 <h3>WSLD <span class="id">airship-wsld</span></h3>
-                <p>WSL 容器与镜像的图形外壳：看列表、起停删、读日志、编排 run 命令。</p>
-                <p class="app-meta">尺寸跟 runtime 默认 · 自带后端程序负责找到 wslc 并起它 · <code>platforms: ['windows']</code>（别的平台上根本跑不起来） · 册子 CL / CA / WL / IM / RB</p>
+                <p>A graphical shell for WSL containers and images: read the list, start / stop / delete, read logs, compose run commands.</p>
+                <p class="app-meta">Size follows the runtime default · its own backend program locates wslc and starts it · <code>platforms: ['windows']</code> (it simply cannot run on other platforms) · spec books CL / CA / WL / IM / RB</p>
               </div>
             </article>
 
             <article class="card app-card">
-              <a class="shot" href="./assets/screens/albedo.png"><img src="./assets/screens/albedo.png" alt="SVG Editor 的窗口实拍：画布上的圆角矩形、圆与一条贝塞尔曲线" loading="lazy" /></a>
+              <a class="shot" href="./assets/screens/albedo.png"><img src="./assets/screens/albedo.png" alt="Live screenshot of SVG Editor's window: a rounded rectangle, a circle and one bezier curve on the canvas" loading="lazy" /></a>
               <div class="body">
                 <h3>SVG Editor <span class="id">airship-svg-editor</span></h3>
-                <p>SVG 编辑工作台：形状与路径命令栈、布尔运算、对齐吸附、桌布描图、导出 SVG/PNG。</p>
-                <p class="app-meta">窗口 1440×900 · 东西全在本地算，不引外部依赖 · 册子 AL</p>
+                <p>An SVG workbench: shapes and a path command stack, boolean operations, snap-to-align, tracing over a backdrop, exporting SVG/PNG.</p>
+                <p class="app-meta">Window 1440×900 · everything computes locally, no external dependencies · spec book AL</p>
               </div>
             </article>
 
             <article class="card app-card">
-              <a class="shot" href="./assets/screens/s3.png"><img src="./assets/screens/s3.png" alt="S3 的窗口实拍：三个桶、archive 的对象列表与右侧的图片预览" loading="lazy" /></a>
+              <a class="shot" href="./assets/screens/s3.png"><img src="./assets/screens/s3.png" alt="Live screenshot of S3's window: three buckets, the object list of archive and an image preview at right" loading="lazy" /></a>
               <div class="body">
                 <h3>S3 <span class="id">airship-s3</span></h3>
-                <p>连着 S3 兼容的对象存储看桶与对象：浏览、上传、下载、预览、删除、复制临时链接。</p>
-                <p class="app-meta">自带后端程序连端点、搬字节（窗口本身够不到网络） · 窗口 1180×760 · 册子 OS</p>
+                <p>Browse buckets and objects against an S3-compatible object store: browse, upload, download, preview, delete, copy presigned links.</p>
+                <p class="app-meta">Its own backend program connects to endpoints and moves bytes (the window itself cannot reach the network) · window 1180×760 · spec book OS</p>
               </div>
             </article>
 
             <article class="card app-card">
               <div class="body">
                 <h3>Icon Helper <span class="id">airship-icon</span></h3>
-                <p>给一份 SVG，出符合 <code>docs/apps/icons.md</code> 的 <code>icon.png</code> 与 7 帧 <code>icon.ico</code>。</p>
-                <p class="app-meta">窗口 720×780 · 册子 IC</p>
+                <p>Give it an SVG, get an <code>icon.png</code> and a 7-frame <code>icon.ico</code> that match <code>docs/apps/icons.md</code>.</p>
+                <p class="app-meta">Window 720×780 · spec book IC</p>
               </div>
             </article>
           </div>
 
           <div class="note">
-            <b>这八个不是特例</b>：<code>just new-app hello 你好</code> 从 <code>templates/app</code> 造出 <code>src/apps/hello/</code>，
-            改清单、样式、规格册三处，<code>just build-apps</code> 产包，<code>just app-installer hello</code> 产安装器——
-            runtime 侧一个文件都不用动。怎么做在<a href="./docs.html#newapp">文档 · 加一个应用</a>。
+            <b>These eight are not special cases</b>: <code>just new-app hello 你好</code> builds <code>src/apps/hello/</code> from
+            <code>templates/app</code>, you edit three places (the manifest, the styles, the spec book), <code>just build-apps</code> produces the
+            package, <code>just app-installer hello</code> produces the installer —
+            not one file on the runtime side changes. How it is done is in
+            <a href="./docs.html#newapp">Docs · Adding an app</a>.
           </div>
         </section>
       </div>
@@ -129,9 +135,9 @@
 
     <footer class="site-footer">
       <div class="wrap cols">
-        <span>Airship · MIT 许可</span>
-        <span>本页真源：<code>src/apps/&lt;id&gt;/app.ts</code>、<code>docs/specs/index.md</code>、<code>just shot</code> 的窗口实拍</span>
-        <span><a href="./index.html">首页</a> · <a href="./docs.html">文档</a> · <a href="./develop.html">开发教程</a></span>
+        <span>Airship · MIT licensed</span>
+        <span>Sources of truth for this page: <code>src/apps/&lt;id&gt;/app.ts</code>, <code>docs/specs/index.md</code>, the window screenshots from <code>just shot</code></span>
+        <span><a href="./index.html">Home</a> · <a href="./docs.html">Docs</a> · <a href="./develop.html">Tutorial</a></span>
       </div>
     </footer>
 

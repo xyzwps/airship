@@ -1,14 +1,16 @@
 import { ensurePaper, paperScope } from './paperRuntime.ts'
 
 /**
- * 布尔运算：借 Paper.js 的 unite/subtract/intersect/exclude。
+ * Boolean operations: borrowing Paper.js's unite/subtract/intersect/exclude.
  *
- * 行为契约（与单文件版逐条对齐，界面上的说明文字就是按它写的）：
- *   按图层顺序从左到右折叠；开放路径**强制闭合**后按填充区域参与；描边宽度不扩张轮廓；
- *   结果只有直线与三次贝塞尔两种段，坐标 4 位小数；
- *   空结果（命令为空或面积 < 1e-6）返回 null，由调用方念"运算结果为空"。
+ * Behaviour contract (matched line by line against the single-file version; the explanatory text
+ * on screen is written from it):
+ *   folds left to right in layer order; open paths are **force-closed** and then take part as filled areas;
+ *   stroke width never expands the outline;
+ *   the result contains only line and cubic bezier segments, coordinates at 4 decimals;
+ *   an empty result (no commands, or area < 1e-6) returns null and the caller reads "运算结果为空".
  *
- * 值侧的 paperScope 只用来构造与折叠；类型走 paper.d.ts 的全局命名空间。
+ * The value-side paperScope is only used to build and fold; types come from paper.d.ts's global namespace.
  */
 
 export type BooleanKind = 'unite' | 'subtract' | 'intersect' | 'exclude'
@@ -34,7 +36,7 @@ export interface BooleanOutcome {
   area: number
 }
 
-/** 布尔结果的坐标口径：4 位小数，-0 归 0 */
+/** The coordinate convention for boolean results: 4 decimals, -0 normalised to 0 */
 function round4(v: number): number {
   const r = Math.round(Number(v) * 1e4) / 1e4
   return Object.is(r, -0) ? 0 : r
@@ -96,7 +98,7 @@ function itemToCommands(item: paper.Item, out: BooleanSegment[]): void {
   if (item.className === 'Path') pathToCommands(item as paper.Path, out)
 }
 
-/** 带符号面积合计 */
+/** Sum of signed areas */
 function signedAreaSum(item: paper.Item | null): number {
   if (!item) return 0
   if (item.className === 'CompoundPath') {
@@ -106,7 +108,7 @@ function signedAreaSum(item: paper.Item | null): number {
   return 0
 }
 
-/** 绝对面积合计（判空用的那把尺） */
+/** Sum of absolute areas (the ruler used to judge emptiness) */
 function absAreaSum(item: paper.Item | null): number {
   if (!item) return 0
   if (item.className === 'CompoundPath') {
@@ -124,8 +126,11 @@ const OPS: Record<BooleanKind, (a: paper.PathItem, b: paper.PathItem) => paper.P
 }
 
 /**
- * 执行一次布尔折叠：ops 按图层顺序（先画的在左）。
- * 任何一步算不出东西返回 null；异常原样抛给调用方（它负责念"布尔运算失败：…"）。
+ * Run one boolean fold: ops are in layer order (what was drawn first is on the left).
+ * Any step that produces nothing returns null; exceptions are thrown to the caller as they are
+ * (it owes the user "布尔运算失败：…").
+
+
  */
 export function runBoolean(ops: BooleanOperand[], kind: BooleanKind): BooleanOutcome | null {
   const fn = OPS[kind]

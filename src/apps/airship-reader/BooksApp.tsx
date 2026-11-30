@@ -21,13 +21,15 @@ import { ReaderView, type ReaderHandle, type TocItem } from './ReaderView'
 import './airship-reader.css'
 
 /**
- * Reader（墨读）—— EPUB / MOBI。
+ * Reader — EPUB / MOBI.
  *
- * 书架与阅读器两个视图。书目、封面与进度都存在这个应用自己数据目录的书库里——
- * 读写书库的是随包自带的后端进程（`backend.ts`），渲染侧只递意图、拿回记录与封面地址。
+ * Two views: the shelf and the reader. Titles, covers and progress all live in the library
+ * inside this app's own data directory — the library is read and written by the backend process
+ * shipped in the package (`backend.ts`); the renderer only passes intents and gets records and
+ * cover URLs back.
  *
- * 导入时元数据和封面用 foliate 的 makeBook 读（EPUB 与 MOBI 都支持 getCover），
- * 读不出来就退化成"文件名当标题、无封面"，不让导入失败。
+ * On import, metadata and cover are read with foliate's makeBook (both EPUB and MOBI support
+ * getCover); if that fails we degrade to "file name as title, no cover" instead of failing the import.
  */
 
 const FONT_MIN = 0.8
@@ -73,7 +75,7 @@ async function readMeta(api: AppApi, path: string, size: number, fallbackTitle: 
         meta.coverExt = cover.type.includes('png') ? 'png' : cover.type.includes('webp') ? 'webp' : 'jpg'
       }
     } catch {
-      /* 没封面就算了 */
+      /* no cover, fine */
     }
     return meta
   } catch {
@@ -101,7 +103,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
   const progressRef = useRef<BookProgress | null>(null)
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  /* ---------- 书架载入 ---------- */
+  /* ---------- Shelf hydration ---------- */
 
   const refresh = useCallback(async () => {
     const mine = await loadBooks(api)
@@ -128,7 +130,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
     }
   }, [api, refresh])
 
-  /* ---------- 进度：节流落盘 ---------- */
+  /* ---------- Progress: throttled flush ---------- */
 
   const handleProgress = useCallback(
     (p: BookProgress) => {
@@ -154,12 +156,12 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
     }
   }, [api, openBook])
 
-  /* ---------- 导入 / 删除 ---------- */
+  /* ---------- Import / remove ---------- */
 
   const importPath = useCallback(
     async (path: string) => {
       const size = await fileSize(api, path)
-      if (size === null) throw new Error(`读不到文件：${path}`)
+      if (size === null) throw new Error(`Cannot read file: ${path}`)
       const name = path.split(/[\\/]/).pop() ?? path
       const fallback = name.replace(/\.[a-z0-9]{1,5}$/i, '')
       const ext = (name.split('.').pop() ?? '').toLowerCase()
@@ -185,10 +187,10 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
     setError(null)
     try {
       const picked = await api.dialog.openFiles({
-        title: '选择要导入的书',
+        title: 'Select books to import',
         filters: [
-          { name: '电子书', extensions: ['epub', 'mobi'] },
-          { name: '所有文件', extensions: ['*'] }
+          { name: 'E-books', extensions: ['epub', 'mobi'] },
+          { name: 'All files', extensions: ['*'] }
         ]
       })
       if (!picked) return
@@ -201,7 +203,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
     }
   }
 
-  /* ---------- 截图模式自动化：真书验证 ---------- */
+  /* ---------- Screenshot-mode automation: real-book verification ---------- */
 
   useAppAutotest(
     'airship-reader',
@@ -214,12 +216,12 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
   )
 
   const runRemove = async (book: BookRecord) => {
-    if (!window.confirm(`从书架移除《${book.title}》？本地副本和封面会一起删掉。`)) return
+    if (!window.confirm(`Remove "${book.title}" from the shelf? The local copy and its cover will be deleted too.`)) return
     await removeBook(api, book.id)
     await refresh()
   }
 
-  /* ---------- 阅读器工具 ---------- */
+  /* ---------- Reader toolbar ---------- */
 
   const changeFont = (delta: number) => {
     setFontScale((prev) => {
@@ -234,12 +236,13 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
     setTocOpen(false)
   }
 
-  // 书名是"正在看什么"，交给标题栏中段；合上就收回，任务栏恢复成只念应用名
+  // The book title says "what is being read", so it goes to the middle of the title bar;
+  // when the book closes it is withdrawn and the taskbar falls back to just the app name
   useEffect(() => {
     void api.window.setTitle(openBook ? (openBook.author ? `${openBook.title} · ${openBook.author}` : openBook.title) : null)
   }, [api, openBook])
 
-  /* ---------- 渲染 ---------- */
+  /* ---------- Render ---------- */
 
   if (openBook) {
     return (
@@ -247,14 +250,14 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
         <header className="books-reader__bar">
           <IconButton
             icon="back"
-            label="返回书架"
-            testId="回书架"
+            label="Back to shelf"
+            testId="Back"
             onClick={() => setOpenBook(null)}
           />
 
           <div className="row">
             <button type="button" className="btn btn--ghost" onClick={() => setTocOpen((v) => !v)} disabled={toc.length === 0}>
-              目录{toc.length ? ` ${toc.length}` : ''}
+              Contents{toc.length ? ` ${toc.length}` : ''}
             </button>
             <button type="button" className="btn btn--ghost" onClick={() => changeFont(-0.1)} disabled={fontScale <= FONT_MIN}>
               A−
@@ -278,7 +281,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
                   style={{ paddingLeft: 10 + item.depth * 14 }}
                   onClick={() => jumpToc(item.href)}
                 >
-                  {item.label || `第 ${i + 1} 项`}
+                  {item.label || `Item ${i + 1}`}
                 </button>
               ))}
             </aside>
@@ -292,7 +295,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
             onProgress={handleProgress}
             onToc={setToc}
             onReady={(count) => {
-              markPerf('阅读器首屏渲染完')
+              markPerf('reader first screen rendered')
               setSectionCount(count)
             }}
             onError={(m) => setError(m)}
@@ -301,8 +304,8 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
 
         {error && <div className="books-reader__error">{error}</div>}
         <div className="books-reader__hint">
-          {'方向键 / 空格 / 滚轮翻页 · '}
-          第 {Math.min(pos.section + 1, sectionCount || 1)} / {sectionCount} 节 · 约{' '}
+          {'Arrow keys / Space / Scroll to turn pages · '}
+          Section {Math.min(pos.section + 1, sectionCount || 1)} of {sectionCount} · about{' '}
           {sectionCount === 0 ? 0 : Math.min(100, Math.round(((pos.section + pos.fraction) / sectionCount) * 100))}%
         </div>
       </div>
@@ -314,10 +317,10 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
       <header className="books-shelf__head">
         <div>
           <h1 className="books-shelf__title">Reader</h1>
-          <p className="hint">EPUB / MOBI，本机书库</p>
+          <p className="hint">EPUB / MOBI, a library on this machine</p>
         </div>
         <button type="button" className="btn btn--primary" disabled={importing} onClick={() => void runImport()}>
-          {importing ? '导入中…' : '导入书籍'}
+          {importing ? 'Importing…' : 'Import books'}
         </button>
       </header>
 
@@ -328,7 +331,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
           <div className="spinner" />
         </div>
       ) : books.length === 0 ? (
-        <div className="books-shelf__empty">书架是空的。点右上角导入一本试试。</div>
+        <div className="books-shelf__empty">The shelf is empty. Click Import books at the top right to try adding one.</div>
       ) : (
         <div className="books-shelf__grid">
           {books.map((book) => (
@@ -363,7 +366,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
                 </span>
               </div>
               <button type="button" className="btn btn--ghost book-card__del" onClick={() => void runRemove(book)}>
-                移除
+                Remove
               </button>
             </div>
           ))}

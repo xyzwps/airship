@@ -29,30 +29,42 @@ import type { BucketRow, ObjectPage, ObjectRow } from './backendStore.ts'
 import './airship-s3.css'
 
 /**
- * S3 —— 对象存储台。
+ * S3 — the object-storage console.
  *
- * 三栏：左边一列桶，中间当前这一层的对象，右边选中那个对象的详情与预览。
- * 顶部一条选项栏：当前是哪个源、连接设置、刷新、上传、新建桶、新建目录。
+ * Three columns: buckets on the left, the objects of the current level in the middle,
+ * details and preview of the selected object on the right. A top bar across the window:
+ * which source is current, connection settings, refresh, upload, new bucket, new directory.
  *
- * 网络与磁盘都不在这个窗口里：每一次端点对话都是递给包自带后端进程的一次
- * `backend.invoke`（连接那五个格子随载荷一起带过去，后端自己不记会话）。
- * 从前这里靠 `net` 声明在窗口里直连端点，2026-11-24 整族搬走——
- * 传输两条来路（对话框选来的、拖进来松手的）也在这一步收成同一条：都换成本机路径。
+ * Neither network nor disk lives in this window: every endpoint exchange is one
+ * `backend.invoke` handed to the backend process that ships with the package (the five
+ * connection fields travel with each payload — the backend keeps no session). This used
+ * to connect to endpoints from the window via a `net` declaration; the whole family moved
+ * on 2026-11-24 — and the two transport sources (picked in a dialog, dropped by drag)
+ * merged into one there: both become a local path.
  *
- * 拖进来松手与「上传」那颗键是同一条路：落点都是当前那一层（判据见 `specs/airship-s3.md` OS-041~045）。
- * 拖放听在窗口上而不是某一栏上，因为不接住的话 Electron 会自己去打开那个文件——整扇界面就没了。
- * 那颗 File 只用来换本机路径（`api.files.pathFor`，不过桥），字节由后端自己按路径读。
+ * Drag-and-release and the 「Upload」 button take the same road: the landing spot is the
+ * current level (criteria OS-041~045 in `specs/airship-s3.md`). The drop listeners hang on
+ * the window rather than one column, because if the drop is not caught, Electron navigates
+ * to the file itself — and the whole UI disappears. The File object is only used to obtain
+ * a local path (`api.files.pathFor`, never the bridge); the backend reads the bytes itself
+ * at that path.
  *
- * 连接卡与改名模态都是居中模态（盖在三栏之上）：那五个格子摊在栏下会把三栏整体往下推，
- * 而填一次连接是"改设置"那类动作，本来就该跟眼前的对象表隔开。
- * 改名从前走顶栏下面的内联条——离被点的那一行太远，2026-11-20 按实拍换成同一形状的模态（OS-046~051）。
+ * The connection card and the rename modal are both centered modals (over the three
+ * columns): spreading those five fields under the bar would push all three columns down,
+ * and filling in a connection is a "change settings" kind of action that should be kept
+ * apart from the object table in front of you. Renaming used to be an inline bar under the
+ * top bar — too far from the row you clicked — replaced on 2026-11-20, per field
+ * observation, by a modal of the same shape (OS-046~051).
  *
- * 一台机器上可以存好几个源（一家自建 RustFS、一家云 OSS……）：源排在顶栏那一排，
- * 源在前、「添加源」在最后，点一枚就换端点；「连接设置」改与删的都是当前这一个。
+ * One machine can hold several sources (a self-hosted RustFS, a cloud OSS, ...): the
+ * sources line up in the top bar — sources first, 「Add source」 last; a click switches
+ * endpoints. 「Connection settings」 edits and deletes exactly the current one.
  *
- * 措辞是契约的一部分（见 `specs/airship-s3.md`）：哪一句跟着哪个状态写死在这里，
- * 用例逐句比对，所以改一句话等于改一次契约。后端抛回来的 error 已经是要念的那句人话，
- * 这里原样上屏，不再过一遍翻译。
+ * The wording is part of the contract (see `specs/airship-s3.md`): which sentence belongs
+ * to which state is hard-coded here, and the tests compare sentence by sentence — changing
+ * a sentence equals changing the contract. The `error` thrown back by the backend is
+ * already the plain human sentence to read; it goes straight to the screen with no second
+ * pass of translation.
  */
 export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
@@ -63,32 +75,33 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const [prefix, setPrefix] = useState('')
   const [rows, setRows] = useState<ObjectRow[]>([])
   const [token, setToken] = useState<string | null>(null)
-  /** 当前是这一层的第几段（0 起，只为「上一页」按不按得动）；往后翻的 token 沿途都攒在这里 */
+  /** Which batch of this level we are on (0-based, only for whether 「Previous page」 is pressable); every NextContinuationToken along the way piles up below */
   const [pageIndex, setPageIndex] = useState(0)
   const tokens = useRef<string[]>([])
   const [selected, setSelected] = useState<ObjectRow | null>(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
-  /** 连接卡：开着没有、以及它这次是编辑哪一个源（null = 新增） */
+  /** The connection card: whether it is open, and which source this round edits (null = adding) */
   const [editing, setEditing] = useState(false)
   const [editTarget, setEditTarget] = useState<Source | null>(null)
-  /** 顶栏那颗源键的面板 */
+  /** The panel of the source button in the top bar */
   const [menu, setMenu] = useState(false)
-  /** 顶栏下面那条内联条：开着没有、这次是建桶还是建目录 */
+  /** The inline bar under the top bar: whether it is open, and whether it creates a bucket or a directory */
   const [creating, setCreating] = useState(false)
   const [newKind, setNewKind] = useState<'bucket' | 'dir'>('bucket')
   const [newName, setNewName] = useState('')
-  /** 重命名模态：这次改的是哪一行（null = 没摊开）、格子里的新名字 */
+  /** The rename modal: which row this round edits (null = not open), and the new name in the field */
   const [renaming, setRenaming] = useState<ObjectRow | null>(null)
   const [renameName, setRenameName] = useState('')
-  /** 拖着一份文件停在窗口里、还没松手时念的那句落点；空串就是没在拖 */
+  /** The landing-spot sentence shown while a dragged file hovers in the window before release; empty string means not dragging */
   const [dropHint, setDropHint] = useState('')
 
   /**
-   * 在途的传输任务：job → 结算。
-   * 后端对上传/下载是先回执、后干活，结局只从 backend:event 来；
-   * 后端进程半路没了（backend:exited）也在这里统一判失败，不留永远转圈的进度。
+   * Transfers in flight: job → settlement.
+   * The backend answers upload/download first and works after; the outcome only arrives
+   * via backend:event. If the backend process dies mid-way (backend:exited), failures are
+   * settled here too — no spinner left turning forever.
    */
   const jobSeq = useRef(0)
   const jobs = useRef(new Map<string, (outcome: { ok: boolean; message?: string }) => void>())
@@ -96,7 +109,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   useEffect(() => {
     return api.on((ev) => {
       if (ev.kind === 'backend:exited') {
-        for (const settle of [...jobs.current.values()]) settle({ ok: false, message: '后端程序中途退出，正在传的东西没传完' })
+        for (const settle of [...jobs.current.values()]) settle({ ok: false, message: 'The backend process exited mid-flight; transfers under way did not finish' })
         jobs.current.clear()
         return
       }
@@ -112,7 +125,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       if (!settle) return
       switch (ev.method) {
         case 'upload:part':
-          if (p.total !== undefined && p.total > 1) setBusy(`正在上传 ${p.name}（${p.done}/${p.total} 段）`)
+          if (p.total !== undefined && p.total > 1) setBusy(`Uploading ${p.name} (${p.done}/${p.total} parts)`)
           return
         case 'upload:done':
         case 'download:done':
@@ -120,19 +133,19 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
           return
         case 'upload:error':
         case 'download:error':
-          settle({ ok: false, message: p.message ?? '传输失败' })
+          settle({ ok: false, message: p.message ?? 'Transfer failed' })
       }
     })
   }, [api])
 
-  /** 交一件长活给后端：先回执（回执失败＝当场抛错），结局等事件 */
+  /** Hand a long job to the backend: the acknowledgment comes first (a failed acknowledgment = an immediate throw); the outcome waits in an event */
   function askJob(method: 'upload' | 'download', payload: Record<string, unknown>): Promise<void> {
     const job = `j${(jobSeq.current += 1)}`
     return new Promise<void>((resolve, reject) => {
       jobs.current.set(job, (outcome) => {
         jobs.current.delete(job)
         if (outcome.ok) resolve()
-        else reject(new Error(outcome.message ?? '传输失败'))
+        else reject(new Error(outcome.message ?? 'Transfer failed'))
       })
       api.backend
         .invoke(method, { ...payload, job })
@@ -143,16 +156,16 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     })
   }
 
-  /** 抛到这里的东西都该已经是要念的那句中文（后端 errorText 一族），原样上屏 */
+  /** Anything landing here should already be the sentence to read aloud (the backend's errorText family) — straight to the screen */
   function why(e: unknown): string {
     return e instanceof Error ? e.message : String(e)
   }
 
-  /** 列桶：换端点、换源、刷新、新建完都走这一条 */
+  /** List buckets: after switching endpoint, switching source, refreshing, or creating — all through here */
   const refreshBuckets = useCallback(
     async (next: Source | null): Promise<BucketRow[]> => {
       if (!next) return []
-      setBusy('正在列桶…')
+      setBusy('Listing buckets…')
       setError('')
       try {
         const list = await api.backend.invoke<BucketRow[]>('listBuckets', { conn: next })
@@ -169,18 +182,18 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     [api]
   )
 
-  /** 列层在跑的那一段时刻；盖在表上的转圈晚 200ms 才出现——快网下数据回来得早，一闪都不闪 */
+  /** Whether the level listing is running; the spinner over the table appears only after 200ms — on a fast network the data is back before it ever flickers */
   const [listing, setListing] = useState(false)
   const showLoading = useDelayedActive(listing, 200)
 
-  /** 列一层里的第 index 段：端点回多少行就画多少行，不拼页（判据 OS-059~061）。
-   * 端点的 token 只往后可翻，沿途的 NextContinuationToken 都攒在 `tokens` 里，
-   * 上一页就是拿存过的那一枚重发。换层、重开都从第 0 段起，`tokens` 随之清空。
-   * 把这一段交回去，自动凭据与删目录那两条路要用 */
+  /** Open batch `index` of one level: draw exactly the rows the endpoint returns, no stitching (criteria OS-059~061).
+   * The endpoint's token only pages forward; every NextContinuationToken along the way is kept in `tokens`,
+   * and "previous page" simply replays the one stored. Switching level or reopening starts at batch 0, and `tokens` is cleared with it.
+   * Returns the batch, because the autotest credentials and the delete-directory path need it */
   const openObjects = useCallback(
     async (target: string, at: string, index: number): Promise<ObjectPage | null> => {
       if (!current) return null
-      setBusy('正在列对象…')
+      setBusy('Listing objects…')
       setListing(true)
       setError('')
       try {
@@ -208,13 +221,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     [api, current]
   )
 
-  /** 刷新停在当前段：删掉一个、传完一批之后人不该被弹回第一段 */
+  /** Refresh while staying on the current batch: after deleting one object or finishing a batch, the person should not be bounced back to batch 0 */
   const reloadPage = useCallback(
     () => (bucket === null ? Promise.resolve(null) : openObjects(bucket, prefix, pageIndex)),
     [bucket, prefix, pageIndex, openObjects]
   )
 
-  // 启动：设置里有源就直接连上次用的那一个，一个都没有就把连接卡摊开
+  // Startup: with sources in settings, connect straight to the last one used; with none, lay out the connection card
   useEffect(() => {
     let cancelled = false
     void (async () => {
@@ -233,29 +246,31 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     return () => {
       cancelled = true
     }
-    // refreshBuckets 每轮都是新的（api 进依赖），挂载只做一次——effect 的依赖表本来就是这个形状
+    // refreshBuckets is new every render (api is in its deps), and the mount effect runs once — the dependency table of an effect was always this shape
   }, [api, refreshBuckets])
 
   /**
-   * 截图模式的凭据：给一个本地路径，把它传到当前这一层，列表里看得见结果。
+   * The screenshot-mode credential: given a local path, upload it into the current level
+   * and let the list show the result.
    *
-   * `useAppAutotest` 只在挂载时注册一次 handler，闭包里的状态会停在首帧——
-   * 首帧还没有源，所以这里每次都从 `live` 里取当下那一份。
+   * `useAppAutotest` registers its handler only once, at mount, so the closure would be
+   * frozen at the first frame — the first frame has no source yet, hence every call reads
+   * the live values out of `live`.
    */
   const live = useRef({ current, bucket, buckets, prefix, editing, renaming, openObjects, reloadPage })
   live.current = { current, bucket, buckets, prefix, editing, renaming, openObjects, reloadPage }
   useAppAutotest(
     'airship-s3',
     async (path) => {
-      // 主进程一等到"组件挂了监听"就推事件，那一刻第一次列桶往往还在路上；
-      // 抢跑的结果是一句红字"这个端点上还没有桶"。等它把桶列出来，别猜时机。
+      // The main process pushes the event as soon as "the component mounted its listener", and at that moment the first bucket listing is often still in flight;
+      // jumping the gun yields one red line "This endpoint has no buckets yet". Wait for the listing to finish — do not guess the timing.
       let now = live.current
       for (let i = 0; i < 100 && (!now.current || now.buckets.length === 0); i += 1) {
         await new Promise((r) => setTimeout(r, 50))
         now = live.current
       }
       const target = now.bucket ?? now.buckets[0]?.name ?? ''
-      if (!now.current || target === '') throw new Error('这个端点上还没有桶')
+      if (!now.current || target === '') throw new Error('This endpoint has no buckets yet')
       setBucket(target)
       setPrefix('')
       const name = baseName(path)
@@ -270,47 +285,50 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       const page = await now.openObjects(target, '', 0)
       const hit = page?.rows.find((r) => r.kind === 'object' && r.key === name)
       if (hit) setSelected(hit)
-      setNote(`已上传 ${name}`)
+      setNote(`Uploaded ${name}`)
     },
     (message) => setError(message)
   )
 
   /**
-   * 拖进来松手那一族：听在窗口上，而不是某一栏上。
+   * The drag-and-release family: listeners on the window, not on one column.
    *
-   * 为什么必须整个接住：Electron 对没被接住的文件拖放，默认动作是"把这扇窗口导航到那个文件"，
-   * 整张界面会凭空换成一份文件。所以不认的情况也照样什么都不做（连接卡摊着时就是这一档，OS-044）。
+   * Why the whole thing must be caught: for an uncaught file drop, Electron's default
+   * action is "navigate this window to that file", and the entire UI turns into a document.
+   * So even unrecognized cases still swallow the event and do nothing (that is the state
+   * while the connection card is open — OS-044).
    *
-   * 监听只挂一次，闭包会停在首帧——那一刻还没有源也没有桶，所以落点一律从 `live` 里取当下那一份。
+   * The listeners mount once, so the closure is frozen at the first frame — no source and
+   * no bucket yet at that moment, hence the landing spot always reads the live values out of `live`.
    */
   useEffect(() => {
-    /** 悬停那一下只能问出"这一拖里有没有文件"（浏览器要到松手才把 files 交出来） */
+    /** While hovering, the only thing you can ask is "does this drag carry files" (browsers hand over `files` only at release) */
     const dragsFiles = (dt: DataTransfer | null): dt is DataTransfer =>
       dt !== null && Array.from(dt.types).includes('Files')
-    /** 落点那句话里要念的那一段；还没得传的时候是空串（模态摊着时也是——往背后传东西没人会看见） */
+    /** The segment the landing sentence reads out; an empty string when there is nothing to upload into (also when a modal is open — nothing dropped behind it would be seen) */
     function landing(): string {
       const now = live.current
       if (now.editing || now.renaming !== null || now.current === null || now.bucket === null) return ''
-      return now.prefix === '' ? `${now.bucket} 根下` : `${now.bucket}/${now.prefix}`
+      return now.prefix === '' ? `${now.bucket} (root)` : `${now.bucket}/${now.prefix}`
     }
     function onDragOver(e: DragEvent): void {
       const dt = e.dataTransfer
       if (!dragsFiles(dt)) return
-      // 不挡下 dragover，Chromium 就不认为这里能落，drop 根本不会发生
+      // Without preventing dragover, Chromium refuses to accept a drop here and the drop event never fires
       e.preventDefault()
       dt.dropEffect = 'copy'
       const at = landing()
-      setDropHint(at === '' ? '' : `松手就传到 ${at}`)
+      setDropHint(at === '' ? '' : `Drop to upload to ${at}`)
     }
     function onDragLeave(e: DragEvent): void {
-      // relatedTarget 为空才是真出了这扇窗口；在子元素之间挪是 dragleave→dragover 成对来的，别跟着闪
+      // Only an empty relatedTarget means the pointer truly left the window; moving between children fires dragleave→dragover in pairs — do not flicker along
       if (e.relatedTarget === null) setDropHint('')
     }
     function onDrop(e: DragEvent): void {
       const dt = e.dataTransfer
       if (dt === null) return
       const files = Array.from(dt.files)
-      // 松手时交出来的这批就是载荷；一段文字、一个链接那种什么都不传，也不替窗口做主
+      // The batch handed over at release is the payload; a piece of text or a link uploads nothing, and does not decide for the window either
       if (files.length === 0) return
       e.preventDefault()
       setDropHint('')
@@ -326,7 +344,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     }
   }, [])
 
-  /** 连接卡按下"连上"或"存下"：新增就是加一个源并切过去，编辑就是换掉当前那一份 */
+  /** The connection card pressed 「Connect」 or 「Save」: adding appends a source and switches to it; editing replaces the current entry */
   async function submitCard(input: SourceInput): Promise<void> {
     const taken = sources.filter((s) => s.name !== editTarget?.name).map((s) => s.name)
     const parsed = parseSource(input, taken)
@@ -354,7 +372,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     await refreshBuckets(next)
   }
 
-  /** 换到那一排里的另一个源：桶、路径、预览整个跟着端点走 */
+  /** Switch to another source in the row: buckets, path, preview — everything follows the endpoint */
   async function pickSource(name: string): Promise<void> {
     const next = sources.find((s) => s.name === name)
     if (!next) return
@@ -370,16 +388,16 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     await refreshBuckets(next)
   }
 
-  /** 删掉一个源（从连接卡里按）：这台机器上存的那把钥匙也跟着没了，所以先问一句 */
+  /** Delete a source (pressed from the connection card): the key stored on this machine goes with it, so ask first */
   async function removeSource(name: string): Promise<void> {
-    if (!window.confirm(`删掉源「${name}」？这台机器上存的那把钥匙也跟着没了。`)) return
+    if (!window.confirm(`Remove the source "${name}"? The key stored on this machine goes with it.`)) return
     const rest = sources.filter((s) => s.name !== name)
     setSources(rest)
     setError('')
-    setNote(`已删掉源 ${name}`)
+    setNote(`Removed source ${name}`)
     await saveSources(api, rest)
     if (current?.name !== name) {
-      // 删的不是当前这一个：卡收起来，顶栏那排少一枚
+      // Not the current one being deleted: fold the card, and the top bar row loses one chip
       setEditing(false)
       return
     }
@@ -396,7 +414,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       await refreshBuckets(next)
       return
     }
-    // 一个都不剩：这张卡转成"新增源"的样子，接着填下一个
+    // None left: this card turns into its "Add source" shape so the next one can be filled right in
     await saveCurrent(api, '')
     setEditing(true)
   }
@@ -414,7 +432,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     void openObjects(bucket ?? '', key, 0)
   }
 
-  /** 面包屑：index 为 -1 是回到桶根，其余回到那一段 */
+  /** Breadcrumb: index -1 returns to the bucket root, anything else returns to that segment */
   function goCrumb(index: number): void {
     const at = index < 0 ? '' : trail.slice(0, index + 1).map((s) => `${s}/`).join('')
     setPrefix(at)
@@ -422,23 +440,25 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     void openObjects(bucket ?? '', at, 0)
   }
 
-  /** 换段：整段替换，端点只给往后翻的 token，往回走吃的是沿途存下的那一份 */
+  /** Switch batch: whole-batch replacement; the endpoint only tokens forward, backward walks on the tokens stored along the way */
   function gotoPage(index: number): void {
     if (bucket === null) return
     void openObjects(bucket, prefix, index)
   }
 
   /**
-   * 一批本地文件传到某一层。
+   * Upload a batch of local files into one level.
    *
-   * 「上传」那颗键选来的与拖进来松手的走同一条：都先换成本机路径，再一份一份交给后端。
-   * 落点是按下那一下眼前的那一层，回执也是那一句（册子 OS-012 与 OS-042 比的是同一句话）。
+   * What 「Upload」 picked and what was dropped both take this road: convert to local paths
+   * first, then hand the backend one file at a time. The landing spot is the level on screen
+   * at the moment of the press, and the receipt says the same thing (book OS-012 and OS-042
+   * compare the same sentence).
    */
   async function putAll(
     target: { conn: Source; bucket: string; at: string },
     items: Array<{ name: string; path: string; dropped?: boolean }>
   ): Promise<void> {
-    setBusy(`正在上传 ${items.length} 个…`)
+    setBusy(`Uploading ${items.length} files…`)
     setError('')
     try {
       for (const it of items) {
@@ -452,9 +472,9 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
           dropped: it.dropped ?? false
         })
       }
-      setNote(`已上传 ${items.length} 个对象`)
-      // 从窗口监听里进来时，这一条链上的闭包停在首帧——那一刻还没有源，
-      // 首帧那几份会直接返回，列表就永远停在拖进来之前的样子。取当下的那一份。
+      setNote(`Uploaded ${items.length} objects`)
+      // When entering from the window listener, the closures on this chain are frozen at the first frame — no source yet, so those first frames
+      // would return outright and the list would stay frozen in its pre-drop shape. Read the live values.
       await live.current.reloadPage()
     } catch (e) {
       setError(why(e))
@@ -465,7 +485,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
   async function upload(): Promise<void> {
     if (!current || bucket === null) return
-    const picked = await api.dialog.openFiles({ title: '选要上传的文件', multiple: true })
+    const picked = await api.dialog.openFiles({ title: 'Choose files to upload', multiple: true })
     if (!picked || picked.length === 0) return
     await putAll(
       { conn: current, bucket, at: prefix },
@@ -474,18 +494,20 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   }
 
   /**
-   * 拖进来松手那一下。
+   * The drag-and-release moment.
    *
-   * 没选桶就把缺的那一步说出来；连接卡或改名模态摊着时什么都不动——眼前正等着填东西，
-   * 这时候往背后传东西没人会看见（册子 OS-043 与 OS-044）。
-   * 换不出本机路径的那一颗（拖到的是文件夹那一类）照样交下去：
-   * 后端在它的盘上读不到，回执就是那句"读不出来，没上传"（判据 OS-045）。
+   * Without a bucket selected, name the missing step; while the connection card or the rename
+   * modal is open, do nothing at all — the user is waiting to fill something in front of them,
+   * and dropping behind it would be invisible (book OS-043 and OS-044). Items whose local
+   * path cannot be resolved (the folder kind) are still handed over: the backend cannot read
+   * them on its disk, and the receipt is that "could not be read; nothing was uploaded"
+   * sentence (criterion OS-045).
    */
   async function putDropped(files: File[]): Promise<void> {
     const now = live.current
     if (files.length === 0 || now.editing || now.renaming !== null) return
     if (now.current === null || now.bucket === null) {
-      setError('左边先选一个桶，拖进来的文件才有落点')
+      setError('Pick a bucket on the left first — dropped files need a place to land')
       return
     }
     await putAll(
@@ -496,13 +518,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
   async function download(row: ObjectRow): Promise<void> {
     if (!current || bucket === null) return
-    const dest = await api.dialog.saveFile({ title: '存到哪里', defaultPath: row.label })
+    const dest = await api.dialog.saveFile({ title: 'Save to', defaultPath: row.label })
     if (!dest) return
-    setBusy(`正在下载 ${row.label}`)
+    setBusy(`Downloading ${row.label}`)
     setError('')
     try {
       await askJob('download', { conn: current, bucket, key: row.key, destPath: dest, name: row.label })
-      setNote(`已下载 ${row.label}`)
+      setNote(`Downloaded ${row.label}`)
     } catch (e) {
       setError(why(e))
     } finally {
@@ -516,7 +538,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     try {
       const url = await api.backend.invoke<string>('presignGet', { conn: current, bucket, key: row.key })
       await navigator.clipboard?.writeText(url)
-      setNote('临时链接已复制，一小时内有效')
+      setNote('Temporary link copied, valid for one hour')
     } catch (e) {
       setError(why(e))
     }
@@ -524,12 +546,12 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
   async function remove(row: ObjectRow): Promise<void> {
     if (!current || bucket === null) return
-    if (!window.confirm(`删掉 ${row.label}？端点上这份就没了。`)) return
+    if (!window.confirm(`Delete ${row.label}? This copy on the endpoint will be gone.`)) return
     setError('')
     try {
       await api.backend.invoke('deleteObject', { conn: current, bucket, key: row.key })
       if (selected?.key === row.key) setSelected(null)
-      setNote(`已删掉 ${row.label}`)
+      setNote(`Deleted ${row.label}`)
       await reloadPage()
     } catch (e) {
       setError(why(e))
@@ -537,11 +559,14 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   }
 
   /**
-   * 行尾那颗重命名键：摊开居中的改名模态，格子里预填当前名字。
+   * The rename button at the row's end: opens the centered rename modal with the field
+   * pre-filled with the current name.
    *
-   * 从前是顶栏下面那条内联条——离被点的行太远，2026-11-20 按实拍换成模态（OS-046~051）。
-   * 超上限的对象在摊模态之前就拒（判据 OS-049）：那一份要改走得是分段复制那一整套，
-   * 这个应用不接，让人填完名字才被拒更糟。
+   * It used to be the inline bar under the top bar — too far from the clicked row — replaced
+   * on 2026-11-20, per field observation, by a modal (OS-046~051). Objects over the limit are
+   * refused before the modal even opens (criterion OS-049): that job would take the whole
+   * multipart-copy machinery, which this app does not take — and making someone type a name
+   * only to be refused afterwards is worse.
    */
   function startRename(row: ObjectRow): void {
     setError('')
@@ -559,16 +584,19 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   }
 
   /**
-   * 重命名 = 服务端复制到新键、再删旧键——S3 没有改名这一条操作，这是唯一有接口的一族（OS-046）。
+   * Rename = server-side copy to the new key, then delete the old one — S3 has no rename
+   * operation, and this is the only combination with an API (OS-046).
    *
-   * 目录与桶不提供：非空目录没有整目录改名的接口，只把那个零字节标记改走会把里面的对象
-   * 留在旧前缀下，比不改更骗人；桶更是连"换个名字"的操作都没有（OS-050）。
-   * 同名与形状不合都在本地先判——CopyObject 对已存在的目标不拒绝，它会直接盖上去。
+   * Directories and buckets are not offered it: there is no whole-directory rename API for a
+   * non-empty directory, and moving only the zero-byte marker would leave the objects under
+   * the old prefix — more deceptive than doing nothing; buckets have no "rename" operation at
+   * all (OS-050). Duplicates and malformed shapes are judged locally first — CopyObject does
+   * not refuse an existing target, it simply overwrites.
    */
   async function submitRename(): Promise<void> {
     if (!current || bucket === null || renaming === null) return
     const row = renaming
-    // 同名那一档比的是这一层里已经列出来的对象行（不含自己）
+    // The duplicate check compares against the object rows already listed in this level (excluding itself)
     const siblings = rows.filter((r) => r.kind === 'object' && r.key !== row.key).map((r) => r.label)
     const bad = validateRename(renameName, row.label, siblings)
     if (bad !== '') {
@@ -579,13 +607,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     const oldLabel = row.label
     setError('')
     closeRename()
-    setBusy(`正在重命名 ${oldLabel}…`)
+    setBusy(`Renaming ${oldLabel}…`)
     try {
       const newKey = joinKey(prefix, name)
       await api.backend.invoke('copyObject', { conn: current, bucket, sourceKey: row.key, destKey: newKey })
       await api.backend.invoke('deleteObject', { conn: current, bucket, key: row.key })
       if (selected?.key === row.key) setSelected(null)
-      setNote(`已重命名 ${oldLabel} → ${name}`)
+      setNote(`Renamed ${oldLabel} → ${name}`)
       await reloadPage()
     } catch (e) {
       setError(why(e))
@@ -606,17 +634,17 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     try {
       await api.backend.invoke('createBucket', { conn: current, bucket: newName })
       setNewName('')
-      setNote(`已建好桶 ${newName}`)
+      setNote(`Bucket ${newName} created`)
       await refreshBuckets(current)
     } catch (e) {
       setError(why(e))
     }
   }
 
-  /** 建目录 = 存一个以 `/` 结尾的零字节对象；有了它，空的那一格才在列表里占得住一行 */
+  /** Create directory = store a zero-byte object ending in `/`; only then does the empty slot hold a row in the list */
   async function submitNewDir(): Promise<void> {
     if (!current || bucket === null) return
-    // 同名那一档比的是这一层里已经列出来的目录行（端点侧没有"目录已存在"这种拒绝）
+    // The duplicate check compares against the directory rows already listed in this level (the endpoint side has no "directory exists" refusal)
     const siblings = rows.filter((r) => r.kind === 'prefix').map((r) => r.label.replace(/\/$/, ''))
     const bad = validateDirName(newName, siblings)
     if (bad !== '') {
@@ -629,7 +657,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     try {
       await api.backend.invoke('putDirMarker', { conn: current, bucket, key: joinKey(prefix, `${name}/`) })
       setNewName('')
-      setNote(`已建好目录 ${name}`)
+      setNote(`Directory ${name} created`)
       await reloadPage()
     } catch (e) {
       setError(why(e))
@@ -637,11 +665,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   }
 
   /**
-   * 删掉一个目录行 = 只去掉那个目录标记。
+   * Deleting a directory row = removing only that directory marker.
    *
-   * 先问端点上有没有标记：由对象聚合成的一行（比如只有 `logs/x.txt` 时的 `logs/`）没有标记可删，
-   * 这时候一句都不能删——否则用户以为那一格里的东西没了。
-   * 删完之后按"这一行还在不在"决定念哪句：里面还挂着对象的，行会因为聚合而留下来。
+   * Ask the endpoint first whether a marker exists: a row synthesized from objects (e.g.
+   * `logs/` when only `logs/x.txt` exists) has no marker to delete, and then nothing may be
+   * said or done — otherwise the user believes the slot's contents are gone. After deleting,
+   * which sentence to read is decided by "is the row still there": rows with objects inside
+   * stay, because of the roll-up.
    */
   async function removeDir(row: ObjectRow): Promise<void> {
     if (!current || bucket === null) return
@@ -650,24 +680,24 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     try {
       const marker = await api.backend.invoke<boolean>('dirMarkerExists', { conn: current, bucket, key: row.key })
       if (!marker) {
-        setError(`${name} 是从里面的对象读出来的目录，没有单独的标记可删`)
+        setError(`${name} is a directory inferred from the objects inside it; there is no separate marker to delete`)
         return
       }
-      if (!window.confirm(`删掉目录 ${name}？只去掉这个目录标记，里面已有的对象不动。`)) return
+      if (!window.confirm(`Delete directory ${name}? This only removes the directory marker; the objects already inside are left alone.`)) return
       await api.backend.invoke('deleteObject', { conn: current, bucket, key: row.key })
       const page = await reloadPage()
       const stillThere = (page?.rows ?? []).some((r) => r.kind === 'prefix' && r.key === row.key)
       setNote(
         stillThere
-          ? `已去掉 ${name} 的目录标记，里面还有对象，这一行还在`
-          : `已删掉目录 ${name}`
+          ? `The directory marker of ${name} is gone; it still holds objects, so the row stays`
+          : `Deleted directory ${name}`
       )
     } catch (e) {
       setError(why(e))
     }
   }
 
-  /** 那条内联条：建桶与建目录共用一条形状，同一时刻只摊得开一种 */
+  /** That inline bar: bucket and directory share one shape; only one kind can be open at a time */
   function openBar(kind: 'bucket' | 'dir'): void {
     setNewKind(kind)
     setNewName('')
@@ -675,7 +705,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     setCreating(true)
   }
 
-  /** 连接卡收得掉收不掉：一个源都没有时收起来就什么都点不到了 */
+  /** Whether the connection card may be folded away: with no source at all, folding leaves nothing clickable */
   const cardClosable = editTarget !== null || current !== null
   function closeCard(): void {
     if (cardClosable) setEditing(false)
@@ -705,8 +735,8 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
         <button
           type="button"
           className="icon-btn"
-          title="连接设置"
-          aria-label="连接设置"
+          title="Connection settings"
+          aria-label="Connection settings"
           onClick={() => {
             setMenu(false)
             setEditTarget(current)
@@ -717,10 +747,10 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
         >
           <Icon icon="lucide:settings" width="16" height="16" aria-hidden="true" />
         </button>
-        <button type="button" className="icon-btn" title="刷新" aria-label="刷新" onClick={() => void refreshBuckets(current)} disabled={current === null || busy !== ''}>
+        <button type="button" className="icon-btn" title="Refresh" aria-label="Refresh" onClick={() => void refreshBuckets(current)} disabled={current === null || busy !== ''}>
           <Icon icon="lucide:refresh-cw" width="16" height="16" aria-hidden="true" />
         </button>
-        <button type="button" className="icon-btn" title="新建桶" aria-label="新建桶" onClick={() => openBar('bucket')} disabled={current === null || creating}>
+        <button type="button" className="icon-btn" title="New bucket" aria-label="New bucket" onClick={() => openBar('bucket')} disabled={current === null || creating}>
           <Icon icon="lucide:archive" width="16" height="16" aria-hidden="true" />
         </button>
         <span className="s3__busy">{busy !== '' ? busy : note}</span>
@@ -729,7 +759,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       {creating ? (
         <div className="s3__newbucket">
           <label htmlFor={newKind === 'bucket' ? 's3-newbucket' : 's3-newdir'}>
-            {newKind === 'bucket' ? '桶名' : '目录名'}
+            {newKind === 'bucket' ? 'Bucket name' : 'Directory name'}
           </label>
           <input
             className="input"
@@ -743,13 +773,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
           <button
             type="button"
             className="icon-btn s3__ibtn--go"
-            title="建"
-            aria-label="建"
+            title="Create"
+            aria-label="Create"
             onClick={() => void (newKind === 'bucket' ? submitNewBucket() : submitNewDir())}
           >
             <Icon icon="lucide:check" width="16" height="16" aria-hidden="true" />
           </button>
-          <button type="button" className="icon-btn" title="取消" aria-label="取消" onClick={() => setCreating(false)}>
+          <button type="button" className="icon-btn" title="Cancel" aria-label="Cancel" onClick={() => setCreating(false)}>
             <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
           </button>
         </div>
@@ -757,13 +787,13 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
       {editing ? (
         <div className="s3__modal">
-          {/* 外面那层就是"卡片之外"：点它等于收起（一个源都没有时收起就什么都点不到了，所以不收） */}
+          {/* This outer layer is exactly "outside the card": clicking it means folding away (with no source at all, folding leaves nothing clickable — so it does not fold) */}
           <div className="s3__modal-backdrop" data-test="modal-backdrop" onClick={closeCard} />
           <section
             className="s3__modal-panel"
             role="dialog"
             aria-modal="true"
-            aria-label="连接设置"
+            aria-label="Connection settings"
             onKeyDown={(e) => {
               if (e.key === 'Escape') closeCard()
             }}
@@ -783,22 +813,22 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
       {renaming !== null ? (
         <div className="s3__modal">
-          {/* 与连接卡同一套收法：Esc 或点外面那层就收起，这一次改动什么都没发生（OS-051） */}
+          {/* Folded the same way as the connection card: Esc or a click on the outer layer closes it, and this round of editing changes nothing (OS-051) */}
           <div className="s3__modal-backdrop" data-test="rename-backdrop" onClick={closeRename} />
           <section
             className="s3__modal-panel"
             role="dialog"
             aria-modal="true"
-            aria-label="重命名"
+            aria-label="Rename"
             onKeyDown={(e) => {
               if (e.key === 'Escape') closeRename()
             }}
           >
             <div className="s3__card">
-              <p className="s3__rename-from">把 {bucket}/{renaming.key} 改成：</p>
+              <p className="s3__rename-from">Rename {bucket}/{renaming.key} to:</p>
               <div className="s3__fields">
                 <div className="s3__field">
-                  <label htmlFor="s3-rename">新名字</label>
+                  <label htmlFor="s3-rename">New name</label>
                   <input
                     className="input"
                     id="s3-rename"
@@ -811,10 +841,10 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
               </div>
               {error !== '' ? <p className="s3__error">{error}</p> : null}
               <div className="s3__card-foot">
-                <button type="button" className="icon-btn s3__ibtn--go" title="改" aria-label="改" disabled={busy !== ''} onClick={() => void submitRename()}>
+                <button type="button" className="icon-btn s3__ibtn--go" title="Apply" aria-label="Apply" disabled={busy !== ''} onClick={() => void submitRename()}>
                   <Icon icon="lucide:check" width="16" height="16" aria-hidden="true" />
                 </button>
-                <button type="button" className="icon-btn" title="取消" aria-label="取消" onClick={closeRename}>
+                <button type="button" className="icon-btn" title="Cancel" aria-label="Cancel" onClick={closeRename}>
                   <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
                 </button>
               </div>
@@ -827,9 +857,9 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
       <div className="s3__body">
         <nav className="s3__buckets">
-          <div className="s3__pane-title">桶</div>
+          <div className="s3__pane-title">Buckets</div>
           {current !== null && busy === '' && error === '' && buckets.length === 0 ? (
-            <p className="s3__empty">这个端点上还没有桶</p>
+            <p className="s3__empty">This endpoint has no buckets yet</p>
           ) : null}
           <ul className="s3__bucket-list">
             {buckets.map((b) => (
@@ -844,7 +874,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
         {bucket === null ? (
           <section className="s3__objects">
-            <p className="s3__empty">左边选一个桶，这里就列出它的对象。</p>
+            <p className="s3__empty">Pick a bucket on the left and its objects are listed here.</p>
           </section>
         ) : (
           <ObjectsView
@@ -876,19 +906,19 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
         <PreviewPane api={api} conn={current} bucket={bucket ?? ''} row={selected} onClose={() => setSelected(null)} />
       </div>
 
-      {/* 拖进来还没松手时盖在整窗上的那一句落点：只说，不吃鼠标——事件本来就听在窗口上 */}
+      {/* The landing-spot sentence over the whole window while a dragged file has not been released: it only speaks, it never eats the mouse — the events were listened on the window to begin with */}
       {dropHint !== '' ? <div className="s3__dropzone">{dropHint}</div> : null}
     </div>
   )
 }
 
-/** 本地路径的最后一段：Windows 用反斜杠，POSIX 用正斜杠，两种都要认 */
+/** The last segment of a local path: Windows uses backslashes, POSIX forward slashes — recognize both */
 function baseName(path: string): string {
   const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   return i < 0 ? path : path.slice(i + 1)
 }
 
-/** active 一直真到 ms 之后才转真；中途落下或换页立刻归假。快网下转圈一闪都不闪，慢网下 200ms 才露面 */
+/** active turns true only after ms survive it; if it drops or the page changes midway, it resets at once. On a fast network the spinner never flickers; on a slow one it shows after 200ms */
 function useDelayedActive(active: boolean, ms: number): boolean {
   const [shown, setShown] = useState(false)
   useEffect(() => {

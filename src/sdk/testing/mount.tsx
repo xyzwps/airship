@@ -10,14 +10,14 @@ import type { AirshipBridge } from '@airship/contract'
  *
  * It deliberately pulls in no third-party testing library and keeps only these actions -
  * a spec asks for "which sentence is readable, what a click turns it into", not for query
- * selectors. The quoted UI strings below are the dago app's own text (its UI is Chinese),
- * kept verbatim because that is what the app paints:
+ * selectors. The quoted UI strings below are the dago app's own text, kept verbatim because
+ * that is what the app paints:
  *
  *   const m = mountUi(<DagogoApp api={fake.api} />, { fake })
- *   expect(m.text()).toContain('还没有记录。')
- *   await m.type('记一件要做的事，回车添加', '晨跑')
- *   await m.press('添加')
- *   expect(m.text()).toContain('待办 1')
+ *   expect(m.text()).toContain('Nothing here yet. Write one above and press Enter.')
+ *   await m.type('Note a to-do here, press Enter to add', '晨跑')
+ *   await m.press('Add')
+ *   expect(m.text()).toContain('晨跑')
  *
  * React needs `IS_REACT_ACT_ENVIRONMENT`; asynchronous chains (settings read and probing after
  * startup) go through settle(), which drains microtasks and timers before an assertion runs.

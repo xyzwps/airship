@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
- * `airship` —— airship 应用作者的命令行（外部项目视角）。
+ * `airship` — the command line for airship app authors (from an external project's point of view).
  *
- * 四个动词，对应用从源码到别人桌面的四步，**都不带 id 参数**——一个项目一个应用，
- * id 就是项目 package.json 的 name，命令行再传一遍等于给它第二个真源：
+ * Four verbs, the four steps from source code to somebody else's desktop, **none of them takes an id
+ * argument** — one project, one app; the id is the project's package.json name, and passing it on the
+ * command line again would give it a second source of truth:
  *
- *   airship pack        构建 + 装成 dist-apps/<id>.airship
- *   airship dev         开发模式起窗：dev server 源码热更，包只供注册（Ctrl-C 收摊）
- *   airship start       直跑构建好的产物——与双击快捷方式同一条路
- *   airship installer   把包裹成每用户安装器（要装 NSIS，见 --makensis）
+ *   airship pack        build and pack it into dist-apps/<id>.airship
+ *   airship dev         dev-mode window: the dev server hot-reloads sources, the package only feeds registration (Ctrl-C to tear down)
+ *   airship start       run the built artifact directly — the same road as double-clicking the shortcut
+ *   airship installer   wrap the package into a per-user installer (NSIS required, see --makensis)
  *
- * 都在项目根目录跑（用 cwd 找 src/ 或根下的应用文件）。
- * 判据与流水全部住在 lib/ 那几份模块里，仓库内的 just 配方跑的是同一批代码。
+ * All of them run from the project root (app files are located under src/ or the root via cwd).
+ * The judgments and the pipeline all live in the lib/ modules; the repo's just recipes run the same code.
  */
 
 import { existsSync, readFileSync } from 'node:fs'
@@ -20,65 +21,65 @@ import { PACKAGE_SUFFIX, APP_ID_PATTERN } from '@airship/contract'
 import { buildAndPack, runDev, runStart } from '../lib/app-pipeline.mjs'
 import { buildInstaller, findMakensis } from '../lib/installer.mjs'
 
-const USAGE = `airship —— airship 应用作者的命令行（在项目根目录跑）
+const USAGE = `airship — the command line for airship app authors (run it from the project root)
 
-  airship pack        构建并装成 dist-apps/<id>.airship（--packages 换落点）
-  airship dev         开发模式起窗：源码热更，Ctrl-C 收摊（--port 换 dev server 端口）
-  airship start       构建后直跑产物，与双击快捷方式同一条路
-  airship installer   把包裹成每用户安装器 exe（要装 NSIS：makensis）
+  airship pack        build and pack it into dist-apps/<id>.airship (--packages changes the output dir)
+  airship dev         dev-mode window: sources hot-reload, Ctrl-C to tear down (--port changes the dev server port)
+  airship start       build, then run the artifact — the same road as double-clicking the shortcut
+  airship installer   wrap the package into a per-user installer exe (needs NSIS installed: makensis)
 
-id 不写在命令行上：它就是项目 package.json 的 name。
+The id is not a command-line argument: it is the project's package.json name.
 
-选项：
-  --packages <目录>  包的落点/取处，默认 dist-apps
-  --out <目录>       安装器落点，默认 release/apps
-  --port <端口>      dev server 端口，默认 5177
-  --version <版本>   安装器版本；不写就读项目根 package.json 的 version
-  --publisher <名>   卸载项里的发布者，默认 airship
-  --makensis <路径>  指到 makensis.exe；也可用环境变量 AIRSHIP_MAKENSIS 或让它进 PATH`
+Options:
+  --packages <dir>    where packages are written / read from, default dist-apps
+  --out <dir>         where the installer lands, default release/apps
+  --port <port>       dev server port, default 5177
+  --version <ver>     installer version; without it, the project root package.json's version is read
+  --publisher <name>  publisher shown in the uninstall entry, default airship
+  --makensis <path>   point at makensis.exe; alternatively use the AIRSHIP_MAKENSIS environment variable or put it on PATH`
 
-/** 极简参数表：动词 + `--键 值`；位置参数一律拒——id 的真源是 package.json 的 name */
+/** Minimal argv table: verb + `--key value`; positional arguments are always rejected — the id's source of truth is package.json's name */
 function parseArgv(argv) {
   const [command, ...rest] = argv
   const flags = {}
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i]
     if (!arg.startsWith('--')) {
-      throw new Error(`airship ${command} 不接 id：id 念的是项目 package.json 的 name，把 "${arg}" 去掉就行`)
+      throw new Error(`airship ${command} takes no id: the id is the project's package.json name — just drop "${arg}"`)
     }
     const key = arg.slice(2)
     const value = rest[i + 1]
-    if (value === undefined || value.startsWith('--')) throw new Error(`--${key} 后面要跟一个值`)
+    if (value === undefined || value.startsWith('--')) throw new Error(`--${key} expects a value`)
     flags[key] = value
     i += 1
   }
   return { command, flags }
 }
 
-/** id 的真源：项目根 package.json 的 name。一个项目一个应用，命令行不再传第二遍 */
+/** The id's source of truth: the project root package.json's name. One project, one app — the command line never takes it a second time */
 function readProjectId(projectRoot) {
   const pkgFile = join(projectRoot, 'package.json')
   if (!existsSync(pkgFile)) {
-    throw new Error(`没有 ${pkgFile}：airship 命令要在应用项目的根目录跑`)
+    throw new Error(`no ${pkgFile}: airship commands must run from the app project's root directory`)
   }
   const name = JSON.parse(readFileSync(pkgFile, 'utf8')).name
   if (typeof name !== 'string' || name === '') {
-    throw new Error(`${pkgFile} 里没有 name：应用 id 念的就是它`)
+    throw new Error(`${pkgFile} has no name: the app id is exactly that`)
   }
   if (!APP_ID_PATTERN.test(name)) {
     throw new Error(
-      `package.json 的 name "${name}" 当不了应用 id：只能是 1 到 32 位，小写字母开头，其后只用小写字母、数字与连字符`
+      `package.json name "${name}" cannot be the app id: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only`
     )
   }
   return name
 }
 
-/** 安装器的版本号：--version > 项目根 package.json 的 version */
+/** Installer version: --version > the project root package.json's version */
 function installerVersion({ projectRoot, flags }) {
   if (flags.version) return flags.version
   const v = JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8')).version
   if (typeof v === 'string' && v !== '') return v
-  throw new Error(`没有版本号：给 --version，或在项目根 package.json 里写 version`)
+  throw new Error(`no version found: pass --version, or write a version in the project root package.json`)
 }
 
 async function main() {
@@ -92,13 +93,13 @@ async function main() {
   const packagesOut = flags.packages ?? 'dist-apps'
 
   if (!['pack', 'dev', 'start', 'installer'].includes(command)) {
-    throw new Error(`不认识的命令：${command}（看 airship --help）`)
+    throw new Error(`unrecognized command: ${command} (see airship --help)`)
   }
   const id = readProjectId(projectRoot)
 
   if (command === 'pack') {
     const { file } = await buildAndPack({ projectRoot, id, packagesOut })
-    console.log(`已产包 ${file}`)
+    console.log(`packed: ${file}`)
     return
   }
   if (command === 'dev') {
@@ -110,10 +111,10 @@ async function main() {
     return
   }
 
-  // installer：吃已产好的包；id 与版本都从项目根 package.json 来
+  // installer: consumes an already-packed archive; id and version both come from the project root package.json
   const archivePath = resolve(projectRoot, packagesOut, `${id}${PACKAGE_SUFFIX}`)
   if (!existsSync(archivePath)) {
-    throw new Error(`没有 ${archivePath}：先跑 airship pack`)
+    throw new Error(`no ${archivePath}: run airship pack first`)
   }
   const makensis = findMakensis({ flag: flags.makensis })
   const { file } = buildInstaller({
@@ -124,7 +125,7 @@ async function main() {
     makensis,
     log: (line) => console.log(line)
   })
-  console.log(`安装器就绪：${file}（分发给别人前注意：第一次运行会被 SmartScreen 拦一道——没有代码签名）`)
+  console.log(`installer ready: ${file} (before distributing: the first run will trip SmartScreen — there is no code signing)`)
 }
 
 main().catch((e) => {

@@ -1,8 +1,8 @@
 /**
- * 界面这侧的文件嘴：五句话都转成对随包后端的 `invoke`，字节走 base64。
+ * The UI side's file mouth: all five verbs turn into `invoke` calls to the bundled backend; bytes travel as base64.
  *
- * 渲染进程不认识 fs——判据住在 `backendStore.ts`，落盘的实现住在 `backend.ts`，
- * 这里只负责把路径递过去、把回话换成界面用得上的形状。
+ * The renderer knows no fs — the rules live in `backendStore.ts`, the on-disk implementation in `backend.ts`;
+ * this file only hands paths over and turns replies into shapes the UI can use.
  */
 
 import type { AppApi } from '@airship/contract'
@@ -10,7 +10,7 @@ import type { FileStat } from './backendStore'
 
 export type { FileStat }
 
-/** 字幕预览只读物体开头：认轨要的是那两句台词，整份 ass（带样式表）没必要进内存 */
+/** Subtitle previews read only the head of the file: recognizing a track needs those two lines of dialogue; the whole ass (with style sheet) need not enter memory */
 export const HEAD_BYTES = 256 * 1024
 
 function fromB64(b64: string): Uint8Array {
@@ -20,7 +20,7 @@ function fromB64(b64: string): Uint8Array {
   return bytes
 }
 
-/** 读不到（不在盘上了）就是 null，由界面决定念哪句 */
+/** Unreadable (gone from disk) means null; the UI decides which sentence to show */
 export function statFile(api: AppApi, path: string): Promise<FileStat | null> {
   return api.backend.invoke<FileStat | null>('stat', { path })
 }
@@ -38,7 +38,7 @@ export function removeFile(api: AppApi, path: string): Promise<null> {
   return api.backend.invoke<null>('remove', { path })
 }
 
-/** 目录里的条目名；不是目录或读不到给 null */
+/** Entry names inside a directory; null if not a directory or unreadable */
 export function listDir(api: AppApi, path: string): Promise<string[] | null> {
   return api.backend.invoke<string[] | null>('list', { path })
 }

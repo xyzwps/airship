@@ -15,11 +15,11 @@ import {
 } from '../run'
 
 /**
- * 编排页的纯逻辑（node 环境，不开界面）：拼装、校验、分词转义与读回。
+ * Pure logic of the Compose page (node environment, no UI): assembly, validation, tokenizing/quoting, and read-back.
  *
- * 这一层的判据全部来自原项目 wslc-desktop 对 wslc 3.0.x 的实测
- * （docs/notes/run-command.md），用例是把那张实测表换一种语言再钉一遍：
- * 顺序恒定、同源一致、显示 → 读回 → 显示 逐字不变。
+ * Every judgment here comes from the original wslc-desktop project's measurements against wslc 3.0.x
+ * (docs/notes/run-command.md); these tests re-pin that measurement table in another form:
+ * constant order, one command from one source, show → read back → show again stays byte-identical.
  */
 
 const port = (patch: Partial<PortRow> = {}): PortRow => ({
@@ -32,7 +32,7 @@ const port = (patch: Partial<PortRow> = {}): PortRow => ({
 
 const label = (key: string, value: string): LabelRow => ({ key, value })
 
-/** 每一族选项至少有一行值的满表——顺序样例与同源断言都吃它 */
+/** A full form with at least one valued row per option family — the order sample and the one-source assertions consume it */
 function fullSpec(): RunSpec {
   return {
     ...emptyRunSpec(),
@@ -72,8 +72,8 @@ function fullSpec(): RunSpec {
   }
 }
 
-describe('拼装（RB-004 RB-005 RB-006 RB-007 RB-050）', () => {
-  it('RB-005 固定顺序拿一条满表核对，逐段不差', () => {
+describe('Assembly (RB-004 RB-005 RB-006 RB-007 RB-050)', () => {
+  it('RB-005 the fixed order checked against one full form, segment for segment', () => {
     expect(runArgs(fullSpec())).toEqual([
       'run', '-d', '-i', '-t', '--rm', '-P',
       '--pull', 'always', '--name', 'web', '-h', 'myhost',
@@ -90,7 +90,7 @@ describe('拼装（RB-004 RB-005 RB-006 RB-007 RB-050）', () => {
     ])
   })
 
-  it('RB-005 册子样例逐字核对：一条带端口/挂载/其他参数的命令', () => {
+  it('RB-005 the booklet sample verbatim: one command with port/mount/extra args', () => {
     const spec: RunSpec = {
       ...emptyRunSpec(),
       rm: true,
@@ -112,7 +112,7 @@ describe('拼装（RB-004 RB-005 RB-006 RB-007 RB-050）', () => {
     )
   })
 
-  it('RB-006 RB-007 留空的值字段不产出选项；整行留空视同这一行不存在', () => {
+  it('RB-006 RB-007 blank value fields emit no options; a fully blank row counts as nonexistent', () => {
     const spec: RunSpec = {
       ...emptyRunSpec(),
       detach: false,
@@ -127,7 +127,7 @@ describe('拼装（RB-004 RB-005 RB-006 RB-007 RB-050）', () => {
     expect(runArgs(spec)).toEqual(['run', 'x'])
   })
 
-  it('RB-004 填表顺序不动命令长相（拼装只认状态，不认先后）', () => {
+  it('RB-004 filling order does not change the command (assembly reads state, not sequence)', () => {
     const a = fullSpec()
     const b = fullSpec()
     b.image = 'nginx:1.27'
@@ -135,20 +135,20 @@ describe('拼装（RB-004 RB-005 RB-006 RB-007 RB-050）', () => {
     expect(runArgs(a)).toEqual(runArgs(b))
   })
 
-  it('RB-050 长尾选项原样透传、不校验', () => {
+  it('RB-050 long-tail options pass through verbatim, unvalidated', () => {
     const spec: RunSpec = { ...emptyRunSpec(), image: 'x', extraArgs: '--mount a --ip 1.2.3.4 --cidfile ""' }
     expect(validateRunSpec(spec)).toEqual([])
     expect(runArgs(spec)).toEqual(['run', '-d', '--mount', 'a', '--ip', '1.2.3.4', '--cidfile', '', 'x'])
   })
 })
 
-describe('同源与分词转义（RB-003 tokenize/quote）', () => {
-  it('RB-003 界面上那条分词后与交给 wslc 的参数逐段相同', () => {
+describe('One source and tokenizing/quoting (RB-003 tokenize/quote)', () => {
+  it('RB-003 tokenizing the on-screen command matches the arguments handed to wslc segment for segment', () => {
     const spec = fullSpec()
     expect(tokenize(runCommand(spec))).toEqual(['wslc', ...runArgs(spec)])
   })
 
-  it('tokenize 认引号、反斜杠与单引号段', () => {
+  it('tokenize handles quotes, backslashes, and single-quoted segments', () => {
     expect(tokenize('a  b\tc')).toEqual(['a', 'b', 'c'])
     expect(tokenize('"hello world" x')).toEqual(['hello world', 'x'])
     expect(tokenize('C:\\data\\')).toEqual(['C:\\data\\'])
@@ -158,7 +158,7 @@ describe('同源与分词转义（RB-003 tokenize/quote）', () => {
     expect(tokenize('')).toEqual([])
   })
 
-  it('quote 只在需要时罩引号', () => {
+  it('quote wraps in quotes only when needed', () => {
     expect(quote('plain')).toBe('plain')
     expect(quote('C:\\data:/app:ro')).toBe('C:\\data:/app:ro')
     expect(quote('a b')).toBe('"a b"')
@@ -167,44 +167,44 @@ describe('同源与分词转义（RB-003 tokenize/quote）', () => {
     expect(quote('')).toBe('""')
   })
 
-  it('quote 是 tokenize 的逆：各种怪值转义再分词回到原值', () => {
+  it('quote is tokenize\'s inverse: odd values escape then tokenize back to the original', () => {
     for (const token of ['plain', 'a b', 'C:\\data\\', 'say "hi"', 'a;b&c|d(<x>)^$`', "it's", '']) {
       expect(tokenize(quote(token))).toEqual([token])
     }
   })
 })
 
-describe('校验（RB-008 RB-009 RB-011~RB-019）', () => {
+describe('Validation (RB-008 RB-009 RB-011~RB-019)', () => {
   const codes = (spec: RunSpec) => validateRunSpec(spec).map((i) => `${i.code}@${i.row ?? '-'}`)
 
-  it('RB-008 光一张空表，唯一的问题就是镜像没填', () => {
+  it('RB-008 a fully empty form has exactly one problem: the image is missing', () => {
     const issues = validateRunSpec(emptyRunSpec())
     expect(issues).toHaveLength(1)
     expect(issues[0]!.code).toBe('image-missing')
-    expect(describeRunIssue(issues[0]!)).toBe('镜像不能为空 —— 至少要指定一个镜像。')
+    expect(describeRunIssue(issues[0]!)).toBe('Image must not be empty — at least one image is required.')
   })
 
-  it('RB-009 RB-011 RB-012 RB-013 端口各行的问题一次列全、各带行号与原值', () => {
+  it('RB-009 RB-011 RB-012 RB-013 port problems listed at once, each with row number and original value', () => {
     const spec: RunSpec = {
       ...emptyRunSpec(),
       image: 'x',
       ports: [
-        port({ hostPort: '8080' }), // 1：缺容器端口
-        port({ containerPort: 'abc' }), // 2：不是端口
-        port({ hostPort: '70000', containerPort: '80' }), // 3：超范围
-        port({ hostPort: '8000-8010', containerPort: '80' }), // 4：一端范围一端单口
-        port({ hostPort: '9000-9010', containerPort: '8000-8010' }), // 5：等长范围，合法
-        port({ containerPort: '80', protocol: 'sctp' }) // 6：协议不认
+        port({ hostPort: '8080' }), // 1: container port missing
+        port({ containerPort: 'abc' }), // 2: not a port
+        port({ hostPort: '70000', containerPort: '80' }), // 3: out of range
+        port({ hostPort: '8000-8010', containerPort: '80' }), // 4: one range, one single port
+        port({ hostPort: '9000-9010', containerPort: '8000-8010' }), // 5: equal-length ranges, legal
+        port({ containerPort: '80', protocol: 'sctp' }) // 6: protocol unrecognized
       ]
     }
     expect(codes(spec)).toEqual(['port-container@1', 'port-number@2', 'port-number@3', 'port-range@4', 'port-protocol@6'])
     const issues = validateRunSpec(spec)
     expect(issues[1]!.value).toBe('abc')
     expect(issues[2]!.value).toBe('70000')
-    expect(describeRunIssue(issues[1]!)).toBe('端口第 2 行：abc 不像端口（可用 8080 或 8000-8010）。')
+    expect(describeRunIssue(issues[1]!)).toBe('Port row 2: abc does not look like a port (use 8080 or 8000-8010).')
   })
 
-  it('RB-012 单端口与合法范围都放行', () => {
+  it('RB-012 single ports and legal ranges both pass', () => {
     const spec: RunSpec = {
       ...emptyRunSpec(),
       image: 'x',
@@ -217,7 +217,7 @@ describe('校验（RB-008 RB-009 RB-011~RB-019）', () => {
     expect(validateRunSpec(spec)).toEqual([])
   })
 
-  it('RB-011 0 与倒着写的范围都不像端口', () => {
+  it('RB-011 0 and reversed ranges both fail the port shape', () => {
     const spec: RunSpec = {
       ...emptyRunSpec(),
       image: 'x',
@@ -228,7 +228,7 @@ describe('校验（RB-008 RB-009 RB-011~RB-019）', () => {
     expect(issues.every((i) => i.code === 'port-number')).toBe(true)
   })
 
-  it('RB-014 RB-015 RB-016 RB-017 挂载/tmpfs/变量/标签各报各的行', () => {
+  it('RB-014 RB-015 RB-016 RB-017 mount/tmpfs/env/label each report their own rows', () => {
     const spec: RunSpec = {
       ...emptyRunSpec(),
       image: 'x',
@@ -253,24 +253,24 @@ describe('校验（RB-008 RB-009 RB-011~RB-019）', () => {
     ])
   })
 
-  it('RB-018 RB-019 重试次数要非负整数、CPU 数要正数', () => {
+  it('RB-018 RB-019 retries want a non-negative integer, CPU count wants a positive number', () => {
     const base: RunSpec = { ...emptyRunSpec(), image: 'x' }
     expect(codes({ ...base, healthRetries: '3.5' })).toEqual(['health-retries@-'])
     expect(codes({ ...base, healthRetries: 'abc' })).toEqual(['health-retries@-'])
     expect(codes({ ...base, healthRetries: '-1' })).toEqual(['health-retries@-'])
     expect(describeRunIssue(validateRunSpec({ ...base, healthRetries: '3.5' })[0]!)).toBe(
-      '健康检查的重试次数需要是整数。'
+      'Health check retries must be an integer.'
     )
     expect(codes({ ...base, cpus: 'abc' })).toEqual(['cpus@-'])
     expect(codes({ ...base, cpus: '0' })).toEqual(['cpus@-'])
     expect(codes({ ...base, cpus: '-2.5' })).toEqual(['cpus@-'])
-    expect(describeRunIssue(validateRunSpec({ ...base, cpus: '0' })[0]!)).toBe('CPU 数需要是数字，例如 0.5、1、2.5。')
+    expect(describeRunIssue(validateRunSpec({ ...base, cpus: '0' })[0]!)).toBe('CPU count must be a number, e.g. 0.5, 1, 2.5.')
     expect(validateRunSpec({ ...base, healthRetries: '0', cpus: '0.5' })).toEqual([])
   })
 })
 
-describe('读回（RB-028 RB-029 RB-031 RB-032 RB-033 RB-034）', () => {
-  it('RB-028 四种前缀写法都认', () => {
+describe('Read-back (RB-028 RB-029 RB-031 RB-032 RB-033 RB-034)', () => {
+  it('RB-028 all four prefix spellings are recognized', () => {
     for (const line of [
       'wslc run -d nginx',
       'wslc.exe run -d nginx',
@@ -284,13 +284,13 @@ describe('读回（RB-028 RB-029 RB-031 RB-032 RB-033 RB-034）', () => {
     }
   })
 
-  it('RB-029 不是 wslc run 的一律拒绝', () => {
+  it('RB-029 anything that is not wslc run is refused', () => {
     for (const line of ['', '   ', 'docker run nginx', 'wslc', 'wslc ps -a']) {
       expect(tryParseRun(line), line).toBeNull()
     }
   })
 
-  it('RB-031 RB-033 端口/挂载/变量/拉取策略各归各位，盘符与带空格的值读得回来', () => {
+  it('RB-031 RB-033 ports/mounts/env/pull policy land in their own boxes; drive letters and spaced values read back', () => {
     const parsed = tryParseRun(
       'wslc run -d --name web -p 8080:80/udp -p 127.0.0.1:53:53 -v C:\\data:/app:ro -e MODE=fast --pull never nginx'
     )
@@ -310,7 +310,7 @@ describe('读回（RB-028 RB-029 RB-031 RB-032 RB-033 RB-034）', () => {
     expect(spaced!.envVars).toEqual([{ key: 'A', value: 'b c' }])
   })
 
-  it('RB-032 认不出的选项连取值整段进其他参数', () => {
+  it('RB-032 unrecognized options move into extra args together with their values', () => {
     const odd = tryParseRun('wslc run --pull if-not-present nginx')
     expect(odd!.pullPolicy).toBe('')
     expect(odd!.extraArgs).toBe('--pull if-not-present')
@@ -321,7 +321,7 @@ describe('读回（RB-028 RB-029 RB-031 RB-032 RB-033 RB-034）', () => {
     expect(long!.extraArgs).toBe('--gpus all --dns 8.8.8.8 --ulimit nofile=1024:2048')
   })
 
-  it('RB-034 显示 → 读回 → 再显示，结果不变', () => {
+  it('RB-034 show → read back → show again yields the same result', () => {
     const display = runCommand(fullSpec())
     const parsed = tryParseRun(display)
     expect(parsed).not.toBeNull()
@@ -329,15 +329,15 @@ describe('读回（RB-028 RB-029 RB-031 RB-032 RB-033 RB-034）', () => {
   })
 })
 
-describe('执行历史的记录半边（RB-043 RB-044）', () => {
-  it('RB-043 最新在前；连续同一条只记一次', () => {
+describe('History recording half (RB-043 RB-044)', () => {
+  it('RB-043 newest first; a repeated identical command is recorded once', () => {
     let list = recordRunHistory([], 'wslc run a', 1)
     list = recordRunHistory(list, 'wslc run b', 2)
     list = recordRunHistory(list, 'wslc run b', 3)
     expect(list.map((e) => e.command)).toEqual(['wslc run b', 'wslc run a'])
   })
 
-  it('RB-044 超出 100 条挤掉最旧的', () => {
+  it('RB-044 past 100 entries the oldest is pushed out', () => {
     let list = recordRunHistory([], 'wslc run b', 1)
     for (let i = 0; i < 120; i++) list = recordRunHistory(list, `wslc run #${i}`, i + 1000)
     expect(list).toHaveLength(100)

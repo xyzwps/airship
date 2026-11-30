@@ -9,13 +9,14 @@ import { RunView } from './RunView'
 import './airship-wsld.css'
 
 /**
- * wsld —— wslc 的图形外壳。
+ * wsld — a graphical shell over wslc.
  *
- * 三页：容器（列表 + 详情 + 生命周期动作 + 日志）、镜像（列表 + 拉取 + 删除）、
- * 命令编排（`wslc run` 表单 + 就地执行 + 历史）。
- * 容器与镜像两页的数据与动作全靠 `wslc.exe`，路径由应用自带的后端定位：找不到就按
- * "这台机器上没有 wslc"说话；编排页不依赖定位结果照常可用，
- * 只有「就地执行」按下时会说到那句缺 wslc 的话（RB-039）。
+ * Three pages: Containers (list + detail + lifecycle actions + logs), Images (list + pull +
+ * delete), Compose (a `wslc run` form + in-place execution + history).
+ * Both Containers and Images depend entirely on `wslc.exe`, located by the backend that ships with
+ * the app: no hit and the UI says "wslc is not available on this machine"; the Compose page works
+ * regardless of the lookup result, and only the "Run here" button ever speaks that missing-wslc
+ * sentence (RB-039).
  */
 
 type Page = 'containers' | 'images' | 'run'
@@ -26,7 +27,8 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
   const [runner, setRunner] = useState<WslcRunner | null>(null)
   const [checking, setChecking] = useState(true)
   const [page, setPage] = useState<Page>('containers')
-  // 没去过的页不预先起进程读数据；去过之后留着——切来切去不冲掉选中项与正在跑的动作
+  // Pages never visited do not pre-spawn a process to load data; once visited they stay mounted —
+  // switching back and forth keeps the selection and any action still running
   const [seen, setSeen] = useState<Record<Page, boolean>>({ containers: true, images: false, run: false })
 
   useEffect(() => {
@@ -36,12 +38,12 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
         if (!alive) return
         setChecking(false)
         if (exe) {
-          markPerf('wslc 已定位')
+          markPerf('wslc located')
           setRunner(makeRunner(api))
         }
       })
       .catch(() => {
-        // 问路径这一步本身就失败（这台机器上没有这个应用自带的后端）：同样按"用不了"说，不炸界面
+        // The path lookup itself failed (this machine has no app-shipped backend): also say "unavailable", never crash the UI
         if (alive) setChecking(false)
       })
     return () => {
@@ -62,29 +64,29 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
           className={`wsld__navbtn${page === 'containers' ? ' wsld__navbtn--on' : ''}`}
           onClick={() => open('containers')}
         >
-          容器
+          Containers
         </button>
         <button
           type="button"
           className={`wsld__navbtn${page === 'images' ? ' wsld__navbtn--on' : ''}`}
           onClick={() => open('images')}
         >
-          镜像
+          Images
         </button>
         <button
           type="button"
           className={`wsld__navbtn${page === 'run' ? ' wsld__navbtn--on' : ''}`}
-          data-test="页签-命令编排"
+          data-test="tab-compose"
           onClick={() => open('run')}
         >
-          命令编排
+          Compose
         </button>
       </div>
 
       {checking && (
         <div className="placeholder">
           <span className="spinner" />
-          <span>正在找 wslc……</span>
+          <span>Looking for wslc…</span>
         </div>
       )}
 

@@ -36,14 +36,14 @@ import {
 import './airship-ffmpeg.css'
 
 /**
- * vcp —— FFmpeg 编排台，桌面版。
+ * vcp — the FFmpeg orchestration console, desktop edition.
  *
- * 与 Avalonia 版的差别：
- *   - 界面从 XAML 换成 React，布局改成"左配置 / 右队列"两栏，宽屏下不用滚来滚去。
- *   - ffmpeg 由应用随包自带的后端进程去发现和拉起（`backend.ts`），渲染侧只剩 `api.backend.invoke`。
- *   - 临时字幕落在应用 cache 目录，不再用系统 %TEMP%，卸载/清缓存就干净了。
- *   - 文件浏览从自绘目录树换成系统对话框挑文件，路径之外的读写交给随包自带的后端，
- *     少一整棵树的代码，代价是不能在界面里翻目录——这点是退步，认。
+ * Differences from the Avalonia version:
+ *   - The UI moved from XAML to React; the layout is two columns ("settings left / queue right") so wide screens need no scrolling.
+ *   - ffmpeg is discovered and launched by the backend process shipped inside the package (`backend.ts`); the renderer keeps only `api.backend.invoke`.
+ *   - Temp subtitles land in the app's cache directory instead of system %TEMP%, so uninstalling/cache-clearing leaves nothing behind.
+ *   - File browsing swapped the self-drawn directory tree for system dialogs; reads and writes off the path go through the bundled backend.
+ *     That removes a whole tree's worth of code; the price is no in-UI directory browsing — a regression, accepted.
  */
 export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
   const stateRef = useRef<AppState>(createState())
@@ -53,7 +53,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       const st = stateRef.current
       const containerBefore = st.out.container
       fn(st)
-      // 输出名跟着配置走，规则写在 command.ts 的 syncOutPath 里，界面上不另写一份
+      // The output name follows the configuration; the rule lives in command.ts's syncOutPath, not re-written in the UI
       syncOutPath(st, containerBefore)
       bump()
     },
@@ -101,7 +101,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
 
   const s = stateRef.current
 
-  /* ---------- 输出路径存在性（给 checks 用） ---------- */
+  /* ---------- Output-path existence (for checks) ---------- */
   useEffect(() => {
     const path = s.out.path
     if (!path) {
@@ -117,18 +117,18 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     }
   }, [api, s.out.path])
 
-  // 状态存在可变的 ref 里，identity 一直不变，所以这里**不能**用 useMemo 缓存：
-  // 缓存的那一份永远停在"还没打开视频"，改了任何开关检查栏都不跟着更新。
+  // State lives in a mutable ref whose identity never changes, so this one **cannot** be useMemo-cached:
+  // the cached copy would be frozen at "no video opened yet" and no toggle would ever refresh the checks.
   const notes: Note[] = checks(s, outStat)
 
-  /* ---------- 探测 ---------- */
+  /* ---------- Probing ---------- */
 
   const probeFile = useCallback(
     async (path: string): Promise<ProbeInfo> => {
       const exe = await runner.init()
-      if (!exe) throw new Error('没找到 ffmpeg')
+      if (!exe) throw new Error('ffmpeg not found')
       const stat = await statFile(api, path)
-      if (!stat) throw new Error(`读不到文件：${path}`)
+      if (!stat) throw new Error(`Cannot read file: ${path}`)
       const res = await runner.run(['-hide_banner', '-i', path])
       const name = path.split(/[\\/]/).pop() ?? path
       const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
@@ -150,7 +150,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       st.keep.audioRels = defAudio ? [defAudio.rel] : []
       st.keep.subs = []
       st.out.pathTouched = false
-      // 换源之后档位可能变成放大：自己落到还能用的那一档，一档都不剩就关掉缩放
+      // After a source swap a level may have become an upscale: fall to a still-usable level; if none is left, turn scaling off
       const usable = usableLevels(video?.h ?? 0)
       if (!usable.includes(st.scale.p)) st.scale.p = usable[usable.length - 1] ?? st.scale.p
       st.scale.on = st.scale.on && usable.length > 0
@@ -162,16 +162,16 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     setError(null)
     try {
       const picked = await api.dialog.openFiles({
-        title: '选择视频',
+        title: 'Select a video',
         filters: [
           {
-            name: '媒体',
+            name: 'Media',
             extensions: [
               'mp4', 'mkv', 'mov', 'avi', 'webm', 'ts', 'm2ts', 'flv', 'wmv', 'mpg', 'mpeg', 'm4v', 'mts',
               'mp3', 'm4a', 'aac', 'flac', 'wav', 'opus', 'wma', 'ac3'
             ]
           },
-          { name: '所有文件', extensions: ['*'] }
+          { name: 'All files', extensions: ['*'] }
         ]
       })
       if (!picked || picked.length === 0) return
@@ -185,7 +185,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     }
   }
 
-  /* ---------- 字幕预览（认轨用） ---------- */
+  /* ---------- Subtitle previews (for recognizing tracks) ---------- */
 
   const loadSubPreviews = async (probe: ProbeInfo): Promise<void> => {
     const exe = await runner.init()
@@ -193,7 +193,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     const map: Record<string, string> = {}
     for (const stream of probe.streams.filter((x) => x.type === 'subtitle')) {
       if (isBitmapSub(stream)) {
-        map[`s${stream.rel}`] = '（图形字幕，只能原样复制）'
+        map[`s${stream.rel}`] = '(bitmap subtitle, copy-only)'
         continue
       }
       const res = await runner
@@ -209,8 +209,8 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
 
   const addExtSub = async (): Promise<void> => {
     const picked = await api.dialog.openFiles({
-      title: '选择外挂字幕',
-      filters: [{ name: '字幕', extensions: ['srt', 'ass', 'ssa', 'vtt'] }]
+      title: 'Select external subtitles',
+      filters: [{ name: 'Subtitles', extensions: ['srt', 'ass', 'ssa', 'vtt'] }]
     })
     if (!picked) return
     mut((st) => {
@@ -219,7 +219,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
         st.extSubs.push({ embedded: false, rel: 0, extId, path, name: '' })
       }
     })
-    // 外挂字幕直接读文件头预览，不必再开一次 ffmpeg
+    // External subtitles are previewed by reading the file head directly; no second ffmpeg needed
     const map: Record<string, string> = {}
     for (let i = 0; i < picked.length; i++) {
       const bytes = await readHead(api, picked[i]!).catch(() => null)
@@ -228,7 +228,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     setSubPreviews((prev) => ({ ...prev, ...map }))
   }
 
-  /* ---------- 抽内嵌字幕（烧入前需要落成文件） ---------- */
+  /* ---------- Extracting embedded subtitles (burn-in needs a file on disk) ---------- */
 
   const extractSub = useCallback(
     async (rel: number): Promise<string | null> => {
@@ -246,19 +246,19 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
         })
         return dest
       }
-      setError('抽取字幕失败（该字幕轨可能不是文本字幕，例如 hdmv_pgs / dvd_subtitle 无法烧入）')
+      setError('Failed to extract the subtitle (the track may not be a text subtitle; e.g. hdmv_pgs / dvd_subtitle cannot be burned in)')
       return null
     },
     [api, cacheDir, mut, runner]
   )
 
-  /* ---------- 提交 ---------- */
+  /* ---------- Submit ---------- */
 
   const submit = async (): Promise<void> => {
     setError(null)
     const st = stateRef.current
 
-    // 烧入的内嵌字幕：先抽出来，再给本任务复制一份独占副本
+    // Embedded subtitles to burn: extract first, then give this job its own private copy
     const mine: Record<string, string> = {}
     const burn = st.keep.subMode === 'burn' ? st.keep.subs.filter((x) => x.embedded) : []
     for (const sub of burn) {
@@ -281,13 +281,13 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     void runner.pump()
   }
 
-  /** 把一个目标文件按当前配置冻结成任务入队；返回这条的说明（没配上的流等） */
+  /** Freeze one target file into a job under the current configuration; returns this row's note (streams that did not match, etc.) */
   const enqueueForTarget = async (path: string): Promise<string> => {
     const target = await probeFile(path)
     const cfg = stateRef.current
     const { state: batchState, notes: batchNotes, extractRequests } = forTarget(cfg, target, queue)
 
-    // 烧入字幕要按目标文件重新抽一份，抽不到就退化成"这条不带字幕"
+    // Burn-in subtitles must be re-extracted per target file; if extraction fails, this row degrades to "no subtitles"
     const extracted: Record<string, string> = {}
     for (const req of extractRequests) {
       const exe = await runner.init()
@@ -297,7 +297,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
         '-y', '-hide_banner', '-loglevel', 'error', '-i', target.path, '-map', `0:s:${req.rel}`, dest
       ])
       if (res.code === 0) extracted[req.key] = dest
-      else batchNotes.push('字幕抽取失败，这个任务不带字幕')
+      else batchNotes.push('Subtitle extraction failed; this job carries no subtitles')
     }
 
     const outPath = uniquePath(batchState.out.path, queue.liveOutPaths)
@@ -305,7 +305,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
       batchState,
       extracted,
       outPath,
-      [...new Set(batchNotes)].join('；'),
+      [...new Set(batchNotes)].join('; '),
       target.duration,
       target.name
     )
@@ -318,9 +318,9 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     setProbing(true)
     try {
       const picked = await api.dialog.openFiles({
-        title: '批量：选择要套用当前配置的视频',
+        title: 'Batch: select videos to apply the current settings to',
         multiple: true,
-        filters: [{ name: '媒体', extensions: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'ts', 'm2ts'] }]
+        filters: [{ name: 'Media', extensions: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'ts', 'm2ts'] }]
       })
       if (!picked) return
 
@@ -334,7 +334,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     }
   }
 
-  /* ---------- 校验的一键修 ---------- */
+  /* ---------- One-click fixes from the checks ---------- */
 
   const applyFix = (fix: Fix): void => {
     mut((st) => {
@@ -353,7 +353,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
           }
           break
         case 'container':
-          // 只换容器：名字交给 mut 那一条规矩去收拾（没手敲过重算，手敲过换后缀）
+          // Swap the container only; mut's one rule tidies the name (never hand-typed → recompute; hand-typed → swap the extension)
           st.out.container = fix.value
           break
         case 'submode-soft':
@@ -378,23 +378,23 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     })
   }
 
-  /* ---------- 截图模式自动化：真视频验证 ---------- */
+  /* ---------- Screenshot-mode automation: verification with real videos ---------- */
 
   useAppAutotest(
     'airship-ffmpeg',
     async (path) => {
       const st = await statFile(api, path)
 
-      // 传目录 = 批量演练：第一个当基准探测，其余按当前配置套用入队。
-      // 这里刻意不 pump()：验证的是"流重选、撞名改名、说明写进 note"，
-      // 不是再花几十秒真编码——真编码由 e2e 测试覆盖。
+      // Passing a directory = batch rehearsal: probe the first as the baseline, enqueue the rest under the current settings.
+      // Deliberately no pump() here: what is verified is "stream re-selection, clash renames, notes written into note",
+      // not tens of seconds of real encoding again — that is what the e2e test covers.
       if (st?.isDirectory) {
         const names = await listDir(api, path)
         const sep = path.includes('\\') && !path.includes('/') ? '\\' : '/'
         const media = (names ?? [])
           .filter((n) => /\.(mp4|mkv|mov|webm|avi|ts|m2ts)$/i.test(n))
           .map((n) => `${path.replace(/[\\/]+$/, '')}${sep}${n}`)
-        if (media.length < 2) throw new Error(`目录里媒体文件不足两个：${media.length}`)
+        if (media.length < 2) throw new Error(`Fewer than two media files in the directory: ${media.length}`)
 
         const base = media[0]!
         const probe = await probeFile(base)
@@ -403,18 +403,18 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
 
         for (const target of media.slice(1)) await enqueueForTarget(target)
         bump()
-        markPerf(`批量入队 ${media.length - 1} 个`)
+        markPerf(`batch-enqueued ${media.length - 1} files`)
         return
       }
 
       const probe = await probeFile(path)
       autoSelect(probe)
-      markPerf('探测完成（ffmpeg -i 解析）')
+      markPerf('probe done (ffmpeg -i parse)')
     },
     setError
   )
 
-  /* ---------- 渲染 ---------- */
+  /* ---------- Render ---------- */
 
   const probe = s.probe
   const videos = probe?.streams.filter((x) => x.type === 'video') ?? []
@@ -428,41 +428,41 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     <div className="vcp">
       <header className="vcp__top">
         <button type="button" className="btn btn--primary" disabled={probing} onClick={() => void openVideo()}>
-          {probing ? '探测中…' : '打开视频'}
+          {probing ? 'Probing…' : 'Open video'}
         </button>
         <button type="button" className="btn" disabled={!probe || probing} onClick={() => void batchAdd()}>
-          批量套用
+          Batch apply
         </button>
         {probe ? (
           <div className="vcp__src">
             <span className="vcp__src-name" title={probe.path}>{probe.name}</span>
             <span className="hint">
               {probe.durationText} · {probe.format} · {probe.bitrate} kb/s · {human(probe.size)} ·{' '}
-              {probe.streams.length} 条流
+              {probe.streams.length} streams
             </span>
           </div>
         ) : (
-          <span className="hint">还没打开视频</span>
+          <span className="hint">No video opened yet</span>
         )}
         <span className="spacer" />
-        {ffmpegReady === false && <span className="chip chip--bad">ffmpeg 不可用</span>}
-        {ffmpegReady === true && <span className="chip chip--ok">ffmpeg 就绪</span>}
+        {ffmpegReady === false && <span className="chip chip--bad">ffmpeg unavailable</span>}
+        {ffmpegReady === true && <span className="chip chip--ok">ffmpeg ready</span>}
       </header>
 
       {error && <div className="vcp__error">{error}</div>}
 
       <div className="vcp__body">
         <div className="vcp__left">
-          {/* 选流 */}
+          {/* Stream picker */}
           <section className="card">
-            <h2 className="card__title">保留哪些流</h2>
+            <h2 className="card__title">Streams to keep</h2>
             {!probe ? (
-              <p className="hint">打开视频后在这里选视频 / 音频 / 字幕轨。</p>
+              <p className="hint">After opening a video, pick video / audio / subtitle tracks here.</p>
             ) : (
               <div className="vcp__streams">
                 <div className="vcp__stream-group">
                   <div className="vcp__stream-head">
-                    <span className="vcp__stream-label">视频</span>
+                    <span className="vcp__stream-label">Video</span>
                     <Help k="video" />
                   </div>
                   <div className="row row--wrap">
@@ -478,7 +478,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         />
                         <span>
                           v:{v.rel} {v.codec} {v.w}x{v.h} {v.fps ? `${v.fps}fps` : ''}
-                          {isCover(v) ? '（封面）' : ''}
+                          {isCover(v) ? '(cover)' : ''}
                         </span>
                       </label>
                     ))}
@@ -489,14 +489,14 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         checked={s.keep.videoRel === null}
                         onChange={() => mut((st) => void (st.keep.videoRel = null))}
                       />
-                      <span>不要视频</span>
+                      <span>No video</span>
                     </label>
                   </div>
                 </div>
 
                 <div className="vcp__stream-group">
                   <div className="vcp__stream-head">
-                    <span className="vcp__stream-label">音频</span>
+                    <span className="vcp__stream-label">Audio</span>
                     <Help k="audio" />
                   </div>
                   <div className="row row--wrap">
@@ -518,13 +518,13 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         </span>
                       </label>
                     ))}
-                    {audios.length === 0 && <span className="hint">没有音频轨</span>}
+                    {audios.length === 0 && <span className="hint">No audio tracks</span>}
                   </div>
                 </div>
 
                 <div className="vcp__stream-group">
                   <div className="vcp__stream-head">
-                    <span className="vcp__stream-label">字幕</span>
+                    <span className="vcp__stream-label">Subtitles</span>
                     <Help k="sub" />
                   </div>
                   <div className="row row--wrap">
@@ -536,8 +536,8 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                           onChange={() => toggleSub(sub, true)}
                         />
                         <span title={subPreviews[`s${sub.rel}`] ?? ''}>
-                          s:{sub.rel} {sub.codec} {sub.lang || sub.title || '未命名'}
-                          {isBitmapSub(sub) ? '（图形）' : ''}
+                          s:{sub.rel} {sub.codec} {sub.lang || sub.title || 'Untitled'}
+                          {isBitmapSub(sub) ? '(bitmap)' : ''}
                         </span>
                       </label>
                     ))}
@@ -548,15 +548,15 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                           checked={s.keep.subs.some((x) => !x.embedded && x.extId === e.extId)}
                           onChange={() => toggleSub(e, false)}
                         />
-                        <span title={subPreviews[`e${e.extId}`] ?? ''}>外:{e.extId} {subTitle(e)}</span>
+                        <span title={subPreviews[`e${e.extId}`] ?? ''}>ext:{e.extId} {subTitle(e)}</span>
                       </label>
                     ))}
                     <button type="button" className="btn btn--ghost" onClick={() => void addExtSub()}>
-                      + 外挂字幕
+                      + External subtitle
                     </button>
                   </div>
                   <div className="row" style={{ marginTop: 8 }}>
-                    <span className="hint">字幕方式</span>
+                    <span className="hint">Subtitle mode</span>
                     <Help k="submode" />
                     <label className="vcp__pick">
                       <input
@@ -565,7 +565,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         checked={s.keep.subMode === 'soft'}
                         onChange={() => mut((st) => void (st.keep.subMode = 'soft'))}
                       />
-                      <span>软字幕（封装进容器）</span>
+                      <span>Soft subs (muxed into the container)</span>
                     </label>
                     <label className="vcp__pick">
                       <input
@@ -574,7 +574,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                         checked={s.keep.subMode === 'burn'}
                         onChange={() => mut((st) => void (st.keep.subMode = 'burn'))}
                       />
-                      <span>烧进画面</span>
+                      <span>Burn into video</span>
                     </label>
                   </div>
                 </div>
@@ -586,9 +586,9 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
           <OutputPanel s={s} mut={mut} api={api} />
 
           <section className="card">
-            <h2 className="card__title">检查</h2>
+            <h2 className="card__title">Checks</h2>
             {notes.length === 0 ? (
-              <p className="hint">没发现问题。</p>
+              <p className="hint">No issues found.</p>
             ) : (
               <ul className="vcp__notes">
                 {notes.map((noteItem, i) => (
@@ -606,7 +606,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
           </section>
 
           <section className="card">
-            <h2 className="card__title">命令</h2>
+            <h2 className="card__title">Command</h2>
             <pre className="vcp__cmd selectable">{cmd}</pre>
             <div className="row" style={{ marginTop: 8 }}>
               <button
@@ -618,10 +618,10 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                   setTimeout(() => setCopied(false), 1500)
                 }}
               >
-                {copied ? '已复制' : '复制命令'}
+                {copied ? 'Copied' : 'Copy command'}
               </button>
               <button type="button" className="btn btn--primary" disabled={!probe || hasErrors} onClick={() => void submit()}>
-                提交任务
+                Submit job
               </button>
             </div>
           </section>
@@ -632,7 +632,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
             <span className="vcp__queue-summary">{queue.summary}</span>
             <span className="spacer" />
             <button type="button" className="btn btn--ghost" onClick={() => runner.stopAll()}>
-              全部停止
+              Stop all
             </button>
             <button
               type="button"
@@ -642,12 +642,12 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
                 bump()
               }}
             >
-              清掉完成
+              Clear finished
             </button>
           </div>
           <div className="vcp__queue">
             {queue.jobs.length === 0 ? (
-              <p className="hint">队列是空的。</p>
+              <p className="hint">The queue is empty.</p>
             ) : (
               queue.jobs.map((j) => (
                 <JobRow key={j.id} j={j} onKill={() => runner.kill(j)} onRemove={() => { queue.remove(j); bump() }} />
@@ -683,7 +683,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
   }
 }
 
-/* ================= 子面板 ================= */
+/* ================= Sub-panels ================= */
 
 interface PanelProps {
   s: AppState
@@ -691,8 +691,9 @@ interface PanelProps {
 }
 
 /**
- * 一颗档位键：写着 1080p 或 2160p，选中那档亮着。
- * 比源还高的那一档是放大，灰掉，原因就挂在悬停与无障碍名称上（灰掉与选中念的是同一份文案）。
+ * One level key: reads 1080p or 2160p; the chosen level is lit.
+ * The level above the source would upscale, so it is greyed out with the reason on hover and the accessible
+ * name (greyed and selected read from the same copy).
  */
 function LevelKey({ s, mut, p }: PanelProps & { p: ScaleLevel }): JSX.Element {
   const srcH = mainVideo(s)?.h ?? 0
@@ -701,7 +702,7 @@ function LevelKey({ s, mut, p }: PanelProps & { p: ScaleLevel }): JSX.Element {
     <button
       type="button"
       className={`vcp__level${s.scale.p === p ? ' vcp__level--on' : ''}`}
-      data-test={`缩放档位-${p}`}
+      data-test={`scale-level-${p}`}
       disabled={p > srcH}
       title={why}
       aria-label={why}
@@ -714,15 +715,15 @@ function LevelKey({ s, mut, p }: PanelProps & { p: ScaleLevel }): JSX.Element {
 
 function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
   const srcH = mainVideo(s)?.h ?? 0
-  // 两档都比源高时整条无处可用：灰掉的应该是开关，而不是留两颗灰键等用户去试
+  // When both levels sit above the source the whole row is unusable: grey the switch, do not leave two dead keys for the user to poke
   const noLevel = usableLevels(srcH).length === 0
 
   return (
     <section className="card">
-      <h2 className="card__title">处理链</h2>
+      <h2 className="card__title">Processing chain</h2>
       <div className="field-grid">
         <div className="field-label">
-          <label>缩放</label>
+          <label>Scale</label>
           <Help k="scale" />
         </div>
         <div className="row">
@@ -741,7 +742,7 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
         </div>
 
         <div className="field-label">
-          <label>补边</label>
+          <label>Pad</label>
           <Help k="pad" />
         </div>
         <div className="row">
@@ -756,7 +757,7 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
         </div>
 
         <div className="field-label">
-          <label>帧率</label>
+          <label>Frame rate</label>
           <Help k="fps" />
         </div>
         <div className="row">
@@ -767,44 +768,44 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
         </div>
 
         <div className="field-label">
-          <label>裁剪</label>
+          <label>Trim</label>
           <Help k="trim" />
         </div>
         <div className="row">
           <Toggle on={s.trim.on} onChange={(v) => mut((st) => void (st.trim.on = v))} />
           {s.trim.on && (
             <>
-              <input className="input vcp__time" placeholder="开始 00:01:00" value={s.trim.ss} onChange={(e) => mut((st) => void (st.trim.ss = e.target.value))} />
+              <input className="input vcp__time" placeholder="Start 00:01:00" value={s.trim.ss} onChange={(e) => mut((st) => void (st.trim.ss = e.target.value))} />
               <span className="hint">→</span>
-              <input className="input vcp__time" placeholder="结束 00:02:30" value={s.trim.to} onChange={(e) => mut((st) => void (st.trim.to = e.target.value))} />
+              <input className="input vcp__time" placeholder="End 00:02:30" value={s.trim.to} onChange={(e) => mut((st) => void (st.trim.to = e.target.value))} />
               <label className="vcp__pick">
                 <input type="checkbox" checked={s.trim.fast} onChange={(e) => mut((st) => void (st.trim.fast = e.target.checked))} />
-                <span>快速定位</span>
+                <span>Fast seek</span>
               </label>
             </>
           )}
         </div>
 
         <div className="field-label">
-          <label>色彩</label>
+          <label>Color</label>
           <Help k="eq" />
         </div>
         <div className="row">
           <Toggle on={s.eq.on} onChange={(v) => mut((st) => void (st.eq.on = v))} />
           {s.eq.on && (
             <>
-              <span className="hint">亮</span>
+              <span className="hint">Bright</span>
               <input className="input vcp__num" type="number" step="0.05" value={s.eq.b} onChange={(e) => mut((st) => void (st.eq.b = Number(e.target.value)))} />
-              <span className="hint">对比</span>
+              <span className="hint">Contrast</span>
               <input className="input vcp__num" type="number" step="0.05" value={s.eq.c} onChange={(e) => mut((st) => void (st.eq.c = Number(e.target.value)))} />
-              <span className="hint">饱和</span>
+              <span className="hint">Sat</span>
               <input className="input vcp__num" type="number" step="0.05" value={s.eq.s} onChange={(e) => mut((st) => void (st.eq.s = Number(e.target.value)))} />
             </>
           )}
         </div>
 
         <div className="field-label">
-          <label>音量</label>
+          <label>Volume</label>
           <Help k="vol" />
         </div>
         <div className="row">
@@ -812,19 +813,19 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
           {s.vol.on && (
             <>
               <input className="input vcp__num" type="number" step="0.1" value={s.vol.v} onChange={(e) => mut((st) => void (st.vol.v = Number(e.target.value)))} />
-              <span className="hint">倍</span>
+              <span className="hint">×</span>
             </>
           )}
         </div>
 
         <div className="field-label">
-          <label>响度归一</label>
+          <label>Loudness normalize</label>
           <Help k="loud" />
         </div>
         <Toggle on={s.loud.on} onChange={(v) => mut((st) => void (st.loud.on = v))} />
 
         <div className="field-label">
-          <label>文字水印</label>
+          <label>Text watermark</label>
           <Help k="text" />
         </div>
         <div className="row">
@@ -834,7 +835,7 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
               <input className="input" value={s.text.t} onChange={(e) => mut((st) => void (st.text.t = e.target.value))} />
               <input className="input vcp__num" type="number" value={s.text.size} onChange={(e) => mut((st) => void (st.text.size = Number(e.target.value)))} />
               <select className="select" value={s.text.pos} onChange={(e) => mut((st) => void (st.text.pos = e.target.value))}>
-                {['右下', '左下', '右上', '左上'].map((p) => (
+                {['Bottom right', 'Bottom left', 'Top right', 'Top left'].map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
               </select>
@@ -850,10 +851,10 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
   const o = s.out
   return (
     <section className="card">
-      <h2 className="card__title">输出</h2>
+      <h2 className="card__title">Output</h2>
       <div className="field-grid">
         <div className="field-label">
-          <label>容器</label>
+          <label>Container</label>
           <Help k="container" />
         </div>
         <select
@@ -869,7 +870,7 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
         </select>
 
         <div className="field-label">
-          <label>视频编码</label>
+          <label>Video codec</label>
           <Help k="vcodec" />
         </div>
         <select className="select" value={o.vcodec} onChange={(e) => mut((st) => void (st.out.vcodec = e.target.value))}>
@@ -879,7 +880,7 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
         </select>
 
         <div className="field-label">
-          <label>质量 / 速度</label>
+          <label>Quality / speed</label>
           <Help k="crf" />
         </div>
         <div className="row">
@@ -893,7 +894,7 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
         </div>
 
         <div className="field-label">
-          <label>音频</label>
+          <label>Audio</label>
           <Help k="acodec" />
         </div>
         <div className="row">
@@ -905,7 +906,7 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
           <input className="input vcp__num" value={o.abitrate} onChange={(e) => mut((st) => void (st.out.abitrate = e.target.value))} />
         </div>
 
-        <label>选项</label>
+        <label>Options</label>
         <div className="row">
           <label className="vcp__pick">
             <input type="checkbox" checked={o.faststart} onChange={(e) => mut((st) => void (st.out.faststart = e.target.checked))} />
@@ -920,13 +921,13 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
         </div>
 
         <div className="field-label">
-          <label>附加参数</label>
+          <label>Extra arguments</label>
           <Help k="extra" />
         </div>
-        <input className="input mono" placeholder="原样追加到命令末尾" value={o.extra} onChange={(e) => mut((st) => void (st.out.extra = e.target.value))} />
+        <input className="input mono" placeholder="Appended verbatim to the end of the command" value={o.extra} onChange={(e) => mut((st) => void (st.out.extra = e.target.value))} />
 
         <div className="field-label">
-          <label>输出到</label>
+          <label>Output to</label>
           <Help k="outpath" />
         </div>
         <div className="row">
@@ -945,9 +946,9 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
             className="btn"
             onClick={async () => {
               const target = await api.dialog.saveFile({
-                title: '输出到',
+                title: 'Output to',
                 defaultPath: o.path || undefined,
-                filters: [{ name: '视频', extensions: [o.container] }]
+                filters: [{ name: 'Video', extensions: [o.container] }]
               })
               if (target)
                 mut((st) => {
@@ -956,7 +957,7 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
                 })
             }}
           >
-            另存为
+            Save as
           </button>
         </div>
       </div>
@@ -972,7 +973,7 @@ function Toggle({
 }: {
   on: boolean
   onChange: (v: boolean) => void
-  /** 这一整条处理链对这个源无处可用时，开关自己灰掉；原因写在悬停与无障碍名称上 */
+  /** When this whole chain row is unusable for the source, the switch itself greys out; the reason rides on hover and the accessible name */
   disabled?: boolean
   disabledHint?: string
 }): JSX.Element {
@@ -1008,10 +1009,10 @@ function JobRow({ j, onKill, onRemove }: { j: JobSpec; onKill(): void; onRemove(
         <span className="hint mono">{j.outPath.split(/[\\/]/).pop()}</span>
         <span className="spacer" />
         {j.state === 'running' && (
-          <button type="button" className="btn btn--ghost" onClick={onKill}>停止</button>
+          <button type="button" className="btn btn--ghost" onClick={onKill}>Stop</button>
         )}
         {(j.state === 'done' || j.state === 'error' || j.state === 'killed' || j.state === 'cancelled') && (
-          <button type="button" className="btn btn--ghost" onClick={onRemove}>移除</button>
+          <button type="button" className="btn btn--ghost" onClick={onRemove}>Remove</button>
         )}
       </div>
     </div>

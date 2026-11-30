@@ -90,7 +90,7 @@ Verification tiers: **automated** = run by default under `just test`; **gated** 
 |---|---|---|---|---|
 | SH | windows & direct run (packages passed on the command line, one app one window, focus and forwarding decisions, window state, close-out) | `runtime.md` | anyone touching windows / direct run / taskbar | automated |
 | TH | theme (three tiers, remembered per app, applied per window) | `theme.md` | anyone touching re-skinning | automated |
-| BR | contract bridge (envelope unwrap, Chinese error text, identity injection and impersonation refusal) | `bridge.md` | anyone adding methods or changing error wording | automated |
+| BR | contract bridge (envelope unwrap, error wording, identity injection and impersonation refusal) | `bridge.md` | anyone adding methods or changing error wording | automated |
 | ST | settings and data on disk (separate files, atomic writes, corrupt files become `.bad`) | `storage.md` | anyone changing data structures or persistence | automated |
 | BE | an app's bundled backend (presence decided by package shape, request-reply, directory delivery, readiness handshake, exit and cleanup) | `backend.md` | anyone touching the backend channel and its lifecycle | automated |
 | TR | tray (single occupant, clicks delivered only to the owning window, clean exit) | `tray.md` | anyone touching the tray | automated (gated: icons need a real machine) |
@@ -109,9 +109,9 @@ Verification tiers: **automated** = run by default under `just test`; **gated** 
 | prefix | covers | book | verification |
 |---|---|---|---|
 | VC | airship-ffmpeg (FFmpeg): stream selection, processing chain, command, queue | `airship-ffmpeg.md` | automated + gated (`VCP_E2E=1` real encoding) |
-| BK | airship-reader (Reader, 墨读): bookshelf and reader | `airship-reader.md` | automated + gated (real books) |
+| BK | airship-reader (Reader): bookshelf and reader | `airship-reader.md` | automated + gated (real books) |
 | LB | airship-reader's own library (index version, import dedup, covers, progress; the book lives inside the package with the library) | `library.md` | automated |
-| DG | airship-dago (Dago, 打勾勾): daily checklist and tray badge | `airship-dago.md` | automated |
+| DG | airship-dago (Dago): daily checklist and tray badge | `airship-dago.md` | automated |
 | LF | airship-life-game (Life Game): the 100 / 200 / 300 grid tiers and zoom, generation stepping, classic patterns and hand-drawn ones | `airship-life-game.md` | automated |
 | AL | airship-svg-editor (SVG Editor, Albedo): the SVG workbench (shapes and path command stack, booleans, snap alignment, canvas cloth, bilingual, import/export) | `airship-svg-editor.md` | automated + screenshot walkthrough |
 | OS | airship-s3 (S3): several sources and their memory, buckets and one-level objects with paging (a fixed page of 500 keys, draw whatever rows the endpoint returns), upload and download (including drop-and-release), preview, delete, object rename, bucket creation and temp links | `airship-s3.md` | automated + screenshot walkthrough (real endpoint) |

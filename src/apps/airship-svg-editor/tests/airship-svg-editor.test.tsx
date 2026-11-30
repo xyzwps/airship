@@ -10,8 +10,9 @@ import { STORE_KEY_DOC, STORE_KEY_LANG, STORE_KEY_SOURCE } from '../svgEditorWor
 import { albedoFake } from './helpers/fakeBackend'
 
 /**
- * 位图化替身：jsdom 没有 2D canvas，"PNG 真画得对不对"归 just shot；
- * 这里只记账——交出去的串、宽高与写盘的字节是不是同一回事。
+ * The rasterization stand-in: jsdom has no 2D canvas, so "is the PNG actually painted right"
+ * belongs to just shot; all this does is keep the books — whether the string handed over, the
+ * dimensions and the bytes written to disk are the same thing.
  */
 const pngCalls = vi.hoisted(() => [] as Array<{ svg: string; width: number; height: number }>)
 
@@ -23,12 +24,16 @@ vi.mock('../pngExport.ts', () => ({
 }))
 
 /**
- * AL 册子的影子：每一条断言"界面上读得到哪句话、属性变成什么数"。
+ * The shadow of the AL booklet: every entry asserts "which sentence can be read on screen, which
+ * number an attribute becomes".
  *
- * jsdom 没有 getScreenCTM——指针手势靠 makeStageMeasurable 补一个 1:1 的单位变换走通，
- * "手柄大小恒定"这类观感判据仍归 `just shot`；
- * 这里的选中走 __ALBEDO_TEST__ 的接缝，断言的全是文字、状态与几何数字。
- * 措辞一律从 hook().t 取——界面和断言念同一份 i18n 真源，改措辞不会两头飘。
+ * jsdom has no getScreenCTM — pointer gestures get a 1:1 identity transform from
+ * makeStageMeasurable so the chain can run; look-and-feel judgements like "handles keep their
+ * on-screen size" still belong to `just shot`.
+ * Selection here goes through the __ALBEDO_TEST__ seam, and every assertion is about text, state
+ * and geometric numbers.
+ * Wording always comes from hook().t — the interface and the assertions read the same i18n source,
+ * so rewording cannot drift apart between the two.
  */
 
 type Hooks = {
@@ -55,7 +60,7 @@ function hook(): Hooks {
   return (globalThis as unknown as { __ALBEDO_TEST__: Hooks }).__ALBEDO_TEST__
 }
 
-/** 断言失败也不给下一个用例留残树：每个 mount 都登记，afterEach 兜底卸载 */
+/** A failing assertion must not leave a half-mounted tree for the next case: every mount is registered and afterEach unmounts them */
 const liveMounts: Mount[] = []
 
 afterEach(async () => {
@@ -64,7 +69,7 @@ afterEach(async () => {
     try {
       m?.unmount()
     } catch {
-      /* 已经坏了的树，摘不掉就算了 */
+      /* an already broken tree — if it will not come off, so be it */
     }
   }
 })
@@ -89,7 +94,7 @@ function freshFake(overrides: Partial<{ doc: string }> = {}): TestAirship {
 
 function el(m: Mount, id: string): HTMLElement {
   const found = m.container.querySelector(`#${id}`)
-  if (!found) throw new Error(`界面上没有 #${id}`)
+  if (!found) throw new Error(`There is no #${id} in the interface`)
   return found as HTMLElement
 }
 
@@ -101,7 +106,7 @@ function toastText(m: Mount): string {
   return el(m, 'toast').textContent ?? ''
 }
 
-/** 图层行按界面顺序（第一行 = 最上层）；每次重新查，渲染是整段 innerHTML 重写 */
+/** Layer rows in interface order (first row = topmost); re-queried every time, rendering rewrites the whole innerHTML */
 function layerRows(m: Mount): HTMLElement[] {
   return Array.from(m.container.querySelectorAll<HTMLElement>('.layer-row'))
 }
@@ -112,13 +117,13 @@ function rowNames(m: Mount): (string | null)[] {
 
 function toggleOf(m: Mount, visualIndex: number): HTMLButtonElement {
   const btn = layerRows(m)[visualIndex]?.querySelector<HTMLButtonElement>('[data-layer-action="toggle"]')
-  if (!btn) throw new Error(`第 ${visualIndex + 1} 行没有眼睛键`)
+  if (!btn) throw new Error(`Row ${visualIndex + 1} has no eye button`)
   return btn
 }
 
 /**
- * jsdom 根本没有 DragEvent：手搓一个带 clientY 的冒泡事件。
- * dataTransfer 留空正好——实现里那句 try/catch 会走"状态记在 layerDrag"那条缝。
+ * jsdom has no DragEvent at all: hand-made bubbling event carrying a clientY.
+ * Leaving dataTransfer empty is exactly right — the implementation's try/catch takes the "state kept in layerDrag" path.
  */
 function dragEvt(type: string, clientY: number): Event {
   const ev = new Event(type, { bubbles: true, cancelable: true })
@@ -126,7 +131,7 @@ function dragEvt(type: string, clientY: number): Event {
   return ev
 }
 
-/** 等真实定时器走完（保存防抖 320ms / 输入合并 650ms 都不走假定时器） */
+/** Wait for real timers to run out (the 320ms save debounce and the 650ms input merge do not use fake timers) */
 async function wait(ms: number): Promise<void> {
   await act(async () => {
     await new Promise((r) => setTimeout(r, ms))
@@ -149,12 +154,12 @@ function rectDoc(x: number, y: number, extraShapes = 0): object {
   return { width: 960, height: 640, shapes }
 }
 
-/** 一份尺寸清楚的矩形文档：AL-057/058 拖的是它的右下角 (300, 200) */
+/** A rectangle document with clear dimensions: AL-057/058 drag its lower-right corner (300, 200) */
 function boxDoc(): object {
   return { width: 960, height: 640, shapes: [{ type: 'rect', id: 's_r1', name: '矩形 1', x: 100, y: 80, w: 200, h: 120 }] }
 }
 
-/** 一条 Q 段路径：控制点 (150, 50)，终点 (200, 100) */
+/** A path with one Q segment: control point (150, 50), endpoint (200, 100) */
 function quadDoc(): object {
   return {
     width: 960,
@@ -174,8 +179,8 @@ function quadDoc(): object {
 }
 
 /**
- * jsdom 根本没有 SVG 坐标变换那两个方法（真浏览器上有）：这里按"舞台 1:1 摆在原点"补上，
- * 让屏幕坐标等于文档坐标——指针手势这条链才能在用例里走通（替身只实现真面已有的方法）。
+ * jsdom has neither SVG coordinate-transform method (real browsers do): this adds them for the
+ * case "the stage sits 1:1 at the origin", so screen coordinates equal document coordinates — only then can the pointer chain run in a test (a stand-in may only implement methods the real face has).
  */
 function makeStageMeasurable(m: Mount): void {
   const svg = el(m, 'stage') as unknown as Record<string, unknown>
@@ -196,7 +201,7 @@ function pointerEvt(type: string, x: number, y: number): PointerEvent {
   return new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y })
 }
 
-/** 按下 from（事件落在那个元素上）、拖到 to、松开——一次手势 */
+/** Press on from (the event lands on that element), drag to to, release — one gesture */
 async function dragFrom(m: Mount, from: Element, x0: number, y0: number, x1: number, y1: number): Promise<void> {
   await act(async () => {
     from.dispatchEvent(pointerEvt('pointerdown', x0, y0))
@@ -211,14 +216,16 @@ async function dragFrom(m: Mount, from: Element, x0: number, y0: number, x1: num
 }
 
 /**
- * 命中声明只能读样式表原文：jsdom 的 CSS 解析器咽不下整份 albedo.css（塞进 document 也是
- * cssRules=0，计算样式读不到真值），而浏览器就是按这份原文决定手柄吃不吃鼠标——
- * 骨架里 overlay 整层不吃，每个可拖点必须自己声明吃（2026-11-08 漏声明把手柄全弄死了）。
- * jsdom 档下 import.meta.url 不是 file: 的，按仓库根拼路径（proc.test.ts 同法）。
+ * Hit declarations can only be read from the stylesheet source: jsdom's CSS parser cannot swallow
+ * all of albedo.css (put into the document it still gives cssRules=0, and computed styles read no
+ * real value), while the browser decides from exactly this source whether a handle takes the mouse —
+ * in the skeleton the whole overlay layer refuses the mouse, so every draggable point must claim it
+ * itself (the 2026-11-08 missing declaration killed all the handles).
+ * Under jsdom import.meta.url is not a file: URL, so the path is joined from the repository root (same method as proc.test.ts).
  */
 const albedoCssText = readFileSync(join(process.cwd(), 'src', 'apps', 'airship-svg-editor', 'airship-svg-editor.css'), 'utf8')
 
-/** 返回样式表里所有"选择器提到这个类名"的规则体。 */
+/** Every rule body whose selector mentions this class name. */
 function ruleBodiesMentioning(className: string): string[] {
   const bodies: string[] = []
   const ruleRe = /([^{}]+)\{([^{}]*)\}/g
@@ -227,11 +234,11 @@ function ruleBodiesMentioning(className: string): string[] {
     const selector = m[1] ?? ''
     if (selector.includes(`.${className}`)) bodies.push(m[2] ?? '')
   }
-  if (bodies.length === 0) throw new Error(`样式表里没有任何提到 .${className} 的规则`)
+  if (bodies.length === 0) throw new Error(`The stylesheet has no rule mentioning .${className}`)
   return bodies
 }
 
-/** 这些类名里有没有一条规则把它声明成吃/不吃鼠标 */
+/** Does any rule among these class names declare it as taking / refusing the mouse */
 function declaresPointerEvents(className: string, value: 'all' | 'none'): boolean {
   return ruleBodiesMentioning(className).some((body) => new RegExp(`pointer-events:\\s*${value}\\b`).test(body))
 }
@@ -240,8 +247,8 @@ beforeEach(() => {
   delete (globalThis as Record<string, unknown>).__ALBEDO_TEST__
 })
 
-describe('启动与示例文档', () => {
-  it('AL-001 首次启动画布上有三个示例图形', async () => {
+describe('start-up and the starter document', () => {
+  it('AL-001 the first start-up shows three sample shapes on the canvas', async () => {
     const m = await openAlbedo(freshFake())
     expect(el(m, 'shapeStatus').textContent).toBe('3 个图形')
     expect(el(m, 'layerCount').textContent).toBe('03')
@@ -249,7 +256,7 @@ describe('启动与示例文档', () => {
     m.unmount()
   })
 
-  it('AL-056 画布没有名字：顶栏读不到名称框，标题栏中段也没被写过', async () => {
+  it('AL-056 the canvas has no name: no name box in the top bar, and the title bar middle is never written', async () => {
     const fake = freshFake()
     const m = await openAlbedo(fake)
     hook().load(rectDoc(10, 10))
@@ -265,7 +272,7 @@ describe('启动与示例文档', () => {
     m.unmount()
   })
 
-  it('AL-002 第一次编辑把它落进数据区，重开时保住编辑', async () => {
+  it('AL-002 the first edit lands in the data area and reopening keeps it', async () => {
     const fake = freshFake()
     const m = await openAlbedo(fake)
     await act(async () => {
@@ -284,8 +291,8 @@ describe('启动与示例文档', () => {
   })
 })
 
-describe('自动保存', () => {
-  it('AL-003 改动之后先念"保存中…"再念"已保存"', async () => {
+describe('autosave', () => {
+  it('AL-003 after a change it reads 「保存中…」 first and then 「已保存」', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(10, 10))
     await m.settle()
@@ -299,26 +306,26 @@ describe('自动保存', () => {
     m.unmount()
   })
 
-  it('AL-004 保存失败只打灯，不弹窗、不重试', async () => {
+  it('AL-004 a failed save only changes the light: no dialog, no retry', async () => {
     const fake = freshFake()
     const m = await openAlbedo(fake)
     await wait(400)
-    // 让落盘必炸：settings 键塞一个会让写盘抛错的坏结构（假 runtime 按 JSON 可序列化判）
+    // make persisting always blow up: put a bad structure under the settings key that makes the write throw (the fake runtime judges by JSON-serializability)
     const bomb = {
       throws: true,
       set() {
-        throw new Error('数据区写不进去')
+        throw new Error('the data area cannot be written')
       }
     }
     const original = fake.api.settings.set
-    fake.api.settings.set = ((k: string, v: unknown) => (bomb.throws ? Promise.reject(new Error('写失败')) : original(k, v))) as typeof fake.api.settings.set
+    fake.api.settings.set = ((k: string, v: unknown) => (bomb.throws ? Promise.reject(new Error('write failed')) : original(k, v))) as typeof fake.api.settings.set
     await act(async () => {
       m.container.querySelector('.shape-btn[data-add="rect"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     await wait(400)
     expect(el(m, 'saveState').textContent).toBe('未保存')
     expect(el(m, 'saveState').classList.contains('error')).toBe(true)
-    // 修好之后下一次改动会再试并成功
+    // once it is fixed, the next change retries and succeeds
     fake.api.settings.set = original
     await act(async () => {
       m.container.querySelector('.shape-btn[data-add="ellipse"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -329,8 +336,8 @@ describe('自动保存', () => {
   })
 })
 
-describe('历史', () => {
-  it('AL-005 删除可以撤销，撤销有话', async () => {
+describe('history', () => {
+  it('AL-005 a delete can be undone, and the undo says so', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(10, 10, 1))
     await m.settle()
@@ -349,13 +356,13 @@ describe('历史', () => {
     m.unmount()
   })
 
-  it('AL-006 没有可撤销时那颗键按不动', async () => {
+  it('AL-006 with nothing left to undo that button does nothing', async () => {
     const m = await openAlbedo(freshFake())
     expect((el(m, 'undoBtn') as HTMLButtonElement).disabled).toBe(true)
     m.unmount()
   })
 
-  it('AL-007 方向键每按一次是一条历史', async () => {
+  it('AL-007 every arrow key press is one history entry', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(10, 10))
     await m.settle()
@@ -377,7 +384,7 @@ describe('历史', () => {
     m.unmount()
   })
 
-  it('AL-008 连续改同一个数字框只产一条历史', async () => {
+  it('AL-008 editing the same numeric field repeatedly produces one history entry', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(10, 10))
     await m.settle()
@@ -401,8 +408,8 @@ describe('历史', () => {
   })
 })
 
-describe('添加图形', () => {
-  it('AL-009 点「矩形」加出第一个矩形', async () => {
+describe('adding shapes', () => {
+  it('AL-009 clicking 「矩形」 adds the first rectangle', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 960, height: 640, shapes: [] })
     await m.settle()
@@ -419,7 +426,7 @@ describe('添加图形', () => {
     m.unmount()
   })
 
-  it('AL-010 快捷键只在焦点不在输入框时生效', async () => {
+  it('AL-010 shortcuts only apply when focus is not inside an input', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(10, 10))
     await m.settle()
@@ -441,14 +448,14 @@ describe('添加图形', () => {
   })
 })
 
-describe('路径命令栈', () => {
+describe('the path command stack', () => {
   async function openStarterPath(m: Mount): Promise<void> {
     const pathShape = hook().doc()!.shapes.find((s) => s.type === 'path')!
     await act(async () => hook().select(pathShape.id))
     await m.settle()
   }
 
-  it('AL-011 起点命令删不掉', async () => {
+  it('AL-011 the start command cannot be deleted', async () => {
     const m = await openAlbedo(freshFake())
     await openStarterPath(m)
     const del = el(m, 'inspector').querySelector('.cmd-card .cmd-del') as HTMLButtonElement
@@ -457,7 +464,7 @@ describe('路径命令栈', () => {
     m.unmount()
   })
 
-  it('AL-012 没有线段时闭合被拒', async () => {
+  it('AL-012 closing is refused while there is no line segment', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 300, height: 300, shapes: [{ type: 'path', id: 'p1', name: '路径 1', commands: [{ type: 'M', x: 10, y: 10 }] }] })
     await m.settle()
@@ -467,7 +474,7 @@ describe('路径命令栈', () => {
       el(m, 'inspector').querySelector('[data-add-cmd="L"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     await m.settle()
-    // 先删掉刚加的直线（它不是起点，可删）
+    // first delete the line just added (it is not the start, so it can be deleted)
     const cards = Array.from(el(m, 'inspector').querySelectorAll<HTMLElement>('.cmd-card'))
     await act(async () => {
       cards[cards.length - 1].querySelector('.cmd-del')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -481,7 +488,7 @@ describe('路径命令栈', () => {
     m.unmount()
   })
 
-  it('AL-013 闭合过的路径不能再闭合', async () => {
+  it('AL-013 a path that is already closed cannot be closed again', async () => {
     const m = await openAlbedo(freshFake())
     await openStarterPath(m)
     await act(async () => {
@@ -496,7 +503,7 @@ describe('路径命令栈', () => {
     m.unmount()
   })
 
-  it('AL-014 命令栈预览与画布用的是同一串', async () => {
+  it('AL-014 the command stack preview and the canvas use the same string', async () => {
     const m = await openAlbedo(freshFake())
     await openStarterPath(m)
     const code = el(m, 'inspector').querySelector('#pathCode')!.textContent ?? ''
@@ -515,7 +522,7 @@ describe('路径命令栈', () => {
     m.unmount()
   })
 
-  it('AL-015 复制 path d 进剪贴板', async () => {
+  it('AL-015 copying path d into the clipboard', async () => {
     const fake = freshFake()
     const m = await openAlbedo(fake)
     await openStarterPath(m)
@@ -529,15 +536,15 @@ describe('路径命令栈', () => {
   })
 })
 
-/** 检查器里某个输入框当前念的数字 */
+/** The number a given inspector input currently shows */
 function inputValue(m: Mount, sel: string): string {
   const inp = el(m, 'inspector').querySelector<HTMLInputElement>(sel)
-  if (!inp) throw new Error(`检查器里没有 ${sel}`)
+  if (!inp) throw new Error(`There is no ${sel} in the inspector`)
   return inp.value
 }
 
-describe('覆盖层手柄与节点拖动', () => {
-  it('AL-057 按住角上的手柄拖动改变图形大小', async () => {
+describe('overlay handles and node dragging', () => {
+  it('AL-057 dragging a corner handle changes the shape size', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(boxDoc())
     await m.settle()
@@ -555,7 +562,7 @@ describe('覆盖层手柄与节点拖动', () => {
     m.unmount()
   })
 
-  it('AL-058 一次手柄拖动只留一条历史', async () => {
+  it('AL-058 one handle drag leaves exactly one history entry', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(boxDoc())
     await m.settle()
@@ -577,11 +584,11 @@ describe('覆盖层手柄与节点拖动', () => {
     m.unmount()
   })
 
-  it('AL-059 覆盖层上的可拖点各自吃鼠标', async () => {
+  it('AL-059 each draggable point on the overlay claims its own mouse behaviour', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(boxDoc())
     await m.settle()
-    // 前提：覆盖层整块不吃鼠标（不然虚线框会挡住图形点击），所以"吃不吃"由每条规则自己声明
+    // premise: the overlay as a whole refuses the mouse (otherwise the dashed frame would block shape clicks), so each rule declares whether it takes the pointer
     expect(el(m, 'overlay').getAttribute('pointer-events')).toBe('none')
     for (const cls of ['handle-hit', 'node-hit', 'underlay-hit']) {
       expect(declaresPointerEvents(cls, 'all'), cls).toBe(true)
@@ -592,7 +599,7 @@ describe('覆盖层手柄与节点拖动', () => {
     m.unmount()
   })
 
-  it('AL-060 拖路径的控制点改变曲线', async () => {
+  it('AL-060 dragging a path control point changes the curve', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(quadDoc())
     await m.settle()
@@ -612,8 +619,8 @@ describe('覆盖层手柄与节点拖动', () => {
   })
 })
 
-describe('检查器数值与样式', () => {
-  it('AL-016 宽度框改完即画即存', async () => {
+describe('inspector numbers and style', () => {
+  it('AL-016 editing the width field repaints and saves immediately', async () => {
     const fake = freshFake()
     const m = await openAlbedo(fake)
     hook().load(rectDoc(10, 10))
@@ -636,7 +643,7 @@ describe('检查器数值与样式', () => {
     m.unmount()
   })
 
-  it('AL-017 填充可以置"无"', async () => {
+  it('AL-017 the fill can be set to none', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(10, 10))
     await m.settle()
@@ -651,7 +658,7 @@ describe('检查器数值与样式', () => {
     m.unmount()
   })
 
-  it('AL-018 直线不给填充行', async () => {
+  it('AL-018 a line gets no fill row', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 400, height: 300, shapes: [{ type: 'line', id: 'l1', name: '直线 1', x1: 10, y1: 10, x2: 90, y2: 80 }] })
     await m.settle()
@@ -665,7 +672,7 @@ describe('检查器数值与样式', () => {
     m.unmount()
   })
 
-  it('AL-019 多边形改边数按中心重生成', async () => {
+  it('AL-019 changing the side count regenerates a polygon about its centre', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 400, height: 400, shapes: [{ type: 'polygon', id: 'g1', name: '多边形 1', points: [
       { x: 200, y: 100 }, { x: 290, y: 170 }, { x: 250, y: 280 }, { x: 150, y: 280 }, { x: 110, y: 170 }
@@ -684,8 +691,8 @@ describe('检查器数值与样式', () => {
   })
 })
 
-describe('图层表', () => {
-  it('AL-020 列表第一行是最上层', async () => {
+describe('the layer list', () => {
+  it('AL-020 the first row is the topmost layer', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 960, height: 640, shapes: [] })
     await m.settle()
@@ -703,7 +710,7 @@ describe('图层表', () => {
     m.unmount()
   })
 
-  it('AL-053 拖一行落到另一行下面，两行对调且能撤销', async () => {
+  it('AL-053 dragging one row below another swaps the two and it can be undone', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(0, 0, 1))
     await m.settle()
@@ -725,7 +732,7 @@ describe('图层表', () => {
     m.unmount()
   })
 
-  it('AL-022 图层行上的删除只删它自己', async () => {
+  it('AL-022 the delete on a layer row deletes only that row', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(0, 0, 1))
     await m.settle()
@@ -738,7 +745,7 @@ describe('图层表', () => {
     m.unmount()
   })
 
-  it('AL-054 隐藏后画布上不画，那颗键改念"显示图层"', async () => {
+  it('AL-054 a hidden shape is not painted and that button switches to the show-layer wording', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(0, 0, 1))
     await m.settle()
@@ -761,7 +768,7 @@ describe('图层表', () => {
     m.unmount()
   })
 
-  it('AL-055 隐藏的图形照样进导出，导出串逐字不变', async () => {
+  it('AL-055 a hidden shape still goes into the export and the string stays byte-for-byte the same', async () => {
     const m = await openAlbedo(freshFake())
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">' +
@@ -784,7 +791,7 @@ describe('图层表', () => {
   })
 })
 
-describe('多选、对齐与布尔', () => {
+describe('multi-selection, alignment and booleans', () => {
   async function twoRects(m: Mount, x1: number, x2: number): Promise<void> {
     hook().load({
       width: 960,
@@ -799,7 +806,7 @@ describe('多选、对齐与布尔', () => {
     await m.settle()
   }
 
-  it('AL-023 多选的检查器念得清数量与操作', async () => {
+  it('AL-023 the multi-selection inspector states the count and the operations', async () => {
     const m = await openAlbedo(freshFake())
     await twoRects(m, 100, 300)
     expect(el(m, 'inspector').querySelector('.multi-head h1')!.textContent).toBe('2 个图形')
@@ -808,7 +815,7 @@ describe('多选、对齐与布尔', () => {
     m.unmount()
   })
 
-  it('AL-024 左对齐把选区里全部拉到同一条 x', async () => {
+  it('AL-024 left align pulls everything in the selection onto one x', async () => {
     const m = await openAlbedo(freshFake())
     await twoRects(m, 100, 300)
     await act(async () => hook().align('left'))
@@ -819,7 +826,7 @@ describe('多选、对齐与布尔', () => {
     m.unmount()
   })
 
-  it('AL-025 等距分布少于三个按不动', async () => {
+  it('AL-025 distributing fewer than three shapes does nothing', async () => {
     const m = await openAlbedo(freshFake())
     await twoRects(m, 100, 300)
     const dx = el(m, 'inspector').querySelector('[data-distribute="x"]') as HTMLButtonElement
@@ -829,7 +836,7 @@ describe('多选、对齐与布尔', () => {
     m.unmount()
   })
 
-  it('AL-026 交集把两个图形合成一条路径', async () => {
+  it('AL-026 intersect merges two shapes into a single path', async () => {
     const m = await openAlbedo(freshFake())
     await twoRects(m, 100, 140)
     await act(async () => hook().boolean('intersect'))
@@ -837,12 +844,12 @@ describe('多选、对齐与布尔', () => {
     expect(hook().doc()!.shapes).toHaveLength(1)
     expect(hook().doc()!.shapes[0]!.type).toBe('path')
     expect(toastText(m)).toBe('已生成交集')
-    // 样式沿用最上层：矩形 2 的填充
+    // the style follows the top layer: the fill of rectangle 2
     expect(svgEl(m, '#shapeLayer path:not(.shape-hit)')!.getAttribute('fill')).toBe('#f26b4f')
     m.unmount()
   })
 
-  it('AL-027 算不出面积就说算不出', async () => {
+  it('AL-027 when no area comes out it says there is no result', async () => {
     const m = await openAlbedo(freshFake())
     await twoRects(m, 100, 600)
     await act(async () => hook().boolean('intersect'))
@@ -852,7 +859,7 @@ describe('多选、对齐与布尔', () => {
     m.unmount()
   })
 
-  it('AL-028 直线不陪布尔玩', async () => {
+  it('AL-028 a line refuses to play with booleans', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({
       width: 600,
@@ -872,8 +879,8 @@ describe('多选、对齐与布尔', () => {
   })
 })
 
-describe('导出与复制', () => {
-  it('AL-029 导出走系统另存为并把串写进去', async () => {
+describe('export and copy', () => {
+  it('AL-029 export goes through the system save dialog and writes the string in', async () => {
     const fake = albedoFake({
       id: app.id,
       picks: ['C:/fake/Downloads/画稿.svg']
@@ -887,7 +894,7 @@ describe('导出与复制', () => {
     await m.settle()
     await wait(50)
     const written = [...fake.vol.entries()].find(([path]) => path.replace(/\\/g, '/').endsWith('画稿.svg'))
-    expect(written, `卷里应有画稿.svg，实际：${[...fake.vol.keys()].join(', ')}`).toBeTruthy()
+    expect(written, `the volume should contain 画稿.svg, actually: ${[...fake.vol.keys()].join(', ')}`).toBeTruthy()
     const text = fake.text(written![0])
     expect(text.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true)
     expect(text).toContain('<rect')
@@ -896,7 +903,7 @@ describe('导出与复制', () => {
     m.unmount()
   })
 
-  it('AL-031 没选字体的文字层拦住导出', async () => {
+  it('AL-031 a text layer without a chosen font blocks the export', async () => {
     const fake = albedoFake({ id: app.id, picks: ['never.svg'] })
     const m = await openAlbedo(fake)
     hook().load({ width: 400, height: 300, shapes: [{ type: 'text', id: 't1', name: '文字 1', x: 10, y: 10, text: '你好', fontSize: 40 }] })
@@ -910,7 +917,7 @@ describe('导出与复制', () => {
     m.unmount()
   })
 
-  it('AL-032 复制 SVG 进剪贴板', async () => {
+  it('AL-032 copying the SVG into the clipboard', async () => {
     const fake = freshFake()
     const m = await openAlbedo(fake)
     hook().load(rectDoc(10, 10))
@@ -924,7 +931,7 @@ describe('导出与复制', () => {
     m.unmount()
   })
 
-  it('AL-033 画布背景和桌布都不进导出', async () => {
+  it('AL-033 neither the canvas background nor the underlay is exported', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 300, height: 300, background: '#00ff00', shapes: [] })
     await m.settle()
@@ -937,7 +944,7 @@ describe('导出与复制', () => {
     m.unmount()
   })
 
-  it('AL-034 导入过且没改动的元素原样保留', async () => {
+  it('AL-034 imported elements that were not touched stay exactly as they were', async () => {
     const m = await openAlbedo(freshFake())
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">' +
@@ -953,7 +960,7 @@ describe('导出与复制', () => {
     m.unmount()
   })
 
-  it('AL-050 导出 PNG 走系统另存为并写出位图字节', async () => {
+  it('AL-050 PNG export goes through the system save dialog and writes bitmap bytes', async () => {
     pngCalls.length = 0
     const fake = albedoFake({
       id: app.id,
@@ -968,7 +975,7 @@ describe('导出与复制', () => {
     await m.settle()
     await wait(50)
     const written = [...fake.vol.entries()].find(([path]) => path.replace(/\\/g, '/').endsWith('画稿.png'))
-    expect(written, `卷里应有画稿.png，实际：${[...fake.vol.keys()].join(', ')}`).toBeTruthy()
+    expect(written, `the volume should contain 画稿.png, actually: ${[...fake.vol.keys()].join(', ')}`).toBeTruthy()
     expect(Array.from(written![1] as Uint8Array).slice(0, 4)).toEqual([0x89, 0x50, 0x4e, 0x47])
     expect(toastText(m)).toBe('PNG 已导出')
     const call = pngCalls[pngCalls.length - 1]!
@@ -977,7 +984,7 @@ describe('导出与复制', () => {
     m.unmount()
   })
 
-  it('AL-051 没选字体的文字层同样拦住 PNG 导出', async () => {
+  it('AL-051 a text layer without a chosen font blocks the PNG export as well', async () => {
     pngCalls.length = 0
     const fake = albedoFake({ id: app.id, picks: ['never.png'] })
     const m = await openAlbedo(fake)
@@ -994,8 +1001,8 @@ describe('导出与复制', () => {
   })
 })
 
-describe('导入 SVG', () => {
-  it('AL-035 导入两个图形并接管文件尺寸', async () => {
+describe('importing SVG', () => {
+  it('AL-035 importing two shapes takes over the file dimensions', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 960, height: 640, shapes: [] })
     await m.settle()
@@ -1016,7 +1023,7 @@ describe('导入 SVG', () => {
     m.unmount()
   })
 
-  it('AL-036 没有可导入图形的文件不动画布', async () => {
+  it('AL-036 a file with nothing importable leaves the canvas alone', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 960, height: 640, shapes: [] })
     await m.settle()
@@ -1029,7 +1036,7 @@ describe('导入 SVG', () => {
     m.unmount()
   })
 
-  it('AL-037 渐变被拍平时追加一句', async () => {
+  it('AL-037 flattening a gradient appends one more sentence', async () => {
     const m = await openAlbedo(freshFake())
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">' +
@@ -1044,7 +1051,7 @@ describe('导入 SVG', () => {
     m.unmount()
   })
 
-  it('AL-038 解析不了的串有原话', async () => {
+  it('AL-038 an unparseable string has a sentence of its own', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({ width: 960, height: 640, shapes: [] })
     await m.settle()
@@ -1058,8 +1065,8 @@ describe('导入 SVG', () => {
   })
 })
 
-describe('桌布', () => {
-  it('AL-039 导入桌布即进调整态', async () => {
+describe('the underlay', () => {
+  it('AL-039 importing an underlay enters adjust mode immediately', async () => {
     const m = await openAlbedo(freshFake())
     await act(async () => hook().importUnderlayBytes(pngBytes(80, 60), 'ref.png', 'image/png'))
     await m.settle()
@@ -1070,7 +1077,7 @@ describe('桌布', () => {
     m.unmount()
   })
 
-  it('AL-040 大图能描但不自动存，只提醒一次', async () => {
+  it('AL-040 a large image can still be traced but is not autosaved, and the warning comes once', async () => {
     const m = await openAlbedo(freshFake())
     const big = new Uint8Array(2_500_000)
     big.set(pngBytes(10, 10), 0)
@@ -1081,7 +1088,7 @@ describe('桌布', () => {
     m.unmount()
   })
 
-  it('AL-041 隐藏桌布时调整键按不动', async () => {
+  it('AL-041 with the underlay hidden the adjust button does nothing', async () => {
     const m = await openAlbedo(freshFake())
     await act(async () => hook().importUnderlayBytes(pngBytes(40, 30), 'ref.png', 'image/png'))
     await m.settle()
@@ -1095,7 +1102,7 @@ describe('桌布', () => {
     m.unmount()
   })
 
-  it('AL-042 桌布不在文档数据里', async () => {
+  it('AL-042 the underlay is not in the document data', async () => {
     const fake = freshFake()
     const m = await openAlbedo(fake)
     await act(async () => hook().importUnderlayBytes(pngBytes(40, 30), 'ref.png', 'image/png'))
@@ -1106,8 +1113,8 @@ describe('桌布', () => {
   })
 })
 
-describe('双语与画布尺寸', () => {
-  it('AL-043 切到英文整面话术跟着换', async () => {
+describe('bilingual wording and canvas size', () => {
+  it('AL-043 switching to English changes every sentence on screen', async () => {
     const m = await openAlbedo(freshFake())
     await act(async () => hook().pickIds([]))
     await m.settle()
@@ -1120,7 +1127,7 @@ describe('双语与画布尺寸', () => {
     m.unmount()
   })
 
-  it('AL-044 默认名跟着翻译，自定义名不动', async () => {
+  it('AL-044 default names get translated, custom names do not', async () => {
     const m = await openAlbedo(freshFake())
     hook().load({
       width: 400,
@@ -1139,7 +1146,7 @@ describe('双语与画布尺寸', () => {
     m.unmount()
   })
 
-  it('AL-045 语言选择本身也自动保存', async () => {
+  it('AL-045 the language choice itself is autosaved', async () => {
     const fake = freshFake()
     const m = await openAlbedo(fake)
     await act(async () => hook().setLanguage('en'))
@@ -1160,7 +1167,7 @@ describe('双语与画布尺寸', () => {
     m.unmount()
   })
 
-  it('AL-046 空输入与非法值各有各的话', async () => {
+  it('AL-046 empty input and illegal values each have their own sentence', async () => {
     const m = await openAlbedo(freshFake())
     await act(async () => {
       el(m, 'canvasSizeBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -1179,7 +1186,7 @@ describe('双语与画布尺寸', () => {
     m.unmount()
   })
 
-  it('AL-047 应用尺寸只动画布', async () => {
+  it('AL-047 applying a size only changes the canvas', async () => {
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(123, 45))
     await m.settle()
@@ -1199,7 +1206,7 @@ describe('双语与画布尺寸', () => {
     m.unmount()
   })
 
-  it('AL-048 开网格后画布上有网', async () => {
+  it('AL-048 switching the grid on puts a grid on the canvas', async () => {
     const m = await openAlbedo(freshFake())
     await act(async () => {
       el(m, 'gridToggle').dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -1216,7 +1223,7 @@ describe('双语与画布尺寸', () => {
     m.unmount()
   })
 
-  it('AL-049 吸附开关的状态读得到', async () => {
+  it('AL-049 the state of the snap switch is readable', async () => {
     const m = await openAlbedo(freshFake())
     expect(el(m, 'snapToggle').getAttribute('aria-pressed')).toBe('true')
     await act(async () => {
@@ -1228,8 +1235,9 @@ describe('双语与画布尺寸', () => {
   })
 })
 
-describe('视口缩放', () => {
-  it('AL-052 点「适应屏幕」后标签念按可视区算出的倍率', async () => {
+describe('viewport zoom', () => {
+  it('AL-052 clicking 「适应屏幕」 makes the label read the factor computed from the visible area', async () => {
+
     const m = await openAlbedo(freshFake())
     hook().load(rectDoc(10, 10))
     await m.settle()

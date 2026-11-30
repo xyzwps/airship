@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fromState, isFinished, JobQueue, statusText, uniquePath, type JobSpec } from '../jobs'
 import { createState, type AppState, type ProbeInfo, type StreamInfo } from '../state'
 
-/** 移植自 SelfTest.cs [10] 任务队列（纯逻辑，不真跑）。 */
+/** Ported from SelfTest.cs [10] job queue (pure logic, nothing actually runs). */
 
 function st(rel: number, type: string, codec: string, lang = '', w = 0, h = 0): StreamInfo {
   return {
@@ -49,8 +49,8 @@ function cfg(): AppState {
   return s
 }
 
-describe('[10] 任务队列', () => {
-  it('快照冻结：提交后改界面不影响已提交任务', () => {
+describe('[10] Job queue', () => {
+  it('Snapshot frozen: editing the UI after submitting does not affect the submitted job', () => {
     const q = new JobQueue()
     const c = cfg()
 
@@ -70,7 +70,7 @@ describe('[10] 任务队列', () => {
     expect(second.spec!.args.some((a) => a.includes('scale=-2:2160'))).toBe(true)
   })
 
-  it('VC-058 同路径没跑完 → 自动改名 _2', () => {
+  it('VC-058 Same path still unfinished → auto-renamed to _2', () => {
     const q = new JobQueue()
     const c = cfg()
     const a = fromState(c, q, {})
@@ -79,7 +79,7 @@ describe('[10] 任务队列', () => {
     expect(b.spec!.outPath.endsWith('_q_a_2.mp4')).toBe(true)
   })
 
-  it('序号 / 取任务 / 失败不挡后面 / 停止 / 清空 / 单独移除', () => {
+  it('Numbering / job pickup / a failure does not block the rest / stop / clear / single remove', () => {
     const q = new JobQueue()
     const c = cfg()
     const a = fromState(c, q, {})
@@ -106,7 +106,7 @@ describe('[10] 任务队列', () => {
     expect(q.clearFinished()).toBe(1)
     expect(q.jobs[0]!.state).toBe('error')
 
-    // 已跑完的输出也占着名字，后一个不会盖掉前一个的成品
+    // A finished job's output still claims the name; the next one must not overwrite the previous product
     const c3 = fromState(c, q, {})
     expect(c3.spec).toBeTruthy()
     expect(c3.spec!.outPath.endsWith('_q_a_2.mp4')).toBe(true)
@@ -117,13 +117,13 @@ describe('[10] 任务队列', () => {
     expect(q.jobs.length).toBe(1)
   })
 
-  it('VC-061 uniquePath 撞名递增', () => {
+  it('VC-061 uniquePath increments on clashes', () => {
     expect(uniquePath('T:/a.mp4', ['T:/a.mp4'])).toBe('T:/a_2.mp4')
     expect(uniquePath('T:/a.mp4', ['T:/a.mp4', 'T:/a_2.mp4'])).toBe('T:/a_3.mp4')
     expect(uniquePath('T:/b.mp4', ['T:/a.mp4'])).toBe('T:/b.mp4')
   })
 
-  it('VC-042 状态文案', () => {
+  it('VC-042 Status wording', () => {
     const j: JobSpec = {
       id: 'x',
       no: 1,
@@ -141,7 +141,7 @@ describe('[10] 任务队列', () => {
       startedAt: null,
       finishedAt: null
     }
-    expect(statusText(j)).toBe('排队中')
+    expect(statusText(j)).toBe('Queued')
     expect(isFinished(j)).toBe(false)
     j.state = 'done'
     expect(isFinished(j)).toBe(true)

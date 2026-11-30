@@ -1,20 +1,25 @@
 import type { AppMeta } from '@airship/contract'
 
 /**
- * S3：对象存储的界面。
+ * S3: the UI for object storage.
  *
- * 网络与磁盘的事全在包自带的后台进程里（`backend.ts`，随包归档的约定）：
- * 窗口既不发请求也不碰盘，所以 2026-11-24 起这份清单不再有 `net` 与 fs 的两档——
- * 那一族连同它的 CSP 档与同源豁免整族退场（注记见 app-model.md 与 bridge.md 末尾）。
+ * Everything network- and disk-related lives in the backend process that ships
+ * inside the package (`backend.ts`, the archive convention): the window makes no
+ * requests and touches no disk, so since 2026-11-24 this manifest no longer
+ * carries the `net` and fs bits — that whole family retired together with its
+ * CSP tier and same-origin exemption (see the closing notes in app-model.md and bridge.md).
  *
- * `dialog` 只服务于"让用户挑一个本机路径"（上传来源、下载落点、建目录的选图没有）；
- * 字节由后端进程自己按那个路径读写。复制临时链接走浏览器原生剪贴板（不经桥），
- * `settings` 存那一份源列表。
+ * `dialog` only serves "let the user pick a local path" (upload sources, download
+ * destinations; creating a folder picks no image); the bytes are read and written
+ * by the backend process itself at that path. Copying a temporary link goes
+ * through the browser-native clipboard (never the bridge), and `settings` stores
+ * the list of sources.
  */
 export const app: AppMeta = {
   name: 'S3',
-  description: '连着 S3 兼容的对象存储看桶与对象：浏览、上传、下载、预览、删除、复制临时链接',
-  // 自己铺满整窗：顶栏、左栏、表格各有各的内边距，宿主再给一圈留白就是窗内那道白边
+  description: 'Browse buckets and objects on an S3-compatible store: browse, upload, download, preview, delete, copy temporary links',
+  // The app fills the whole window itself: the top bar, left rail and table each
+  // bring their own padding — host margin on top would be that white border in the window
   flush: true,
   defaultWidth: 1180,
   defaultHeight: 760

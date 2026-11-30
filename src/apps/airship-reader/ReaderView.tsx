@@ -5,7 +5,7 @@ import {
   useRef,
   type JSX
 } from 'react'
-// 注册 <foliate-view> 自定义元素；makeBook 负责按文件头识别 EPUB / MOBI / FB2
+// Registers the <foliate-view> custom element; makeBook detects EPUB / MOBI / FB2 from the file header
 import 'foliate-js/view.js'
 import { makeBook } from 'foliate-js/view.js'
 import type { AppApi } from '@airship/contract'
@@ -13,13 +13,15 @@ import { type BookProgress, type BookRecord } from './library'
 import { remoteFile } from './remoteFile'
 
 /**
- * foliate-js 阅读器视图。
+ * The foliate-js reader view.
  *
- * 和 RN 版的差别：RN 版把这套逻辑放在独立 webview 里、靠 base64 消息桥取字节；
- * Electron 里渲染进程本来就有完整 DOM，直接内嵌，取字节走一次后端调用（也是 base64，
- * 只是通道从消息桥换成 api.backend.invoke）。
- * 翻页输入（方向键 / 空格 / 滚轮）的绑定逻辑原样继承，包括滚轮额度上限那个坑
- * （窗口失焦时滚轮事件会积压，重获焦点一次性倾泻会一路翻回书首）。
+ * Difference from the RN version: RN kept this logic in a separate webview and fetched bytes
+ * through a base64 message bridge; in Electron the renderer already has a full DOM, so we embed
+ * it directly and bytes come through one backend call (also base64 — only the channel changed
+ * from a message bridge to api.backend.invoke).
+ * The paging input bindings (arrow keys / space / wheel) are inherited as-is, including the
+ * wheel-budget cap (wheel events pile up while the window is unfocused; dumping them all on
+ * refocus would flip the book back to the beginning in one go).
  */
 
 interface FoliateView extends HTMLElement {
@@ -30,7 +32,7 @@ interface FoliateView extends HTMLElement {
   }
   renderer?: {
     setStyles?(styles: Record<string, string>): void
-    /** 已经渲染出来的那几页文档：注入纸面样式要用 */
+    /** The already-rendered spread documents: needed when injecting the paper styles */
     getContents?(): { doc?: Document; index?: number }[]
     addEventListener(type: string, fn: (e: CustomEvent) => void): void
   }
@@ -57,7 +59,7 @@ export interface TocItem {
   depth: number
 }
 
-/** 纸与墨：阅读器给节文档刷的那两个颜色 */
+/** Paper and ink: the two colors the reader paints onto each section document */
 interface BookTheme {
   ink: string
   paper: string
@@ -118,10 +120,11 @@ export const ReaderView = forwardRef<ReaderHandle, Props>(function ReaderView(
   stateRef.current = { fontScale, theme }
 
   /**
-   * 把纸面与墨色钉进每一节的文档。
+   * Pins the paper and ink colors into every section document.
    *
-   * `setStyles` 只把颜色写在渲染器那层，EPUB 自带的 CSS 常写 `body{background:#fff}`，
-   * 于是暗色模式下书叶还是白底——只能往每节文档里塞一条带 !important 的样式才压得住。
+   * `setStyles` only writes colors at the renderer layer, and EPUBs often ship CSS like
+   * `body{background:#fff}`, so pages stay white in dark mode — the only thing that wins is
+   * a !important rule injected into each section document.
    */
   const applyPaper = (doc: Document | null | undefined): void => {
     if (!doc || !doc.head) return
@@ -196,9 +199,10 @@ export const ReaderView = forwardRef<ReaderHandle, Props>(function ReaderView(
       wheelTimer = setTimeout(drainWheel, WHEEL_GAP)
     }
 
-    // 这一本的键位绑在哪些文档上；换书/关窗时按这份清单解绑。
-    // 早先是用文档上的一个标记防重复绑定，结果是"第一次绑的那个处理程序永远留在文档上"：
-    // 关掉一本再开另一本，按键仍然在翻已经不存在的那一本。
+    // Which documents this book's key bindings live on; on book switch / window close we
+    // unbind according to this list. The old approach used a marker on the document to avoid
+    // double-binding, which left "the first-bound handler on the document forever": close one
+    // book, open another, and key presses still paged the book that no longer exists.
     const bound: Array<{ doc: Document; off(): void }> = []
 
     const bindKeys = (doc: Document | null): void => {
@@ -249,7 +253,7 @@ export const ReaderView = forwardRef<ReaderHandle, Props>(function ReaderView(
       viewRef.current = view
       host.append(view)
 
-      // 必须在 open 之前绑：节文档的 load 事件在 open 过程中就开始触发
+      // Must bind before open: section documents start firing load during open
       view.addEventListener('load', (e) => {
         const detail = (e as CustomEvent).detail as { doc?: Document } | undefined
         bindKeys(detail?.doc ?? null)
@@ -258,8 +262,9 @@ export const ReaderView = forwardRef<ReaderHandle, Props>(function ReaderView(
 
       bindKeys(document)
 
-      // EPUB 与 MOBI 走同一条：交一个"按范围取字节"的文件出去，解析全在渲染库里。
-      // 书库里那份副本按 id 定位，取字节的活归随包自带的后端。
+      // EPUB and MOBI take the same road: hand out a "read bytes by range" file; all parsing
+      // happens in the rendering library. The library copy is located by id; fetching bytes is
+      // the job of the backend shipped with the package.
       await view.open(remoteFile(api, { id: book.id }, book.size, book.title))
 
       if (cancelled) return
@@ -302,7 +307,7 @@ export const ReaderView = forwardRef<ReaderHandle, Props>(function ReaderView(
       view?.remove()
       viewRef.current = null
     }
-    // 只在换书时重开；字号/主题走 applyStyles，不重建 view
+    // Re-open only on book switch; font size / theme go through applyStyles, not a new view
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.id, api])
 

@@ -1,22 +1,26 @@
 /**
- * SVG 串 → PNG 字节：导出 PNG 的那一步真把矢量铺到栅格上。
+ * SVG string → PNG bytes: the step that actually lays the vectors onto a raster for PNG export.
  *
- * 走浏览器自己的光栅化：SVG 串成 `blob:` URL（包的 CSP 里 `img-src` 有 `blob:`）交给 Image，
- * 画进 canvas 再 `toBlob('image/png')`。文字层在这一步之前就被描成轮廓，
- * 所以这里不依赖本机装着什么字体——交出去的位图和导出的 SVG 是同一份内容。
+ * Uses the browser's own rasterization: the SVG string becomes a `blob:` URL (the package's CSP
+ * allows `blob:` under `img-src`) handed to an Image,
+ * drawn into a canvas, then `toBlob('image/png')`. The text layer is converted to outlines before
+ * this step,
+ * so nothing here depends on which fonts the machine has installed — the bitmap handed over and the exported SVG hold the same content.
  *
- * 画不出位图的环境（jsdom、被禁掉 canvas 的窗口）响亮抛错，由调用方念「导出失败：…」；
- * 不静默写出一个空文件。位图真画得对不对归 `just shot` 走查，用例只钉到"写出的是 PNG 那串字节"。
+ * Environments that cannot paint a bitmap (jsdom, a window with canvas disabled) throw loudly and
+ * the caller reads 「导出失败：…」;
+ * we never silently write an empty file. Whether the bitmap is actually right belongs to the
+ * `just shot` walkthrough; the tests only nail "what got written is that PNG byte sequence".
  */
 
-/** 取不到 2D 上下文 / 画不出位图时的话；调用方把它塞进 toast.exportFailed 的 {message} */
-const CANNOT_RASTERIZE = '这个环境画不出位图'
+/** The wording used when there is no 2D context / no bitmap can be painted; the caller plugs it into toast.exportFailed's {message} */
+const CANNOT_RASTERIZE = 'This environment cannot paint a bitmap'
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('SVG 位图化失败'))
+    img.onerror = () => reject(new Error('Failed to rasterize the SVG'))
     img.src = url
   })
 }
@@ -27,8 +31,10 @@ function toPngBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
 }
 
 /**
- * 按 `scale` 倍把 SVG 光栅成 PNG 字节；宽高用画布的逻辑尺寸，
- * 所以 scale 1 得到的位图与画布同像素（1000×1000 画布 → 1000×1000 PNG）。
+ * Rasterize the SVG into PNG bytes at `scale` times; width and height use the canvas's logical
+ * size,
+ * so scale 1 yields a bitmap with the canvas's pixels (a 1000×1000 canvas → a 1000×1000 PNG).
+
  */
 export async function svgToPngBytes(
   svg: string,

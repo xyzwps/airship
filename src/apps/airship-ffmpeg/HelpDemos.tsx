@@ -2,23 +2,24 @@ import { type JSX } from 'react'
 import type { DemoName } from './help'
 
 /**
- * 说明卡里那几段小动画：纯 CSS，不引库、不画位图，动的是"位置与长短"这一个意思。
+ * The small animations inside the help cards: pure CSS, no library, no bitmaps — they act out
+ * the one idea of "position and length trading off".
  *
- * 只给靠文字说不清的那几处（体积与质量的此消彼长、索引从尾搬到头），
- * 其余参数一句话读完就够，加动画反而是噪声。动画一律 aria-hidden：
- * 读屏拿到的还是上面那两句文字。
+ * Only the spots words convey poorly get one (size vs quality trading off, the index moving from
+ * tail to head); for the rest a sentence is enough and an animation would be noise. Every demo is
+ * aria-hidden: screen readers still get the two sentences above it.
  */
 export function HelpDemo({ name }: { name: DemoName }): JSX.Element {
   if (name === 'faststart') {
     return (
       <div className="vcp__demo" aria-hidden="true">
         <div className="vcp__demo-file">
-          <span className="vcp__demo-mdat">mdat · 正片数据</span>
+          <span className="vcp__demo-mdat">mdat · media data</span>
           <span className="vcp__demo-moov">moov</span>
         </div>
         <div className="vcp__demo-line">
           <span className="vcp__demo-play">{'▶'}</span>
-          <span className="vcp__demo-cap">索引落到头上，一边下载就能一边播</span>
+          <span className="vcp__demo-cap">Index moved to the head: it plays while downloading</span>
         </div>
       </div>
     )
@@ -29,25 +30,25 @@ export function HelpDemo({ name }: { name: DemoName }): JSX.Element {
       <div className="vcp__demo" aria-hidden="true">
         <div className="vcp__demo-chroma vcp__demo-chroma--full">4:4:4</div>
         <div className="vcp__demo-chroma vcp__demo-chroma--half">4:2:0</div>
-        <div className="vcp__demo-cap">同一层色度摊开一倍：亮度一格没少，色度每两格留一格</div>
+        <div className="vcp__demo-cap">One chroma layer stretched 2x: luma keeps every sample, chroma keeps one in two</div>
       </div>
     )
   }
 
-  // crf：旋钮往"细"那一头走，体积就长；往"省"那一头走，体积就缩
+  // crf: turn the knob toward "finer" and the file grows; toward "leaner" and it shrinks
   return (
     <div className="vcp__demo" aria-hidden="true">
       <div className="vcp__demo-line">
-        <span className="vcp__demo-cap">细</span>
+        <span className="vcp__demo-cap">Finer</span>
         <span className="vcp__demo-track">
           <span className="vcp__demo-knob" />
         </span>
-        <span className="vcp__demo-cap">省</span>
+        <span className="vcp__demo-cap">Leaner</span>
       </div>
       <div className="vcp__demo-bar">
         <span className="vcp__demo-fill" />
       </div>
-      <div className="vcp__demo-cap">体积跟着反着走</div>
+      <div className="vcp__demo-cap">Size moves the opposite way</div>
     </div>
   )
 }

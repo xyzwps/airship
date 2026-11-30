@@ -1,5 +1,6 @@
-/* wsld —— 两页：容器（左列表 + 右详情/日志）、镜像（一列镜像 + 拉取）。
-   颜色与圆角复用宿主的 CSS 变量与通用类，这里只补布局；唯一例外是容器状态点的三档颜色。 */
+/* wsld — pages: Containers (list left + detail/logs right), Images (a column of images + pull).
+   Colors and radii reuse the host's CSS variables and shared classes; this file only adds layout.
+   The one exception is the three tones of the container status dots. */
 
 .wsld {
   display: flex;
@@ -10,7 +11,7 @@
   padding: 10px 14px 12px;
 }
 
-/* 页签条：两颗键切换两页 */
+/* Tab strip: two buttons switch between two panes */
 .wsld__nav {
   display: flex;
   gap: 4px;
@@ -63,7 +64,7 @@
 }
 
 .wsld__search {
-  /* 工具条上唯一会伸缩的东西：剩余宽度全给它 */
+  /* The only stretching thing on the toolbar: it gets all the leftover width */
   flex: 1;
   min-width: 0;
 }
@@ -74,7 +75,7 @@
   max-width: 460px;
 }
 
-/* 标签在控件左边同一行 */
+/* Label sits left of the control on the same line */
 .wsld__field {
   color: var(--fg-dim);
   font-size: 12.5px;
@@ -103,7 +104,7 @@
   color: var(--ok);
 }
 
-/* ---------- 容器页：左列表右详情 ---------- */
+/* ---------- Containers page: list left, detail right ---------- */
 
 .wsld__split {
   display: flex;
@@ -146,8 +147,8 @@
   border-color: var(--border-strong);
 }
 
-/* 状态点：三档一眼分得出，宿主的 --ok / --danger 太灰，这里单独钉一组鲜艳值。
-   深色底上 silver 依旧读得到，两档主题共用同一组。 */
+/* Status dots: three tones recognizable at a glance; the host's --ok / --danger are too grey, so a vivid set is pinned here.
+   silver still reads on the dark background, and both themes share the same set. */
 .wsld__dot {
   width: 8px;
   height: 8px;
@@ -231,7 +232,7 @@
   padding: 11px 14px;
 }
 
-/* 字段：一组字段一个网格，标签共用同一列宽（不写死，按这组里最长的标签走） */
+/* Fields: one grid per field group; labels share one column width (not hardcoded — it follows the longest label in the group) */
 .wsld__fields {
   margin: 0;
   display: grid;
@@ -268,7 +269,7 @@
   user-select: text;
 }
 
-/* ---------- 日志 ---------- */
+/* ---------- logs ---------- */
 
 .wsld__logs-pane {
   display: flex;
@@ -313,7 +314,7 @@
   user-select: text;
 }
 
-/* ---------- 镜像页 ---------- */
+/* ---------- Images page ---------- */
 
 .wsld__images {
   flex: 1;
@@ -360,7 +361,7 @@
   padding-top: 2px;
 }
 
-/* ---------- 拉取卡片：浮在镜像页上的模态，进行中只有一秒一秒走的时长 ---------- */
+/* ---------- Pull card: a modal over the Images page; "in progress" only has the second-by-second timer ---------- */
 
 .wsld__modal {
   position: fixed;
@@ -429,7 +430,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ---------- 编排页：左边表单，右边生成命令 / 输出 / 历史 ---------- */
+/* ---------- Compose page: form on the left, generated command / output / history on the right ---------- */
 
 .wsld__run-cols {
   display: flex;
@@ -462,7 +463,7 @@
   font-weight: 600;
 }
 
-/* 一组字段一个网格：标签共用同一列宽，按这组里最长的标签走 */
+/* One grid per field group: labels share one column width, following the longest label in the group */
 .wsld__run-sec {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -572,7 +573,7 @@
   min-height: 0;
 }
 
-/* 输出框吃掉右栏剩余高度，停在最新一行 */
+/* The output box eats the leftover height of the right column and stays pinned to the newest line */
 .wsld__run-pre {
   flex: 1;
   min-height: 120px;
@@ -626,7 +627,7 @@
   line-height: 1.7;
 }
 
-/* 没对着的那一页不占版面：作者样式会盖掉 hidden 的默认表现，这里补回来 */
+/* The pane not in view takes no space: author styles would override hidden's default display, so restore it here */
 [hidden] {
   display: none !important;
 }

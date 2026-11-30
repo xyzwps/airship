@@ -1,70 +1,70 @@
-# 飞船（airship）
+# airship
 
-飞船是一套装在自己电脑上的小工具：一个共享的 **airship runtime**（一个 Electron 运行时，像 JVM / .NET 那样装一次、你这个用户的应用都共用它），外面挂着八个各管一件事的应用——看电子书、勾待办、跑生命游戏、编排 FFmpeg、看 WSL 容器、编辑 SVG、浏览 S3 对象存储、出一份图标。
+airship is a set of tools that live on your own computer: one shared **airship runtime** (an Electron runtime you install once and all of this user's apps share, like a JVM / .NET), with eight apps hanging off it, each doing one job — reading ebooks, ticking off todos, running the game of life, orchestrating FFmpeg, watching WSL containers, editing SVG, browsing S3 object storage, producing an icon.
 
-它想解决的是自用工具的那个老问题：每写一个小工具就得装一个 Electron、开一份仓库、配一遍构建，用两次就懒得再开。在飞船里，运行时只装一份，工具是**一个自己就能安装、装完有个快捷方式的小包**。
+It addresses the age-old problem with personal tools: every new little tool means installing another Electron, opening another repo, configuring the build again — and after two uses you can't be bothered to open it. In airship, the runtime is installed once, and each tool is **a small package that installs itself and leaves a shortcut behind**.
 
-## 三个基本想法
+## Three basic ideas
 
-**运行时和应用是分开的两件事。** runtime 装一次，钉死在 `~\.airship\runtime`（装进你自己的主目录，不要管理员）。应用打包成 `<id>.airship`（其实是一个 zip 换了扩展名），由**它自己的安装器**装进同一棵树里的 `~\.airship\apps\<id>\`（不要管理员），并在桌面和开始菜单留一枚快捷方式。快捷方式的目标就是 runtime 的 `airship.exe` 加上那份包的路径——双击它，runtime 就开出这个应用的窗口。
+**The runtime and the apps are separate things.** The runtime installs once, nailed to `~\.airship\runtime` (inside your own profile, no admin rights). An app is packaged as `<id>.airship` (really a zip with a different extension) and installed by **its own installer** into `~\.airship\apps\<id>\` in the same tree (also no admin rights), leaving a shortcut on the Desktop and in the Start menu. The shortcut's target is the runtime's `airship.exe` plus that package's path — double-click it and the runtime opens this app's window.
 
-**runtime 不认识任何具体应用。** 跑哪些包由命令行决定（`airship.exe <id>.airship`，可以一次指多份），注册一份、开一个窗口。安装包的产物里没有一行应用代码，runtime 自己也没有界面。所以加一个应用、更新一个应用、卸掉一个应用，都不需要重新出 runtime 的安装包——runtime 是纯的，应用是外挂的。
+**The runtime knows no specific app.** Which packages to run is decided by the command line (`airship.exe <id>.airship`, several can be passed at once): register one, open one window. The installer artifacts contain not a single line of app code, and the runtime itself has no UI. So adding, updating, or removing an app never requires rebuilding the runtime installer — the runtime is pure, the apps are bolted on.
 
-**一个应用一个窗口一个渲染进程。** 应用只能通过 `window.airship` 这一面碰系统：调用带的应用身份由 runtime 注入，主进程再按来源窗口反查一次，冒充别人的一律拒绝并给出读得懂的原因。于是改一个应用不用管其余七个，一个应用崩了也不带崩别人。多个应用共用一个 runtime 进程：第二次启动会把包路径转发给已在跑的那一份，同 id 同包只是把窗口唤到前面。
+**One app, one window, one renderer process.** An app can touch the system only through the one face of `window.airship`: calls carry an app identity injected by the runtime, and the main process re-checks it against the sender window; anything impersonating another app is refused with a readable reason. Thus changing one app says nothing to the other seven, and one app crashing does not take others down. Multiple apps share **one runtime process**: a second launch forwards the package path to the instance already running; same id + same package just raises the existing window to the front.
 
-数据由 runtime 统一托管在各应用自己的目录里（`~\.airship\data\<id>\`）。应用安装器卸载时只删安装目录、快捷方式与卸载项，**不动**这份数据。
+Data is centrally hosted by the runtime in each app's own directory (`~\.airship\data\<id>\`). Uninstalling an app removes only its install directory, shortcuts, and uninstall entry — this data is **left alone**.
 
-## 里面装着什么
+## What's inside
 
-| | 名称 | 做什么 |
+| | Name | What it does |
 | --- | --- | --- |
-| `airship-reader` | Reader | EPUB / MOBI 电子书书架与阅读器 |
-| `airship-dago` | Dago | 每天要做的事，勾掉就行 |
-| `airship-life-game` | Life Game | 在 100 / 200 / 300 的网格上跑康威生命游戏 |
-| `airship-ffmpeg` | FFmpeg | FFmpeg 编排台：选流、加处理链、看命令、跑队列 |
-| `airship-wsld` | WSLD | WSL 容器与镜像的图形外壳（仅 Windows） |
-| `airship-svg-editor` | SVG Editor | SVG 编辑工作台：形状与路径、布尔运算、导出 SVG/PNG |
-| `airship-s3` | S3 | 连 S3 兼容的对象存储：浏览、上传下载、预览、删除 |
-| `airship-icon` | Icon Helper | 给一份 SVG，出 `icon.png` 与七帧 `icon.ico` |
+| `airship-reader` | Reader | EPUB / MOBI ebook shelf and reader |
+| `airship-dago` | Dago | What needs doing today — just tick it off |
+| `airship-life-game` | Life Game | Conway's game of life on a 100 / 200 / 300 grid |
+| `airship-ffmpeg` | FFmpeg | FFmpeg orchestrator: pick streams, add processing chains, review the command, run the queue |
+| `airship-wsld` | WSLD | Graphical shell for WSL containers and images (Windows only) |
+| `airship-svg-editor` | SVG Editor | SVG workbench: shapes and paths, boolean ops, SVG/PNG export |
+| `airship-s3` | S3 | Connect to S3-compatible object storage: browse, upload/download, preview, delete |
+| `airship-icon` | Icon Helper | Give it an SVG, get out an `icon.png` and a seven-frame `icon.ico` |
 
-## 怎么用
+## How to use it
 
-1. **装 runtime**：双击 `airship-runtime-Setup-<版本>-x64.exe`，它一定装进 `~\.airship\runtime`（不要管理员，每个 Windows 用户各装自己那一份）。装完没有界面、没有快捷方式——runtime 是给人双击应用快捷方式时在背后跑起来的，不是单独打开的。
-2. **装应用**：双击某个应用的 `<id>-Setup-<版本>.exe`。它先去找 runtime（`AIRSHIP_PATH` 环境变量优先，否则 `~\.airship\runtime`），找不到就念一句"没找到 airship runtime"中止；找到了就把包放进 `~\.airship\apps\<id>\`，留好快捷方式。
-3. **开应用**：双击桌面或开始菜单那枚快捷方式，窗口直接开——运行期没有任何确认闸门，授权在安装期一次完成。
+1. **Install the runtime**: double-click `airship-runtime-Setup-<version>-x64.exe`; it always installs into `~\.airship\runtime` (no admin rights; each Windows user installs their own copy). Afterwards there is no UI and no shortcut — the runtime runs behind the scenes when you double-click an app shortcut; it is not something you open on its own.
+2. **Install an app**: double-click the app's `<id>-Setup-<version>.exe`. It first looks for the runtime (the `AIRSHIP_PATH` environment variable wins, otherwise `~\.airship\runtime`); if it can't find one it aborts after printing "airship runtime not found". If it finds one, it places the package into `~\.airship\apps\<id>\` and sets up the shortcuts.
+3. **Open an app**: double-click the Desktop or Start-menu shortcut and the window opens directly — there are no confirmation gates at runtime; authorization happens once, at install time.
 
-没有代码签名，第一次运行会被 SmartScreen 拦一道，点"仍要运行"。
+There is no code signing, so the first run gets stopped once by SmartScreen — click "Run anyway".
 
-## 想自己写一个应用
+## Want to write your own app
 
-从范本造出来，runtime 侧任何文件都不用改：
+Made from the template; no file on the runtime side needs to change:
 
 ```bash
-just new-app hello 你好        # 复制 templates/app → src/apps/hello
-# 改三处：app.ts（这个应用的清单）、样式、规格册
-just build-apps                # 产 dist-apps/hello.airship
-just app-installer hello       # 产 release/apps/hello-Setup-<版本>.exe
+just new-app hello "Hello App"   # copies templates/app → src/apps/hello
+# change three places: app.ts (the app's manifest), the stylesheet, the spec book
+just build-apps                  # produces dist-apps/hello.airship
+just app-installer hello         # produces release/apps/hello-Setup-<version>.exe
 ```
 
-应用面向 runtime 的那一面是 SDK：标题栏、主题落地、窗口留白、占位图都由宿主管，作者只需要写自己的正文。要碰这台机器上的外部程序，就随包带一份后端（`backend.ts`）自己发现和拉起，runtime 不认识任何具体工具。清单只写"这个应用自己的事实"，不写图标路径、排序这类表现形式。主题三档（亮 / 暗 / 跟随系统）由标题栏那颗键改，各应用各记各的。
+The app's face toward the runtime is the SDK: the title bar, theme application, window insets, and placeholder are all managed by the host; the author only writes the body. To drive external programs on this machine, ship a backend (`backend.ts`) with the package and discover/launch them there — the runtime knows no specific tool. The manifest only states "this app's own facts"; no icon path, ordering, or other presentational fields. The three theme tiers (light / dark / follow system) are changed by the key in the title bar, remembered per app.
 
-## 开发这个仓库
+## Developing this repo
 
-要 Windows、Node.js `^20.19.0 || >=22.12.0`、[just](https://github.com/casey/just) 和 Git Bash：
+Requires Windows, Node.js `^20.19.0 || >=22.12.0`, [just](https://github.com/casey/just), and Git Bash:
 
 ```bash
 npm install
-just dev life   # 直跑那一个应用，改代码热更（文档走 dev server，清单与图标走包）
-just build      # 打 runtime 的安装包 + 产各应用的包（产物互不包含）
-just check      # 类型 + 单测 + 册子差集
+just dev life   # run that one app directly; code hot-reloads (docs via the dev server, manifest and icon via the package)
+just build      # runtime installer + app packages (the artifacts never contain each other)
+just check      # types + unit tests + book/case diff
 ```
 
-`just` 不带参数列出全部配方，[justfile](justfile) 是命令的唯一真源（`package.json` 里没有 scripts）。
+`just` with no argument lists all recipes; [justfile](justfile) is the single source of truth for commands (there are no `scripts` in `package.json`).
 
-每个功能在动之前先有一份规格册：四档结构、每条场景带稳定编号、只写可观察的结果（界面读得到哪句话、落盘文件是什么形状），实现细节一律不写。用例标题以同一个编号开头，`just casecov` 做双向差集，所以"册子里承诺了但没做"和"偷偷测了但没承诺"都过不了检查。界面观感不进册子，靠 `just shot` 逐窗口截图走查。
+Every feature has a spec book before it is touched: four tiers, each scenario with a stable id, only observable results (what sentence the UI displays, what shape the file on disk has); implementation details are never written. Case titles start with the same id, and `just casecov` takes a two-way diff, so both "promised in the book but not built" and "silently tested but never promised" fail the check. UI looks never enter the books — that is the job of the per-window `just shot` screenshot walkthrough.
 
-再往下读：给代理的说明在 [AGENTS.md](AGENTS.md)，架构理由与七条不变量在 [docs/architecture.md](docs/architecture.md)，用户可见契约的索引在 [docs/specs/index.md](docs/specs/index.md)。
+To go deeper: the instructions for agents are in [AGENTS.md](AGENTS.md); the architecture rationale and the seven invariants are in [docs/architecture.md](docs/architecture.md); the index of user-visible contracts is in [docs/specs/index.md](docs/specs/index.md).
 
-## 许可
+## License
 
-MIT，见 [LICENSE](LICENSE)。
+MIT, see [LICENSE](LICENSE).

@@ -19,29 +19,31 @@ import { patternById, patternPlacement, patternsOf, GROUPS, type Pattern, type P
 import './airship-life-game.css'
 
 /**
- * 生命游戏。
+ * Conway's Game of Life.
  *
- * 三件事，界面上就只围绕这三件：跑世代、放经典图形、自己涂格子。
+ * Three things, and the UI revolves around exactly these three: run generations, place classic
+ * patterns, paint cells by hand.
  *
- * 世界只有**网格**：n×n 个格子，100 / 200 / 300 三档。没有"缩放档"这一族键——
- * 一格画几像素由可视区自己算（整张网格铺满短边，并在可视区里居中），
- * 玩家能调的只有"这张网多少格"和"这个窗口开多大"。
- * 网格范围永远有一圈标记；细格线只在格子够大时画，否则每十格一条刻度线兜底。
+ * The world is **only the grid**: n×n cells, stops 100 / 200 / 300. There is no "zoom stop" family of
+ * keys — how many pixels a cell gets is computed from the viewport (the whole grid fills the short
+ * side and centers within it); what players can tune is only "how many cells this grid has" and "how
+ * big this window opens". The grid extent always carries a border; fine grid lines are drawn only
+ * when cells are big enough, otherwise a tick line every ten cells holds the line.
  */
 
 const SPEEDS = [
-  { label: '慢', ms: 400 },
-  { label: '中', ms: 150 },
-  { label: '快', ms: 50 }
+  { label: 'Slow', ms: 400 },
+  { label: 'Medium', ms: 150 },
+  { label: 'Fast', ms: 50 }
 ] as const
 
-/** 随机铺多少比例的格 */
+/** What fraction of cells a random fill lights up */
 const RANDOM_DENSITY = 0.3
 
 /**
- * 开局网格上就有一只滑翔机停在那里（第 0 代，不自己跑）。
- * 空白网格第一次打开什么都看不见，学习者不知道该干什么；给一个会走的东西，
- * 点播放就看到它动，点两下涂也能立刻看到自己的东西加进去。
+ * From the very first frame a glider sits on the grid (generation 0, not running).
+ * A blank grid on first open shows nothing, and a learner wouldn't know what to do; give something
+ * that moves — press play and it goes, a couple of paint strokes and your own marks join in at once.
  */
 function startBoard(n: number, edge: Edge): Board {
   const glider = patternById('glider')
@@ -59,17 +61,17 @@ export default function LifeApp(): JSX.Element {
   const [gen, setGen] = useState(0)
   const [running, setRunning] = useState(false)
   const [speedIdx, setSpeedIdx] = useState(1)
-  /** 一格画几像素：不是玩家选的档，是可视区算出来的结果 */
+  /** Pixels per cell: not a stop the player picks, a result computed from the viewport */
   const [cellPx, setCellPx] = useState(6)
-  /** 手风琴里当前展开的那一组；null = 全收起 */
+  /** The accordion group currently expanded; null = all collapsed */
   const [openGroup, setOpenGroup] = useState<PatternGroup | null>(GROUPS[0]!.id)
   const [notice, setNotice] = useState<string | null>(null)
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
-  /** 这一笔是涂还是擦：按下时看到的那一格说了算，整笔沿用 */
+  /** Whether this stroke paints or erases: decided by the cell under the press, kept for the whole stroke */
   const paintRef = useRef<{ active: boolean; alive: boolean }>({ active: false, alive: true })
-  /** 上一笔落点，用来把快速拖动漏掉的格子补上 */
+  /** The previous drop point, used to fill cells a fast drag skipped over */
   const lastCellRef = useRef<{ x: number; y: number } | null>(null)
   const noticeTimer = useRef<number | null>(null)
   const seed = useRef(1)
@@ -82,7 +84,7 @@ export default function LifeApp(): JSX.Element {
 
   const live = countAlive(board)
 
-  /* ---------- 一格多大：整张网格铺满可视区的短边，长边那一截由布局居中分掉 ---------- */
+  /* ---------- Cell size: the whole grid fills the viewport's short side; the long side's slack is split by centering ---------- */
 
   useEffect(() => {
     const el = stageRef.current
@@ -92,13 +94,13 @@ export default function LifeApp(): JSX.Element {
       setCellPx(Math.max(1, Math.floor(side / n)))
     }
     compute()
-    if (typeof ResizeObserver === 'undefined') return // jsdom 没有它：用例只断言文字与算式
+    if (typeof ResizeObserver === 'undefined') return // jsdom lacks it: the cases assert only text and arithmetic
     const observer = new ResizeObserver(compute)
     observer.observe(el)
     return () => observer.disconnect()
   }, [n])
 
-  /* ---------- 画 ---------- */
+  /* ---------- Draw ---------- */
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current
@@ -109,7 +111,7 @@ export default function LifeApp(): JSX.Element {
     canvas.height = Math.round(size * dpr)
     canvas.style.width = `${size}px`
     canvas.style.height = `${size}px`
-    // jsdom 没有 2D 上下文：界面用例只断言文字与档位，"真画出来了"归 just shot
+    // jsdom has no 2D context: the UI cases assert only text and stop states; "actually painted" belongs to just shot
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
@@ -133,7 +135,7 @@ export default function LifeApp(): JSX.Element {
       }
     }
 
-    // 细格线：格子太小就别画了，那时线比格子还粗
+    // Fine grid lines: skip them when cells are tiny — then the line is thicker than the cell
     if (cellPx >= GRID_LINE_MIN_PX) {
       ctx.strokeStyle = minor
       ctx.lineWidth = 1
@@ -149,7 +151,7 @@ export default function LifeApp(): JSX.Element {
       ctx.stroke()
     }
 
-    // 刻度线：每十格一条，永远画得出——小档子上它是唯一能看出"这堆格子有多大"的东西
+    // Tick lines: one every ten cells, always drawable — at the small stop they're the only cue to "how big this grid is"
     const majorPx = cellPx * MAJOR_EVERY
     if (majorPx >= 3) {
       ctx.strokeStyle = major
@@ -165,7 +167,7 @@ export default function LifeApp(): JSX.Element {
       ctx.stroke()
     }
 
-    // 网格范围的标记：一圈边框，任何缩放档都在
+    // The grid extent marker: a border ring, present at every size
     ctx.strokeStyle = frame
     ctx.lineWidth = 2
     ctx.strokeRect(1, 1, size - 2, size - 2)
@@ -175,7 +177,7 @@ export default function LifeApp(): JSX.Element {
     draw()
   }, [draw, resolved])
 
-  /* ---------- 跑世代 ---------- */
+  /* ---------- Run generations ---------- */
 
   useEffect(() => {
     if (!running) return
@@ -186,11 +188,11 @@ export default function LifeApp(): JSX.Element {
     return () => window.clearInterval(timer)
   }, [running, speedIdx])
 
-  // 全灭了就自己停下：让转着的键弹回来，界面上不留"看着在跑其实跑的是空网格"
+  // When everything dies it stops on its own: the running key springs back, and the UI never shows "running against an empty grid"
   useEffect(() => {
     if (running && live === 0) {
       setRunning(false)
-      flash('全灭了，停下来')
+      flash('All cells died — stopping.')
     }
   }, [running, live, flash])
 
@@ -199,7 +201,7 @@ export default function LifeApp(): JSX.Element {
     setGen((g) => g + 1)
   }, [])
 
-  /* ---------- 涂与擦 ---------- */
+  /* ---------- Paint and erase ---------- */
 
   const cellOf = useCallback(
     (e: MouseEvent<HTMLCanvasElement>) => {
@@ -217,9 +219,9 @@ export default function LifeApp(): JSX.Element {
   )
 
   /**
-   * 一笔之内要把经过的格子连起来涂。
-   * 鼠标快拖时浏览器只给首尾两个点，中间那几格不补就会被跳过去——
-   * 画出来的线断成几截，玩家看到的是"我明明拖过去了"。
+   * Within one stroke, connect the cells it passes over.
+   * On fast drags the browser only reports the first and last point; skip the middle cells and the
+   * drawn line breaks into segments — what the player sees is "I clearly dragged through it".
    */
   const paintLine = useCallback(
     (from: { x: number; y: number } | null, to: { x: number; y: number }, alive: boolean) => {
@@ -270,19 +272,19 @@ export default function LifeApp(): JSX.Element {
     return () => window.removeEventListener('mouseup', stop)
   }, [])
 
-  /* ---------- 图形库、网格大小与画布操作 ---------- */
+  /* ---------- Pattern library, grid size and canvas operations ---------- */
 
   const placePattern = useCallback(
     (pattern: Pattern) => {
       const at = patternPlacement(pattern, n)
-      // 点图形 = 换一个起点：网格上从此只有它，世代从 0 重新数，跑着的也停下。
-      // 不往现有格子上叠——两个图形都居中放就会互相咬住（放个方块再放滑翔机只剩 6 格），
-      // 学习者看到的是"两个图形挤在一处乱成一团"，而不是图形本身的行为。
-      // 要在别处加东西，用左键自己涂。
+      // Clicking a pattern = a fresh starting point: the grid then holds only it, generations recount from 0, and a running sim stops.
+      // Don't stack onto existing cells — two patterns both centered would bite into each other (a block plus a glider leaves 6 cells),
+      // and what the learner sees is "two patterns mashed into a mess", not the pattern's own behavior.
+      // To add something elsewhere, paint it yourself with the left button.
       setBoard(stamp(emptyBoard(n, edge), pattern, at.x, at.y))
       setGen(0)
       setRunning(false)
-      flash(`换上「${pattern.name}」，从第 0 代开始`)
+      flash(`Swapped in "${pattern.name}" — starting over at generation 0`)
     },
     [flash, n, edge]
   )
@@ -294,7 +296,7 @@ export default function LifeApp(): JSX.Element {
       setBoard(startBoard(next, edge))
       setGen(0)
       setRunning(false)
-      flash(`换成 ${next}×${next} 的网格，从第 0 代开始`)
+      flash(`Switched to a ${next}×${next} grid — starting over at generation 0`)
     },
     [flash, n, edge]
   )
@@ -303,7 +305,7 @@ export default function LifeApp(): JSX.Element {
     setBoard(emptyBoard(n, edge))
     setGen(0)
     setRunning(false)
-    flash('网格清空了')
+    flash('Grid cleared.')
   }, [flash, n])
 
   const rollRandom = useCallback(() => {
@@ -311,10 +313,10 @@ export default function LifeApp(): JSX.Element {
     setBoard(randomBoard(n, RANDOM_DENSITY, seed.current, edge))
     setGen(0)
     setRunning(false)
-    flash('随机铺了一片，从第 0 代开始')
+    flash('Scattered a random field — starting over at generation 0')
   }, [flash, n, edge])
 
-  /** 换边界那一档不清盘、也不动世代：它改的是"下一步怎么数邻居"，不是现在画了什么 */
+  /** Switching the edge stop neither clears the grid nor touches the generation: it changes "how the next step counts neighbors", not what's drawn now */
   const changeEdge = useCallback(
     (next: Edge) => {
       if (next === edge) return
@@ -327,7 +329,7 @@ export default function LifeApp(): JSX.Element {
   return (
     <div className="life">
       <div className="life__bar">
-        <Key testId="play" label={running ? '暂停' : '播放'} on={running} onClick={() => setRunning((r) => !r)}>
+        <Key testId="play" label={running ? 'Pause' : 'Play'} on={running} onClick={() => setRunning((r) => !r)}>
           {running ? (
             <svg {...glyph}>
               <rect x="3.6" y="3.6" width="8.8" height="8.8" rx="1" {...strokeCfg} />
@@ -338,7 +340,7 @@ export default function LifeApp(): JSX.Element {
             </svg>
           )}
         </Key>
-        <Key testId="step" label="走一代" onClick={stepOnce}>
+        <Key testId="step" label="Step one generation" onClick={stepOnce}>
           <svg {...glyph}>
             <path d="M4.2 3.1v9.8L10.4 8Z" {...strokeCfg} />
             <path d="M12.6 3.2v9.6" {...strokeCfg} />
@@ -346,7 +348,7 @@ export default function LifeApp(): JSX.Element {
         </Key>
         <Key
           testId="random"
-          label={`随机铺 ${Math.round(RANDOM_DENSITY * 100)}% 的格子，并从第 0 代开始`}
+          label={`Scatter ${Math.round(RANDOM_DENSITY * 100)}% of the cells and restart at generation 0`}
           onClick={rollRandom}
         >
           <svg {...glyph}>
@@ -356,7 +358,7 @@ export default function LifeApp(): JSX.Element {
             <circle cx="10" cy="6" r="0.9" fill="currentColor" stroke="none" />
           </svg>
         </Key>
-        <Key testId="clear" label="清空网格" onClick={clearBoard}>
+        <Key testId="clear" label="Clear grid" onClick={clearBoard}>
           <svg {...glyph}>
             <path d="M2.8 4.3h10.4M6.4 4.3V2.8h3.2v1.5" {...strokeCfg} />
             <path d="M4.2 4.3l.7 8.4h6.2l.7-8.4" {...strokeCfg} />
@@ -364,14 +366,14 @@ export default function LifeApp(): JSX.Element {
         </Key>
 
         <span className="life__sep" />
-        <div className="life__segset" role="group" aria-label="网格大小">
+        <div className="life__segset" role="group" aria-label="Grid size">
           {GRID_SIZES.map((size) => (
             <button
               key={size}
               type="button"
               className={`life__seg${size === n ? ' life__seg--on' : ''}`}
               data-test={`grid-${size}`}
-              title={`网格 ${size}×${size} 格（换档就重开一张网格）`}
+              title={`Grid ${size}×${size} cells (switching restarts the grid)`}
               aria-pressed={size === n}
               onClick={() => changeGridSize(size)}
             >
@@ -379,36 +381,36 @@ export default function LifeApp(): JSX.Element {
             </button>
           ))}
         </div>
-        <div className="life__segset" role="group" aria-label="边界">
+        <div className="life__segset" role="group" aria-label="Edges">
           <button
             type="button"
             className={`life__seg${edge === 'wrap' ? ' life__seg--on' : ''}`}
             data-test="edge-wrap"
-            title="环绕：走到边上从对边继续，整张网格是个环面，滑翔机永远撞不碎"
+            title="Wrap: walk off an edge and continue on the opposite one — the whole grid is a torus, a glider can never crash"
             aria-pressed={edge === 'wrap'}
             onClick={() => changeEdge('wrap')}
           >
-            环绕
+            Wrap
           </button>
           <button
             type="button"
             className={`life__seg${edge === 'wall' ? ' life__seg--on' : ''}`}
             data-test="edge-wall"
-            title="墙：边上就是尽头，贴边的结构会撞碎"
+            title="Wall: the edge is the end — structures touching it shatter"
             aria-pressed={edge === 'wall'}
             onClick={() => changeEdge('wall')}
           >
-            墙
+            Wall
           </button>
         </div>
-        <div className="life__segset" role="group" aria-label="速度">
+        <div className="life__segset" role="group" aria-label="Speed">
           {SPEEDS.map((s, i) => (
             <button
               key={s.label}
               type="button"
               className={`life__seg${i === speedIdx ? ' life__seg--on' : ''}`}
               data-test={`speed-${s.label}`}
-              title={`速度 ${s.label}（每 ${s.ms} 毫秒一代）`}
+              title={`Speed ${s.label} (${s.ms} ms per generation)`}
               aria-pressed={i === speedIdx}
               onClick={() => setSpeedIdx(i)}
             >
@@ -418,7 +420,7 @@ export default function LifeApp(): JSX.Element {
         </div>
 
         <div className="life__stat mono" data-test="stat">
-          第 {gen} 代 · 存活 {live} · 网格 {n}×{n} · 一格 {cellPx} 像素
+          Gen {gen} · Alive {live} · Grid {n}×{n} · {cellPx} px/cell
         </div>
       </div>
 
@@ -428,17 +430,18 @@ export default function LifeApp(): JSX.Element {
             ref={canvasRef}
             className="life__canvas"
             data-test="canvas"
-            aria-label={`生命游戏网格 ${n}×${n} 格，第 ${gen} 代存活 ${live} 格`}
+            aria-label={`Game of Life grid ${n}×${n}, generation ${gen} has ${live} live cells`}
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
           />
         </div>
 
         <aside className="life__lib">
-          <div className="life__lib-title">经典图形</div>
+          <div className="life__lib-title">Classic patterns</div>
           {/*
-            手风琴：一次只展开一组。十五个图形全摊开时面板就是一堵字，
-            要看的那几行反而被埋掉；收起的那组连节点都不留，界面上就是读不到它。
+            Accordion: one group expanded at a time. With fifteen patterns fully spread the panel is
+            a wall of text and the rows you want get buried; a collapsed group keeps no nodes at all,
+            so its patterns are simply unreadable on the UI.
           */}
           {GROUPS.map((group) => {
             const items = patternsOf(group.id)
@@ -450,7 +453,7 @@ export default function LifeApp(): JSX.Element {
                   className="life__group-head"
                   data-test={`group-${group.id}`}
                   aria-expanded={expanded}
-                  title={expanded ? `收起「${group.name}」` : `展开「${group.name}」（${items.length} 个）`}
+                  title={expanded ? `Collapse "${group.name}"` : `Expand "${group.name}" (${items.length})`}
                   onClick={() => setOpenGroup(expanded ? null : group.id)}
                 >
                   <svg className={`life__chevron${expanded ? ' life__chevron--on' : ''}`} {...glyph}>
@@ -477,11 +480,11 @@ export default function LifeApp(): JSX.Element {
             )
           })}
           <div className="life__hint hint">
-            点一个图形，网格上就只剩它，从第 0 代重新数。
+            Click a pattern and the grid holds only it, counted from generation 0.
             <br />
-            按住左键拖就能自己涂：按下去那一格是死的就一路涂活，是活的就一路擦。
+            Hold the left button and drag to paint: press on a dead cell and the stroke paints live, press on a live one and it erases.
             <br />
-            换网格大小（100 / 200 / 300）会重开一张网格。
+            Changing the grid size (100 / 200 / 300) restarts the grid.
           </div>
         </aside>
       </div>
@@ -495,7 +498,7 @@ export default function LifeApp(): JSX.Element {
   )
 }
 
-/* ---------- 图形键：界面上只画图形，所以悬停说明与无障碍名称是必填项 ---------- */
+/* ---------- Tool keys: the UI shows only a glyph, so the hover tip and accessible name are mandatory ---------- */
 
 const glyph = { width: 17, height: 17, viewBox: '0 0 16 16', 'aria-hidden': true } as const
 const strokeCfg = {

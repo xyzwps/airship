@@ -3,32 +3,36 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net'
 
 /**
- * 一个只在内存里的假 S3 端点，给应用侧用例当"网络那一边"。
+ * An in-memory fake S3 endpoint that plays "the network side" for the app's tests.
  *
- * 为什么是真起一个 HTTP 服务而不是换掉 `fetch`：SDK 在测试里挑的是 Node 那一档传输
- * （`NodeHttpHandler`），换 `fetch` 换不到它——请求照样发到机器上真的端点去，
- * 界面念出来的 403 来自真服务，用例却看起来像替身的错。起一个真服务，
- * 签名、分块、XML 解析这一整条链就是原样跑过的。
+ * Why a real HTTP server instead of swapping `fetch`: in tests the SDK picks the Node
+ * transport tier (`NodeHttpHandler`), and swapping `fetch` never reaches it — requests
+ * would still fly to whatever really runs on this machine, the 403 the UI reads out would
+ * come from a real service, and a failing test would look like a fault of the double.
+ * With a real server listening, the whole chain — signing, chunking, XML parsing — runs verbatim.
  *
- * 它按 S3 的**线格式**回话，不是按我们的想象：
- *   - 路径风格 `/bucket/key`，查询串里 `list-type=2`、`uploads`、`partNumber`、`uploadId`；
- *   - 列表用 `CommonPrefixes` 表达"目录"（那是分隔符查询的结果，端点本来没有目录）；
- *   - 出错回一段 `<Error><Code>…` 的 XML 加一个 4xx 状态码。
+ * It answers in S3's wire format, not in our imagination:
+ *   - path style `/bucket/key`, with `list-type=2`, `uploads`, `partNumber`, `uploadId` in the query;
+ *   - listings express "directories" via `CommonPrefixes` (an artifact of the delimiter query —
+ *     endpoints have no directories);
+ *   - errors come back as an `<Error><Code>…` XML blob plus a 4xx status.
  *
- * 浏览器里那条传输（出包后的窗口用的那一条）不在这里验——那是 `just shot` 连真 RustFS 的事。
+ * The browser transport (what the packaged window uses) is not verified here — that is
+ * `just shot` against a real RustFS.
  */
 
-/** 文本或字节：用例喂进来的东西 */
+/** Text or bytes: whatever the tests feed in */
 export type Content = string | Uint8Array
 
 export interface Stored {
   bytes: Uint8Array
   type: string
-  /** 毫秒；界面上要念得出改动时间 */
+  /** milliseconds; the UI must be able to read out a modified time */
   mtime: number
   /**
-   * 报给外面的字节数，与实际存着的字节无关。
-   * 用例要演"300 MB 的对象"不能真去分配 300 MB——大小是端点报的，判据跟着报的走。
+   * The byte count reported outward, independent of what is actually stored.
+   * A test staging "a 300 MB object" must not really allocate 300 MB — size is what the
+   * endpoint reports, and the criteria follow the reported number.
    */
   sizeHint?: number
 }
@@ -49,26 +53,26 @@ interface Reply {
 export interface StreamGet {
   bucket: string
   key: string
-  /** 报出去的 content-length：演 300 MB 的对象不真去分配 300 MB（OS-064） */
+  /** the content-length we report: staging a 300 MB object without allocating 300 MB (OS-064) */
   totalBytes: number
-  /** 发了这么多字节就掐断连接，演下载到一半断了线（OS-063） */
+  /** cut the connection after this many bytes — a download whose line dies halfway (OS-063) */
   cutAfterBytes?: number
-  /** 反复发的那一块；不给就是 64 KB 的零字节 */
+  /** the chunk replayed over and over; defaults to 64 KB of zeros */
   chunk?: Uint8Array
 }
 
 let uploadSeq = 0
 
 export class FakeS3 {
-  /** 桶 → 键 → 内容 */
+  /** bucket → key → content */
   readonly buckets = new Map<string, Map<string, Stored>>()
-  /** 收到过的请求，用例按它断言"发没发出去""分了几段" */
+  /** requests seen so far; tests assert on it for "did it go out" and "how many parts" */
   readonly requests: Array<{ method: string; path: string; query: string }> = []
-  /** 置真就一律回 403，用来演密钥被拒 */
+  /** when true, every answer is 403 — plays a rejected key */
   denyAll = false
-  /** 置真就一律回 404，用来演"端点上没有" */
+  /** when true, every answer is 404 — plays "not on the endpoint" */
   missingAll = false
-  /** 置了就按块流式回这一份对象，并按 `cutAfterBytes` 演半路断线（OS-063 / OS-064） */
+  /** when set, this object is streamed chunk by chunk, cutting the line at `cutAfterBytes` (OS-063 / OS-064) */
   streamGet: StreamGet | null = null
 
   private readonly uploads = new Map<string, { bucket: string; key: string; parts: Map<number, Uint8Array>; type: string }>()
@@ -88,7 +92,7 @@ export class FakeS3 {
     }
   }
 
-  /** 起服务，返回可以直接填进"端点"那一格的地址 */
+  /** start the server; returns an address you can type straight into the endpoint field */
   async start(): Promise<string> {
     this.server = createServer((req, res) => {
       void this.route(req, res)
@@ -102,12 +106,12 @@ export class FakeS3 {
     const server = this.server
     if (!server) return
     this.server = null
-    // 应用侧的 SDK 用长连接，不把所有连接掐掉 close 会一直挂着
+    // the app-side SDK keeps connections alive; without killing them all, close hangs
     ;(server as Server & { closeAllConnections?: () => void }).closeAllConnections?.()
     await new Promise<void>((resolve) => server.close(() => resolve()))
   }
 
-  /** 端点上那个对象现在是什么（用例用它断言"传上去的字节与本地一致"） */
+  /** what the object on the endpoint looks like now (tests assert "uploaded bytes match local") */
   object(bucket: string, key: string): Stored | undefined {
     return this.buckets.get(bucket)?.get(key)
   }
@@ -139,15 +143,16 @@ export class FakeS3 {
   }
 
   /**
-   * 按 content-length 报的数把对象流出去：一块一块反复写同一份 `chunk`，
-   * 演 300 MB 的大对象不真去分配那 300 MB（OS-064）；写了 `cutAfterBytes` 就把连接掐掉，
-   * 剩下的字节永远到不了——后端那边该念「连不上端点（」并删掉半份文件（OS-063）。
+   * Stream the object out to the reported content-length: the same `chunk` written over and
+   * over, staging a 300 MB giant without allocating it (OS-064); after `cutAfterBytes` written
+   * the connection is destroyed — the rest never arrives, and the backend should read
+   * 「Cannot reach the endpoint (」 and delete the half-written file (OS-063).
    */
   private async streamObject(res: ServerResponse, cfg: StreamGet): Promise<void> {
     const found = this.buckets.get(cfg.bucket)?.get(cfg.key)
     if (!found) {
       res.writeHead(404, { 'content-type': 'application/xml' })
-      res.end(Buffer.from('<Error><Code>NoSuchKey</Code><Message>没有这个对象</Message></Error>'))
+      res.end(Buffer.from('<Error><Code>NoSuchKey</Code><Message>no such key</Message></Error>'))
       return
     }
     res.writeHead(200, {
@@ -166,7 +171,7 @@ export class FakeS3 {
       if (!more && sent < head) await once(res, 'drain')
     }
     if (cut < cfg.totalBytes) {
-      // 半路断：让已经发出的那一段先到对面，再拆连接
+      // cut mid-flight: let the bytes already written reach the other side, then tear down
       await new Promise((r) => setTimeout(r, 10))
       res.destroy()
       return
@@ -200,7 +205,7 @@ export class FakeS3 {
     if (method === 'PUT') return this.putObject(bucket, key, body, headers)
     if (method === 'DELETE') return this.deleteObject(bucket, key)
 
-    return xml(501, '<Error><Code>NotImplemented</Code><Message>假端点没实现这一条</Message></Error>')
+    return xml(501, '<Error><Code>NotImplemented</Code><Message>this fake endpoint does not implement that</Message></Error>')
   }
 
   private listBuckets(): Reply {
@@ -212,15 +217,16 @@ export class FakeS3 {
   }
 
   /**
-   * 按分隔符列一层：按真端点的账——`max-keys` 数的是**键**，不是行，
-   * 几把键聚合成一个 `CommonPrefixes` 行时，一次回话的行数可以远少于问出去的键数
-   * （2026-11-20 RustFS 实拍：50 档只回 25 行目录）。目录行不劈两半：
-   * 一段的键用尽时把当前这组剩下的键一起吞掉，token 落在组边界上。
-   * `max-keys` 与 `continuation-token` 都认，分页那条判据要靠它。
+   * List one level by delimiter, keeping the books like a real endpoint: `max-keys` counts
+   * **keys**, not rows — when several keys roll up into one `CommonPrefixes` row, a reply can
+   * carry far fewer rows than keys were asked for (2026-11-20 RustFS field observation: the 50
+   * tier returned only 25 directory rows). A directory is never split mid-group: when keys run
+   * out, the rest of the current group is swallowed whole and the token lands on a group
+   * boundary. Both `max-keys` and `continuation-token` are honored — the paging criteria need them.
    */
   private listObjects(bucket: string, query: URLSearchParams): Reply {
     const dir = this.buckets.get(bucket)
-    if (!dir) return xml(404, '<Error><Code>NoSuchBucket</Code><Message>没有这个桶</Message></Error>')
+    if (!dir) return xml(404, '<Error><Code>NoSuchBucket</Code><Message>no such bucket</Message></Error>')
     const prefix = query.get('prefix') ?? ''
     const delimiter = query.get('delimiter') ?? ''
     const max = Number(query.get('max-keys') ?? '1000')
@@ -269,7 +275,7 @@ export class FakeS3 {
 
   private createBucket(bucket: string): Reply {
     if (this.buckets.has(bucket)) {
-      return xml(409, '<Error><Code>BucketAlreadyOwnedByYou</Code><Message>已经有了</Message></Error>')
+      return xml(409, '<Error><Code>BucketAlreadyOwnedByYou</Code><Message>already exists</Message></Error>')
     }
     this.buckets.set(bucket, new Map<string, Stored>())
     return { status: 200, headers: { location: `/${bucket}` }, body: null }
@@ -277,7 +283,7 @@ export class FakeS3 {
 
   private head(bucket: string, key: string): Reply {
     const found = this.buckets.get(bucket)?.get(key)
-    if (!found) return xml(404, '<Error><Code>NoSuchKey</Code><Message>没有这个对象</Message></Error>')
+    if (!found) return xml(404, '<Error><Code>NoSuchKey</Code><Message>no such key</Message></Error>')
     return {
       status: 200,
       headers: {
@@ -291,7 +297,7 @@ export class FakeS3 {
 
   private getObject(bucket: string, key: string): Reply {
     const found = this.buckets.get(bucket)?.get(key)
-    if (!found) return xml(404, '<Error><Code>NoSuchKey</Code><Message>没有这个对象</Message></Error>')
+    if (!found) return xml(404, '<Error><Code>NoSuchKey</Code><Message>no such key</Message></Error>')
     return {
       status: 200,
       headers: {
@@ -305,7 +311,7 @@ export class FakeS3 {
 
   private putObject(bucket: string, key: string, body: Uint8Array, headers: Record<string, string>): Reply {
     const dir = this.buckets.get(bucket)
-    if (!dir) return xml(404, '<Error><Code>NoSuchBucket</Code><Message>没有这个桶</Message></Error>')
+    if (!dir) return xml(404, '<Error><Code>NoSuchBucket</Code><Message>no such bucket</Message></Error>')
     dir.set(key, { bytes: body, type: headers['content-type'] ?? '', mtime: Date.parse('2026-11-08T10:00:00.000Z') })
     return { status: 200, headers: { etag: '"one"' }, body: null }
   }
@@ -316,17 +322,18 @@ export class FakeS3 {
   }
 
   /**
-   * 服务端复制：`x-amz-copy-source` 给的是 `桶/键`，键按段百分号转义。
-   * 重命名那条路（复制 + 删源）要靠它，所以这里按真端点的样子回 CopyObjectResult。
+   * Server-side copy: `x-amz-copy-source` is `bucket/key`, the key percent-escaped per segment.
+   * The rename path (copy + delete source) depends on it, so this answers with a real-looking
+   * CopyObjectResult.
    */
   private copyObject(bucket: string, key: string, copySource: string): Reply {
     const dir = this.buckets.get(bucket)
-    if (!dir) return xml(404, '<Error><Code>NoSuchBucket</Code><Message>没有这个桶</Message></Error>')
+    if (!dir) return xml(404, '<Error><Code>NoSuchBucket</Code><Message>no such bucket</Message></Error>')
     const seg = decodeURIComponent(copySource).replace(/^\/+/, '').split('/')
     const fromBucket = seg[0] ?? ''
     const fromKey = seg.slice(1).join('/')
     const found = this.buckets.get(fromBucket)?.get(fromKey)
-    if (!found) return xml(404, '<Error><Code>NoSuchKey</Code><Message>源对象没有</Message></Error>')
+    if (!found) return xml(404, '<Error><Code>NoSuchKey</Code><Message>no such source object</Message></Error>')
     dir.set(key, {
       bytes: found.bytes,
       type: found.type,
@@ -351,15 +358,15 @@ export class FakeS3 {
 
   private uploadPart(query: URLSearchParams, body: Uint8Array): Reply {
     const upload = this.uploads.get(query.get('uploadId') ?? '')
-    if (!upload) return xml(404, '<Error><Code>NoSuchUpload</Code><Message>分段上传不存在</Message></Error>')
+    if (!upload) return xml(404, '<Error><Code>NoSuchUpload</Code><Message>no such multipart upload</Message></Error>')
     upload.parts.set(Number(query.get('partNumber')), body)
     return { status: 200, headers: { etag: `"p${query.get('partNumber')}"` }, body: null }
   }
 
-  /** 收尾：按 XML 里那份段号清单拼回去，段序不对就该在这里炸出来 */
+  /** finalize: reassemble by the part-number list in the XML — a wrong part order should blow up right here */
   private completeUpload(query: URLSearchParams, body: Uint8Array): Reply {
     const upload = this.uploads.get(query.get('uploadId') ?? '')
-    if (!upload) return xml(404, '<Error><Code>NoSuchUpload</Code><Message>分段上传不存在</Message></Error>')
+    if (!upload) return xml(404, '<Error><Code>NoSuchUpload</Code><Message>no such multipart upload</Message></Error>')
     const text = new TextDecoder().decode(body)
     const numbers = [...text.matchAll(/<PartNumber>(\d+)<\/PartNumber>/g)].map((m) => Number(m[1]))
     const chunks = numbers.map((n) => upload.parts.get(n) ?? new Uint8Array())
@@ -387,7 +394,7 @@ function esc(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-/** 报出去的大小：有 sizeHint 就用它，否则用真实字节数 */
+/** the size we report: sizeHint if set, otherwise the real byte count */
 function sizeOf(stored: Stored): number {
   return stored.sizeHint ?? stored.bytes.byteLength
 }

@@ -20,30 +20,32 @@ import {
 import { useShellEvents } from './hooks'
 
 /**
- * 镜像页：一列镜像 + 两个动作（拉取、删除）。
+ * The Images page: a column of images + two actions (pull, delete).
  *
- * 这一页**不做自动轮询**：镜像不像容器那样起起停停，待着不动就一条命令都不发。
- * 删除只在"常规删除被引擎以正被使用拒绝"之后才升级出强制删除——
- * 那是真把镜像从磁盘上拿走、留下的容器再也起不来，平时不给。
+ * This page **never auto-polls**: images do not start and stop like containers — idle means not
+ * one command is sent. Delete only upgrades to force delete after the plain delete is refused by
+ * the engine with "in use" — that one really takes the image off the disk and leaves its
+ * containers unable to start again, so it is not offered ordinarily.
  *
- * 拉取开一张卡片：这台机器上的 wslc 不中途吐输出（管道、文件、伪终端三条路实测都一样），
- * 所以进行中唯一真的在走的是已等时长，输出的行到达后原样摆在卡片里。
+ * Pulling opens one card: the wslc on this machine does not stream output mid-run (all three
+ * routes — pipe, file, pseudo-TTY — observed identical), so during "in progress" the waited time
+ * is the only thing truly moving; output lines, once they arrive, sit in the card verbatim.
  */
 
-const EMPTY_SEARCH = '没有匹配的镜像'
-const EMPTY_REFERENCE = '请先输入要拉取的镜像引用，例如 docker.1ms.run/library/redis:7。'
-const FORCE_HINT = ' 该镜像正被容器使用，再点一次「强制删除」才能把它从磁盘上移除。'
-const FOOTER_NOTE = '· 镜像不会自动变化，拉取或删除后会自动更新列表'
-const PULL_PLACEHOLDER = '镜像引用，例如 docker.1ms.run/library/redis:7'
-const NO_OUTPUT_YET = '这台机器上的 wslc 要跑完才报详细输出。'
+const EMPTY_SEARCH = 'No matching images'
+const EMPTY_REFERENCE = 'Enter an image reference to pull first, e.g. docker.1ms.run/library/redis:7.'
+const FORCE_HINT = ' This image is used by containers; click "Force delete" once more to remove it from disk.'
+const FOOTER_NOTE = '· Images do not change on their own; the list refreshes after a pull or a delete'
+const PULL_PLACEHOLDER = 'Image reference, e.g. docker.1ms.run/library/redis:7'
+const NO_OUTPUT_YET = 'The wslc on this machine only reports detailed output once it finishes.'
 
 type JobKind = 'pull' | 'rmi'
 type CardState = 'running' | 'done' | 'failed' | 'cancelled'
 
 const CARD_STATE_LABEL: Record<Exclude<CardState, 'running'>, string> = {
-  done: '已结束',
-  failed: '失败',
-  cancelled: '已取消'
+  done: 'Done',
+  failed: 'Failed',
+  cancelled: 'Cancelled'
 }
 
 interface Pending {
@@ -73,7 +75,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
   const [search, setSearch] = useState('')
   const [pullText, setPullText] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
-  /** 已经升级到"强制删除"的那些引用：这是用户刚做出来的决定，不该被一次刷新抹平 */
+  /** References already upgraded to "force delete": a decision the user just made — a refresh must not wipe it */
   const [forceFor, setForceFor] = useState<Record<string, boolean>>({})
   const [lastRefresh, setLastRefresh] = useState<number | null>(null)
   const [card, setCard] = useState<PullCard | null>(null)
@@ -82,7 +84,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
   const refreshing = useRef(false)
   const job = useRef<Pending | null>(null)
   const cancelled = useRef(false)
-  /** chunk 的尾巴常常是半行，先留着，等下一块拼完再上屏 */
+  /** Chunk tails are often half a line — hold them back until the next piece completes the line */
   const partial = useRef('')
 
   const refresh = useCallback(
@@ -102,7 +104,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         if (clearNotice) setNotice(null)
         setLastRefresh(Date.now())
       } catch (err) {
-        // 读失败不冲掉已经看见的列表
+        // A failed read keeps the already-visible list intact
         setError(errorMessage(err))
       } finally {
         refreshing.current = false
@@ -129,7 +131,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
     return () => clearInterval(timer)
   }, [running, jobId])
 
-  /** 卡片收尾：把状态、最后一拍的时长与结果那句一起落定（卡片不自己关） */
+  /** Closing out the card: state, the last tick of the timer, and the outcome sentence all land together (the card does not close itself) */
   const closeCard = (ofJob: string, state: CardState, outcome: string): void => {
     setCard((prev) =>
       prev && prev.jobId === ofJob
@@ -158,7 +160,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         outcome: ''
       })
     }
-    // 开始新动作就清掉旧提示，免得新旧同屏让人误读
+    // A new action clears the old notice, so stale and fresh never share the screen and mislead
     setError(null)
     setNotice(null)
 
@@ -176,7 +178,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
     if (busy.current) return
     const reference = pullText.trim()
     if (reference.length === 0) {
-      // 空引用绝不启动进程，只给一句人话
+      // An empty reference never starts a process; it only gets one human sentence
       setNotice(null)
       setError(EMPTY_REFERENCE)
       return
@@ -232,17 +234,17 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
 
     if (current.kind === 'pull') {
       if (cancelled.current) {
-        // 实测半途终止不会留下半截镜像：取消之后不必刷新，只需要把"已取消"说清楚
+        // Observed: killing halfway leaves no half-built image — after a cancel there is nothing to refresh, only "Cancelled" to state plainly
         cancelled.current = false
-        const line = `已取消拉取 ${current.reference}`
+        const line = `Cancelled pull of ${current.reference}`
         setNotice(line)
         closeCard(current.jobId, 'cancelled', line)
         return
       }
       if (result.code === 0) {
         const line = pullIsUpToDate(result.stdout)
-          ? `${current.reference} 已是最新`
-          : `已拉取 ${current.reference}`
+          ? `${current.reference} is already up to date`
+          : `Pulled ${current.reference}`
         setNotice(line)
         closeCard(current.jobId, 'done', line)
         void refresh()
@@ -255,14 +257,14 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
     }
 
     if (result.code === 0) {
-      setNotice(`已删除 ${current.reference}`)
+      setNotice(`Deleted ${current.reference}`)
       setForceFor((prev) => ({ ...prev, [current.reference]: false }))
       void refresh()
       return
     }
 
     const message = cleanWslcError(result.stderr)
-    // 只有"正被容器使用"这一类失败才升级出强制删除；别的失败绝不给这个破坏性选项
+    // Only the "in use by containers" class of failure upgrades to force delete; other failures never get this destructive option
     const conflict = current.kind === 'rmi' && !current.forced && isRemovalConflict(`${result.stderr}\n${result.stdout}`)
     if (conflict) {
       setForceFor((prev) => ({ ...prev, [current.reference]: true }))
@@ -280,30 +282,30 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
       <div className="wsld__toolbar row">
         <input
           className="input wsld__search"
-          placeholder="搜索仓库名 / 标签 / ID"
-          aria-label="搜索仓库名 / 标签 / ID"
+          placeholder="Search repo / tag / ID"
+          aria-label="Search repo / tag / ID"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <span className="spacer" />
         <span className="hint">{imagesSummary(all)}</span>
         <span className="hint wsld__refreshed">
-          最近刷新 {lastRefresh === null ? NEVER_REFRESHED : clockOfDay(lastRefresh)}
+          Last refreshed {lastRefresh === null ? NEVER_REFRESHED : clockOfDay(lastRefresh)}
         </span>
         <IconButton
           icon="refresh"
-          label="刷新镜像列表（wslc images --format json）"
-          testId="镜像-刷新"
+          label="Refresh image list (wslc images --format json)"
+          testId="images-refresh"
           disabled={pending !== null}
           onClick={() => void refresh(true)}
         />
       </div>
 
       <div className="wsld__pull row">
-        <span className="wsld__field">拉取</span>
+        <span className="wsld__field">Pull</span>
         <input
-          data-test="镜像-拉取框"
-          aria-label="镜像引用"
+          data-test="images-pull-box"
+          aria-label="Image reference"
           className="input wsld__pull-input"
           placeholder={PULL_PLACEHOLDER}
           value={pullText}
@@ -314,17 +316,17 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
           }}
         />
         {pulling === null ? (
-          <button type="button" className="btn btn--primary" data-test="镜像-拉取" disabled={pending !== null || pullText.trim().length === 0} onClick={pull}>
-            拉取
+          <button type="button" className="btn btn--primary" data-test="images-pull" disabled={pending !== null || pullText.trim().length === 0} onClick={pull}>
+            Pull
           </button>
         ) : (
-          <button type="button" className="btn" data-test="镜像-取消" onClick={cancelPull}>
-            取消
+          <button type="button" className="btn" data-test="images-cancel" onClick={cancelPull}>
+            Cancel
           </button>
         )}
         {pulling !== null && (
           <span className="hint">
-            正在拉取 {pulling.reference}
+            Pulling {pulling.reference}
             <span className="spinner" />
           </span>
         )}
@@ -348,8 +350,8 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
                 {here && <span className="spinner" />}
                 <IconButton
                   icon="remove"
-                  label={force ? '强制删除镜像引用（wslc rmi -f）' : '删除镜像引用（wslc rmi）'}
-                  testId={`镜像-删除-${reference}`}
+                  label={force ? 'Force-delete image reference (wslc rmi -f)' : 'Delete image reference (wslc rmi)'}
+                  testId={`images-remove-${reference}`}
                   danger={force}
                   disabled={pending !== null}
                   onClick={() => remove(image)}
@@ -366,39 +368,39 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
 
       {card !== null && (
         <div className="wsld__modal">
-          {/* 点外面那层不收：这一轮的时长与输出正看着，误点不该把它抹掉 */}
+          {/* Clicking the outer layer does not dismiss: this round's timer and output are being watched — a stray click must not erase them */}
           <div className="wsld__modal-backdrop" />
           <section
             className="wsld__modal-panel"
             role="dialog"
             aria-modal="true"
-            aria-label="拉取进度"
+            aria-label="Pull progress"
             onKeyDown={(e) => {
               if (e.key === 'Escape') setCard(null)
             }}
           >
             <header className="wsld__card-head row">
-              <span className="wsld__card-title">拉取 {card.reference}</span>
+              <span className="wsld__card-title">Pull {card.reference}</span>
               <span className="spacer" />
               {card.state === 'running' && (
-                <button type="button" className="btn" data-test="镜像-卡片-取消" onClick={cancelPull}>
-                  取消
+                <button type="button" className="btn" data-test="images-card-cancel" onClick={cancelPull}>
+                  Cancel
                 </button>
               )}
-              <button type="button" className="btn" data-test="镜像-卡片-关闭" onClick={() => setCard(null)}>
-                关闭
+              <button type="button" className="btn" data-test="images-card-close" onClick={() => setCard(null)}>
+                Close
               </button>
             </header>
-            <p className="wsld__card-line mono" data-test="镜像-卡片-命令行">
+            <p className="wsld__card-line mono" data-test="images-card-command">
               {card.command}
             </p>
-            <p className="wsld__card-line" data-test="镜像-卡片-状态">
+            <p className="wsld__card-line" data-test="images-card-status">
               {card.state === 'running'
-                ? `进行中 · 已等 ${elapsedText(card.seconds)}`
-                : `${CARD_STATE_LABEL[card.state]} · 已用 ${elapsedText(card.seconds)}`}
+                ? `In progress · waited ${elapsedText(card.seconds)}`
+                : `${CARD_STATE_LABEL[card.state]} · took ${elapsedText(card.seconds)}`}
             </p>
             {card.outcome !== '' && <p className="wsld__card-line">{card.outcome}</p>}
-            <div className="wsld__card-log mono" data-test="镜像-卡片-输出">
+            <div className="wsld__card-log mono" data-test="images-card-output">
               {card.lines.length === 0 ? (
                 <p className="hint">{NO_OUTPUT_YET}</p>
               ) : (
@@ -412,13 +414,13 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
   )
 }
 
-/** 删除前先问一句：没被占用的说清只取消标签，被占用的把话讲完再按 */
+/** Ask before deleting: an unused image gets "this only untags", an in-use one gets the whole story before the press */
 function confirmText(image: RawImage, force: boolean): string {
   const reference = imageReference(image)
   const count = imageContainerCount(image)
-  if (force) return `强制删除镜像：该镜像正被 ${count} 个容器引用，强制删除后这些容器将无法再次启动。`
-  const lines = [`确定要删除镜像引用 ${reference}？`]
-  if (count > 0) lines.push(`该镜像正被 ${count} 个容器引用，这样删除会被拒绝，届时可再选择强制删除。`)
-  lines.push('如果这个镜像还有其它标签，这一步只会取消当前标签。')
+  if (force) return `Force-delete image: this image is referenced by ${count} containers; after the forced delete those containers will not be able to start again.`
+  const lines = [`Delete image reference ${reference}?`]
+  if (count > 0) lines.push(`This image is referenced by ${count} containers; a plain delete will be refused — you can then choose force delete.`)
+  lines.push('If this image has other tags, this step only untags the current one.')
   return lines.join('\n')
 }

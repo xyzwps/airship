@@ -1,143 +1,143 @@
 # airship-reader
 
 ## Purpose
-Reader（墨读）那一屏：书架与阅读器，管 EPUB / MOBI。
-书目、封面与进度都存在这个应用自己的书库里（判据见 `src/apps/airship-reader/library/specs/library.md`），这里只管 Reader 自己画出来的东西
-与它交给渲染库的内容。真书的排版观感归 `just shot`。
+The Reader screen: bookshelf and reader, covering EPUB / MOBI.
+Books, covers and progress live in the app's own library (its contract is `src/apps/airship-reader/library/specs/library.md`); this booklet only covers what Reader itself draws
+and what it hands to the rendering library. The typographic look of real books belongs to `just shot`.
 
-### Requirement: 书架列的就是那份书库索引
-整份索引归 Reader 一个入口。
+### Requirement: What the shelf lists is that library index
+The whole index answers to Reader alone.
 
-#### Scenario: BK-001 顶部是「Reader」与那句说明
-- **WHEN** 打开 Reader
-- **THEN** 读得到「Reader」与「EPUB / MOBI，本机书库」
-- **AND** 那颗按钮念得出「导入书籍」
+#### Scenario: BK-001 The top reads 「Reader」 and the tagline
+- **WHEN** Reader opens
+- **THEN** one reads 「Reader」 and 「EPUB / MOBI, a library on this machine」
+- **AND** the button reads 「Import books」
 
-#### Scenario: BK-002 书架空着时读得到那句空态
-- **WHEN** 书库索引里还没有一本书
-- **THEN** 界面读得到「书架是空的。点右上角导入一本试试。」
+#### Scenario: BK-002 With the shelf empty the empty-state sentence reads
+- **WHEN** the library index holds no book yet
+- **THEN** the UI reads 「The shelf is empty. Click Import books at the top right to try adding one.」
 
-#### Scenario: BK-004 卡片念得出标题与作者，没作者时念格式
-- **WHEN** 一本有作者、另一本作者为空
-- **THEN** 前者那行念出作者名，后者念出大写格式（EPUB）
-- **AND** 两本都没封面，卡片上各有一块用标题顶起来的占位
+#### Scenario: BK-004 A card reads title and author; with no author, the format
+- **WHEN** one book has an author and another has an empty author
+- **THEN** the first line reads the author's name, the second reads the uppercase format (EPUB)
+- **AND** both have no cover, so each card shows a placeholder block topped by the title
 
-#### Scenario: BK-005 移除要先确认，答"否"就什么都不动
-- **WHEN** 点一张卡片的「移除」，在确认框里回答"否"
-- **THEN** 问的那句逐字是「从书架移除《起风了》？本地副本和封面会一起删掉。」
-- **AND** 那本还在书架上，索引与书库里的副本都没动
+#### Scenario: BK-005 Removal asks for confirmation first; answering "no" changes nothing
+- **WHEN** a card's 「Remove」 is clicked and the confirm dialog is answered "no"
+- **THEN** the question, verbatim, is 「Remove "起风了" from the shelf? The local copy and its cover will be deleted too.」
+- **AND** the book is still on the shelf; the index and the library copy are untouched
 
-#### Scenario: BK-006 确认移除后索引与文件一起没了
-- **WHEN** 在确认框里回答"是"
-- **THEN** 书架回到那句空态，索引里零本，书库里它的本体与封面文件都不存在了
+#### Scenario: BK-006 After confirming, index and files are gone together
+- **WHEN** the confirm dialog is answered "yes"
+- **THEN** the shelf returns to the empty-state sentence, the index holds zero books, and the book body and cover files are gone from the library
 
-### Requirement: 导入把元数据交给书库，读不出来就退化成文件名
-读元数据与封面是导入方（墨读）的事，书库只收交上来的东西；读不出来不算导入失败。
+### Requirement: Import hands metadata to the library; unreadable degrades to the file name
+Reading metadata and covers is the importer's (Reader's) job; the library only receives what is handed over. A read failure does not count as a failed import.
 
-#### Scenario: BK-007 导入 MOBI：格式记 mobi，本体落进书库的 files/ 下
-- **WHEN** 选中 `/fake/media/起风了.mobi` 导入
-- **THEN** 新书的格式是 mobi，标题与作者取自书自己报出来的元数据
-- **AND** 本体副本已经在书库的 `files/` 下，书架上读得到它
+#### Scenario: BK-007 Importing MOBI: format recorded as mobi, body lands under the library's files/
+- **WHEN** `/fake/media/起风了.mobi` is picked and imported
+- **THEN** the new book's format is mobi, and title and author come from the metadata the book itself reports
+- **AND** the body copy is already under the library's `files/`, and the shelf reads it
 
-#### Scenario: BK-008 导入 EPUB：标题、作者与封面都取自书自己
-- **WHEN** 书里报得出标题「书里的标题」、作者「书里的作者」和一张 PNG 封面
-- **THEN** 索引里这本的标题与作者就是这两句，封面位置是 `covers/<书号>.png`
-- **AND** 书库里那个封面上文件存在，卡片上画的 `<img>` 指向它的绝对地址
+#### Scenario: BK-008 Importing EPUB: title, author and cover all come from the book itself
+- **WHEN** the book reports title 「书里的标题」, author 「书里的作者」 and a PNG cover
+- **THEN** the index entry carries exactly those two strings, and the cover location is `covers/<book id>.png`
+- **AND** that cover file exists in the library, and the `<img>` drawn on the card points at its absolute address
 
-#### Scenario: BK-009 读不出元数据的那本照样导入，用文件名当标题
-- **WHEN** 一本书的元数据读不出来
-- **THEN** 它仍登记成功：标题是文件名去掉后缀，作者为空，封面为空
-- **AND** 界面上不出现"导入失败"
+#### Scenario: BK-009 A book whose metadata can't be read is imported anyway, file name as title
+- **WHEN** a book's metadata cannot be read
+- **THEN** it still registers: title is the file name minus its extension, author empty, cover empty
+- **AND** the UI never shows "Import failed"
 
-#### Scenario: BK-010 同一本再导一次不增多
-- **WHEN** 连着两次选中同一个文件导入
-- **THEN** 索引里只有一本
-- **AND** 换个文件名但内容不同的小书是另一本——判重认的是大小与标题
+#### Scenario: BK-010 Importing the same book twice adds nothing
+- **WHEN** the same file is picked and imported twice in a row
+- **THEN** the index holds one entry
+- **AND** a differently named small book with different content is a separate entry — dedup keys on size and title
 
-### Requirement: 阅读界面那一栏与字号
-顶栏只有回书架、目录、字号与上下页；底下那行是键位提示与总节数。
+### Requirement: The reader toolbar and font size
+The top bar only has back-to-shelf, Contents, font size; the bottom row is the key hints and the section total.
 
-#### Scenario: BK-016 顶栏那颗回书架的图标键点了就回书架
-- **WHEN** 在阅读界面点「← 书架」
-- **THEN** 界面回到书架，读得到「导入书籍」
+#### Scenario: BK-016 The back icon button in the top bar returns to the shelf when clicked
+- **WHEN** the 「Back to shelf」 icon button is clicked in the reader
+- **THEN** the UI returns to the shelf and reads 「Import books」
 
-#### Scenario: BK-017 书名交给标题栏中段，底栏念得出读到哪一节与全书进度
-- **WHEN** 打开一本两节的书
-- **THEN** 顶栏读得到书名与作者
-- **AND** 底下那行是「方向键 / 空格 / 滚轮翻页 · 共 2 节」
+#### Scenario: BK-017 The title goes to the middle of the title bar; the bottom row reads which section and overall progress
+- **WHEN** a two-section book is opened
+- **THEN** the title bar reads the book title and author
+- **AND** the bottom row is 「Arrow keys / Space / Scroll to turn pages · Section 1 of 2」
 
-#### Scenario: BK-018 字号一档 10%，到 140% 与 80% 那半边就禁用
-- **WHEN** 连点 A＋ 到底，再连点 A− 到底
-- **THEN** 中间读到 110%，顶到上读得到 140% 且 A＋ 变成禁用态
-- **AND** 顶到下读得到 80% 且 A− 变成禁用态
+#### Scenario: BK-018 Font size steps 10% a notch; disabled at the 140% and 80% ends
+- **WHEN** A＋ is clicked until the end, then A− until the end
+- **THEN** the middle reads 110%; at the top it reads 140% and A＋ becomes disabled
+- **AND** at the bottom it reads 80% and A− becomes disabled
 
-#### Scenario: BK-019 字号改动立刻进设置，重开还是那个值
-- **WHEN** 点两下 A＋ 后关掉再重新打开墨读
-- **THEN** 设置里那个字号值是 1.2
-- **AND** 重新进来的阅读界面仍读得到 120%
+#### Scenario: BK-019 A font-size change goes to settings immediately; reopening keeps that value
+- **WHEN** A＋ is clicked twice and Reader is then closed and reopened
+- **THEN** the font-size value in settings is 1.2
+- **AND** the freshly opened reader still reads 120%
 
-#### Scenario: BK-020 有章时目录那颗带条数，点一章跳过去
-- **WHEN** 打开一本两章的书，点开目录再点第二章
-- **THEN** 那颗按钮念得出「目录 2」，展开后读得到两个章名
-- **AND** 点完跳的是第二章那一节，目录随即收起
+#### Scenario: BK-020 With chapters, the Contents button carries the count; clicking a chapter jumps there
+- **WHEN** a two-chapter book is opened, Contents is expanded and the second chapter is clicked
+- **THEN** the button reads 「Contents 2」, and expanding it shows both chapter names
+- **AND** the jump lands on the second chapter's section, and Contents collapses right after
 
-#### Scenario: BK-021 还没读出章的时候目录那颗点不动
-- **WHEN** 打开一本目录是空的书（EPUB 那条路）
-- **THEN** 「目录」是禁用态
+#### Scenario: BK-021 Before any chapter is read, the Contents button is inert
+- **WHEN** a book with an empty table of contents is opened (the EPUB path)
+- **THEN** 「Contents」 is disabled
 
-### Requirement: 交出去的都是按范围取字节的文件
-EPUB 与 MOBI 是同一条动作：把范围读包装成文件交给渲染库，解析归它。
+### Requirement: What goes out is a read-by-range file
+EPUB and MOBI take the same action: wrap range reads into a file and hand it to the rendering library; parsing is its business.
 
-#### Scenario: BK-024 打开 EPUB 时交出去的是一个按范围取字节的文件
-- **WHEN** 打开一本 EPUB
-- **THEN** 交出去的不是排好的 HTML，而是一个带名字与大小（= 索引里的字节数）的文件
-- **AND** 问它只要头四个字节，拿到的就是那四个字节
+#### Scenario: BK-024 Opening an EPUB hands out a read-by-range file
+- **WHEN** an EPUB is opened
+- **THEN** what goes out is not laid-out HTML but a file with a name and a size (= the byte count in the index)
+- **AND** asking it for just the first four bytes returns exactly those four bytes
 
-#### Scenario: BK-025 书架上的封面图指向书库里那个文件
-- **WHEN** 一本书在索引里有封面位置
-- **THEN** 卡片里画的图地址是 `file:///` 开头、指向书库 `covers/` 下那张文件
-- **AND** 没有封面的那本不画这张图
+#### Scenario: BK-025 The shelf cover image points at that file in the library
+- **WHEN** a book has a cover location in the index
+- **THEN** the image address drawn on the card starts with `file:///` and points at a file under the library's `covers/`
+- **AND** the book without a cover does not draw this image
 
-#### Scenario: BK-032 MOBI 与 EPUB 走同一条打开动作，书名、作者与章节都落得下来
-- **WHEN** 打开一份 MOBI（`code/make-mobi.py` 造的《道德經》全本样本：扉页 + 两册 + 八十一章）
-- **THEN** 读得出书名与作者，切成 84 节，且每一节都有内容（没有空节）
-- **AND** 第三节是「第一章」，正文读得到「道，可道也」；第四节读得到「天下皆知美之為美」
+#### Scenario: BK-032 MOBI takes the same open action as EPUB; title, author and chapters all land
+- **WHEN** a MOBI is opened (the 《道德經》 full-text sample built by `code/make-mobi.py`: title page + two books + eighty-one chapters)
+- **THEN** the title and author read out, it splits into 84 sections, and every section has content (no empty section)
+- **AND** section three is 「第一章」, its body reads 「道，可道也」; section four reads 「天下皆知美之為美」
 
-### Requirement: 续读落在上次的位置，翻页写回书库索引
-有 CFI 用 CFI，没有才退回节号；翻过一页就要来得及写回。
+### Requirement: Resuming lands where you left off; paging writes back to the library index
+Use the CFI when there is one, else fall back to the section number; a page turned must reach the disk in time.
 
-#### Scenario: BK-026 上次留有 CFI 就交那串 CFI，没有才交节号
-- **WHEN** 重开一本进度里带 `epubcfi(/6/12!)` 的书
-- **THEN** 交给渲染库的定位就是那串 CFI
-- **AND** 另一本只留有节号 1 的，交出去的就是 1
+#### Scenario: BK-026 If the last progress has a CFI, pass that CFI; only the section number otherwise
+- **WHEN** a book whose progress carries `epubcfi(/6/12!)` is reopened
+- **THEN** the location passed to the rendering library is exactly that CFI
+- **AND** the other book, which only left section number 1, gets 1 passed
 
-#### Scenario: BK-027 翻过一页再回书架，进度已经写进共用索引
-- **WHEN** 按一次向右键翻一页，然后点「← 书架」
-- **THEN** 索引里这本书的进度节号是 1，位置串是 `html/1`
+#### Scenario: BK-027 Turn a page, go back to the shelf, and the progress is already written into the shared index
+- **WHEN** the right-arrow key is pressed once, then the back-to-shelf button is clicked
+- **THEN** the index shows this book's progress section number 1 and location string `html/1`
 
-### Requirement: 翻页输入
-键盘与滚轮都翻得动，但滚轮要够一档；关掉的那本不再吃键。
+### Requirement: Paging input
+Keyboard and wheel both page, but the wheel must fill a notch; a closed book stops taking keys.
 
-#### Scenario: BK-028 方向键向右翻一页、向左退一页，空格也算向右
-- **WHEN** 依次按向右、向左、空格
-- **THEN** 向前翻了两次、向后翻了一次
-- **AND** 按住 Ctrl 的组合箭头不翻页
+#### Scenario: BK-028 Arrow right pages forward, arrow left back, and space counts as forward
+- **WHEN** right, left, then space are pressed in order
+- **THEN** it paged forward twice and backward once
+- **AND** arrow combinations held with Ctrl do not page
 
-#### Scenario: BK-029 滚轮不到一档不翻页，够一档翻一页
-- **WHEN** 先滚一小格（不够一档），再滚够一档
-- **THEN** 小那一格没翻，够一档的那一次翻了一页
+#### Scenario: BK-029 A wheel scroll under one notch does not page; a full notch pages once
+- **WHEN** a small notch is scrolled first (under budget), then a full notch
+- **THEN** the small one did not page; the full-notch one paged once
 
-#### Scenario: BK-030 关掉一本再开另一本，翻页只作用于当前这本
-- **WHEN** 翻一页后回书架、再打开另一本并按两下向右
-- **THEN** 现在这本翻了 2 页
-- **AND** 已经关掉的那本一次都没再翻
+#### Scenario: BK-030 Close one book, open another; paging only affects the current book
+- **WHEN** after paging once you return to the shelf, open another book and press right twice
+- **THEN** the current book paged 2 times
+- **AND** the already-closed book never paged again
 
-#### Scenario: BK-031 顶栏没有翻页键
-- **WHEN** 打开一本书看顶栏那一行
-- **THEN** 界面上读不到「上一页」「下一页」这两颗键——翻页只靠方向键 / 空格 / 滚轮
-- **AND** 顶栏剩下的都是必需项：回书架、目录、字号
+#### Scenario: BK-031 The top bar has no page-turn buttons
+- **WHEN** a book is opened and the top bar row is inspected
+- **THEN** the UI contains neither 「Previous page」 nor 「Next page」 — paging only works via arrow keys / Space / Scroll
+- **AND** what's left in the top bar is all essentials: back to shelf, Contents, font size
 
 ---
 
-退场注记：BK-003（同一份索引里的 PDF 不进墨读书架）于 2026-11-26 显式删除——PDF 应用与书库的 `pdf` 格式位一起退场，
-"两个入口各筛各的"这层契约不再成立；编号不复用。
+Retirement note: BK-003 (PDFs in the same index do not enter the Reader shelf) was explicitly deleted on 2026-11-26 — the PDF app
+and the library's `pdf` format slot retired together, so the "two entries each filtering their own" layer of the contract no longer holds; the number is not reused.

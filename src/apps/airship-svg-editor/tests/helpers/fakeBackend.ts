@@ -2,10 +2,12 @@ import { handle, type BackendIo } from '../../backendStore'
 import { TestAirship } from '@airship/sdk/testing'
 
 /**
- * 后端的盘上事接到替身的卷上：同一份 vol，用例的 seed / text / vol.has 断言照旧好使。
+ * The backend's disk work is attached to the stand-in's volume: the same vol, so the tests'
+ * seed / text / vol.has assertions keep working as before.
  *
- * 用例跑的是 `backendStore.ts` 那份**真 handle**——读不到给 null、写失败抛那句人话，
- * 判据都在后端业务里，不是替身另抄的一份。
+ * The tests run the **real handle** from `backendStore.ts` — null when unreadable, that plain
+ * sentence thrown when a write fails;
+ * the judgement lives inside the backend business logic, not in a second copy written by the stand-in.
  */
 
 const DATA_DIR = '/fake/.airship/data/airship-svg-editor'
@@ -26,7 +28,8 @@ export function fakeIo(fake: TestAirship): BackendIo {
   }
 }
 
-/** 装好后端应答的替身：其余选项原样递给 TestAirship */
+/** The stand-in with the backend answers wired up: the other options go to TestAirship untouched */
+
 export function albedoFake(over: ConstructorParameters<typeof TestAirship>[0]): TestAirship {
   return new TestAirship({
     ...over,

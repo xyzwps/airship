@@ -1,352 +1,387 @@
 # airship-s3
 
 ## Purpose
-S3 管的是"连上一个对象存储端点之后看得见什么、点下去变成什么"：连接与它的记忆、
-桶与一层的对象、上传下载（含拖进来松手那一族）、预览、删除、对象的重命名、新建桶与临时链接。
-界面观感（栏宽、对齐、图标好不好看）不在这里，走 `just shot` 截图。
-册里每一句引号内的话都要能在界面上原样读到。请求一概由随包自带的后端进程发出（判据在
-`src/runtime/specs/backend.md`），窗口不直连端点——`net` 声明连同它的 CSP 分档与同源豁免于 2026-11-24 整族退场，注记见 `bridge.md` 与 `app-model.md` 末尾。
-
-### Requirement: 一个源是五样东西，缺一样就不发请求
-依据：名字、端点、区域、两把钥匙——名字是为了同一台机器上能存好几个源还认得出连的是哪家。
-填错的代价是"看着连上其实没连上"，所以宁可当场把原因念出来，也不发那条注定失败的请求。
-从前卡片底部常驻那句「五个格子都存进本机设置，Secret Key 是明文。」于 2026-11-20 退场：
-它说的是存法，而用户对着这句既不能调也不能改，留在界面上只是噪音——明文落盘这件事归文档讲。
-
-#### Scenario: OS-001 第一次打开摊出那五个格子
-- **WHEN** 本机没存过任何源时打开 S3
-- **THEN** 顶栏读得到「还没连上任何端点」
-- **AND** 界面上摊着名字、端点、区域、Access Key、Secret Key 五个格子
-
-#### Scenario: OS-002 端点不成形状就在原地念原因，一条请求都不发
-- **WHEN** 端点填成 `localhost:9000`（缺协议头）后按下连上
-- **THEN** 读得到「端点要以 http:// 或 https:// 开头，收到 localhost:9000」
-- **AND** 端点一条请求都没收到
-
-#### Scenario: OS-003 少哪一样就念那一样的名字
-- **WHEN** Access Key 空着按下连上
-- **THEN** 读得到「Access Key 是空的」，端点一条请求都没收到
-
-#### Scenario: OS-004 连上之后顶栏那颗源键念得出这个源的名字
-- **WHEN** 用名字「家里的」连上 `http://localhost:9000`
-- **THEN** 顶栏那颗源键念得出「家里的」
-- **AND** 点开它，那一列里这个源那行念的是「家里的」
-- **AND** 左栏列出端点上的桶名
-
-#### Scenario: OS-005 五样都记住，重开就直连
-- **WHEN** 连上一次之后关掉再打开
-- **THEN** 不再摊出那五个格子，左栏直接是上一次的桶
-- **AND** 再摊开卡片时那五格念的还是上次那五样值
-
-#### Scenario: OS-039 卡片按 Esc 或点它外面那层就收起
-- **WHEN** 已有源时从「连接设置」摊开卡片，按 Esc（或点卡片外面那层）
-- **THEN** 那五个格子不再读得到，顶栏那颗源键念的还是原来那个名字
-- **AND** 左栏的桶列表没换
-
-#### Scenario: OS-040 一个源都没有时那五个格子收不掉
-- **WHEN** 本机没存过任何源，摊开卡片后按 Esc 或点卡片外面那层
-- **THEN** 那五个格子还摊着——收起来就什么都点不到了
-
-### Requirement: 端点回的话要翻译成人能读的下一句
-依据：SDK 抛回来的是 `AccessDenied`、`NetworkingError` 这类名字，人读到了不知道该改哪一格。
-
-#### Scenario: OS-006 密钥被拒就念密钥被拒
-- **WHEN** 端点对每条请求都回 403
-- **THEN** 读得到「端点拒绝了这个密钥（403）」
-- **AND** 界面上读不到 `AccessDenied` 这类端点内部的话
-
-#### Scenario: OS-007 端点没人应答就念连不上
-- **WHEN** 那个地址上根本没有服务在听
-- **THEN** 读得到以「连不上端点（」开头的一句，左栏没有桶
-
-### Requirement: 一层对象：目录在前，翻得完
-依据：对象存储本来没有目录，键里的斜杠加分隔符是唯一能读成层级形状的东西。
-
-#### Scenario: OS-008 选一个桶，列出它根下这一层
-- **WHEN** 点左栏里的 demo
-- **THEN** `logs/` 这样的目录行排在对象行之前，且带着尾斜杠
-- **AND** 对象行念得出名字、大小与改动时间
-
-#### Scenario: OS-009 进目录与回上一级是同一层的两面
-- **WHEN** 进入 `logs/` 再点面包屑上的桶名
-- **THEN** 进去时表里是那一层的对象，回来时又是桶根那一份
-
-#### Scenario: OS-010 这一格没有东西就这么说
-- **WHEN** 进一个里面什么都没有的前缀
-- **THEN** 读得到「这一格里没有东西」
-
-#### Scenario: OS-033 新建的目录也占一行，进去是空的
-- **WHEN** 在桶根按下「新建目录」并填 `pic`
-- **THEN** 端点上出现键 `pic/`，里面是零字节
-- **AND** 列表里 `pic/` 作为目录行出现，进去读得到「这一格里没有东西」
-
-#### Scenario: OS-034 目录名带斜杠或空着就在原地念原因
-- **WHEN** 名字填 `a/b`（或空着）按下建
-- **THEN** 分别读得到「目录名里不要带斜杠，一次建一层」与「目录名是空的」
-- **AND** 端点上没有多出任何键
-
-#### Scenario: OS-035 这一层里已经有同名目录就别再建一个
-- **WHEN** `logs/` 那一行已经在列表里，再建一个叫 `logs` 的目录
-- **THEN** 读得到「这一层里已经有叫 logs 的目录」，端点没收到那条上传
-
-#### Scenario: OS-036 删掉空目录，那一行退掉
-- **WHEN** 按 `pic/` 那行的删掉并在「删掉目录 pic？只去掉这个目录标记，里面已有的对象不动。」里答是
-- **THEN** 端点上 `pic/` 那个键没了，那一行从列表里退掉
-- **AND** 顶栏读得到「已删掉目录 pic」
-
-#### Scenario: OS-037 里面还有对象时删掉的只是标记
-- **WHEN** `logs/` 里还挂着对象，按它的删掉并答是
-- **THEN** 端点上 `logs/` 那个标记没了但里面的对象一个没动
-- **AND** 那一行还在，顶栏读得到「已去掉 logs 的目录标记，里面还有对象，这一行还在」
-
-#### Scenario: OS-038 从对象读出来的目录没有标记可删
-- **WHEN** 某个前缀只由里面的对象聚合成一行（端点上没有那个零字节标记），按它的删掉
-- **THEN** 读得到「logs 是从里面的对象读出来的目录，没有单独的标记可删」
-- **AND** 端点上没有任何东西被删掉
-
-### Requirement: 翻页：一段固定问 500 把键，端点回多少行就显示多少行
-依据：ListObjectsV2 的 `MaxKeys` 数的是**键**不是**行**——一个目录行由几把键聚成也照扣，
-端点一次回话的行数可以远少于 500（2026-11-20 RustFS 实拍：50 档只回 25 行目录）。
-2026-11-21 拍板"照单全收"：不拼页、不选每页上限，一段问一次，行数跟着端点的回话——
-各家端点对"一个目录算几把键"的账不一样（AWS 按汇总后的一条计，RustFS 按底层键计），应用侧拼不起。
-往后翻吃端点的 token；往回没有接口，「上一页」重发的是应用沿途存下的那一枚。
-行数没有准，"第 N 页"就念不得，页脚念的是「本页 M 个」。
-换段是整段替换；删与传这类动作刷新的是当前这一段，人不该被弹回第一段。
-
-#### Scenario: OS-054 上一页回到刚读过的那一段
-- **WHEN** 往后翻到第二段后按下「上一页」
-- **THEN** 表里还是刚读过的第一段那一份名字，一条不多、一条不少
-
-#### Scenario: OS-055 删掉一个对象停在当前段
-- **WHEN** 在第二段删掉那一行里的一个对象并答是
-- **THEN** 刷新后「本页」比删之前少一个，同段其余的行都还在
-- **AND** 「上一页」还按得动
-
-#### Scenario: OS-057 行号按段记，换段从 1 重新数
-- **WHEN** 看第一段的行号列，再翻到第二段看
-- **THEN** 第一段头一行念 1，最后一行念的就是这一段的行数
-- **AND** 第二段头一行也念 1，目录行也算一行
-
-#### Scenario: OS-059 列层请求永远问 500 把键，页脚照实念行数
-- **WHEN** 进入有 600 个对象的一层
-- **THEN** 端点收到的列层请求带的是 `max-keys=500`
-- **AND** 表里 500 行、读得出「本页 500 个」，「下一页」按得动
-
-#### Scenario: OS-060 行数远少于 500 也是一段：目录行把键扣完，应用不加问
-- **WHEN** 进入有 30 个目录、每个目录里 30 个对象的一层（端点按键扣账）
-- **THEN** 表里只摆端点一次回的那些目录行，这一段端点只收到一条列层请求
-- **AND** 「下一页」按得动，按下是下一段的目录行，行号也从 1 数起
-
-#### Scenario: OS-061 一段装得下就没有下一页
-- **WHEN** 进入只有 60 个对象的一层
-- **THEN** 表里 60 行、读得出「本页 60 个」，「上一页」「下一页」都按不动
-
-### Requirement: 上传与下载：本地与端点之间字节要一样多
-依据：这一段路的价值只在"传完的东西没变样"，所以判据是字节数，不是进度条好不好看。
-拖进来那一族与「上传」那一颗走的是同一条路：落点都是当前那一层，回执也是那一句；
-两条来路都先换成本机路径（拖进来的那颗由渲染侧就地换），字节由后端进程按路径自己读、边接边写。
-
-#### Scenario: OS-012 上传落在当前那一层
-- **WHEN** 在 `logs/` 这一层选中本地两份文件上传
-- **THEN** 端点上出现 `logs/` 打头的那两个键
-- **AND** 顶栏读得到「已上传 2 个对象」
-
-#### Scenario: OS-013 大文件分段传完，端点上那份与本地一样长
-- **WHEN** 上传一份 40 MB 的文件
-- **THEN** 端点上那个对象是 40 MB，且分成的每一段都不小于 8 MB（最后一段除外）
-- **AND** 过程中顶栏念得出「正在上传 名（第几段/共几段）」
-
-#### Scenario: OS-014 下载存到选定的位置，字节一致
-- **WHEN** 选中一个对象按下载并指定本地位置
-- **THEN** 那个位置上的文件与端点上那份字节数相同
-- **AND** 顶栏读得到「已下载 名」
-
-#### Scenario: OS-041 拖着一份文件悬在窗口上、还没松手，念得出落点
-- **WHEN** 进了 `demo` 桶的 `logs/` 这一层，拖着一份文件停在窗口里没松手
-- **THEN** 界面上读得到「松手就传到 demo/logs/」
-- **AND** 端点还没收到上传
-
-#### Scenario: OS-042 拖进来松手就传到当前那一层
-- **WHEN** 在 `logs/` 这一层拖进两份文件松手
-- **THEN** 端点上出现 `logs/` 打头的那两个键，列表里读得到那两行
-- **AND** 顶栏读得到「已上传 2 个对象」
-
-#### Scenario: OS-043 还没选桶时松手，说清楚缺的是哪一步
-- **WHEN** 没进任何桶的时候拖进一份文件松手
-- **THEN** 读得到「左边先选一个桶，拖进来的文件才有落点」
-- **AND** 端点没收到上传
-
-#### Scenario: OS-044 连接卡摊着时拖进来的东西不动
-- **WHEN** 「连接设置」那张卡摊着时拖进一份文件松手
-- **THEN** 那五个格子还摊着，端点没收到上传
-
-#### Scenario: OS-045 拖进来的那一样读不出来就念这一句
-- **WHEN** 拖进来的那一样字节读不出来（拖到的是文件夹那一类）
-- **THEN** 读得到「拖进来的那一样读不出来，没上传」
-- **AND** 端点没收到上传
-
-#### Scenario: OS-063 下载到一半断了线，落点上不留半份文件
-- **WHEN** 一份下载接了一段字节之后断了线
-- **THEN** 读得到以「连不上端点（」开头的一句
-- **AND** 选定的本地落点上没有留下半个文件
-
-#### Scenario: OS-064 端点上报 300 MB 的对象照下载，没有拒收句
-- **WHEN** 下载那个报 300 MB 的对象并指定本地位置
-- **THEN** 读不到任何"超过一次能接的上限"的话，顶栏读得到「已下载 名」
-- **AND** 落点上的文件字节数与端点报的相同
-
-#### Scenario: OS-065 后端进程半路没了，正在传的就地判失败
-- **WHEN** 一份传输还在进行中，后端进程退出了
-- **THEN** 读得到「后端程序中途退出，正在传的东西没传完」
-- **AND** 顶栏不再念那句进行中的传输
-
-### Requirement: 预览只给认得出的类型
-依据：预览是为了"看一眼是不是这个文件"。把未知字节硬画出来，比不画更容易误导人。
-
-#### Scenario: OS-016 文本对象读得出原文，中文不乱
-- **WHEN** 选中一个 txt 对象
-- **THEN** 右侧读得到文件里那两行中文原文
-
-#### Scenario: OS-017 图片对象给的是本地生成的图像地址
-- **WHEN** 选中一个 png 对象
-- **THEN** 右侧出现的图用的是 `blob:` 打头的本地地址，不是端点的地址
-
-#### Scenario: OS-018 认不出的类型不预览，并说清是哪个类型
-- **WHEN** 选中一个报 `application/zip` 的对象
-- **THEN** 读得到「这种类型不预览（application/zip）」
-
-#### Scenario: OS-019 预览有上限，超了就报两个数
-- **WHEN** 选中一份 9 MB 的文本对象
-- **THEN** 读得到「有 9 MB，超过预览的 8 MB」
-- **AND** 端点只被问过一次的详情，那九兆字节没有被搬回来
-
-### Requirement: 破坏性动作先问一句，答了才算数
-依据：端点上删掉的那一份没有回收站。
-
-#### Scenario: OS-020 问一句，答"否"就什么都不动
-- **WHEN** 按删除并在「删掉 名？端点上这份就没了。」里答否
-- **THEN** 端点上那份还在，列表里那一行还在，顶栏读不到「已删掉」
-
-#### Scenario: OS-021 答"是"之后端点上就没了
-- **WHEN** 同一个动作答是
-- **THEN** 那一行从列表里退掉，顶栏读得到「已删掉 名」
-
-### Requirement: 重命名只挂在对象行上：端点上换个名字，字节不动
-依据：S3 没有"改名"这个操作；唯一有对应接口的是对象——服务端把它复制成新键再删掉旧键。
-目录没有整目录改名的接口（只把那个零字节标记改走，里面的对象还留在旧前缀下，比不改更骗人），
-桶也没有换名的操作，所以这两样都不给入口。服务端一次复制的上限是 5 GB，超了不接，当场拒。
-输入走居中模态：从前是顶栏下面的内联条，离被点的那一行太远，2026-11-20 按实拍换成与连接卡同一形状的模态。
-
-#### Scenario: OS-046 重命名一个对象，端点上换了键、字节没动
-- **WHEN** 在 `说明.txt` 那行按重命名，在弹出的模态里把名字改成 `备注.txt` 按下「改」
-- **THEN** 模态里读得出当前键 `说明.txt`；之后端点上有键 `备注.txt`、键 `说明.txt` 没了，两份字节一模一样
-- **AND** 列表里读得到 `备注.txt` 那行，顶栏读得到「已重命名 说明.txt → 备注.txt」
-
-#### Scenario: OS-047 新名字空着、带斜杠或没变，就在原地念原因
-- **WHEN** 把 `说明.txt` 改成 `a/b`（或空着、或与原名一样）按下「改」
-- **THEN** 分别读得到「新名字里不要带斜杠，一次只改这一层的名字」「新名字是空的」「名字没变，什么都没动」
-- **AND** 端点没收到任何复制或删除请求
-
-#### Scenario: OS-048 这一层里已经有同名对象就别盖上去
-- **WHEN** 这一层里已有 `pic.png`，把它自己的名字改给 `说明.txt` 按下「改」
-- **THEN** 读得到「这一层里已经有叫 pic.png 的对象」
-- **AND** 端点上 `说明.txt` 与 `pic.png` 都还是原样
-
-#### Scenario: OS-049 超过服务端一次复制上限的，动手之前就拒并报两个数
-- **WHEN** 在端点上报 6 GB 的对象那行按重命名
-- **THEN** 读得到「这个对象有 6.0 GB，超过服务端一次复制的 5 GB，改不了」
-- **AND** 改名模态不弹出，端点没收到复制请求
-
-#### Scenario: OS-050 目录行与桶行没有重命名这一颗
-- **WHEN** 看 `logs/` 目录行的动作列与左栏的桶行
-- **THEN** 目录行还是只有删掉一颗，桶行上没有任何动作键
-- **AND** 界面上读不到「重命名」这句话落在对象行以外的地方
-
-#### Scenario: OS-051 改名模态按取消、Esc 或点它外面那层就收起，端点什么都没动
-- **WHEN** 摊开 `说明.txt` 的改名模态后按「取消」（或 Esc、或点模态外面那层）
-- **THEN** 模态收掉，端点上 `说明.txt` 还在，没收到复制或删除请求
-
-### Requirement: 建桶与临时链接各说一句人话
-依据：桶名不合规矩是本地就能判的，不必让端点回一句英文；链接的有效期决定它能不能给别人。
-
-#### Scenario: OS-022 桶名不合，念出具体那一条
-- **WHEN** 新建桶时名字填 `My_Bucket`
-- **THEN** 读得到「桶名只能用小写字母、数字与连字符」
-- **AND** 端点上没有多出一个桶
-
-#### Scenario: OS-023 名字合格就建好并进左栏
-- **WHEN** 名字填 `new-demo` 并建成
-- **THEN** 左栏出现 new-demo，顶栏读得到「已建好桶 new-demo」
-
-#### Scenario: OS-024 复制临时链接进剪贴板，并把有效期念出来
-- **WHEN** 选中一个对象按复制临时链接
-- **THEN** 剪贴板里那条地址带着签名，且写着一条一小时的有效期
-- **AND** 顶栏读得到「临时链接已复制，一小时内有效」
-
-### Requirement: 一台机器上存好几个源，换源就是换一份名单
-依据：一家自建、一家云上是常事；旧端点的桶留在原地只会让人以为它们还在。
-源收在顶栏那颗源键里：合上念当前用的哪一个，点开是一列源——一行只念名字，不念主机
-（2026-11-22 他点名去掉：认一个源靠的就是他起的那个名字，主机杵在右边只会把行撑宽），
-「添加源」排在最后。
-这一族是 2026-11-08 加的——旧形状只存一份连接，装不下第二个源，那一份**不迁移**，
-升级后要重新填一次（写一段兼容代码换一次输入框的形状，不值）。
-
-#### Scenario: OS-025 编辑当前源换了端点，旧端点的桶读不到
-- **WHEN** 顶栏那颗「连接设置」里把端点改成另一家的地址并存下
-- **THEN** 左栏是那个端点上的桶，上一个端点独有的桶名不再出现
-
-#### Scenario: OS-026 添加源之后那一列念得出两个名字，「添加源」在最后
-- **WHEN** 点开源键、按最后一行「添加源」填好第二个源连上
-- **THEN** 那一列里两行源都在，各念得出自己的名字
-- **AND** 「添加源」还是这一列的最后一行
-
-#### Scenario: OS-027 点另一枚源，桶列表整个换成那一份
-- **WHEN** 点开源键，点那一列里的另一行
-- **THEN** 左栏是那个源上的桶，原先那个源独有的桶名不再出现
-
-#### Scenario: OS-028 那一列里只有当前那一个带"当前"那一档底色
-- **WHEN** 有两个源、当前是后加的那一个，再点回第一个
-- **THEN** 每次只有当前那一行带"当前"那一档底色，另一行不带
-
-#### Scenario: OS-029 重开回到上次用的那一个源
-- **WHEN** 切回第一个源后关掉再打开
-- **THEN** 源键上念的是第一个源，左栏是它的桶
-- **AND** 那一列里第二个源还在
-
-#### Scenario: OS-030 名字重了当场说，那一列不多出一行
-- **WHEN** 添加源时填了一个已经用过的名字
-- **THEN** 读得到「已经有叫「本机」的源了，换个名字」
-- **AND** 那一列里还是两行源
-
-#### Scenario: OS-031 从连接卡里删掉当前源，剩下那一个顶上并列出它的桶
-- **WHEN** 顶栏「连接设置」里按「删掉这个源」并答"是"
-- **THEN** 源键改念剩下的那一个，左栏是它的桶
-- **AND** 设置里那份列表只剩一个、当前的就是它
-
-#### Scenario: OS-032 只剩一个时删掉，回到没连上的样子
-- **WHEN** 把最后一个源也从连接卡里删掉
-- **THEN** 源键念的是「还没连上任何端点」，那一列里只剩「添加源」
-- **AND** 那五个格子还摊着，可以直接填下一个
-
-#### Scenario: OS-062 卡顶念得出是新增还是修改
-- **WHEN** 从源键那一列的「添加源」打开这张卡
-- **THEN** 卡顶念「添加源」
-- **AND** 从顶栏「连接设置」打开时卡顶念「修改源」，读不到「添加源」
+S3 governs "what is visible once an object-storage endpoint is connected, and what a click
+does": the connections and their memory, buckets and one-level object lists, upload and
+download (including the drag-and-release family), preview, deletion, object rename, bucket
+creation and temporary links. Interface looks (column widths, alignment, whether an icon is
+pretty) are not here — that is `just shot` territory. Every quoted sentence in this book must
+be readable verbatim on screen. Requests are issued exclusively by the backend process that
+ships inside the package (its criteria live in `src/runtime/specs/backend.md`); the window
+never connects to an endpoint directly — the `net` declaration, with its CSP tier and
+same-origin exemption, retired as a whole family on 2026-11-24 (see the closing notes in
+`bridge.md` and `app-model.md`).
+
+### Requirement: A source is five things; miss one and no request goes out
+Rationale: name, endpoint, region, two keys — the name exists because one machine stores
+several sources and you must still tell whose is whose. The cost of a mistyped value is
+"looks connected, is not", so the reason is read out on the spot rather than sending a
+request doomed to fail. The sentence once pinned to the card's bottom — 「All five fields are
+stored in local settings, Secret Key in plain text.」 — retired on 2026-11-20: it described the
+storage method, which the user can neither tune nor change facing such a line; plain-text
+storage belongs in the docs.
+
+#### Scenario: OS-001 First launch lays out the five fields
+- **WHEN** S3 opens while no source has ever been stored on this machine
+- **THEN** the top bar reads 「No endpoint connected yet」
+- **AND** the UI shows the five fields: name, endpoint, region, Access Key, Secret Key
+
+#### Scenario: OS-002 A malformed endpoint is explained in place; not one request goes out
+- **WHEN** the endpoint is typed `localhost:9000` (missing scheme) and 「Connect」 is pressed
+- **THEN** 「The endpoint must start with http:// or https://, got localhost:9000」 is readable
+- **AND** the endpoint received no request at all
+
+#### Scenario: OS-003 Whatever is missing is named as such
+- **WHEN** 「Connect」 is pressed with Access Key left empty
+- **THEN** 「The Access Key is empty」 is readable, and the endpoint received no request at all
+
+#### Scenario: OS-004 After connecting, the source button in the top bar reads the source's name
+- **WHEN** connecting to `http://localhost:9000` under the name 「家里的」
+- **THEN** the source button in the top bar reads 「家里的」
+- **AND** opening it, that source's row in the column reads 「家里的」
+- **AND** the left rail lists the bucket names on the endpoint
+
+#### Scenario: OS-005 All five are remembered; reopening connects straight through
+- **WHEN** after one successful connection the app is closed and reopened
+- **THEN** the five fields are not laid out again; the left rail directly shows the last buckets
+- **AND** reopening the card, the five fields still hold those same five values
+
+#### Scenario: OS-039 Esc or a click outside the card folds it away
+- **WHEN** with a source already stored the card is opened from 「Connection settings」 and Esc is pressed (or the backdrop clicked)
+- **THEN** the five fields are no longer readable, and the source button still reads its old name
+- **AND** the bucket list in the left rail is unchanged
+
+#### Scenario: OS-040 With no source at all, the five fields cannot be folded away
+- **WHEN** no source was ever stored, the card is open, and Esc is pressed or the backdrop clicked
+- **THEN** the five fields stay — folding them would leave nothing to click
+
+### Requirement: What the endpoint says is translated into a readable next sentence
+Rationale: the SDK throws back names like `AccessDenied` and `NetworkingError`; a reader of
+those alone cannot tell which field to fix.
+
+#### Scenario: OS-006 A refused key reads as a refused key
+- **WHEN** the endpoint answers 403 to every request
+- **THEN** 「The endpoint rejected this key (403)」 is readable
+- **AND** endpoint-internal names like `AccessDenied` are nowhere to be read on screen
+
+#### Scenario: OS-007 Nobody answering reads as "cannot reach"
+- **WHEN** no service listens at that address at all
+- **THEN** a sentence starting with 「Cannot reach the endpoint (」 is readable, and the left rail has no buckets
+
+### Requirement: One level's objects: directories first, and everything reachable
+Rationale: object storage has no directories; slashes in keys plus a delimiter are the only
+thing that reads as a hierarchy.
+
+#### Scenario: OS-008 Selecting a bucket lists the level under its root
+- **WHEN** demo is clicked in the left rail
+- **THEN** directory rows like `logs/` sort before object rows and keep the trailing slash
+- **AND** object rows read out name, size, and modified time
+
+#### Scenario: OS-009 Entering a directory and returning are two faces of the same level
+- **WHEN** entering `logs/` then clicking the bucket name in the breadcrumb
+- **THEN** inside, the table holds that level's objects; back out, it is the bucket root again
+
+#### Scenario: OS-010 An empty slot says so plainly
+- **WHEN** entering a prefix whose inside is nothing
+- **THEN** 「Nothing in here」 is readable
+
+#### Scenario: OS-033 A freshly created directory holds a row too, and entering it is empty
+- **WHEN** 「New directory」 is pressed at the bucket root and `pic` is typed
+- **THEN** the endpoint holds the key `pic/`, zero bytes inside
+- **AND** the list shows `pic/` as a directory row, and entering it reads 「Nothing in here」
+
+#### Scenario: OS-034 A directory name with a slash, or empty, is refused in place
+- **WHEN** the name is `a/b` (or empty) and 「Create」 is pressed
+- **THEN** 「Do not put a slash in the directory name; create one level at a time」 and 「The directory name is empty」 are readable respectively
+- **AND** no extra key appears on the endpoint
+
+#### Scenario: OS-035 Do not create a second directory of a name this level already has
+- **WHEN** the `logs/` row is already listed and another directory named `logs` is created
+- **THEN** 「This level already has a directory named logs」 is readable, and the endpoint received no upload
+
+#### Scenario: OS-036 Deleting an empty directory retires its row
+- **WHEN** the delete button on the `pic/` row is pressed and yes is answered to 「Delete directory pic? This only removes the directory marker; the objects already inside are left alone.」
+- **THEN** the `pic/` key is gone from the endpoint, and the row leaves the list
+- **AND** the top bar reads 「Deleted directory pic」
+
+#### Scenario: OS-037 With objects inside, only the marker is deleted
+- **WHEN** `logs/` still holds objects, its delete button is pressed, and yes is answered
+- **THEN** the `logs/` marker is gone from the endpoint while every object inside is untouched
+- **AND** the row stays, and the top bar reads 「The directory marker of logs is gone; it still holds objects, so the row stays」
+
+#### Scenario: OS-038 A directory inferred from objects has no marker to delete
+- **WHEN** a prefix exists as one row only because of the objects rolled up inside it (no zero-byte marker on the endpoint), and its delete button is pressed
+- **THEN** 「logs is a directory inferred from the objects inside it; there is no separate marker to delete」 is readable
+- **AND** nothing whatsoever is deleted on the endpoint
+
+### Requirement: Paging: one batch always asks for 500 keys, and the UI draws exactly the rows the endpoint returns
+Rationale: in ListObjectsV2, `MaxKeys` counts **keys**, not **rows** — a directory row rolled
+up from several keys still costs them all, so one response can carry far fewer rows than 500
+(2026-11-20 RustFS field observation: the 50 tier returned only 25 directory rows). Decided
+2026-11-21 to "take them as they come": no page stitching, no per-page tier — one batch is one
+call, and the row count follows the response. Vendors keep different books on "how many keys a
+directory costs" (AWS counts one rolled-up entry, RustFS counts the underlying keys); the app
+cannot out-ledger that. Forward paging eats the endpoint's token; there is no backward API, so
+「Previous page」 replays the token the app remembered along the way. The row count is not
+exact, so "page N" cannot be read out — the footer reads 「M on this page」. Switching batches
+replaces the whole batch; delete and upload refreshes stay on the current batch — nobody
+should be bounced back to batch 0 by their own action.
+
+#### Scenario: OS-054 Previous page returns to the batch just read
+- **WHEN** paging forward to the second batch and pressing 「Previous page」
+- **THEN** the table still holds the first batch exactly as read — one row more or less, neither
+
+#### Scenario: OS-055 Deleting one object stays on the current batch
+- **WHEN** an object in the second batch is deleted and yes is answered
+- **THEN** after the refresh 「M on this page」 shows one fewer than before, and the batch's other rows all remain
+- **AND** 「Previous page」 is still pressable
+
+#### Scenario: OS-057 Row numbers count per batch, restarting from 1 on every switch
+- **WHEN** the row-number column of the first batch is checked, then the second batch
+- **THEN** the first batch's first row reads 1 and its last row reads the batch's row count
+- **AND** the second batch's first row also reads 1; directory rows count as rows too
+
+#### Scenario: OS-059 Listing requests always ask for 500 keys; the footer reads the row count verbatim
+- **WHEN** entering a level with 600 objects
+- **THEN** the listing request the endpoint received carries `max-keys=500`
+- **AND** the table holds 500 rows, 「500 on this page」 is readable, and 「Next page」 is pressable
+
+#### Scenario: OS-060 Far fewer rows than 500 is still one batch: directory rows burn the keys, the app asks no extra
+- **WHEN** entering a level with 30 directories of 30 objects each (the endpoint bills by keys)
+- **THEN** the table shows only the directory rows the endpoint returned once, and that batch cost the endpoint a single listing request
+- **AND** 「Next page」 is pressable; pressing it shows the next batch's directory rows, numbered from 1
+
+#### Scenario: OS-061 A batch that holds everything has no next page
+- **WHEN** entering a level with only 60 objects
+- **THEN** the table holds 60 rows, 「60 on this page」 is readable, and both 「Previous page」 and 「Next page」 are dead
+
+### Requirement: Upload and download: the same byte count on both ends of the wire
+Rationale: this stretch of road is worth exactly "what arrived is unchanged", so the criteria
+count bytes, not how pretty the progress is. The drag-and-release family and the 「Upload」
+button share one road: the landing spot is always the current level, and the receipt is the
+same sentence; both sources resolve to a local path first (dropped items resolved in place on
+the renderer side), and the backend process reads the bytes at that path, writing while
+receiving.
+
+#### Scenario: OS-012 Uploads land in the current level
+- **WHEN** two local files are picked and uploaded while inside the `logs/` level
+- **THEN** the endpoint holds those two keys under the `logs/` prefix
+- **AND** the top bar reads 「Uploaded 2 objects」
+
+#### Scenario: OS-013 A big file finishes in parts, and the endpoint's copy matches the local length
+- **WHEN** a 40 MB file is uploaded
+- **THEN** the object on the endpoint is 40 MB, and every part except the last is at least 8 MB
+- **AND** while it runs the top bar reads 「Uploading name (done/total parts)」
+
+#### Scenario: OS-014 Downloads land where chosen, byte-for-byte identical
+- **WHEN** an object's download button is pressed and a local destination is given
+- **THEN** the file at that destination has exactly the endpoint copy's byte count
+- **AND** the top bar reads 「Downloaded name」
+
+#### Scenario: OS-041 A file hovering in the window, unreleased, reads its landing spot
+- **WHEN** inside `demo` at the `logs/` level, a file is dragged into the window and held unreleased
+- **THEN** 「Drop to upload to demo/logs/」 is readable on screen
+- **AND** the endpoint has received no upload yet
+
+#### Scenario: OS-042 Releasing a drop uploads into the current level
+- **WHEN** two files are dropped and released inside the `logs/` level
+- **THEN** the endpoint holds those two keys under the `logs/` prefix, and the list shows the two rows
+- **AND** the top bar reads 「Uploaded 2 objects」
+
+#### Scenario: OS-043 Releasing without a bucket selected names the missing step
+- **WHEN** no bucket has been entered and a file is dropped and released
+- **THEN** 「Pick a bucket on the left first — dropped files need a place to land」 is readable
+- **AND** the endpoint received no upload
+
+#### Scenario: OS-044 With the connection card open, dropped items do nothing
+- **WHEN** a file is dropped and released while the 「Connection settings」 card is open
+- **THEN** the five fields are still open, and the endpoint received no upload
+
+#### Scenario: OS-045 An unreadable dropped item reads this one sentence
+- **WHEN** the dropped item's bytes cannot be read (the folder kind of drop target)
+- **THEN** 「The dropped item could not be read; nothing was uploaded」 is readable
+- **AND** the endpoint received no upload
+
+#### Scenario: OS-063 A download cut in half leaves no partial file at the destination
+- **WHEN** a download receives some bytes and then the connection dies
+- **THEN** a sentence starting with 「Cannot reach the endpoint (」 is readable
+- **AND** no half-written file remains at the chosen local destination
+
+#### Scenario: OS-064 An object the endpoint reports at 300 MB downloads as normal — no refusal sentence
+- **WHEN** the 300 MB-reported object is downloaded to a chosen local destination
+- **THEN** no wording about a size limit or refusal is readable, and the top bar reads 「Downloaded name」
+- **AND** the destination file's byte count matches what the endpoint reported
+
+#### Scenario: OS-065 The backend dying mid-flight fails the running transfer on the spot
+- **WHEN** the backend process exits while a transfer is still in progress
+- **THEN** 「The backend process exited mid-flight; transfers under way did not finish」 is readable
+- **AND** the top bar no longer reads the in-progress transfer sentence
+
+### Requirement: The preview is reserved for types it recognizes
+Rationale: the preview exists to "check at a glance whether this is the file". Drawing unknown
+bytes by force misleads more than drawing nothing.
+
+#### Scenario: OS-016 Text objects read out verbatim, Chinese intact
+- **WHEN** a txt object is selected
+- **THEN** the right pane shows the two Chinese lines as they are in the file
+
+#### Scenario: OS-017 Image objects come from a locally generated image URL
+- **WHEN** a png object is selected
+- **THEN** the image shown uses a locally minted `blob:` address, not an endpoint address
+
+#### Scenario: OS-018 An unrecognized type gets no preview, and the type is named
+- **WHEN** an object reporting `application/zip` is selected
+- **THEN** 「No preview for this type (application/zip)」 is readable
+
+#### Scenario: OS-019 The preview has a ceiling; past it both numbers are read out
+- **WHEN** a 9 MB text object is selected
+- **THEN** 「It is 9 MB, over the 8 MB preview limit」 is readable
+- **AND** the endpoint was asked only for the details; those nine megabytes were never carried back
+
+### Requirement: Destructive actions ask first; an answer is what makes them count
+Rationale: whatever is deleted from an endpoint has no trash can.
+
+#### Scenario: OS-020 Asked once; answering "no" moves nothing
+- **WHEN** the delete button is pressed and no is answered to 「Delete name? This copy on the endpoint will be gone.」
+- **THEN** the endpoint's copy is still there, the row is still in the list, and 「Deleted」 is nowhere in the top bar
+
+#### Scenario: OS-021 Answering "yes" removes it from the endpoint
+- **WHEN** the same action is answered yes
+- **THEN** the row leaves the list, and the top bar reads 「Deleted name」
+
+### Requirement: Rename hangs only on object rows: a new key on the endpoint, bytes untouched
+Rationale: S3 has no "rename" operation; the only case with an API is the object — copied
+server-side to a new key, then the old one deleted. Directories have no whole-directory rename
+API (moving just the zero-byte marker leaves the objects under the old prefix — more deceptive
+than doing nothing), and buckets have no rename operation at all, so neither gets an entry
+point. The single server-side copy tops out at 5 GB; beyond that the request is refused on the
+spot. Input goes through a centered modal: it used to be an inline bar under the top bar — too
+far from the clicked row — replaced on 2026-11-20, per field observation, by a modal of the
+same shape as the connection card.
+
+#### Scenario: OS-046 Renaming an object swaps the key on the endpoint; the bytes are untouched
+- **WHEN** the rename button on the `说明.txt` row is pressed, the modal's field is changed to `备注.txt`, and 「Apply」 is pressed
+- **THEN** the modal reads out the current key `说明.txt`; afterwards the endpoint holds the key `备注.txt`, the key `说明.txt` is gone, and both copies are byte-identical
+- **AND** the list shows the `备注.txt` row, and the top bar reads 「Renamed 说明.txt → 备注.txt」
+
+#### Scenario: OS-047 An empty, slashed, or unchanged new name is refused in place
+- **WHEN** `说明.txt` is "renamed" to `a/b` (or empty, or left identical to the original) and 「Apply」 is pressed
+- **THEN** 「Do not put a slash in the new name; rename only within this level」, 「The new name is empty」 and 「The name did not change; nothing would move」 are readable respectively
+- **AND** the endpoint received no copy or delete request
+
+#### Scenario: OS-048 An object of that name already in this level must not be overwritten
+- **WHEN** this level already holds `pic.png`, and that name is typed for `说明.txt` and 「Apply」 is pressed
+- **THEN** 「This level already has an object named pic.png」 is readable
+- **AND** on the endpoint both `说明.txt` and `pic.png` remain exactly as they were
+
+#### Scenario: OS-049 Past the server-side copy limit: refused before anything starts, both numbers read out
+- **WHEN** the rename button is pressed on the row the endpoint reports at 6 GB
+- **THEN** 「This object is 6.0 GB, over the 5 GB server-side single-copy limit; it cannot be renamed」 is readable
+- **AND** the rename modal never opens, and the endpoint received no copy request
+
+#### Scenario: OS-050 Directory rows and bucket rows have no rename button
+- **WHEN** the actions column of the `logs/` row and the bucket rows in the left rail are inspected
+- **THEN** the directory row still carries only the one delete button, and bucket rows carry no action buttons at all
+- **AND** the word 「Rename」 is nowhere readable on screen outside object rows
+
+#### Scenario: OS-051 Cancel, Esc, or a backdrop click on the rename modal folds it away; the endpoint stays untouched
+- **WHEN** the rename modal of `说明.txt` is open and 「Cancel」 is pressed (or Esc, or the backdrop clicked)
+- **THEN** the modal is gone, `说明.txt` is still on the endpoint, and no copy or delete request arrived
+
+### Requirement: Bucket creation and temporary links each get one plain sentence
+Rationale: an ill-formed bucket name is judged locally — no need to make the endpoint answer
+in English; a link's validity decides whether it can be handed to someone else.
+
+#### Scenario: OS-022 A bad bucket name reads out the exact rule it broke
+- **WHEN** a new bucket's name is typed `My_Bucket`
+- **THEN** 「Bucket names may only use lowercase letters, digits, and hyphens」 is readable
+- **AND** no extra bucket appears on the endpoint
+
+#### Scenario: OS-023 A valid name is created and enters the left rail
+- **WHEN** the name `new-demo` is typed and created
+- **THEN** new-demo appears in the left rail, and the top bar reads 「Bucket new-demo created」
+
+#### Scenario: OS-024 A temporary link is copied to the clipboard, its validity read out
+- **WHEN** an object is selected and 「Copy temporary link」 is pressed
+- **THEN** the address in the clipboard carries its signature and states an expiry of one hour
+- **AND** the top bar reads 「Temporary link copied, valid for one hour」
+
+### Requirement: Several sources on one machine; switching sources switches the whole list
+Rationale: a self-hosted bucket and a cloud one coexist routinely; leaving the old endpoint's
+buckets on screen only makes people believe they are still there. Sources live in the top bar's
+source button: closed it reads the current one, open it is a column of sources — each row
+reads only the name, never the host (2026-11-22, he named it for removal: recognizing a source
+is exactly the name the user gave it, and a host on the right only stretches the row).
+「Add source」 sits last. This family was added 2026-11-08 — the old shape stored a single
+connection with no room for a second source; that entry was **not migrated**, and after
+upgrading the form gets filled once more (a compatibility shim for a text box that changed
+shape was not worth it).
+
+#### Scenario: OS-025 Editing the current source to another endpoint hides the old one's buckets
+- **WHEN** the endpoint is changed to another provider's address in the top bar's 「Connection settings」 and saved
+- **THEN** the left rail shows that endpoint's buckets, and bucket names unique to the previous endpoint no longer appear
+
+#### Scenario: OS-026 After adding a source the column reads two names, with 「Add source」 last
+- **WHEN** the source button is opened, its last row 「Add source」 is used, and a second source is filled in and connected
+- **THEN** both source rows are in the column, each reading its own name
+- **AND** 「Add source」 is still the last row
+
+#### Scenario: OS-027 Clicking another source replaces the bucket list wholesale
+- **WHEN** the source button is opened and another row in the column is clicked
+- **THEN** the left rail shows that source's buckets, and bucket names unique to the previous source no longer appear
+
+#### Scenario: OS-028 Only the current row in the column carries the "current" highlight
+- **WHEN** there are two sources, the current one is the newly added one, and the first is clicked back
+- **THEN** every time exactly the current row carries the "current" highlight, the other does not
+
+#### Scenario: OS-029 Reopening returns to the source last used
+- **WHEN** after switching back to the first source the app is closed and reopened
+- **THEN** the source button reads the first source, and the left rail shows its buckets
+- **AND** the second source is still in the column
+
+#### Scenario: OS-030 A duplicate name is said on the spot, and the column grows no extra row
+- **WHEN** adding a source with a name already used
+- **THEN** 「There is already a source named "本机", pick another name」 is readable
+- **AND** the column still has exactly two source rows
+
+#### Scenario: OS-031 Deleting the current source from the card promotes the remaining one and lists its buckets
+- **WHEN** 「Remove this source」 is pressed in the top bar's 「Connection settings」 and yes is answered
+- **THEN** the source button now reads the remaining one, and the left rail shows its buckets
+- **AND** the stored list in settings holds exactly one entry, and the current one is it
+
+#### Scenario: OS-032 Deleting the last source returns to the never-connected shape
+- **WHEN** even the final source is deleted from the connection card
+- **THEN** the source button reads 「No endpoint connected yet」, and the column holds only 「Add source」
+- **AND** the five fields stay open, ready for the next entry
+
+#### Scenario: OS-062 The card title says whether this is an add or an edit
+- **WHEN** the card is opened from 「Add source」 in the source button's column
+- **THEN** the card's title reads 「Add source」
+- **AND** opened from the top bar's 「Connection settings」 the title reads 「Edit source」, and 「Add source」 is not readable
 
 ---
 
-注记：**OS-011（一页 500、「还有更多」往后接页）于 2026-11-20 显式删除**。
-换成「翻页：每页 50/100/200 三档」（OS-052~056）那一族——接上来的列表读不出「第几页」，
-换档时也没法只退掉接来的那几段；整页替换才配得上三档与页码。编号不复用，OS-011 这一号永久空置。
+Note: **OS-011 (one page of 500, "and more" continuing pages) was explicitly deleted on 2026-11-20**.
+It gave way to the "paging: three tiers of 50/100/200 per page" family (OS-052~056) — appended
+lists cannot read out "which page", and changing tiers cannot un-append just the added batches;
+whole-page replacement was what the tiers and page numbers deserved. Numbers are never reused;
+OS-011's slot stays permanently vacant.
 
-注记：**OS-052、OS-053、OS-056（每页 50/100/200 三档与「换档回第 1 页」）与 OS-058（拼页凑满档位）于 2026-11-21 显式删除**。
-RustFS 实拍暴露 `MaxKeys` 数的是键不是行之后，先做成"应用拼页凑满档位"（OS-058），又整体退回"照单全收"：
-一段固定问 500 把键、端点回多少行画多少行（OS-054~057、OS-059~061）。理由有二：
-一个大目录就能把拼页烧成上百条串问；而各家端点对"一个目录算几把键"的账不一样（AWS 按汇总后的一条计，RustFS 按底层键计），
-行数准这件事本来就不归应用保证。「第 N 页」那句话随档位一起退场——段与段的行数可以不一样，页码念不得。
-编号不复用，这四号永久空置。
+Note: **OS-052, OS-053, OS-056 (the 50/100/200 tiers and "changing tiers returns to page 1")
+and OS-058 (stitching batches until the tier was full) were explicitly deleted on 2026-11-21**.
+After the RustFS field observation exposed that `MaxKeys` counts keys rather than rows, the app
+first stitched pages to fill the tier (OS-058), then retreated wholesale to "take them as they
+come": one batch always asks for 500 keys, and the UI draws exactly the rows the endpoint
+returns (OS-054~057, OS-059~061). Two reasons: one big directory can burn stitching into over
+a hundred round trips; and vendors keep different books on "how many keys a directory costs"
+(AWS counts one rolled-up entry, RustFS counts the underlying keys) — exact row counts were
+never the app's to guarantee. The "page N" sentence retired with the tiers — batches can hold
+different row counts, so page numbers cannot be read out. Numbers are never reused; those four
+slots stay permanently vacant.
 
-注记：**OS-015（300 MB 报「超过一次能接的 256 MB」的拒收线）于 2026-11-24 显式删除**。
-那条线钉的是"下载要在内存里接整份"的实现形状；传输搬进包自带后端进程后边接边写，
-内存里不再装整个对象，上限这件事本身不成立了——大对象照下载（OS-064），半途断线不留残档（OS-063）。
-编号不复用，OS-015 这一号永久空置。
+Note: **OS-015 (the 300 MB refusal reading "over the 256 MB we can take in one gulp") was
+explicitly deleted on 2026-11-24**. That line pinned the implementation shape of "downloads are
+received whole into memory"; once the transport moved into the package's backend process it
+writes while receiving, no whole object ever sits in memory, and a ceiling of that kind stopped
+being a thing — big objects download as normal (OS-064), and a cut mid-flight leaves no partial
+file (OS-063). Numbers are never reused; OS-015's slot stays permanently vacant.

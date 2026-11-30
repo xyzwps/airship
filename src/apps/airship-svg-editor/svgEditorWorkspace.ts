@@ -79,14 +79,15 @@ import {
 } from './fonts.ts'
 
 /**
- * Albedo 工作台：文档状态、历史、语言、持久化、渲染、手势、IO 与接线的所在。
+ * The Albedo workbench: where document state, history, language, persistence, rendering, gestures,
  *
- * 结构沿用单文件版"一份状态一个控制器"的形状，因为它的行为（历史合并、
- * 保存防抖、选择回落）全部挂在这份状态的时序上，拆成多份共享反而把时序打散。
- * 纯计算（几何/吸附/对齐/布尔/SVG 进出/字体解析）都住在各自的小模块里，这里是唯一的使用方。
+ * The structure keeps the single-file version's "one state object, one controller" shape, because
+ * its behaviour (history merging, save debouncing, selection fallback) all hangs on the timing of
+ * this one state object; splitting it into shared pieces would scatter that timing.
+ * Pure computation (geometry / snapping / alignment / booleans / SVG in and out / font parsing) lives in its own small modules; this is the only consumer.
  */
 
-/** 单次手势：一次按下到松手最多产一条历史；没 moved 就一条都不产 */
+/** One gesture: from press to release at most one history entry is produced; without movement not even one */
 interface GestureBase {
   start: { x: number; y: number }
   moved: boolean
@@ -134,7 +135,7 @@ interface MarqueeGesture extends GestureBase {
 
 type Gesture = MoveGesture | ResizeGesture | NodeGesture | UnderlayGesture | MarqueeGesture
 
-/** 图层行的类型角标（椭圆是 E——与插入快捷键的 O 分属两套，沿用原表） */
+/** The type badge on a layer row (ellipse is E — a different table from the insert shortcut's O, keeping the original mapping) */
 const SHAPE_TYPE_CODE: Record<ShapeType, string> = {
   rect: 'R',
   ellipse: 'E',
@@ -147,7 +148,7 @@ const SHAPE_TYPE_CODE: Record<ShapeType, string> = {
 
 const BOOLEAN_KINDS: BooleanKind[] = ['unite', 'subtract', 'intersect', 'exclude']
 
-/** 吸附阈值：6 个屏幕像素换算成 doc 单位 */
+/** Snap threshold: 6 screen pixels converted into doc units */
 const SNAP_THRESHOLD_PX = 6
 
 function rectsIntersect(a: Box, b: Box): boolean {
@@ -156,7 +157,7 @@ function rectsIntersect(a: Box, b: Box): boolean {
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
-/** 不依赖 Buffer/atob：分块转 base64 成 dataURL（桌布的 src 就是这份字节） */
+/** Without relying on Buffer/atob: chunked base64 into a dataURL (the underlay's src is exactly these bytes) */
 export function bufferToDataUrl(bytes: Uint8Array, mime: string): string {
   const b64c = (n: number): string => BASE64_ALPHABET.charAt(n)
   let b64 = ''
@@ -176,7 +177,7 @@ export function bufferToDataUrl(bytes: Uint8Array, mime: string): string {
   return `data:${mime};base64,${b64}`
 }
 
-/** 从位图文件头读原始尺寸；读不出（SVG/WebP 变体/坏了）返回 null，交给 Image 兜底 */
+/** Read the intrinsic size from the bitmap header; when it cannot be read (SVG / WebP variants / corrupt) return null and let Image cover it */
 export function sniffImageSize(b: Uint8Array): { w: number; h: number } | null {
   const u16le = (o: number): number => (b[o] ?? 0) | ((b[o + 1] ?? 0) << 8)
   const u32be = (o: number): number => ((b[o] ?? 0) * 0x1000000) + ((b[o + 1] ?? 0) << 16 | ((b[o + 2] ?? 0) << 8) | (b[o + 3] ?? 0))
@@ -247,12 +248,12 @@ interface RecentFont {
   postscriptName: string
   family: string
   style: string
-  /** 应用数据目录 fonts/ 下复制存的那份的文件名 */
+  /** the file name of the copy kept under the app data directory's fonts/ */
   file: string
 }
 
 interface FontEntry {
-  /** opentype.js 的 Font；鸭子面在 geom（测量）与 svgExport（描轮廓）各取所需 */
+  /** opentype.js's Font; the duck face is picked apart by geom (measurement) and svgExport (outlining) */
   font: ParsedFont['font']
   cssFamily: string
   family: string
@@ -322,7 +323,7 @@ export class AlbedoWorkspace {
     this.collectElements()
   }
 
-  /** 静态骨架里那批带 id 的节点；fontModal/importSvgFile/underlayFile 三族在移植时删掉了 */
+  /** the id-carrying nodes in the static skeleton; the fontModal/importSvgFile/underlayFile families were deleted during the port */
   private collectElements(): void {
     const ids = [
       'stage', 'stageDefs', 'gridLayer', 'shapeLayer', 'underlayLayer', 'overlay', 'canvasBg',
@@ -338,22 +339,22 @@ export class AlbedoWorkspace {
     ]
     for (const id of ids) {
       const el = this.host.querySelector(`#${id}`)
-      if (!el) throw new Error(`Albedo 骨架缺节点 #${id}`)
+      if (!el) throw new Error(`Albedo skeleton is missing the node #${id}`)
       this.els[id] = el as HTMLElement
     }
     this.svg = this.el('stage') as unknown as SVGSVGElement
   }
 
-  /** 骨架节点取用：缺了就是要炸——不返回 undefined，让"缺节点"喊出来而不是静默空操作 */
+  /** Skeleton node lookup: a missing node must blow up — never return undefined, so "node missing" shouts instead of silently doing nothing */
   el(id: string): HTMLElement {
     const found = this.els[id]
-    if (!found) throw new Error(`Albedo 骨架缺节点 #${id}`)
+    if (!found) throw new Error(`Albedo skeleton is missing the node #${id}`)
     return found
   }
 
-  /* ================= 语言 ================= */
+  /* ================= language ================= */
 
-  /** 取词门面：用例也经它断言界面上读得到哪句话 */
+  /** The lookup facade: the tests assert which sentence the interface shows through it too */
   t(key: string, vars: Record<string, unknown> = string_): string {
     return translate(this.state.lang, key, vars)
   }
@@ -362,7 +363,7 @@ export class AlbedoWorkspace {
     return tn(this.state.lang, key, count, vars)
   }
 
-  /* ================= 快照 / 历史 / 自动保存 ================= */
+  /* ================= snapshot / history / autosave ================= */
 
   snapshot(): string {
     return JSON.stringify(this.state.doc)
@@ -378,7 +379,7 @@ export class AlbedoWorkspace {
     return true
   }
 
-  /** 连续输入的合并窗口起手：第一次记下改前快照 */
+  /** Opening a merge window for consecutive input: the first time records the pre-change snapshot */
   beginEdit(): void {
     const st = this.state
     if (st.editBefore === null) st.editBefore = this.snapshot()
@@ -389,7 +390,7 @@ export class AlbedoWorkspace {
     }, EDIT_MERGE_MS)
   }
 
-  /** 一段连续输入收尾：只产生一条 undo，并立刻落盘 */
+  /** Closing a run of consecutive input: produces exactly one undo and persists immediately */
   commitEdit(): void {
     const st = this.state
     if (st.editTimer) {
@@ -475,7 +476,7 @@ export class AlbedoWorkspace {
     st.saveTimer = setTimeout(() => void this.saveNow(), SAVE_DEBOUNCE_MS)
   }
 
-  /** 落盘顺序与单文件版一致：doc 失败就到此为止；source 失败只翻 sourcePersisted，不拖累 doc */
+  /** Persist order matches the single-file version: a doc failure stops things there; a source failure only flips sourcePersisted, without dragging doc down */
   async saveNow(): Promise<void> {
     const st = this.state
     if (st.saveTimer) {
@@ -505,7 +506,7 @@ export class AlbedoWorkspace {
       try {
         this.store.removeItem(STORE_KEY_SOURCE)
       } catch {
-        /* 落盘失败不回头改 doc 的状态 */
+        /* a failed write does not retroactively change doc's state */
       }
     }
     this.setSaveStatus('saved')
@@ -533,7 +534,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /* ================= 桌布持久化 ================= */
+  /* ================= underlay persistence ================= */
 
   loadUnderlayFromStore(): Underlay | null {
     const raw = this.store.getItem(STORE_KEY_UNDERLAY)
@@ -551,7 +552,7 @@ export class AlbedoWorkspace {
     st.underlaySaveTimer = setTimeout(() => void this.persistUnderlayNow(), UNDERLAY_SAVE_DEBOUNCE_MS)
   }
 
-  /** 两道"较大"闸量的是字符数：dataURL 串与整份 JSON。失败只提示一次，会话内照常用 */
+  /** Both "rather large" gates measure characters: the dataURL string and the whole JSON. The warning is shown once and the session keeps working normally */
   async persistUnderlayNow(): Promise<void> {
     const st = this.state
     if (st.underlaySaveTimer) {
@@ -577,7 +578,7 @@ export class AlbedoWorkspace {
       try {
         this.store.removeItem(STORE_KEY_UNDERLAY)
       } catch {
-        /* 已经进不了盘，没什么可回收 */
+        /* it cannot get onto the disk anyway, nothing to reclaim */
       }
       st.underlayPersistFailed = !!st.underlay
       if (!st.underlayWarned && st.underlay) {
@@ -588,7 +589,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /* ================= 最近字体（文件版） ================= */
+  /* ================= recent fonts (file version) ================= */
 
   loadRecentFonts(): RecentFont[] {
     const raw = this.store.getItem(STORE_KEY_RECENT_FONTS)
@@ -631,7 +632,7 @@ export class AlbedoWorkspace {
     return list
   }
 
-  /* ================= 小工具（供各分段用） ================= */
+  /* ---------------- small helpers (used by the later segments) ---------------- */
 
   escapeHtml(v: unknown): string {
     return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -663,7 +664,7 @@ export class AlbedoWorkspace {
     this.abortController.abort()
   }
 
-  /** 供后续分段注册的窗口级监听统一挂 signal，dispose 一次摘干净 */
+  /** Window-level listeners registered by later segments all hang on signal, so one dispose removes them cleanly */
   get win(): Window {
     return window
   }
@@ -672,7 +673,7 @@ export class AlbedoWorkspace {
     return { signal: this.abortController.signal }
   }
 
-  /* ================= 语言：模式、刷新与名称本地化 ================= */
+  /* ================= language: mode, refresh and name localisation ================= */
 
   readLangMode(): 'auto' | 'zh' | 'en' {
     const v = this.store.getItem(STORE_KEY_LANG)
@@ -702,7 +703,7 @@ export class AlbedoWorkspace {
     if (renamed) this.scheduleSave()
   }
 
-  /** 双语刷新：静态骨架按 data-i18n 三族换词，shape-btn 的 title 现拼 */
+  /** The bilingual refresh: the static skeleton swaps words through the three data-i18n families, shape-btn titles are composed on the spot */
   applyLanguage(): void {
     const st = this.state
     document.documentElement.lang = st.lang === 'zh' ? 'zh-CN' : 'en'
@@ -730,8 +731,8 @@ export class AlbedoWorkspace {
   }
 
   /**
-   * 默认名烧的是"写下那一刻的语言"。切换语言时按双语候选表认出来再改写；
-   * 用户自定义名匹配不上，原样不动。" 副本"/" copy" 后缀先剥后贴（会累积——原行为）。
+   * A default name burns in "the language of the moment it was written". On a language switch it is
+   * recognised through the bilingual candidate table and rewritten; a user-chosen name matches nothing and stays untouched. The " 副本"/" copy" suffix is stripped before being re-attached (it accumulates — original behaviour).
    */
   private static DEFAULT_NAME_KEYS: Array<{ key: string; extras: string[] }> = [
     { key: 'name.roundedRect', extras: [] },
@@ -772,7 +773,7 @@ export class AlbedoWorkspace {
     return raw
   }
 
-  /** 每个形状名 / 桌布名逐条本地化；返回是否有改动（调用方据此标脏） */
+  /** Localise every shape name / underlay name one by one; returns whether anything changed (the caller marks dirty on that) */
   localizeDoc(): boolean {
     const st = this.state
     let touched = false
@@ -798,7 +799,7 @@ export class AlbedoWorkspace {
     return touched
   }
 
-  /* ================= 选择与形状取用 ================= */
+  /* ================= selection and shape lookup ================= */
 
   findShape(id: string | null): Shape | null {
     const st = this.state
@@ -883,7 +884,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 框选/全选用：不做起手、不动 underlayAdjust、pathEdit 保持，只把命令高亮落到首选 */
+  /** For marquee/select-all: no gesture start, underlayAdjust untouched, pathEdit kept; only the command highlight lands on the first selection */
   setSelection(ids: string[], anchor: string | null = null): void {
     const st = this.state
     this.setSelectedIds(ids, anchor)
@@ -909,7 +910,7 @@ export class AlbedoWorkspace {
     this.renderStatus()
     this.updatePathTip()
   }
-  /* ================= 舞台渲染 ================= */
+  /* ================= stage rendering ================= */
 
   private static SVG_NS = 'http://www.w3.org/2000/svg'
 
@@ -921,7 +922,7 @@ export class AlbedoWorkspace {
     return el
   }
 
-  /** 覆盖层"屏幕尺寸恒定"的三件套：线宽换算、点变换、uiScale 读数 */
+  /** The overlay's "constant on-screen size" trio: stroke-width conversion, point transform, uiScale readout */
   uiScaleOf(): number {
     const v = this.state.uiScale
     return Number.isFinite(v) && v > 0 ? v : 1
@@ -936,7 +937,7 @@ export class AlbedoWorkspace {
     return `translate(${fmt2(x)} ${fmt2(y)}) scale(${s})`
   }
 
-  /** 形状的绘制属性（画布视图侧，与导出侧的样式串不是一份） */
+  /** A shape's paint attributes (canvas view side — not the same string as the export side's style) */
   paintAttrs(shape: Shape): Record<string, string | number> {
     const fill = shape.type === 'line' ? 'none' : shape.fill
     const stroke = shape.stroke === 'none' || shape.strokeWidth === 0 ? 'none' : shape.stroke
@@ -950,7 +951,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 一个形状 = 一个 <g class="shape" data-id>；直线与路径多带一条透明命中线（max(16, w+12)） */
+  /** One shape = one <g class="shape" data-id>; lines and paths carry an extra transparent hit line (max(16, w+12)) */
   renderShapeEl(shape: Shape    ): Element {
     const g = this.svgEl('g', { class: 'shape', 'data-id': shape.id })
     const paint = this.paintAttrs(shape)
@@ -1040,7 +1041,7 @@ export class AlbedoWorkspace {
     if (stat) stat.textContent = `${width} × ${height}`
   }
 
-  /** 网格是 defs 里的一张 pattern：两条边拼整网，vector-effect 让线宽不随缩放变 */
+  /** The grid is one pattern in defs: two edges tile the whole grid, vector-effect keeps the line width from scaling */
   renderGrid(): void {
     const st = this.state
     const defs = this.el('stageDefs')
@@ -1068,7 +1069,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 桌布只画 image 本体；调整态的框与手柄在 overlay，拖动时只 setAttribute 不重建 */
+  /** The underlay paints only the image itself; the adjust-mode box and handles live in overlay, and dragging only calls setAttribute instead of rebuilding */
   renderUnderlayLayer(): void {
     const st = this.state
     const layer = this.el('underlayLayer')
@@ -1108,21 +1109,21 @@ export class AlbedoWorkspace {
     this.syncCanvasGeometry()
     this.el('canvasBg').setAttribute('fill', st.doc.background === 'none' ? 'transparent' : st.doc.background)
     const frag = document.createDocumentFragment()
-    // 隐藏的形状不进画布 DOM：既不画，也点不着（要改它从图层行选）
+    // hidden shapes do not enter the canvas DOM: neither painted nor clickable (pick them from the layer row to change them)
     for (const shape of st.doc.shapes) if (shape.visible) frag.appendChild(this.renderShapeEl(shape))
     this.el('shapeLayer').replaceChildren(frag)
     this.updateEmptyCanvasHint()
     this.renderOverlay()
   }
 
-  /** 空画布提示：有图形或有可见桌布都收起 */
+  /** The empty-canvas hint: it folds away as soon as there are shapes or a visible underlay */
   updateEmptyCanvasHint(): void {
     const st = this.state
     const hasContent = (st.doc?.shapes.length ?? 0) > 0 || Boolean(st.underlay?.visible)
     this.el('emptyCanvas').classList.toggle('hidden', hasContent)
   }
 
-  /* ================= 覆盖层 ================= */
+  /* ================= overlay ================= */
 
   renderOverlay(): void {
     const st = this.state
@@ -1142,7 +1143,7 @@ export class AlbedoWorkspace {
     return { nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw', n: 'ns', s: 'ns', e: 'ew', w: 'ew' }[key] ?? 'default'
   }
 
-  /** 选中框：虚线 box + 8 向手柄（circle 只给 4 角）+ 尺寸标签胶囊 */
+  /** Selection box: dashed box + 8-direction handles (circle only gets the 4 corners) + the size label pill */
   drawSelectionBox(box: Box, labelText: string, handleKeys: string[] | null): void {
     const overlay = this.el('overlay')
     overlay.appendChild(
@@ -1203,7 +1204,7 @@ export class AlbedoWorkspace {
     } else {
       this.drawSelectionBox(box, `${Math.round(box.w)} × ${Math.round(box.h)}`, null)
     }
-    if (st.doc) void st.doc // 保持调用形参一致
+    if (st.doc) void st.doc // keep the call signature consistent
   }
 
   drawMultiSelection(list: Shape[]): void {
@@ -1247,7 +1248,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 节点编辑覆盖层：选中段高亮、控制杆、锚点方块、控制点圆与 C1/C2/Q 标号 */
+  /** The node-editing overlay: highlighted selected segment, control arms, anchor squares, control-point circles and the C1/C2/Q labels */
   drawPathNodes(shape: Shape): void {
     if (shape.type !== 'path') return
     const st = this.state
@@ -1387,7 +1388,7 @@ export class AlbedoWorkspace {
     overlay.appendChild(g)
   }
 
-  /** 桌布调整态：整块可拖、四角等比缩放、虚框与标签胶囊 */
+  /** Underlay adjust mode: the whole block drags, the four corners scale proportionally, dashed frame and label pill */
   drawUnderlayHandles(): void {
     const st = this.state
     const u = st.underlay
@@ -1448,12 +1449,12 @@ export class AlbedoWorkspace {
   shapeBox(shape: Shape): Box {
     return shapeBBox(shape, (ps) => (ps ? (this.state.fonts.get(ps)?.font as TextFontLike | undefined) ?? null : null))
   }
-  /* ================= 视口：布局、缩放、坐标读数 ================= */
+  /* ================= viewport: layout, zoom, coordinate readout ================= */
 
   /**
-   * 缩放不动 viewBox：改的是 artboardWrap 的 CSS 宽高（doc 单位 → 屏幕像素），
-   * uiScale 由 getScreenCTM 反推（1 个屏幕像素等于多少 doc 单位）；
-   * jsdom 没有 CTM 时按 wrap 宽度反推同一把尺。
+   * Zooming does not touch viewBox: what changes is artboardWrap's CSS width/height (doc units →
+   * screen pixels), and uiScale is derived back from getScreenCTM (how many doc units one screen
+   * pixel equals); with no CTM in jsdom the same ruler is derived back from the wrap's width.
    */
   layoutStage(anchor?: { x: number; y: number } | null): void {
     const st = this.state
@@ -1478,9 +1479,10 @@ export class AlbedoWorkspace {
   }
 
   /**
-   * 缩放 1 时画板在屏幕上占多大，连同那块可视区一起给（两侧各留 64，下限 80）：
-   * 按画布比例装进可视区，宽再钳在 980。layoutStage 与"适应屏幕"共用这一把尺——
-   * 两处算法必须一致，否则"适应屏幕"点下去会比 100% 还小或铺不满。
+   * How much screen space the artboard takes at zoom 1, together with that visible area (64 of
+   * padding on each side, floor 80): fitted into the visible area by the canvas ratio, width then
+   * clamped at 980. layoutStage and "fit to screen" share this one ruler — the two algorithms must
+   * agree, otherwise clicking "fit to screen" lands smaller than 100% or fails to fill the area.
    */
   private baseArtboardSize(): { w: number; h: number; availW: number; availH: number } | null {
     const st = this.state
@@ -1499,7 +1501,7 @@ export class AlbedoWorkspace {
     return { w, h, availW, availH }
   }
 
-  /** 适应屏幕：把画板铺满可视区（留白照旧），倍率钳在档位区间内 */
+  /** Fit to screen: fill the artboard across the visible area (padding as before), factor clamped inside the zoom table */
   fitToScreen(): void {
     const base = this.baseArtboardSize()
     if (!base) return
@@ -1511,7 +1513,7 @@ export class AlbedoWorkspace {
     return ctm && Number.isFinite(ctm.a) && ctm.a > 0 ? ctm.a : 0
   }
 
-  /** 缩放时让 anchor 那个屏幕点下的文档位置不漂移：布局后把它挪回原屏幕坐标 */
+  /** While zooming, keep the document position under the anchor's screen point from drifting: after layout move it back to its original screen coordinates */
   private keepAnchor(anchor: { x: number; y: number }, docPoint: { x: number; y: number }): void {
     if (typeof this.svg.createSVGPoint !== 'function' || typeof this.svg.getScreenCTM !== 'function') return
     const ctm = this.svg.getScreenCTM()
@@ -1579,7 +1581,7 @@ export class AlbedoWorkspace {
     this.el('coordStatus').innerHTML = `X ${pad(x)}&nbsp;&nbsp;Y ${pad(y)}`
   }
 
-  /* ================= 状态栏 ================= */
+  /* ================= status bar ================= */
 
   renderStatus(): void {
     const st = this.state
@@ -1624,7 +1626,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 全量刷新链（顺序沿用单文件版 fullRefresh） */
+  /** The full refresh chain (order follows the single-file version's fullRefresh) */
   fullRefresh(): void {
     if (!this.state.doc) return
     this.syncCanvasGeometry()
@@ -1643,9 +1645,9 @@ export class AlbedoWorkspace {
     this.refreshRails()
     this.renderStatus()
   }
-  /* ================= rail：注册表驱动的分区导航 ================= */
+  /* ================= rail: registry-driven section navigation ================= */
 
-  /** 分区出现规则：内容里写了哪个 data-rail-section，rail 就出现哪颗键；未在注册表的键忽略 */
+  /** Section visibility rule: whichever data-rail-section appears in the content gets a rail button; keys outside the registry are ignored */
   private static RAIL_SECTIONS = [
     'insert', 'layers', 'document', 'shortcuts', 'geometry', 'vertices',
     'path', 'align', 'style', 'operations', 'tips', 'position', 'display'
@@ -1668,7 +1670,7 @@ export class AlbedoWorkspace {
   }
 
   railIconSvg(key: string): string {
-    // 分区 shortcuts 的图标沿用原版注册表里的 keyboard 那张（两个名字，一张图）
+    // the shortcuts section's icon reuses the original registry's keyboard one (two names, one glyph)
     const iconKey = key === 'shortcuts' ? 'keyboard' : key
     return `<svg class="rail-icon" viewBox="0 0 128 128" width="128" height="128" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${
       AlbedoWorkspace.RAIL_ICON_PATHS[iconKey] ?? ''
@@ -1691,7 +1693,7 @@ export class AlbedoWorkspace {
     return `${prefix}${pascal}${repeat > 0 ? repeat + 1 : ''}`
   }
 
-  /** 只显示当前 tab 的分区，并补 role=tabpanel / aria-controls / labelledby */
+  /** Show only the current tab's section, and fill in role=tabpanel / aria-controls / labelledby */
   applyRailTab(body: HTMLElement, rail: HTMLElement, tabName: string | null, resetScroll = false): string | null {
     const sections = Array.from(body.querySelectorAll<HTMLElement>('[data-rail-section]'))
     const counts = new Map<string, number>()
@@ -1762,7 +1764,7 @@ export class AlbedoWorkspace {
     this.state.rightTab = this.applyRailTab(this.el('inspector'), this.el('inspectorRail'), section) ?? section
   }
 
-  /** 检查器 rail：按当前 section 集合重建按钮（tab 变了才复位滚动） */
+  /** Inspector rail: rebuild the buttons from the current section set (scroll position resets only when the tab changes) */
   renderInspectorRail(): void {
     const rail = this.el('inspectorRail')
     const sections = this.railSectionNames(this.el('inspector'))
@@ -1789,7 +1791,7 @@ export class AlbedoWorkspace {
     this.applyRailTab(this.el('inspector'), this.el('inspectorRail'), this.state.rightTab)
   }
 
-  /* ================= 图层面板 ================= */
+  /* ================= layer panel ================= */
 
   renderLayerList(): void {
     const st = this.state
@@ -1822,7 +1824,7 @@ export class AlbedoWorkspace {
     this.el('layers').innerHTML = rows.join('')
   }
 
-  /** 隐藏/显示：只改画布上画不画，文档数据、导出与图形计数都不动它 */
+  /** Hide/show: only changes whether the canvas paints it; document data, export and the shape count are untouched */
   toggleShapeVisible(id: string): void {
     const st = this.state
     const shape = st.doc?.shapes.find((s) => s.id === id)
@@ -1860,7 +1862,7 @@ export class AlbedoWorkspace {
     this.scheduleSave()
   }
 
-  /* ================= 桌布浮层与面板 ================= */
+  /* ================= underlay popover and panel ================= */
 
   setUnderlayPopover(open: boolean): void {
     this.el('underlayPopover').hidden = !open
@@ -1911,7 +1913,7 @@ export class AlbedoWorkspace {
     this.el('newBtn').title = this.t('action.newKeepTitle')
   }
 
-  /* ================= 画布尺寸模态 ================= */
+  /* ================= canvas size modal ================= */
 
   private static gcd(a: number, b: number): number {
     let x = Math.abs(Math.round(a)) || 0
@@ -2009,7 +2011,7 @@ export class AlbedoWorkspace {
     this.toast(this.t('toast.canvasResized', { w, h }))
   }
 
-  /* ================= 桌布动作 ================= */
+  /* ================= underlay actions ================= */
 
   setUnderlayAdjust(on: boolean): void {
     const st = this.state
@@ -2052,7 +2054,7 @@ export class AlbedoWorkspace {
     this.toast(this.t('toast.underlayCentered'))
   }
 
-  /** 桌布宽/高输入框：改一边强制保持原图比例，另一边跟着回填 */
+  /** Underlay width/height inputs: editing one side keeps the image's original ratio and back-fills the other */
   setUnderlayProp(prop: string, value: number): void {
     const st = this.state
     const u = st.underlay
@@ -2146,11 +2148,11 @@ export class AlbedoWorkspace {
         break
     }
   }
-  /* ================= 增 / 删 / 复制 / 命令栈 ================= */
+  /* ================= add / delete / duplicate / command stack ================= */
 
   /**
-   * 加一个默认形状：尺寸随画布比例缩放（scale 钳 0.35..1.6），位置按已有形状数级联错开，
-   * 填充从六色板轮着取（line/path 恒为无填充）。toast 念的是新形状的名字。
+   * Adding a default shape: the size scales with the canvas ratio (scale clamped to 0.35..1.6),
+   * the position cascades by how many shapes already exist, and the fill cycles through the six-colour palette (line/path are always unfilled). The toast reads the new shape's name.
    */
   addShape(type: ShapeType | undefined): void {
     const st = this.state
@@ -2290,7 +2292,7 @@ export class AlbedoWorkspace {
     this.toast(this.t('toast.added', { label: shape.name }))
   }
 
-  /** 追加一条路径命令：基准点在链尾，方向看哪边空间大；Z 需至少一条线段且只能一次 */
+  /** Append a path command: the reference point sits at the chain's tail and the direction takes whichever side has room; Z needs at least one line segment and only ever once */
   addPathCommand(letter: unknown): void {
     const st = this.state
     const single = this.singleSelected()
@@ -2480,7 +2482,7 @@ export class AlbedoWorkspace {
     this.toast(copies.length === 1 ? this.t('toast.shapeDuplicated') : this.tf('toast.shapesDuplicated', copies.length, {}))
   }
 
-  /* ================= 对齐 / 分布 / 布尔 ================= */
+  /* ================= align / distribute / boolean ================= */
 
   alignSelection(mode: string): void {
     const st = this.state
@@ -2538,7 +2540,7 @@ export class AlbedoWorkspace {
     this.toast(this.t(axis === 'x' ? 'align.distributedX' : 'align.distributedY'))
   }
 
-  /** 布尔：样式按"差集用底层、其余用顶层，顶层没填充就找第一个有填充的"；落回原层位 */
+  /** Boolean: styling follows "Subtract takes the base layer's, the rest take the top layer's, and when the top has no fill the first filled one is used"; the result lands back at its original layer position */
   applyBoolean(kind: string): void {
     const st = this.state
     if (!st.doc) return
@@ -2596,7 +2598,7 @@ export class AlbedoWorkspace {
       strokeWidth: paintFrom.strokeWidth,
       opacity: paintFrom.opacity,
       fillRule: outcome.fillRule,
-      /** 与填充同一个来源：隐藏的那一层参与布尔，结果也保持隐藏 */
+      /** Same source as the fill: if the hidden layer took part in the boolean, the result stays hidden too */
       visible: paintFrom.visible,
       commands: normalizeCommands(
         outcome.segments.map((seg) => ({ ...seg, id: makeId('c') }))
@@ -2612,7 +2614,7 @@ export class AlbedoWorkspace {
     this.toast(this.t('toast.generated', { label: shape.name }))
   }
 
-  /* ================= 数值写入 / 微移 / 新建 ================= */
+  /* ================= numeric writes / nudges / new document ================= */
 
   nudgeSelection(dx: number, dy: number): void {
     const st = this.state
@@ -2627,9 +2629,9 @@ export class AlbedoWorkspace {
   }
 
   /**
-   * 检查器单个字段写入。钳制口径与单文件版一致：rx 下限 0，w/h/ry 下限 0.5，
-   * r 下限 1，fontSize 1..5000，opacity 0..1，strokeWidth 0..120。
-   * 历史由调用方（input 事件的 beginEdit 合并）负责。
+   * Writing a single inspector field. Clamping matches the single-file version: rx floor 0,
+   * w/h/ry floor 0.5, r floor 1, fontSize 1..5000, opacity 0..1, strokeWidth 0..120.
+   * History is the caller's job (merged by beginEdit on the input event).
    */
   setShapeProp(target: HTMLElement, prop: string, value: unknown): void {
     const st = this.state
@@ -2687,7 +2689,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** "新建"：清形状、留桌布、留尺寸；可撤销 */
+  /** "New": clears the shapes, keeps the underlay, keeps the size; undoable */
   newBlankDocument(): void {
     const st = this.state
     if (!st.doc) return
@@ -2710,7 +2712,7 @@ export class AlbedoWorkspace {
     void this.saveNow()
     this.toast(this.t(st.underlay ? 'toast.newBlankKeep' : 'toast.newBlank'))
   }
-  /* ================= 指针手势 ================= */
+  /* ================= pointer gestures ================= */
 
   snapOptions(extraPoints: Array<{ x: number; y: number } | null> = []): SnapOptionsFor {
     const st = this.state
@@ -2726,7 +2728,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 节点拖动的吸附上下文：其它路径命令的端点（不含正在拖的这一点） */
+  /** The snap context for node dragging: the endpoints of the other path commands (excluding the point being dragged) */
   nodeSnapContext(cmdId: string): SnapOptionsFor {
     const st = this.state
     const opts = this.snapOptions([])
@@ -3009,7 +3011,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 多选拉手缩放：circle 在多选里会被拉成椭圆（原行为）；单选走 reshapeToBounds 保圆 */
+  /** Multi-selection handle scaling: inside a multi-selection a circle does get stretched into an ellipse (original behaviour); a single selection goes through reshapeToBounds and stays a circle */
   private scaleShapeIntoBox(live: Shape, original: Shape, src: Box, dst: Box): void {
     if (original.type === 'circle' && (dst.w - dst.h) * (dst.w - dst.h) > 1e-6) {
       const ellipse: Shape = {
@@ -3072,7 +3074,7 @@ export class AlbedoWorkspace {
   static rectsIntersectOverlap(a: Box, b: Box): boolean {
     return a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h
   }
-  /* ================= 检查器（innerHTML 全量重建，保留滚动位） ================= */
+  /* ================= inspector (full innerHTML rebuild, scroll position kept) ================= */
 
   private shapeTitle(type: ShapeType): string {
     return this.t(type === 'path' ? 'shape.pathTitle' : `shape.${type}`)
@@ -3267,9 +3269,11 @@ export class AlbedoWorkspace {
   }
 
   /**
-   * 一张命令卡 = 若干行「标签 输入框 标签 输入框」。
-   * 分组标题（控制点 1 / 终点 那几行）随同一行的排版一起退场：C1X、C1Y 这些字段名自己就说了是谁，
-   * 再各占一行只是把卡片拉高。只有 Z 那张留着一句"闭合回到起点"，因为它没有输入框可念。
+   * One command card = several rows of "label input label input".
+   * The group headings (the "control point 1" / "endpoint" rows) retired along with the layout that
+   * held them: field names like C1X and C1Y already say who they are, and giving each its own row only
+   * stretches the card. Only the Z card keeps its one line about closing back to the start, because it has no input to read out.
+
    */
   private commandFields(cmd: PathCommand): string {
     switch (cmd.type) {
@@ -3429,7 +3433,7 @@ export class AlbedoWorkspace {
       '</div></div>'
   }
 
-  /** 拖动期间只回写数字，不重建 DOM；焦点在数值输入框上时完全跳过 */
+  /** During a drag only the numbers are written back, the DOM is not rebuilt; skipped entirely while focus is in a numeric input */
   syncInspectorValues(): void {
     const st = this.state
     const selected = this.selectedShapes()
@@ -3468,12 +3472,12 @@ export class AlbedoWorkspace {
       }
     }
   }
-  /* ================= 导出 / 复制 ================= */
+  /* ================= export / copy ================= */
 
   /**
-   * 导出前的字体闸门（文件版）：
-   *   文字层没指定字体 → toast.fontNotChosen 并中止；
-   *   指定了但内存里没有 → 从最近字体的数据目录副本重读；解析不了 → toast.fontMissing 并中止。
+   * The font gate before exporting (file version):
+   *   a text layer without a font specified → toast.fontNotChosen and abort;
+   *   specified but not in memory → re-read from the recent-fonts copy in the data directory; unparseable → toast.fontMissing and abort.
    */
   async ensureFontsForText(): Promise<boolean> {
     const st = this.state
@@ -3513,8 +3517,9 @@ export class AlbedoWorkspace {
   }
 
   /**
-   * 导出 SVG：内容口径 = 模型那份串（文字先描轮廓、背景与桌布都不进）。
-   * 画布没有名字，另存为只给一个固定默认名，真名字由使用者在对话框里打。
+   * Export SVG: the content convention = the model's string (text outlined first; neither the
+   * background nor the underlay goes in). The canvas has no name, so save-as offers one fixed
+   * default name and the real name is typed by the user in the dialog.
    */
   async saveSvg(): Promise<void> {
     const st = this.state
@@ -3538,8 +3543,9 @@ export class AlbedoWorkspace {
   }
 
   /**
-   * 导出 PNG：内容口径与导出 SVG 完全同一份串（文字先描轮廓、背景与桌布都不进），
-   * 只是最后交给 pngExport 光栅成与画布同尺寸的位图。位图本身画得对不对归截图走查。
+   * Export PNG: the content convention is exactly the same string as the SVG export (text outlined
+   * first; neither background nor underlay goes in); only the last step hands it to pngExport to
+   * rasterize into a bitmap the canvas's size. Whether the bitmap itself is painted right belongs to the screenshot walkthrough.
    */
   async savePng(): Promise<void> {
     const st = this.state
@@ -3563,7 +3569,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 剪贴板走浏览器原生面（不归桥管）；拿不到就当复制失败说一句 */
+  /** The clipboard uses the browser's native face (not the bridge's business); when it is unavailable, count it as a failed copy and say so */
   private static clipboardFace(): Clipboard {
     const clip = globalThis.navigator?.clipboard
     if (!clip) throw new Error('no clipboard surface')
@@ -3596,12 +3602,14 @@ export class AlbedoWorkspace {
     }
   }
 
-  /* ================= SVG 导入 ================= */
+  /* ================= SVG import ================= */
 
   /**
-   * 导入的 SVG 落成形状。示例文档或空画布时视为"首个来源"：整份接管（画布尺寸跟文件、
-   * 示例图形让位）；否则合并进现有画布（来源合并撞 id 时给新树加前缀），尺寸只撑大不缩小。
-   * 导入后一律清空选择；"渐变已简化为纯色"只在有渐变计数时追加。
+   * An imported SVG lands as shapes. With the starter document or an empty canvas this counts as the
+   * "first source": it takes the whole stage over (canvas size follows the file, the starter shapes
+   * step aside); otherwise it merges into the existing canvas (id collisions during a source merge
+   * get a prefix on the new tree), and the size only ever grows.
+   * After an import the selection is always cleared; 「渐变已简化为纯色」 is appended only when the gradient count is non-zero.
    */
   importSvgText(text: string, fileName: string): boolean {
     const st = this.state
@@ -3671,7 +3679,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 来源登记：把导入那棵树并进 C.source；已有来源时合并，新树撞 id 就整棵加前缀 */
+  /** Source registration: fold the imported tree into C.source; merge when a source already exists, and prefix the whole new tree when ids collide */
   private adoptImportedSource(parsed: ReturnType<typeof importSvg>, shapes: Shape[], replacesAll: boolean): void {
     const st = this.state
     if (!parsed.sourceDoc || !parsed.sourceRoot) return
@@ -3730,7 +3738,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 整棵树换 id 前缀，并改写 url(#…) 与 href="#…" 引用 */
+  /** Re-prefix every id in a tree and rewrite the url(#…) and href="#…" references */
   private namespaceIdsInTree(root: Element, prefix: string): void {
     const map = new Map<string, string>()
     for (const el of Array.from(root.querySelectorAll('[id]'))) {
@@ -3752,7 +3760,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 系统对话框挑 SVG 文件（挑来的是路径，读字节归随包自带的后端） */
+  /** Pick an SVG file through the system dialog (what comes back is a path; reading the bytes is the package's own backend's job) */
   async openSvgPicker(): Promise<void> {
     this.toast(this.t('toast.readingSvg'))
     const paths = await this.api.dialog.openFiles({
@@ -3778,7 +3786,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 拖放进来的文件：SVG 走导入，其余按图片读成桌布 */
+  /** Dropped files: SVG goes through import, everything else is read as an image into the underlay */
   async handleDroppedFile(file: File): Promise<void> {
     if (/^image\/svg\+xml$/i.test(file.type) || /\.svg$/i.test(file.name || '')) {
       const token = ++this.state.svgImportToken
@@ -3795,7 +3803,7 @@ export class AlbedoWorkspace {
     await this.importUnderlayFromFile(file)
   }
 
-  /* ================= 桌布图片导入 ================= */
+  /* ================= underlay image import ================= */
 
   async pickUnderlayImage(): Promise<void> {
     const paths = await this.api.dialog.openFiles({
@@ -3836,7 +3844,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** dataURL 编码后交给 Image 量尺寸；读得出尺寸才立桌布；透明度沿用旧桌布的 */
+  /** Encode as a dataURL and let Image measure the size; the underlay is only established once the size reads out; opacity carries over from the previous underlay */
   private async importUnderlayFromBytes(bytes: Uint8Array, name: string, mime: string): Promise<void> {
     const st = this.state
     if (!st.doc) return
@@ -3893,9 +3901,9 @@ export class AlbedoWorkspace {
     })
   }
 
-  /* ================= 字体文件（选择 / 复制存盘 / 重读） ================= */
+  /* ================= font files (pick / copy to disk / re-read) ================= */
 
-  /** 文字层"选择字体"：系统文件框挑字体 → 解析 → 复制进数据目录 → 注册显示 → 写进形状 */
+  /** A text layer's "choose font": pick it in the system file dialog → parse → copy into the data directory → register for display → write into the shape */
   async chooseFontFileForText(): Promise<void> {
     const st = this.state
     const single = this.singleSelected()
@@ -3938,14 +3946,14 @@ export class AlbedoWorkspace {
     try {
       await this.registerFont(parsed, ps, family)
     } catch {
-      /* 注册显示失败不影响导出侧：opentype 已解析成功 */
+      /* failing to register for display does not affect the export side: opentype already parsed */
     }
     const file = `font-${ps.replace(/[^A-Za-z0-9_-]/g, '-') || 'face'}.${fileName.split('.').pop()?.toLowerCase() || 'ttf'}`
     try {
       await saveFont(this.api, file, new Uint8Array(buffer))
       this.pushRecentFont({ postscriptName: ps, family, style, file })
     } catch {
-      /* 存不进数据目录：本次会话仍可用，只是重启后要重新选 */
+      /* could not be stored in the data directory: still usable this session, just needs picking again after a restart */
     }
     this.commitEdit()
     const before = this.snapshot()
@@ -3963,7 +3971,7 @@ export class AlbedoWorkspace {
     this.state.fonts.set(ps, { font: parsed.font as unknown as FontEntry['font'], cssFamily, family, style: '' })
   }
 
-  /** 从数据目录副本重读字体（跨会话导出用）；读不到返回 false 交给调用方念"缺少字体" */
+  /** Re-read a font from its copy in the data directory (for exports across sessions); when it cannot be read, return false and let the caller read 「缺少字体 …」 */
   async loadFontFromDataDir(ps: string): Promise<boolean> {
     const st = this.state
     const recent = st.recentFonts.find((r) => r.postscriptName === ps)
@@ -3980,7 +3988,7 @@ export class AlbedoWorkspace {
       return false
     }
   }
-  /* ================= 事件接线 ================= */
+  /* ================= event wiring ================= */
 
   private bindUi(): void {
     const st = this.state
@@ -4184,7 +4192,7 @@ export class AlbedoWorkspace {
         try {
           ev.dataTransfer.setData('text/plain', row.dataset.layerId ?? '')
         } catch {
-          /* jsdom 没有 DataTransfer：状态记在 layerDrag 就够用 */
+          /* jsdom has no DataTransfer: keeping the state in layerDrag is enough */
         }
       }
     }, opts)
@@ -4469,7 +4477,7 @@ export class AlbedoWorkspace {
     }, opts)
   }
 
-  /** 输入框离开焦点：收合并编辑 + 立刻落盘，并回填规范值（与单文件版 focusout 同职责） */
+  /** An input losing focus: close the merged edit + persist at once, and back-fill the canonical value (same duty as the single-file version's focusout) */
   handleInspectorFocusOut(el: HTMLElement): void {
     const st = this.state
     if (el.matches?.('[data-underlay-prop]') && st.underlay) {
@@ -4498,7 +4506,7 @@ export class AlbedoWorkspace {
       }
     }
   }
-  /* ================= 全局键盘 ================= */
+  /* ================= global keyboard ================= */
 
   onKeyDown(e: KeyboardEvent): void {
     const st = this.state
@@ -4616,7 +4624,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /* ================= 启动与测试钩子 ================= */
+  /* ================= start-up and test hooks ================= */
 
   async boot(): Promise<void> {
     const st = this.state
@@ -4688,7 +4696,7 @@ export class AlbedoWorkspace {
     }
   }
 
-  /** 与单文件版 __ALBEDO_TEST__ 同面的钩子：截图模式与用例都从这里进内部状态 */
+  /** Hooks on the same face as the single-file version's __ALBEDO_TEST__: both screenshot mode and the tests reach the internal state through here */
   private installTestHooks(): void {
     const w = globalThis as unknown as Record<string, unknown>
     w.__ALBEDO_TEST__ = {
@@ -4731,7 +4739,8 @@ export class AlbedoWorkspace {
       snapInfo: () => ({ enabled: this.state.snapEnabled, grid: { ...this.state.grid }, uiScale: this.uiScaleOf(), threshold: SNAP_THRESHOLD_PX * this.uiScaleOf() }),
       language: () => ({ mode: this.state.langMode, lang: this.state.lang }),
       setLanguage: (mode: 'auto' | 'zh' | 'en') => this.setLang(mode, { persist: false }),
-      /** 截图模式与用例的接缝：jsdom 没有 CTM，选中不经指针事件，直接走这里 */
+      /** The seam for screenshot mode and the tests: jsdom has no CTM and selection does not come through pointer events, so it goes straight through here */
+
       select: (id: string | null) => this.selectShape(id, { keepPathEdit: false }),
       pickIds: (indexes: number[]) => {
         const shapes = this.state.doc?.shapes ?? []

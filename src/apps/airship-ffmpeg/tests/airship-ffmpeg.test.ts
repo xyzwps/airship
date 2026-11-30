@@ -5,9 +5,10 @@ import { feedProgress } from '../runner'
 import { createState, type AppState, type ProbeInfo, type StreamInfo } from '../state'
 
 /**
- * VC 册子（src/apps/airship-ffmpeg/specs/airship-ffmpeg.md）里"命令与队列"那几条：纯函数，不碰界面也不碰真 ffmpeg。
- * 更早从 Avalonia 版搬来的那批（command/probe/jobs 三份）在 tests/ 旁边，
- * 钉的是同一批契约的用例已挂上编号，没挂的是册子里还没立条的历史覆盖。
+ * The "command and queue" entries of the VC booklet (src/apps/airship-ffmpeg/specs/airship-ffmpeg.md):
+ * pure functions — no UI, no real ffmpeg.
+ * The earlier batch ported from the Avalonia edition (the three command/probe/jobs files) sits beside this one;
+ * cases pinned to the same contracts carry booklet IDs, and un-IDed coverage simply has no booklet entry yet.
  */
 
 function st(index: number, rel: number, type: string, codec: string, over: Partial<StreamInfo> = {}): StreamInfo {
@@ -73,8 +74,8 @@ function indexOfPair(args: string[], flag: string): string {
   return i < 0 ? '' : args[i + 1]!
 }
 
-describe('保留哪些流', () => {
-  it('VC-009 不要画面就 -vn，不要声音就 -an', () => {
+describe('Which streams to keep', () => {
+  it('VC-009 No picture means -vn, no sound means -an', () => {
     const s = opened()
     s.keep.videoRel = null
     s.keep.audioRels = []
@@ -91,7 +92,7 @@ describe('保留哪些流', () => {
     expect(second).not.toContain('-vn')
   })
 
-  it('VC-010 保留音频的条数决定有几条 -map 0:a', () => {
+  it('VC-010 The number of kept audio tracks decides how many -map 0:a there are', () => {
     const s = opened()
     s.keep.audioRels = [0, 1]
     const args = build(s)
@@ -100,7 +101,7 @@ describe('保留哪些流', () => {
     expect(args).toContain('0:a:1')
   })
 
-  it('VC-011 内嵌软字幕的 map 是同类型相对序号', () => {
+  it('VC-011 An embedded soft subtitle maps by the relative index within its type', () => {
     const s = opened()
     s.keep.subs.push({ embedded: true, rel: 0, extId: 0, path: '', name: '' })
     s.keep.subMode = 'soft'
@@ -108,7 +109,7 @@ describe('保留哪些流', () => {
     expect(args).toContain('0:s:0')
   })
 
-  it('VC-012 外挂字幕按 -i 出现的顺序编号，map 用的是那个输入序号', () => {
+  it('VC-012 External subtitles are numbered by the order their -i appears; map uses that input index', () => {
     const s = opened()
     s.extSubs.push(
       { embedded: false, rel: 0, extId: 0, path: 'T:/media/第一份.srt', name: '' },
@@ -118,14 +119,14 @@ describe('保留哪些流', () => {
     s.keep.subMode = 'soft'
     const args = build(s)
 
-    // 源文件是第一份输入，两份外挂依次跟在后面 → 第二份外挂是输入 2
+    // The source file is input 0; the two external files follow in order → the second external one is input 2
     expect(args.filter((a) => a === '-i')).toHaveLength(3)
     expect(args[args.indexOf('-i', args.indexOf('-i') + 1) + 1]).toBe('T:/media/第一份.srt')
     expect(args).toContain('2:s:0')
     expect(args).not.toContain('1:s:0')
   })
 
-  it('VC-013 图形字幕在 mkv 里只能原样复制', () => {
+  it('VC-013 A bitmap subtitle in mkv can only be copied verbatim', () => {
     const s = opened()
     s.out.container = 'mkv'
     s.keep.subs.push({ embedded: true, rel: 1, extId: 0, path: '', name: '' })
@@ -134,8 +135,8 @@ describe('保留哪些流', () => {
   })
 })
 
-describe('处理链进命令', () => {
-  it('VC-014 开关开着的才进 -vf，顺序是缩放、补边、色彩、水印、帧率', () => {
+describe('The processing chain reaches the command', () => {
+  it('VC-014 Only switched-on filters enter -vf, in the order scale, pad, eq, drawtext, fps', () => {
     const s = opened()
     s.scale.on = true
     s.scale.p = 1080
@@ -151,7 +152,7 @@ describe('处理链进命令', () => {
     expect(build(off)).not.toContain('-vf')
   })
 
-  it('VC-015 快速定位把 -ss 放在输入之前，慢定位放在之后，-to 总在输入之后', () => {
+  it('VC-015 Fast seek puts -ss before the input, slow seek after it; -to is always after the input', () => {
     const fast = opened()
     fast.trim.on = true
     fast.trim.ss = '00:01:00'
@@ -170,7 +171,7 @@ describe('处理链进命令', () => {
     expect(b.filter((x) => x === '-ss')).toHaveLength(1)
   })
 
-  it('VC-016 滤镜里的路径是正斜杠、冒号转义、单引号包住', () => {
+  it('VC-016 Filter paths: forward slashes, escaped colon, wrapped in single quotes', () => {
     expect(fpath('C:/Windows/Fonts/msyh.ttc')).toBe("'C\\:/Windows/Fonts/msyh.ttc'")
     expect(fpath('T:\\字幕\\第一份.srt')).toBe("'T\\:/字幕/第一份.srt'")
     const s = opened()
@@ -179,18 +180,18 @@ describe('处理链进命令', () => {
     expect(display(build(s))).toContain("subtitles=filename='C\\:/字幕 第一.srt'")
   })
 
-  it('VC-017 水印默认字体与四角位置', () => {
+  it('VC-017 Watermark default font and the four corner positions', () => {
     const s = opened()
     s.text.on = true
     s.text.t = '我的水印'
-    s.text.pos = '右上'
+    s.text.pos = 'Top right'
     const vf = videoFilters(s)
     expect(vf[0]).toContain("drawtext=text='我的水印'")
     expect(vf[0]).toContain("'C\\:/Windows/Fonts/msyh.ttc'")
     expect(vf[0]).toContain('x=w-tw-24:y=24')
   })
 
-  it('VC-018 音量与响度串成两个滤镜，但一条音频都没留时不发 -af', () => {
+  it('VC-018 Volume and loudness chain into two filters, but no -af when no audio is kept', () => {
     const s = opened()
     s.vol.on = true
     s.vol.v = 2
@@ -203,8 +204,8 @@ describe('处理链进命令', () => {
   })
 })
 
-describe('编码、容器与输出名', () => {
-  it('VC-019 nvenc 用 -cq，x264 这类用 -crf，直接复制两个都不给', () => {
+describe('Encoding, container and the output name', () => {
+  it('VC-019 nvenc gets -cq, x264-style codecs get -crf, straight copy gets neither', () => {
     const s = opened()
     s.out.vcodec = 'libx264'
     s.out.crf = '23'
@@ -224,29 +225,29 @@ describe('编码、容器与输出名', () => {
     expect(build(cp)).not.toContain('-preset')
   })
 
-  it('VC-020 像素格式与 faststart 各自的条件', () => {
+  it('VC-020 Pixel format and faststart each have their own conditions', () => {
     const mp4 = opened()
     expect(build(mp4)).toContain('-pix_fmt')
     expect(build(mp4)).toContain('-movflags')
 
-    // 直接复制画面：不重排像素、也不重排 moov
+    // Straight video copy: neither the pixel format nor the moov atom moves
     const copy = opened()
     copy.out.vcodec = 'copy'
     expect(build(copy)).not.toContain('-pix_fmt')
     expect(build(copy)).not.toContain('-movflags')
 
-    // 不是 mp4 容器不加 faststart
+    // Non-mp4 containers get no faststart
     const mkv = opened()
     mkv.out.container = 'mkv'
     expect(build(mkv)).not.toContain('-movflags')
 
-    // 没保留画面就没有像素格式
+    // No picture kept → no pixel format
     const noVideo = opened()
     noVideo.keep.videoRel = null
     expect(build(noVideo)).not.toContain('-pix_fmt')
   })
 
-  it('VC-021 音频码率只在重编码音频时给，附加参数排在输出路径之前，输出路径永远最后一位', () => {
+  it('VC-021 Audio bitrate only when re-encoding audio; extra args sit before the output path, which is always last', () => {
     const s = opened()
     s.out.extra = '-max_muxing_queue_size 1024'
     const args = build(s)
@@ -263,13 +264,13 @@ describe('编码、容器与输出名', () => {
     expect(build(empty)[build(empty).length - 1]).toBe('out.mp4')
   })
 
-  it('VC-022 命令行显示：带空格或引号的参数加双引号，里面的引号要转义', () => {
+  it('VC-022 Command-line display: arguments with spaces or quotes get double quotes; inner quotes are escaped', () => {
     expect(display(['-i', 'T:/a b.mp4'])).toBe('ffmpeg -i "T:/a b.mp4"')
     expect(display(['-vf', `drawtext=text='说"唱"'`])).toBe('ffmpeg -vf "drawtext=text=\'说\\"唱\\"\'"')
     expect(display(['-y', '-an'])).toBe('ffmpeg -y -an')
   })
 
-  it('VC-023 输出名里的档位：开着写 _1080p 或 _2160p，关着不带那一截', () => {
+  it('VC-023 The level inside the output name: _1080p or _2160p when on, that segment absent when off', () => {
     const p1080 = opened()
     p1080.scale.on = true
     p1080.scale.p = 1080
@@ -282,107 +283,107 @@ describe('编码、容器与输出名', () => {
     defaultOutPath(p2160)
     expect(p2160.out.path).toBe('T:/media/片源_2160p.mp4')
 
-    // 没开缩放 → 名字里不带那一截
+    // Scaling off → the name carries no such segment
     const plain = opened()
     defaultOutPath(plain)
     expect(plain.out.path).toBe('T:/media/片源.mp4')
   })
 })
 
-describe('检查', () => {
-  it('VC-025 还没打开视频时只念那一句', () => {
+describe('Checks', () => {
+  it('VC-025 With no video opened, that one sentence is all it reads', () => {
     const s = createState()
-    expect(checks(s, null)).toEqual([{ level: 'error', msg: '还没有打开视频。' }])
+    expect(checks(s, null)).toEqual([{ level: 'error', msg: 'No video has been opened yet.' }])
   })
 
-  it('VC-026 没填输出路径', () => {
+  it('VC-026 No output path given', () => {
     const s = opened()
     s.out.path = ''
-    expect(noteOf(checks(s, null), 'error', '没填输出路径')?.msg).toBe('没填输出路径。')
+    expect(noteOf(checks(s, null), 'error', 'No output path given')?.msg).toBe('No output path given.')
   })
 
-  it('VC-027 一条流都没保留', () => {
+  it('VC-027 Not a single stream kept', () => {
     const s = opened()
     s.keep.videoRel = null
     s.keep.audioRels = []
-    expect(noteOf(checks(s, null), 'error', '空文件')?.msg).toBe('一条流都没保留，输出会是空文件。')
+    expect(noteOf(checks(s, null), 'error', 'empty file')?.msg).toBe('No stream is kept; the output would be an empty file.')
   })
 
-  it('VC-028 音频直接复制却要加音量：报 error 并给"改用 aac"', () => {
+  it('VC-028 Audio set to copy while volume is on: an error plus "Use aac"', () => {
     const s = opened()
     s.out.acodec = 'copy'
     s.vol.on = true
-    const note = noteOf(checks(s, null), 'error', '直接复制')
-    expect(note?.msg).toBe('音量/响度滤镜需要重编码音频，当前音频是直接复制。')
-    expect(note?.fixLabel).toBe('改用 aac')
+    const note = noteOf(checks(s, null), 'error', 'currently set to copy')
+    expect(note?.msg).toBe('Volume/loudness filters require re-encoding the audio; the audio is currently set to copy.')
+    expect(note?.fixLabel).toBe('Use aac')
     s.out.acodec = note!.fix!.kind === 'acodec' ? note!.fix!.value : s.out.acodec
-    expect(noteOf(checks(s, null), 'error', '直接复制')).toBeUndefined()
+    expect(noteOf(checks(s, null), 'error', 'currently set to copy')).toBeUndefined()
   })
 
-  it('VC-029 音量与响度同开只是提醒，不挡执行', () => {
+  it('VC-029 Volume plus loudness is only a reminder; it does not block the run', () => {
     const s = opened()
     s.vol.on = true
     s.loud.on = true
-    const note = noteOf(checks(s, null), 'warn', '归一会盖过')
-    expect(note?.msg).toBe('音量和响度归一同时开，归一会盖过手动倍数。')
+    const note = noteOf(checks(s, null), 'warn', 'override the manual')
+    expect(note?.msg).toBe('Volume and loudness normalization are both on; normalization will override the manual multiplier.')
     expect(note?.fixLabel).toBeUndefined()
   })
 
-  it('VC-030 结束时间不晚于开始时间就报错，两个时间相等也算', () => {
+  it('VC-030 An end time that is not after the start time errors out; equal counts too', () => {
     const s = opened()
     s.trim.on = true
     s.trim.ss = '00:02:00'
     s.trim.to = '00:01:30'
-    expect(noteOf(checks(s, null), 'error', '结束时间早于开始时间')?.msg).toBe('结束时间早于开始时间。')
+    expect(noteOf(checks(s, null), 'error', 'End time is earlier')?.msg).toBe('End time is earlier than the start time.')
 
     s.trim.to = '00:02:00'
-    expect(noteOf(checks(s, null), 'error', '结束时间早于开始时间')?.msg).toBe('结束时间早于开始时间。')
+    expect(noteOf(checks(s, null), 'error', 'End time is earlier')?.msg).toBe('End time is earlier than the start time.')
 
     s.trim.to = '00:02:01'
-    expect(noteOf(checks(s, null), 'error', '结束时间早于开始时间')).toBeUndefined()
+    expect(noteOf(checks(s, null), 'error', 'End time is earlier')).toBeUndefined()
   })
 
-  it('VC-031 输出已存在：念出大小，一键"另存为新名"换个名字', () => {
+  it('VC-031 Output already exists: the size is read out, and "Save under a new name" renames it in one click', () => {
     const s = opened()
     s.out.path = 'T:/media/已存在.mp4'
-    const note = noteOf(checks(s, { size: 5 * 1048576 }), 'warn', '输出文件已存在')
-    expect(note?.msg).toBe('输出文件已存在（5.0 MB），执行会直接覆盖。')
-    expect(note?.fixLabel).toBe('另存为新名')
-    expect(noteOf(checks(s, null), 'warn', '输出文件已存在')).toBeUndefined()
+    const note = noteOf(checks(s, { size: 5 * 1048576 }), 'warn', 'Output file already exists')
+    expect(note?.msg).toBe('Output file already exists (5.0 MB); running will overwrite it directly.')
+    expect(note?.fixLabel).toBe('Save under a new name')
+    expect(noteOf(checks(s, null), 'warn', 'Output file already exists')).toBeUndefined()
   })
 
-  it('VC-032 输出与源同名（大小写与斜杠不同也算）', () => {
+  it('VC-032 Output same as the source (differing case or slashes still count)', () => {
     const s = opened(probe(FULL().streams, { path: 'T:/media/片源.mp4' }))
     s.out.path = 't:\\media\\片源.mp4'
-    expect(noteOf(checks(s, null), 'error', '毁掉源文件')?.msg).toBe('输出路径与源文件相同，会毁掉源文件。')
+    expect(noteOf(checks(s, null), 'error', 'destroy the source')?.msg).toBe('Output path is the same as the source file; it would destroy the source.')
   })
 
-  it('VC-038 mp4 装文字软字幕只是提醒，一键换成 mkv', () => {
+  it('VC-038 Text soft subs in mp4 are only a reminder, with a one-click switch to mkv', () => {
     const s = opened()
     s.keep.subs.push({ embedded: true, rel: 0, extId: 0, path: '', name: '' })
     s.keep.subMode = 'soft'
     const info = noteOf(checks(s, null), 'info', 'mov_text')
-    expect(info?.fixLabel).toBe('换成 mkv')
-    const bitmap = noteOf(checks(s, null), 'error', '装不下')
+    expect(info?.fixLabel).toBe('Switch to mkv')
+    const bitmap = noteOf(checks(s, null), 'error', 'cannot hold')
     expect(bitmap).toBeUndefined()
   })
 
-  it('VC-039 烧内嵌字幕前会先抽成临时文件，这条写给用户看', () => {
+  it('VC-039 Burning embedded subtitles extracts a temp file first — this note is written for the user', () => {
     const s = opened()
     s.keep.subMode = 'burn'
     s.keep.subs.push({ embedded: true, rel: 0, extId: 0, path: '', name: '' })
-    expect(noteOf(checks(s, null), 'info', '先抽成临时 srt')).toBeTruthy()
+    expect(noteOf(checks(s, null), 'info', 'extracted to a temp srt')).toBeTruthy()
   })
 
-  it('VC-040 源是 4K 又没开缩放，提醒 CPU 编码会慢', () => {
+  it('VC-040 A 4K source with scaling off: a reminder that CPU encoding will be slow', () => {
     const s = opened()
-    expect(noteOf(checks(s, null), 'info', '4K')?.fixLabel).toBe('降到 1080p')
+    expect(noteOf(checks(s, null), 'info', '4K')?.fixLabel).toBe('Downscale to 1080p')
     s.scale.on = true
     s.scale.p = 1080
     expect(noteOf(checks(s, null), 'info', '4K')).toBeUndefined()
   })
 
-  it('VC-041 一处问题都没有时不产生任何提示', () => {
+  it('VC-041 With no issue at all, no notes are produced', () => {
     const s = opened(probe([st(0, 0, 'video', 'hevc', { w: 1920, h: 1080 })]))
     s.out.path = 'T:/media/新名字.mkv'
     s.out.container = 'mkv'
@@ -391,7 +392,7 @@ describe('检查', () => {
   })
 })
 
-describe('队列里的状态怎么说', () => {
+describe('What the queue reads out', () => {
   function job(over: Partial<JobSpec> = {}) {
     return {
       id: 'j1',
@@ -413,33 +414,33 @@ describe('队列里的状态怎么说', () => {
     }
   }
 
-  it('VC-042 六种状态各念各的那句', () => {
-    expect(statusText(job())).toBe('排队中')
-    expect(statusText(job({ state: 'running' }))).toBe('启动中')
-    expect(statusText(job({ state: 'running', startedAt: Date.now() - 1000, pct: 42 }))).toBe('进行中 42%')
-    expect(statusText(job({ state: 'done', outSize: 5 * 1048576 }))).toBe('已完成 5.0 MB')
-    expect(statusText(job({ state: 'error' }))).toBe('失败')
-    expect(statusText(job({ state: 'killed' }))).toBe('已停止')
-    expect(statusText(job({ state: 'cancelled' }))).toBe('已取消')
+  it('VC-042 Each of the six states reads its own phrase', () => {
+    expect(statusText(job())).toBe('Queued')
+    expect(statusText(job({ state: 'running' }))).toBe('Starting')
+    expect(statusText(job({ state: 'running', startedAt: Date.now() - 1000, pct: 42 }))).toBe('Running 42%')
+    expect(statusText(job({ state: 'done', outSize: 5 * 1048576 }))).toBe('Done 5.0 MB')
+    expect(statusText(job({ state: 'error' }))).toBe('Failed')
+    expect(statusText(job({ state: 'killed' }))).toBe('Stopped')
+    expect(statusText(job({ state: 'cancelled' }))).toBe('Cancelled')
   })
 
-  it('VC-043 进行中那一栏念得出倍速、还剩多久与已用多久', () => {
+  it('VC-043 The running row reads the speed factor, the time left and the time elapsed', () => {
     const j = job({ state: 'running', startedAt: Date.now() - 10_000, pct: 50, speed: '2.50x' })
     const text = detailText(j)
     expect(text).toContain('2.50x')
-    expect(text).toContain('约剩 0:10')
-    expect(text).toContain('已用 10 秒')
-    // 刚开始还估不出剩余
-    expect(detailText(job({ state: 'running', startedAt: Date.now() - 1000, pct: 1 }))).toBe('已用 1 秒')
+    expect(text).toContain('about 0:10 left')
+    expect(text).toContain('10 s elapsed')
+    // Right after the start the remaining time cannot be estimated yet
+    expect(detailText(job({ state: 'running', startedAt: Date.now() - 1000, pct: 1 }))).toBe('1 s elapsed')
   })
 
-  it('VC-044 失败那一栏念最后一行报错，一句报错都没有就念"失败"', () => {
+  it('VC-044 The failed row reads the last error line; with no error text at all it reads "Failed"', () => {
     expect(detailText(job({ state: 'error', error: '第一行\nerror: 输出写不进去\n' }))).toBe('error: 输出写不进去')
-    expect(detailText(job({ state: 'error', error: '\n  \n' }))).toBe('失败')
-    expect(detailText(job({ note: '输出撞名，改名 片源_2.mp4' }))).toBe('输出撞名，改名 片源_2.mp4')
+    expect(detailText(job({ state: 'error', error: '\n  \n' }))).toBe('Failed')
+    expect(detailText(job({ note: 'Output name clashed, renamed to 片源_2.mp4' }))).toBe('Output name clashed, renamed to 片源_2.mp4')
   })
 
-  it('VC-055 进度按 out_time 折算，封顶 99.5，看到 end 才算完', () => {
+  it('VC-055 Progress derives from out_time, capped at 99.5; only progress=end counts as done', () => {
     const j = job()
     feedProgress(j, 'out_time=00:00:50.000000')
     expect(j.pct).toBe(50)
@@ -451,31 +452,31 @@ describe('队列里的状态怎么说', () => {
     expect(j.pct).toBe(99.5)
     feedProgress(j, 'progress=end')
     expect(j.pct).toBe(100)
-    // 零时刻不改百分比
+    // A zero timestamp does not move the percentage
     j.pct = 7
     feedProgress(j, 'out_time=00:00:00.000000')
     expect(j.pct).toBe(7)
   })
 })
 
-describe('提交与批量', () => {
-  it('VC-056 还没打开视频就提交，说的是这一句', () => {
+describe('Submit and batch', () => {
+  it('VC-056 Submitting with no video opened says exactly this', () => {
     const s = createState()
     const { spec, error } = fromState(s, new JobQueue(), {})
     expect(spec).toBeNull()
-    expect(error).toBe('还没打开视频。')
+    expect(error).toBe('No video opened yet.')
   })
 
-  it('VC-057 字幕还没抽出来就提交，说稍一下再提交', () => {
+  it('VC-057 Submitting before the subtitle is extracted asks to wait a moment', () => {
     const s = opened()
     s.keep.subMode = 'burn'
     s.keep.subs.push({ embedded: true, rel: 0, extId: 0, path: '', name: '' })
     const { spec, error } = fromState(s, new JobQueue(), {})
     expect(spec).toBeNull()
-    expect(error).toBe('字幕还没抽出来，稍一下再提交。')
+    expect(error).toBe('Subtitles have not been extracted yet; wait a moment before submitting.')
   })
 
-  it('VC-058 提交后的输出名撞了队列里的名字，改名与说明都写在任务上', () => {
+  it('VC-058 An output name clashing with the queue renames; both the name and the note are written on the job', () => {
     const q = new JobQueue()
     const s = opened()
     s.out.path = 'T:/media/同名.mp4'
@@ -483,12 +484,12 @@ describe('提交与批量', () => {
     q.enqueue(first.spec!)
     const second = fromState(s, q, {})
     expect(second.spec!.outPath).toBe('T:/media/同名_2.mp4')
-    expect(second.spec!.note).toBe('输出和队列里已有的撞名，改名 同名_2.mp4')
-    // 参数最后一位跟着换成新名字
+    expect(second.spec!.note).toBe('Output name clashed with one already queued, renamed to 同名_2.mp4')
+    // The last argument follows the rename
     expect(second.spec!.args[second.spec!.args.length - 1]).toBe('T:/media/同名_2.mp4')
   })
 
-  it('VC-059 批量：视频与音频按目标文件重选，配不上的字幕写进说明', () => {
+  it('VC-059 Batch: video and audio are re-picked per target; an unmatched subtitle is written into the note', () => {
     const cfg = opened()
     cfg.keep.subs.push({ embedded: true, rel: 0, extId: 0, path: '', name: '简体中文' })
     cfg.probe = probe([
@@ -505,18 +506,18 @@ describe('提交与批量', () => {
     expect(state.keep.videoRel).toBe(0)
     expect(state.keep.audioRels).toEqual([0])
     expect(state.keep.subs).toEqual([])
-    expect(notes).toContain('没找到「简体中文」对应的字幕轨，这个文件不带字幕')
+    expect(notes).toContain('No subtitle track matching "简体中文" was found; this file carries no subtitles')
   })
 
-  it('VC-060 批量时目标文件连正片视频都没有，说明里写这一句', () => {
+  it('VC-060 A batch target without even a main video track writes this into the note', () => {
     const cfg = opened()
     const target = probe([st(1, 0, 'audio', 'aac', { lang: 'chi' })])
     const { state, notes } = forTarget(cfg, target, new JobQueue())
     expect(state.keep.videoRel).toBeNull()
-    expect(notes).toContain('没有正片视频流')
+    expect(notes).toContain('No main video stream')
   })
 
-  it('VC-061 撞名的输出排到 _3，没人占着的名不改', () => {
+  it('VC-061 A clashing output goes to _3; an unclaimed name stays put', () => {
     expect(uniquePath('T:/a.mp4', ['T:/a.mp4', 'T:/A_2.mp4'])).toBe('T:/a_3.mp4')
     expect(uniquePath('T:/b.mp4', ['T:/a.mp4'])).toBe('T:/b.mp4')
   })

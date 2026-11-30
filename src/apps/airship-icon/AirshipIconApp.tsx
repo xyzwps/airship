@@ -8,35 +8,37 @@ import { looksLikeSvg, svgBox } from './svgFit.ts'
 import './airship-icon.css'
 
 /**
- * Icon Helper：一份 SVG 进，`icon.png` 与 `icon.ico` 出（标准见 docs/apps/icons.md）。
+ * Icon Helper: one SVG in, `icon.png` and `icon.ico` out (standard: docs/apps/icons.md).
  *
- * 三条约束照旧：只引 sdk 与 contract（AP-013）、碰系统只经 `api.`、
- * 配色一律用宿主给的变量。
+ * The three constraints hold: import only sdk and contract (AP-013), touch the system only via
+ * `api.`, and use the host's color variables throughout.
  *
- * 输入三条来路里，「选 SVG 文件」那条拿到的只是路径——读字节是随包自带的后端（Node 侧）的事；
- * 拖进来那个 File 对象能不能直接读出字节，是这台机器上的 Electron 行为，用例里验不了——
- * 读不出来时念原话指回「选 SVG 文件」，不静默当没发生。
+ * Of the three input routes, "Pick an SVG file" yields only a path — reading the bytes is the
+ * bundled backend's (Node side) job; whether the dropped File object can be read directly is
+ * Electron behavior on this machine, unverifiable in the cases — when it can't be read, the error
+ * names the fallback route to "Pick an SVG file" instead of silently doing nothing.
  */
 
-/** 预览那一排：15 是标题栏那枚记号的真实尺寸，其余是 ico 里的档 */
+/** The preview row: 15 is the real size of the title-bar mark, the rest are the ico frames */
 const PREVIEW_SIZES = [15, 16, 32, 64, 128, 256]
 const PNG_MIN = 8
 const PNG_MAX = 1024
 
-const NOT_SVG = '那不是 SVG：根标签里没有 <svg>。'
-const NO_SOURCE = '先给一份 SVG。'
-const NO_PICK = '没选中文件，什么都没改。'
-const READ_FAILED = '那份 SVG 读不出来（不在盘上了，或它是个目录）。'
-const NO_TARGET = '没选落点，文件没写。'
-const DROP_UNREADABLE = '拖进来的那份读不出字节（这个窗口的 File 对象只是张标签）。请改用「选 SVG 文件」，或把源码贴进下面那个框。'
-const RANGE_MESSAGE = `PNG 边长要在 ${PNG_MIN} – ${PNG_MAX} px 之间。`
+const NOT_SVG = "That's not an SVG: there's no <svg> root tag."
+const NO_SOURCE = 'Give me an SVG first.'
+const NO_PICK = 'No file was picked; nothing changed.'
+const READ_FAILED = "That SVG couldn't be read (it's off disk now, or it's a directory)."
+const NO_TARGET = 'No save target picked; the file was not written.'
+const DROP_UNREADABLE =
+  'The dropped file gave no bytes (the File object in this window is only a label). Use "Pick an SVG file" instead, or paste the source into the box below.'
+const RANGE_MESSAGE = `PNG side length must be between ${PNG_MIN} and ${PNG_MAX} px.`
 
 export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
   const [svg, setSvg] = useState('')
   const [source, setSource] = useState('')
   const [pngSize, setPngSize] = useState('256')
-  const [note, setNote] = useState('拖一份 .svg 进来、按「选 SVG 文件」，或把源码贴进下面那个框。')
+  const [note, setNote] = useState('Drop a .svg in, press "Pick an SVG file", or paste the source into the box below.')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -59,13 +61,13 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     setError('')
     setNote(
       b.from === 'fallback'
-        ? `这份 SVG 没写 viewBox，也没写数字宽高，按 100 × 100 的方图出。来源：${label}`
-        : `原始比例 ${b.width} : ${b.height}（来自${b.from === 'viewBox' ? ' viewBox' : '根标签的 width/height'}）。来源：${label}`
+        ? `This SVG has no viewBox and no numeric width/height; output as a 100 × 100 square. Source: ${label}`
+        : `Original ratio ${b.width} : ${b.height} (from ${b.from === 'viewBox' ? 'viewBox' : "the root tag's width/height"}). Source: ${label}`
     )
   }
 
   async function pickFile(): Promise<void> {
-    const picked = await api.dialog.openFiles({ title: '选一份 SVG', filters: [{ name: 'SVG', extensions: ['svg'] }] })
+    const picked = await api.dialog.openFiles({ title: 'Pick an SVG file', filters: [{ name: 'SVG', extensions: ['svg'] }] })
     const path = picked?.[0]
     if (!path) {
       setError(NO_PICK)
@@ -93,7 +95,7 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     return Number.isFinite(n) && n >= PNG_MIN && n <= PNG_MAX ? n : null
   }
 
-  /** 出图 → 问落点 → 交给自己那份后端写盘 */
+  /** Render → ask for a target → hand the bytes to our own backend to write */
   async function emit(kind: 'png' | 'ico'): Promise<void> {
     if (!usable) {
       setError(svg.trim() ? NOT_SVG : NO_SOURCE)
@@ -112,7 +114,7 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
           ? (await svgToFrames(svg, [edge]))[0]!.png
           : buildIco(await svgToFrames(svg, [...ICON_FRAME_SIZES]))
       const target = await api.dialog.saveFile({
-        title: kind === 'png' ? 'icon.png 存到哪里' : 'icon.ico 存到哪里',
+        title: kind === 'png' ? 'Where to save icon.png' : 'Where to save icon.ico',
         defaultPath: kind === 'png' ? 'icon.png' : 'icon.ico',
         filters: [{ name: kind === 'png' ? 'PNG' : 'ICO', extensions: [kind] }]
       })
@@ -124,8 +126,8 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
       const kb = (bytes.length / 1024).toFixed(1)
       setNote(
         kind === 'png'
-          ? `icon.png 已写到 ${target}（${edge} × ${edge}，${kb} KB）。`
-          : `icon.ico 已写到 ${target}（${frameSizesPhrase(describeIco(bytes))}，每帧 32 位 PNG，${kb} KB）。`
+          ? `icon.png written to ${target} (${edge} × ${edge}, ${kb} KB).`
+          : `icon.ico written to ${target} (${frameSizesPhrase(describeIco(bytes))}, 32-bit PNG per frame, ${kb} KB).`
       )
       setError('')
     } catch (e) {
@@ -139,25 +141,25 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     <div className="airship-icon">
       <h2>Icon Helper</h2>
       <p className="hint">
-        给一份 SVG，出这两张：`icon.png`（标题栏左上角那枚 15 × 15 记号的源图）与 `icon.ico`（外壳那 7 帧）。
-        标准与尺寸见 docs/apps/icons.md；现在亮的是{resolved === 'dark' ? '暗色' : '亮色'}那一档。
+        Give one SVG, get both files: `icon.png` (the source for the 15 × 15 mark in the title bar) and `icon.ico`
+        (the 7 shell frames). Standard and sizes: docs/apps/icons.md; currently in {resolved === 'dark' ? 'dark' : 'light'} mode.
       </p>
 
       <div className="row">
         <button type="button" onClick={() => void pickFile()}>
-          选 SVG 文件
+          Pick an SVG file
         </button>
-        <span className="src">来源：{source || '还没有'}</span>
+        <span className="src">Source: {source || 'none yet'}</span>
       </div>
 
       <textarea
         className="svg-src"
-        aria-label="SVG 源码"
+        aria-label="SVG source"
         value={svg}
         rows={8}
         spellCheck={false}
-        placeholder="<svg …> 贴在这里，或从上面那颗键选文件"
-        onChange={(e) => accept(e.target.value, '粘贴')}
+        placeholder="<svg …> paste here, or pick a file with the button above"
+        onChange={(e) => accept(e.target.value, 'pasted')}
         onDrop={(e) => {
           e.preventDefault()
           const file = e.dataTransfer.files[0]
@@ -171,39 +173,39 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
         {error}
       </p>
 
-      <div className="preview" aria-label="预览">
+      <div className="preview" aria-label="Preview">
         {box &&
           PREVIEW_SIZES.map((size) => (
             <span className="preview-cell" key={size}>
-              <img src={previewUrl} width={size} height={size} alt={`预览 ${size} 像素`} />
+              <img src={previewUrl} width={size} height={size} alt={`preview ${size} px`} />
               <em>{size}px</em>
             </span>
           ))}
-        {!box && <span className="preview-empty">还没有可预览的东西</span>}
+        {!box && <span className="preview-empty">Nothing to preview yet</span>}
       </div>
 
       <div className="row out">
         <label className="edge">
-          <span>PNG 边长</span>
+          <span>PNG side</span>
           <input
             type="number"
-            aria-label="PNG 边长"
+            aria-label="PNG side"
             min={PNG_MIN}
             max={PNG_MAX}
             step={1}
             value={pngSize}
             onChange={(e) => setPngSize(e.target.value)}
           />
-          <em>px（{PNG_MIN} – {PNG_MAX}）</em>
+          <em>px ({PNG_MIN} – {PNG_MAX})</em>
         </label>
         <button type="button" disabled={!usable || busy} onClick={() => void emit('png')}>
-          出 icon.png
+          Make icon.png
         </button>
         <button type="button" disabled={!usable || busy} onClick={() => void emit('ico')}>
-          出 icon.ico（{ICON_FRAME_SIZES.length} 帧）
+          Make icon.ico ({ICON_FRAME_SIZES.length} frames)
         </button>
       </div>
-      {busy && <p className="note">正在画…</p>}
+      {busy && <p className="note">Rendering…</p>}
     </div>
   )
 }

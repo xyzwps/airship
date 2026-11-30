@@ -1,9 +1,12 @@
 /**
- * SVG path d 串的解析端（序列化端在 geom.ts）。
+ * The parsing end of the SVG path d string (serialization lives in geom.ts).
  *
- * 全命令族都收：M/L/H/V/C/S/Q/T/A/Z，大小写都行（相对命令就地累加），
- * S/T 按前一条同类反射控制点。任何一处读不下去整串判 null——导入层据此回落，
- * 绝不产出"半条路径"。输出的命令不带 id，由 normalizeCommands 统一补。
+ * The whole command family is accepted: M/L/H/V/C/S/Q/T/A/Z, either case (relative commands are
+ * accumulated in place),
+ * S/T reflect the control point off the previous command of the same kind. If any single spot
+ * cannot be read the whole string is judged null — the import layer falls back on that,
+ * it never produces "half a path". Output commands carry no id; normalizeCommands adds them uniformly.
+
  */
 
 import type { LoosePathCommand } from './model.ts'

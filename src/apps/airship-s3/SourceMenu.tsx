@@ -4,13 +4,17 @@ import type { Source } from './connection.ts'
 import './icons.ts'
 
 /**
- * 顶栏那颗源键：合上时念当前用的哪一个源，点开是一列源，最后一行是「添加源」（前面一颗加号）。
+ * The source button in the top bar: closed it reads which source is current; open it is a
+ * column of sources with 「Add source」 (a plus in front) as the last row.
  *
- * 一行只念名字——主机与端口杵在右边会把行撑宽，而认出一个源靠的就是他起的那个名字；
- * 键与那一列都钉成左栏那一列的宽度（观感归截图走查，不进册子）。
- * 当前那一个带底色；点一行就换端点。删除不在这里，走「连接设置」。
+ * A row reads only the name — host and port parked on the right would stretch every row,
+ * and recognizing a source is exactly a matter of the name the user gave it; the button and
+ * the column are both pinned to the left rail's width (looks belong to the screenshot
+ * walkthrough, not the book). The current one carries a highlight; one click switches
+ * endpoints. Deletion is not here — it lives under 「Connection settings」.
  *
- * 一个源都没有时，键上念「还没连上任何端点」，点开只有「添加源」。
+ * With no source at all the button reads 「No endpoint connected yet」, and the open column
+ * holds only 「Add source」.
  */
 export function SourceMenu({
   sources,
@@ -29,7 +33,7 @@ export function SourceMenu({
 }): JSX.Element {
   const root = useRef<HTMLDivElement | null>(null)
 
-  // 点这一颗键与它那张面板之外的任何地方，面板就收起来
+  // Clicking anywhere outside this button and its panel collapses the panel
   useEffect(() => {
     if (!open) return
     const away = (event: MouseEvent): void => {
@@ -42,7 +46,7 @@ export function SourceMenu({
   return (
     <div className="s3__menu" ref={root}>
       <button type="button" className="s3__menu-btn" data-test="sources-toggle" aria-expanded={open} onClick={onToggle}>
-        <span className="s3__menu-current">{currentName === '' ? '还没连上任何端点' : currentName}</span>
+        <span className="s3__menu-current">{currentName === '' ? 'No endpoint connected yet' : currentName}</span>
         <Icon icon="lucide:chevron-down" width="12" height="12" aria-hidden="true" />
       </button>
 
@@ -61,7 +65,7 @@ export function SourceMenu({
           ))}
           <button type="button" className="s3__menu-row s3__menu-add" data-test="sources-add" onClick={onAdd}>
             <Icon icon="lucide:plus" width="14" height="14" aria-hidden="true" />
-            添加源
+            Add source
           </button>
         </div>
       ) : null}

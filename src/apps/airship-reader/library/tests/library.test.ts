@@ -14,27 +14,30 @@ import { LIB, libraryShelf } from '../../tests/helpers/fakeLibrary'
 import { TestAirship } from '@airship/sdk/testing'
 
 /**
- * LB 册子（src/apps/airship-reader/library/specs/library.md）。
+ * The LB booklet (src/apps/airship-reader/library/specs/library.md).
  *
- * 书库的活住在**真后端那份 `handle`** 里（`backendStore.ts`），用例把它接在 TestAirship 的
- * 内存卷上跑——测的是盘上逻辑本身，不是另抄的一份。渲染侧这一层只剩转发，
- * 所以断言读的还是那卷内存与索引文件的原文。
+ * The library's work lives in **the real backend's `handle`** (`backendStore.ts`); the tests wire it
+ * onto TestAirship's in-memory volume — what gets exercised is the on-disk logic itself, not a
+ * re-typed copy. The renderer-side layer here is just forwarding, so the assertions still read the
+ * raw text of that memory volume and the index file.
  */
 
 const INDEX = `${LIB}/library.json`
 
 /**
- * 应用窗口那条 CSP 里 `img-src` 明确允许的图片来源。
- * 封面能不能画出来由它决定，所以这条契约要对着真策略判，不是对着记忆判。
+ * The image sources `img-src` explicitly allows in the app window's CSP.
+ * Whether a cover can render is decided by it, so this judgment checks against the real policy,
+ * not against memory.
  *
- * 策略的唯一真源是 `src/sdk/csp.ts`：它由 cspPlugin 在构建时注入每个包的入口 html，
- * 所以"读产线上的那一条"就是读这一份（`AIRSHIP_CSP_DEV` 是 dev 专用的那一条，排在后面，
- * `exec` 取到的第一条正是收紧的产线版）。
+ * The single source of truth for the policy is `src/sdk/csp.ts`: cspPlugin injects it at build time
+ * into every package's entry html, so "read the production line's policy" means reading this file
+ * (`AIRSHIP_CSP_DEV` is the dev-only policy, listed after it, so the first hit `exec` returns is
+ * exactly the tightened production one).
  */
 function appImgSchemes(): string[] {
   const html = readFileSync(join(__dirname, '..', '..', '..', '..', 'sdk', 'csp.ts'), 'utf8').replace(/\s+/g, ' ')
   const m = /img-src\s+([^;]+);/.exec(html)
-  if (!m) throw new Error('src/sdk/csp.ts 里找不到 img-src，这条判据没依据了')
+  if (!m) throw new Error('img-src not found in src/sdk/csp.ts; this judgment has no basis anymore')
   return m[1]!
     .split(/\s+/)
     .filter((s) => s !== "'self'")
@@ -45,18 +48,18 @@ function shelf(): TestAirship {
   return libraryShelf()
 }
 
-/** 索引读的是内存卷里那份落盘原文 */
+/** The index is read as its raw on-disk text in the memory volume */
 function indexed(fake: TestAirship): { version: number; books: BookRecord[] } {
   return JSON.parse(fake.text(INDEX)) as { version: number; books: BookRecord[] }
 }
 
-describe('索引文件自己带版本', () => {
-  it('LB-001 书库还空着时读到的是空表', async () => {
+describe('The index file carries its own version', () => {
+  it('LB-001 while the library is still empty the read yields an empty list', async () => {
     const fake = shelf()
     expect(await loadBooks(fake.api)).toEqual([])
   })
 
-  it('LB-002 v2 的索引按原样读出，落盘也带 version: 2', async () => {
+  it('LB-002 a v2 index is read back as-is, and lands on disk with version: 2', async () => {
     const fake = shelf()
     const src = '/fake/media/起风了.epub'
     fake.seed(src, 'EPUB'.repeat(8))
@@ -76,36 +79,36 @@ describe('索引文件自己带版本', () => {
     expect(indexed(fake).version).toBe(2)
   })
 
-  it('LB-003 版本对不上时报出该删哪个文件', async () => {
+  it('LB-003 a version mismatch names the file to delete', async () => {
     const fake = shelf()
     fake.seed(INDEX, '{"version":1,"books":[]}')
-    await expect(loadBooks(fake.api)).rejects.toThrow('书库索引是 v1，本包只认 v2。')
+    await expect(loadBooks(fake.api)).rejects.toThrow('Library index is v1, but this package only accepts v2.')
     const message = await loadBooks(fake.api).catch((e: unknown) => String(e))
-    expect(message).toContain('删掉 ~/.airship/data/airship-reader/library/library.json')
-    expect(message).toContain('书本体和封面不用动')
+    expect(message).toContain('Delete ~/.airship/data/airship-reader/library/library.json')
+    expect(message).toContain('the book files and covers are untouched')
 
-    // 没写版本的同样被拒，念出来的是 v?
+    // One with no version written is refused the same way; it reads out v?
     const blank = shelf()
     blank.seed(INDEX, '{"books":[]}')
-    await expect(loadBooks(blank.api)).rejects.toThrow('书库索引是 v?，本包只认 v2。')
+    await expect(loadBooks(blank.api)).rejects.toThrow('Library index is v?, but this package only accepts v2.')
   })
 
-  it('LB-004 索引里 books 不是列表时单独报错', async () => {
+  it('LB-004 when books is not a list, a separate error is raised', async () => {
     const fake = shelf()
     fake.seed(INDEX, '{"version":2,"books":{"a":1}}')
-    await expect(loadBooks(fake.api)).rejects.toThrow('书库索引格式不正确')
+    await expect(loadBooks(fake.api)).rejects.toThrow('Library index has an invalid format')
   })
 })
 
-describe('判重在拷贝之前', () => {
-  it('LB-005 大小与标题都对上就算同一本，不多拷一份', async () => {
+describe('Dedup happens before copying', () => {
+  it('LB-005 size and title both matching counts as the same book, no second copy', async () => {
     const fake = shelf()
     const first = '/fake/media/书名.epub'
     fake.seed(first, 'A'.repeat(64))
     const before = await addBook(fake.api, { sourcePath: first, format: 'epub', title: '同一本', author: '' })
     const filesBefore = [...fake.vol.keys()].filter((p) => p.startsWith(`${LIB}/files/`)).length
 
-    // 换个路径再导一次：大小与标题都一样 → 就是同一本
+    // Same file at another path: size and title both match → same book
     const again = '/fake/other/同名副本.epub'
     fake.seed(again, 'A'.repeat(64))
     const after = await addBook(fake.api, { sourcePath: again, format: 'epub', title: '同一本', author: '' })
@@ -116,7 +119,7 @@ describe('判重在拷贝之前', () => {
     expect(filesAfter).toBe(filesBefore)
   })
 
-  it('LB-006 只有大小对上不是同一本', async () => {
+  it('LB-006 only the size matching is not the same book', async () => {
     const fake = shelf()
     const a = '/fake/media/a.epub'
     const b = '/fake/media/b.epub'
@@ -130,7 +133,7 @@ describe('判重在拷贝之前', () => {
     expect(fake.vol.has(`${LIB}/files/${two.id}.epub`)).toBe(true)
   })
 
-  it('LB-007 新书排在最前，本体落在 files/<书号>.<扩展名>', async () => {
+  it('LB-007 a new book sorts first, its body lands at files/<book id>.<extension>', async () => {
     const fake = shelf()
     const src = '/fake/media/河上的船.MOBI'
     fake.seed(src, 'mobi-bytes')
@@ -140,7 +143,7 @@ describe('判重在拷贝之前', () => {
     const dest = `${LIB}/${book.file}`
     expect(fake.text(dest)).toBe('mobi-bytes')
 
-    // 源文件删掉后，读的还是书库里那一份副本
+    // After the source file is deleted, the library's own copy is what gets read
     fake.vol.delete(src)
     const [listed] = await loadBooks(fake.api)
     expect(listed!.title).toBe('河上的船')
@@ -148,8 +151,8 @@ describe('判重在拷贝之前', () => {
   })
 })
 
-describe('封面由导入方交进来', () => {
-  it('LB-008 给了封面字节就存，没给也照样导入', async () => {
+describe('Covers are handed in by the importer', () => {
+  it('LB-008 give cover bytes and they are stored; give none and the import still succeeds', async () => {
     const fake = shelf()
     const withCover = '/fake/media/有封面.epub'
     const noCover = '/fake/media/没封面.epub'
@@ -172,7 +175,7 @@ describe('封面由导入方交进来', () => {
     expect((await loadBooks(fake.api)).length).toBe(2)
   })
 
-  it('LB-009 封面地址交给图片就能真画出来，没封面的得到空值', async () => {
+  it('LB-009 a cover address given to an image actually renders; without a cover you get an empty value', async () => {
     const fake = shelf()
     const src = '/fake/media/c.epub'
     fake.seed(src, 'z'.repeat(9))
@@ -184,16 +187,17 @@ describe('封面由导入方交进来', () => {
       coverBytes: new TextEncoder().encode('IMG')
     })
     const url = await coverUrl(fake.api, withCover)
-    expect(url, '有封面的书该拿得到一个能画出来的地址').not.toBeNull()
+    expect(url, 'a book with a cover should yield an address that can render').not.toBeNull()
     expect(url!.startsWith('data:image/jpeg;base64,')).toBe(true)
     expect(atob(url!.split(',')[1]!)).toBe('IMG')
 
-    // 判据是"界面画得出来"，不是"地址指得到文件"：
-    // 应用窗口那条 CSP 的 img-src 没列上的 scheme，<img> 会被直接拦掉变成破图。
-    // 'self' 在这里不算数——页面是 file:// 加载的，Chromium 不把 file: 子资源认作同源。
+    // The judgment is "the UI can render it", not "the address points at a file":
+    // any scheme the app window's CSP img-src doesn't list gets blocked outright into a broken image.
+    // 'self' doesn't count here — the page loads over file://, and Chromium does not treat file:
+    // subresources as same-origin.
     const allowed = appImgSchemes()
     const scheme = url!.slice(0, url!.indexOf(':'))
-    expect(allowed, `封面地址用的是 ${scheme}:，而应用窗口的 img-src 只允许 ${allowed.join(' / ')}`)
+    expect(allowed, `Cover URL uses ${scheme}: while the app window's img-src only allows ${allowed.join(' / ')}`)
       .toContain(scheme)
 
     const bare: BookRecord = { ...withCover, cover: null }
@@ -201,8 +205,8 @@ describe('封面由导入方交进来', () => {
   })
 })
 
-describe('删除连索引带文件一起清', () => {
-  it('LB-010 删一本书把本体与封面一起删掉，别的书不动', async () => {
+describe('Deletion clears the index and the files together', () => {
+  it('LB-010 deleting a book removes body and cover together, other books untouched', async () => {
     const fake = shelf()
     const src = '/fake/media/del.epub'
     const keep = '/fake/media/keep.epub'
@@ -226,7 +230,7 @@ describe('删除连索引带文件一起清', () => {
     expect(fake.vol.has(`${LIB}/files/${kept.id}.epub`)).toBe(true)
   })
 
-  it('LB-011 删一个没登记过的书号什么都不动', async () => {
+  it('LB-011 deleting an unregistered book id changes nothing', async () => {
     const fake = shelf()
     const src = '/fake/media/e.epub'
     fake.seed(src, 'e'.repeat(7))
@@ -240,8 +244,8 @@ describe('删除连索引带文件一起清', () => {
   })
 })
 
-describe('进度与附加信息都存在记录上', () => {
-  it('LB-012 进度四个字段存得下也读得出，也能抹掉', async () => {
+describe('Progress and extras both live on the record', () => {
+  it('LB-012 the four progress fields survive a write-read round trip, and can be wiped', async () => {
     const fake = shelf()
     const src = '/fake/media/p.epub'
     fake.seed(src, 'p'.repeat(11))
@@ -266,7 +270,7 @@ describe('进度与附加信息都存在记录上', () => {
     expect(cleared!.progress).toBeNull()
   })
 
-  it('LB-014 附加信息各存各的键，更新一本不动另一本', async () => {
+  it('LB-014 extras keep their keys apart; updating one book leaves the other alone', async () => {
     const fake = shelf()
     const doc = '/fake/media/带页数.mobi'
     const other = '/fake/media/带章名.epub'
@@ -284,7 +288,7 @@ describe('进度与附加信息都存在记录上', () => {
     const before = await loadBooks(fake.api)
     expect(before.find((b) => b.format === 'mobi')?.meta).toEqual({ pages: 7 })
     expect(before.find((b) => b.format === 'epub')?.meta).toEqual({ lastChapter: '起风了' })
-    // 索引里没有为某个格式专设的顶层字段
+    // The index has no top-level field dedicated to one format
     expect(Object.keys(indexed(fake).books[0]!).sort()).toEqual(
       ['addedAt', 'author', 'cover', 'file', 'format', 'id', 'meta', 'progress', 'size', 'title']
     )
@@ -294,21 +298,21 @@ describe('进度与附加信息都存在记录上', () => {
     expect(after.find((b) => b.format === 'mobi')?.meta).toEqual({ pages: 7 })
   })
 
-  it('LB-015 连续导入两本，后一次不吞掉前一次', async () => {
+  it('LB-015 two imports in a row: the later one does not swallow the earlier one', async () => {
     const fake = shelf()
     const a = '/fake/media/f1.epub'
     const b = '/fake/media/f2.epub'
     fake.seed(a, '1'.repeat(21))
     fake.seed(b, '2'.repeat(22))
 
-    // 界面就是一条一条 await 的：前一本登记完才轮到下一本
+    // The UI awaits one at a time: the next book goes only after the previous one registered
     await addBook(fake.api, { sourcePath: a, format: 'epub', title: '一本', author: '' })
     await addBook(fake.api, { sourcePath: b, format: 'epub', title: '另一本', author: '' })
 
     const titles = (await loadBooks(fake.api)).map((x) => x.title)
     expect(titles.sort()).toEqual(['一本', '另一本'].sort())
 
-    // 落盘排队：紧跟着的两次写都不留半截文件
+    // Writes queue: neither of the two back-to-back writes leaves a half file
     const list = await loadBooks(fake.api)
     await Promise.all([saveBooks(fake.api, list), saveBooks(fake.api, list)])
     expect(() => JSON.parse(fake.text(INDEX))).not.toThrow()

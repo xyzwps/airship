@@ -2,20 +2,21 @@ import type { AppApi } from '@airship/contract'
 import { readRange } from './library'
 
 /**
- * 把后端的范围读包装成 foliate-js 需要的 File-like。
+ * Wraps the backend's range reads into the File-like foliate-js needs.
  *
- * 关键点：slice(from, to) 不是一次性读整本，而是返回一个"用到才去取字节"的
- * 懒 Blob。foliate 渲染某一节时只会 slice 那一节用到的范围，
- * 大书（几百 MB 的扫描版除外）内存占用和首开速度都靠这个。
- *
- * 取字节的通道是随包自带的后端进程（api.backend.invoke('range')）——桥面上的 fs 那一面
- * 整族退场了，渲染进程只管渲染，磁盘的随机读归 Node 侧。线上是 base64，
- * 一截 64KB 量级，解一次的成本摊在渲染那一节的解析里不算代价。
+ * The key point: slice(from, to) does not read the whole book at once; it returns a lazy Blob
+ * that "fetches bytes only when used". When foliate renders one section it only slices the ranges
+ * that section needs — for large books (excluding hundred-MB scans) both memory use and first
+ * open time ride on this.
+ * The byte channel is the backend process shipped with the package (api.backend.invoke('range')) —
+ * the whole fs surface on the bridge has retired; the renderer only renders, random disk reads go
+ * to the Node side. The wire carries base64, slices are 64KB-scale, and one decode is negligible
+ * next to parsing the section it feeds.
  */
 
 const CHUNK = 0x8000
 
-/** 书库里的书（按 id，读的是那份副本）或用户刚选来的文件（按绝对路径，导入前 foliate 要先读它） */
+/** A book in the library (by id, reading the stored copy) or a file the user just picked (absolute path — foliate must read it before import) */
 export type ByteSource = { id: string } | { path: string }
 
 function fromB64(b64: string): Uint8Array {

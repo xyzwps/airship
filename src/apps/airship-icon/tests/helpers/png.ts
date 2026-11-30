@@ -1,11 +1,12 @@
 import { deflateSync } from 'node:zlib'
 
 /**
- * 造一张真 PNG（RGBA 8 位、纯色），给容器层与界面层用例当帧内容。
+ * Build a real PNG (RGBA 8-bit, solid color) as frame content for the container and UI test cases.
  *
- * 为什么要真签名 + 真 IHDR：`ico.ts` 判的就是这两样（还有一帧的尺寸要与目录相符），
- * 拿一串假字节喂进去等于把判据跳过。像素是 deflate 出来的合法 IDAT，
- * 所以这张图连浏览器与 ImageMagick 都读得开——"画得对不对"仍归截图走查，这里只管容器。
+ * Why a real signature + real IHDR: those are exactly what `ico.ts` judges (plus each frame's size
+ * agreeing with the directory) — feeding fake bytes would skip the criteria outright. The pixels are
+ * a legal IDAT produced by deflate, so even browsers and ImageMagick can open this image —
+ * "is it drawn right" still belongs to the screenshot walkthrough; this helper only covers the container.
  */
 export const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10]
 
@@ -57,7 +58,7 @@ export function squarePng(size: number, rgba: readonly number[] = [26, 111, 193,
   const raw = new Uint8Array(size * (1 + size * 4))
   for (let y = 0; y < size; y++) {
     const row = y * (1 + size * 4)
-    raw[row] = 0 // 每行行首的滤波字节
+    raw[row] = 0 // the filter byte at the head of each row
     for (let x = 0; x < size; x++) raw.set(rgba, row + 1 + x * 4)
   }
   const parts = [Uint8Array.from(PNG_SIGNATURE), chunk('IHDR', ihdr), chunk('IDAT', new Uint8Array(deflateSync(raw))), chunk('IEND', new Uint8Array(0))]

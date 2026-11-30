@@ -17,7 +17,8 @@ import type { AppApi, AppMeta } from '@airship/contract'
  * What gets mounted is the **real host plus a fake app**: mounting an actual app would drag in that
  * app's whole spec (vcp pulls in the entire ffmpeg probing set), which belongs to `airship-ffmpeg.md`.
  *
- * The quoted Chinese literals below are user-visible UI copy pinned by the specs, so they stay verbatim.
+ * The quoted Chinese literals below are fixture data (app names, body copy, a real book
+ * title), not UI copy: every spec-pinned user-visible sentence in this suite reads English.
  */
 
 const ICON = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='
@@ -38,11 +39,12 @@ describe('the host adds only three things inside an app window', () => {
     const visible = m.text()
     expect(visible).toContain('airship-ffmpeg')
     // this window is that app, it does not need to introduce itself a second time
-    expect(visible, 'an app title bar must not carry the 飞船 prefix').not.toContain('飞船')
+    const brand = m.container.querySelector('.titlebar__brand > span')
+    expect(brand?.textContent, 'an app title bar must not carry the fallback airship prefix').toBe('airship-ffmpeg')
     expect(visible).not.toContain('/')
     expect(m.container.querySelector('.titlebar__app-glyph')).not.toBeNull()
 
-    for (const name of ['最小化', '最大化', '关闭']) {
+    for (const name of ['Minimize', 'Maximize', 'Close']) {
       expect(m.container.querySelector(`[aria-label="${name}"]`), `the title bar is missing the ${name} key`).not.toBeNull()
     }
     m.unmount()

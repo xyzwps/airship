@@ -1,16 +1,18 @@
 /**
- * wslc 输出的读法。
+ * How wslc output is read.
  *
- * 这里只管"外面那层文本怎么变成数据"：NDJSON 的四种排版、日志行的整理、
- * 错误文案的清洗、`<none>` 这类占位值。字段含义与实测形态见原版项目
- * （wslc 3.0.1）留下的样本，用例直接读那些样本而不是手写 JSON。
+ * This file only covers "how the outer text becomes data": the four NDJSON layouts, log-line
+ * tidying, error-text cleaning, and placeholder values like `<none>`. Field meanings and observed
+ * shapes come from the samples left by the original project (wslc 3.0.1); the cases read those
+ * samples directly instead of hand-written JSON.
  */
 
-/* ---------------- 基础取值 ---------------- */
+/* ---------------- basic value reading ---------------- */
 
 /**
- * wslc 把数字写成字符串（`"Containers":"2"`），也可能真写成数字或布尔。
- * 一律按字符串读回来：读不出来就是空串，界面再按"没有值"处理，不在这层抛错。
+ * wslc writes numbers as strings (`"Containers":"2"`), but may also write real numbers or booleans.
+ * Everything is read back as a string: an unreadable value becomes the empty string and the UI
+ * treats it as "no value" — this layer does not throw.
  */
 export function loose(value: unknown): string {
   if (typeof value === 'string') return value
@@ -22,7 +24,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/* ---------------- 列表解析 ---------------- */
+/* ---------------- list parsing ---------------- */
 
 export interface RawContainer {
   id: string
@@ -53,7 +55,7 @@ export interface RawImage {
   digest: string
 }
 
-/** 原文片段留这么长：够认出是哪一行，又不至于把错误条撑爆 */
+/** Source snippets stay this long: enough to identify the row, not enough to blow up the error bar */
 const SNIPPET_CHARS = 120
 
 function readRecords(text: string, kindLabel: string): Record<string, unknown>[] {
@@ -66,21 +68,21 @@ function readRecords(text: string, kindLabel: string): Record<string, unknown>[]
     try {
       parsed = JSON.parse(whole)
     } catch {
-      parsed = undefined // 整块不是合法 JSON，退回逐行
+      parsed = undefined // the whole block is not valid JSON, fall back to per-line reading
     }
     if (parsed !== undefined) {
       if (Array.isArray(parsed)) {
         return parsed.map((item, index) => {
-          if (!isRecord(item)) throw badLine(index + 1, kindLabel, '数组里这一项不是对象', String(item), '项')
+          if (!isRecord(item)) throw badLine(index + 1, kindLabel, 'this array item is not an object', String(item), 'item')
           return item
         })
       }
       if (isRecord(parsed)) return [parsed]
-      throw badLine(1, kindLabel, '不是对象', whole.slice(0, SNIPPET_CHARS), '项')
+      throw badLine(1, kindLabel, 'not an object', whole.slice(0, SNIPPET_CHARS), 'item')
     }
   }
 
-  // NDJSON：每行一个对象，坏行说清是第几行
+  // NDJSON: one object per line; a bad line reports which line it was
   const lines = whole.split('\n')
   const out: Record<string, unknown>[] = []
   for (let i = 0; i < lines.length; i++) {
@@ -92,7 +94,7 @@ function readRecords(text: string, kindLabel: string): Record<string, unknown>[]
     } catch (err) {
       throw badLine(i + 1, kindLabel, err instanceof Error ? err.message : String(err), line)
     }
-    if (!isRecord(parsed)) throw badLine(i + 1, kindLabel, '这一行不是对象', line)
+    if (!isRecord(parsed)) throw badLine(i + 1, kindLabel, 'this line is not an object', line)
     out.push(parsed)
   }
   return out
@@ -103,14 +105,14 @@ function badLine(
   kindLabel: string,
   reason: string,
   line: string,
-  unit: '行' | '项' = '行'
+  unit: 'line' | 'item' = 'line'
 ): Error {
   const snippet = line.length > SNIPPET_CHARS ? `${line.slice(0, SNIPPET_CHARS)}…` : line
-  return new Error(`wslc 输出第 ${lineNumber} ${unit}不是有效的${kindLabel} JSON：${reason}（原文片段：${snippet}）`)
+  return new Error(`wslc output ${unit} ${lineNumber} is not valid ${kindLabel} JSON: ${reason} (source snippet: ${snippet})`)
 }
 
 export function parseContainers(text: string): RawContainer[] {
-  return readRecords(text, '容器').map((row) => {
+  return readRecords(text, 'container').map((row) => {
     const platform = isRecord(row['Platform']) ? row['Platform'] : {}
     return {
       id: loose(row['ID'] ?? row['Id']),
@@ -133,7 +135,7 @@ export function parseContainers(text: string): RawContainer[] {
 }
 
 export function parseImages(text: string): RawImage[] {
-  return readRecords(text, '镜像').map((row) => ({
+  return readRecords(text, 'image').map((row) => ({
     id: loose(row['ID'] ?? row['Id']),
     repository: loose(row['Repository']),
     tag: loose(row['Tag']),
@@ -145,7 +147,7 @@ export function parseImages(text: string): RawImage[] {
   }))
 }
 
-/* ---------------- 容器标签 ---------------- */
+/* ---------------- container labels ---------------- */
 
 export interface LabelEntry {
   key: string
@@ -153,9 +155,10 @@ export interface LabelEntry {
 }
 
 /**
- * wslc 把标签拼成一整条逗号分隔的串，而值自己就可能带逗号（那串 JSON 元数据就是）。
- * 所以只在"逗号 + 后面紧跟像键名的东西 + ="处切刀，并跳过引号与花/方括号内部。
- * 这条串本身有歧义：宁可多拆一条，也不丢内容。
+ * wslc joins labels into one comma-separated string, and the values themselves may contain commas
+ * (that JSON metadata blob does). So cut only at "comma + what looks like a key name + =", skipping
+ * the inside of quotes and curly/square brackets. The string itself is ambiguous: better to split
+ * off one extra entry than to lose content.
  */
 export function parseLabels(raw: string): LabelEntry[] {
   if (raw.trim().length === 0) return []
@@ -196,7 +199,7 @@ function looksLikeNextLabel(text: string, at: number): boolean {
   return i > start && i < text.length && text[i] === '='
 }
 
-/** 标签名的字符集：字母数字加 `.-_/:`（前两个是 docker 惯例，冒号与斜杠来自仓库前缀） */
+/** Label-key charset: alphanumerics plus `.-_/:` (the first two are docker convention, colon and slash come from repository prefixes) */
 const KEY_CHARS = '.-_:/'
 
 function isKeyChar(c: string): boolean {
@@ -211,18 +214,19 @@ function pushLabel(out: LabelEntry[], segment: string): void {
   else out.push({ key: text.slice(0, eq).trim(), value: text.slice(eq + 1).trim() })
 }
 
-/* ---------------- 日志行 ---------------- */
+/* ---------------- log lines ---------------- */
 
-/** 单行最多显示这么多字符：一条异常长的日志不该把界面钉死 */
+/** One line displays at most this many characters: an abnormally long log line must not wedge the UI */
 export const MAX_LINE_CHARS = 4000
 
-export const TRUNCATED_SUFFIX = '…（本行过长，已截断显示）'
+export const TRUNCATED_SUFFIX = '… (this line is too long, display truncated)'
 
 const TIMESTAMP_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\s/
 
 /**
- * 原始输出 → 行数组。空文本给空表；末尾那个由换行符产生的空尾巴不算一行，
- * 中间的空行原样保留——那确实是日志的一部分。
+ * Raw output → array of lines. Empty text gives an empty list; the trailing empty piece produced by
+ * the final newline is not a line, while blank lines in the middle are kept verbatim — they really
+ * are part of the log.
  */
 export function splitLogLines(raw: string | null | undefined): string[] {
   if (!raw) return []
@@ -232,7 +236,7 @@ export function splitLogLines(raw: string | null | undefined): string[] {
   return lines
 }
 
-/** 单行整理：只有本次请求带了 -t 才动行首，认不出来就原样站着 */
+/** Per-line tidying: the line head is touched only when this request carried -t; unrecognized lines stand as-is */
 export function prettyLine(line: string, timestamps: boolean): string {
   const text = timestamps ? replaceTimestampPrefix(line) : line
   return text.length > MAX_LINE_CHARS ? `${text.slice(0, MAX_LINE_CHARS)}${TRUNCATED_SUFFIX}` : text
@@ -251,20 +255,21 @@ function replaceTimestampPrefix(line: string): string {
   return `${clockOf(new Date(at))}${line.slice(stamp.length)}`
 }
 
-/** 本地 时:分:秒.毫秒 */
+/** Local hh:mm:ss.mmm */
 export function clockOf(date: Date): string {
   const pad = (n: number, w = 2): string => String(n).padStart(w, '0')
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`
 }
 
-/* ---------------- 错误文案 ---------------- */
+/* ---------------- error wording ---------------- */
 
-/** wslc 挂在每个错误后面的那句样板话，对使用者没有价值 */
+/** wslc appends this boilerplate after every error; worthless to the user. It matches the raw
+ * Chinese output of wslc itself, so the marker stays Chinese — it is the judgment, not copy. */
 const BOILERPLATE = '如果此错误是意外错误'
 
-export const WSLC_FAILED = 'wslc 命令执行失败。'
+export const WSLC_FAILED = 'wslc command failed.'
 
-/** stderr → 错误条上那一句：丢掉样板话、丢掉空行，其余连成一句 */
+/** stderr → the one sentence on the error bar: drop the boilerplate, drop blank lines, join the rest */
 export function cleanWslcError(stderr: string | null | undefined): string {
   if (!stderr || stderr.trim().length === 0) return WSLC_FAILED
   const kept = stderr
@@ -274,16 +279,16 @@ export function cleanWslcError(stderr: string | null | undefined): string {
   return kept.length === 0 ? WSLC_FAILED : kept.join(' ')
 }
 
-/** 手上只有异常时的那一句 */
+/** The one sentence when all you hold is an exception */
 export function errorMessage(err: unknown): string {
   if (err instanceof Error && err.message.trim().length > 0) return err.message
   return cleanWslcError(String(err ?? ''))
 }
 
-/* ---------------- 删除冲突与拉取结果 ---------------- */
+/* ---------------- removal conflict and pull result ---------------- */
 /**
- * 只有"镜像正被容器使用"这一类失败才允许把按钮升级成强制删除；
- * 其它失败（找不到镜像等）绝不给出这个破坏性选项。
+ * Only the "image in use by containers" class of failure may upgrade the button to force delete;
+ * any other failure (image not found, etc.) never surfaces that destructive option.
  */
 const CONFLICT_MARKERS = ['must force', 'unable to remove repository reference', 'ERROR_SHARING_VIOLATION']
 
@@ -293,7 +298,7 @@ export function isRemovalConflict(text: string | null | undefined): boolean {
   return CONFLICT_MARKERS.some((marker) => lower.includes(marker.toLowerCase()))
 }
 
-/** `wslc pull` 的详细输出末尾挂着 Status: 一行，它能区分"真下载了"和"本来就最新" */
+/** `wslc pull`'s detailed output ends with a Status: line, which distinguishes "actually downloaded" from "already up to date" */
 export function pullIsUpToDate(stdout: string | null | undefined): boolean {
   if (!stdout) return false
   let status = ''

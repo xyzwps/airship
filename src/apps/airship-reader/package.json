@@ -2,7 +2,7 @@
   "name": "@airship/airship-reader",
   "version": "0.3.0",
   "private": true,
-  "description": "Reader：EPUB 与 MOBI 的本地阅读器",
+  "description": "Reader: a local EPUB and MOBI reader",
   "type": "module",
   "devDependencies": {
     "@airship/contract": "*",

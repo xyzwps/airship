@@ -1,68 +1,74 @@
 /**
- * 渲染侧的显示与本地校验——从前散在 `client.ts` 与 `transfer.ts` 里，
- * 那两族随网络层搬进了后端进程，这些留在窗口这一侧的收进这一份。
+ * Rendering-side display and local validation — these used to be scattered across
+ * `client.ts` and `transfer.ts`; those families moved into the backend process with
+ * the network layer, and what stayed on the window side is gathered here.
  *
- * 这里没有一处网络、也没有一处盘：全是"这句话怎么说、这个名字行不行"。
- * 措辞是契约的一部分（册子钉的就是这几句），所以它们在这里、不在组件里。
+ * Not one line of network and not one touch of disk lives in this file: it is all
+ * "how to phrase this sentence, is this name acceptable". The wording is part of the
+ * contract (the book pins these very sentences), so they live here, not in components.
  */
 
-/** 服务端一次复制的上限：5 GB（S3 的 CopyObject 契约，兼容端点照抄） */
+/** The server-side single-copy ceiling: 5 GB (the S3 CopyObject contract; compatible endpoints copy it) */
 export const COPY_SOURCE_LIMIT = 5 * 1024 * 1024 * 1024
 
-/** 超过一次复制上限时界面念的那句：两个数都要在场（判据 OS-049） */
+/** What the UI reads when the one-copy limit is exceeded: both numbers must be present (criterion OS-049) */
 export function copyTooBigText(bytes: number): string {
-  return `这个对象有 ${formatSize(bytes)}，超过服务端一次复制的 5 GB，改不了`
+  return `This object is ${formatSize(bytes)}, over the 5 GB server-side single-copy limit; it cannot be renamed`
 }
 
 /**
- * 新建桶时先在本地判这几条，判出来的原因要能读。
+ * Checks run locally before creating a bucket; each failure must read as a plain reason.
  *
- * 只收**不含句点**的名字：这样 S3 那侧关于句点的几条规矩（不能相邻、不能是 IP 形式）
- * 根本用不上，也就不需要在这里复述一遍别家的规范。
- * 剩下的规矩（区域特有的长度、保留名）交给端点，它拒了就把它的原话念出来。
- * 返回空串就是合格。
+ * Only names **without dots** are accepted: that way the S3 dot rules (no adjacent
+ * dots, no IP-style names) never come into play, and this file has no need to
+ * restate another vendor's spec. Everything else (region-specific lengths, reserved
+ * names) is left to the endpoint — when it refuses, its own words are shown.
+ * An empty return string means acceptable.
  */
 export function validateBucketName(name: string): string {
-  if (name === '') return '桶名是空的'
-  if (name.length < 3 || name.length > 63) return `桶名要 3 到 63 个字符，现在 ${name.length} 个`
-  if (!/^[a-z0-9-]+$/.test(name)) return '桶名只能用小写字母、数字与连字符'
-  if (!/^[a-z0-9]/.test(name) || !/[a-z0-9]$/.test(name)) return '桶名首尾要是字母或数字'
+  if (name === '') return 'The bucket name is empty'
+  if (name.length < 3 || name.length > 63) return `Bucket names must be 3 to 63 characters, this one has ${name.length}`
+  if (!/^[a-z0-9-]+$/.test(name)) return 'Bucket names may only use lowercase letters, digits, and hyphens'
+  if (!/^[a-z0-9]/.test(name) || !/[a-z0-9]$/.test(name)) return 'Bucket names must start and end with a letter or digit'
   return ''
 }
 
 /**
- * 新建目录时先在本地判这几条。
+ * Checks run locally before creating a directory.
  *
- * 目录名就是键里的一段，所以只判"这一段自己"的规矩：带斜杠等于一次建好几层，
- * 那不是这颗键该做的事。同名那一档比的是**当前这一层里已经列出来的目录行**，
- * 端点侧没有"目录已存在"这种拒绝——它只会把那个零字节标记再存一遍。
- * 返回空串就是合格。
+ * A directory name is one segment of a key, so only "this segment itself" is judged:
+ * a slash would create several levels at once, which is not what this button does.
+ * The duplicate-name check compares against **the directory rows already listed in
+ * this level** — the endpoint side has no "directory exists" refusal; it would just
+ * store the zero-byte marker again. An empty return string means acceptable.
  */
 export function validateDirName(name: string, siblings: string[]): string {
-  if (name === '') return '目录名是空的'
-  if (name.includes('/')) return '目录名里不要带斜杠，一次建一层'
-  if (siblings.includes(name)) return `这一层里已经有叫 ${name} 的目录`
+  if (name === '') return 'The directory name is empty'
+  if (name.includes('/')) return 'Do not put a slash in the directory name; create one level at a time'
+  if (siblings.includes(name)) return `This level already has a directory named ${name}`
   return ''
 }
 
 /**
- * 重命名对象时先在本地判这几条。
+ * Checks run locally before renaming an object.
  *
- * 新名字就是键在当前这一层里的那一段，所以斜杠那一档与建目录同规矩。
- * 同名那一档比的是**当前这一层里已经列出来的对象行**（不含自己）——
- * 端点对 CopyObject 没有"目标已存在就拒"这一说，它会直接盖上去，所以只能在动手之前拦。
- * 名字没改也拦下来：转一圈复制再删掉、端点上什么都没变，那一趟不值得走。
- * 返回空串就是合格。
+ * The new name is one segment of the key within the current level, so the slash rule
+ * matches the create-directory rule. The duplicate-name check compares against
+ * **the object rows already listed in this level** (excluding itself) — the endpoint
+ * does not refuse a CopyObject onto an existing target, it overwrites, so the only
+ * place to stop it is before anything happens. An unchanged name is also stopped:
+ * copying around and deleting, leaving the endpoint exactly as it was, is a trip not
+ * worth taking. An empty return string means acceptable.
  */
 export function validateRename(name: string, currentName: string, siblings: string[]): string {
-  if (name === '') return '新名字是空的'
-  if (name.includes('/')) return '新名字里不要带斜杠，一次只改这一层的名字'
-  if (name === currentName) return '名字没变，什么都没动'
-  if (siblings.includes(name)) return `这一层里已经有叫 ${name} 的对象`
+  if (name === '') return 'The new name is empty'
+  if (name.includes('/')) return 'Do not put a slash in the new name; rename only within this level'
+  if (name === currentName) return 'The name did not change; nothing would move'
+  if (siblings.includes(name)) return `This level already has an object named ${name}`
   return ''
 }
 
-/** 人读的大小：整块存储的字节数在界面上念成一串数字没人看得懂 */
+/** Human-readable size: raw byte counts for stored blobs read as noise on screen */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   const units = ['KB', 'MB', 'GB', 'TB']
@@ -76,7 +82,7 @@ export function formatSize(bytes: number): string {
   return `${text} ${units[unit]}`
 }
 
-/** 人读的时间：只到分钟，秒在文件列表里没意义 */
+/** Human-readable time: down to the minute — seconds mean nothing in a file list */
 export function formatTime(iso: string): string {
   if (iso === '') return ''
   const d = new Date(iso)
@@ -86,10 +92,11 @@ export function formatTime(iso: string): string {
 }
 
 /**
- * 上传时要写进对象的内容类型。
+ * The content type written into the object on upload.
  *
- * 只认这一小张表：认不出的一律 `application/octet-stream`，
- * 那正是 S3 自己的默认值——猜一个 `text/plain` 反而会把二进制文件在浏览器里打开成乱码。
+ * Only this small table is consulted: anything unrecognized becomes
+ * `application/octet-stream`, which is S3's own default — guessing `text/plain`
+ * instead would open a binary file as garbled text in the browser.
  */
 const TYPES: Record<string, string> = {
   txt: 'text/plain; charset=utf-8',
@@ -114,7 +121,7 @@ export function contentTypeOf(name: string): string {
   return TYPES[name.slice(dot + 1).toLowerCase()] ?? 'application/octet-stream'
 }
 
-/** 键与本地文件名之间的那道拼接：当前前缀 + 文件名，斜杠不重复 */
+/** Joining a key with a local file name: current prefix + file name, never a doubled slash */
 export function joinKey(prefix: string, fileName: string): string {
   return prefix === '' ? fileName : `${prefix}${fileName}`
 }

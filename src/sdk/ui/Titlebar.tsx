@@ -39,8 +39,8 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
             <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
           </svg>
         )}
-        {/* an app window reads only the app name: this window is that app, a "飞船 / " prefix would be redundant self-introduction */}
-        <span>{here ?? '飞船'}</span>
+        {/* an app window reads only the app name: this window is that app, an "airship / " prefix would be redundant self-introduction */}
+        <span>{here ?? 'airship'}</span>
       </div>
 
       <div className="titlebar__center">{center ?? ''}</div>
@@ -50,8 +50,8 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
           type="button"
           className="titlebar__btn"
           onClick={() => setMode(next)}
-          aria-label={`主题：${THEME_LABEL[mode]}，点一下换成${THEME_LABEL[next]}`}
-          title={`主题：${THEME_LABEL[mode]}（点一下换成${THEME_LABEL[next]}）`}
+          aria-label={`Theme: ${THEME_LABEL[mode]}, click to switch to ${THEME_LABEL[next]}`}
+          title={`Theme: ${THEME_LABEL[mode]} (click to switch to ${THEME_LABEL[next]})`}
         >
           <ThemeGlyph mode={mode} />
         </button>
@@ -60,7 +60,7 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
           type="button"
           className="titlebar__btn"
           onClick={() => void window.airship.window.minimize()}
-          aria-label="最小化"
+          aria-label="Minimize"
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <path d="M0 5h10" stroke="currentColor" strokeWidth="1" />
@@ -71,7 +71,7 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
           type="button"
           className="titlebar__btn"
           onClick={() => void window.airship.window.toggleMaximize()}
-          aria-label={maximized ? '还原' : '最大化'}
+          aria-label={maximized ? 'Restore' : 'Maximize'}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             {maximized ? (
@@ -89,7 +89,7 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
           type="button"
           className="titlebar__btn titlebar__btn--close"
           onClick={() => void window.airship.window.close()}
-          aria-label="关闭"
+          aria-label="Close"
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <path d="M0 0l10 10M10 0L0 10" stroke="currentColor" strokeWidth="1" />

@@ -1,21 +1,26 @@
 /**
- * FFmpeg 应用自带的后端：ffmpeg 的可执行文件由这份文件自己找、自己起，runtime 不认识它。
+ * The FFmpeg app's own backend: this file finds and launches the ffmpeg executable itself; the runtime does not know it.
  *
- * 它是随包归档的 `backend.js`（产包流水把这份文件 bundle 到包根），runtime 只负责把它
- * 起成一个 Node 进程并把调用喂进来；`child_process` 在这条线上是普通能力，不是特权。
+ * It ships inside the package as `backend.js` (the pack pipeline bundles this file to the package root);
+ * the runtime only starts it as a Node process and feeds calls in; `child_process` on this line is an
+ * ordinary capability, not a privilege.
  *
- * 线与规矩（契约见 airship 文档的 backend 一节）：
- *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
- *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 要流式给界面的活儿用 `{ event: true, method, payload }` 主动推——`invoke` 只等 30 秒回话，
- *     转码动辄几十分钟，所以 `start` 提交即应答，结束走 `job:exit` 事件。
+ * The wire and its rules (contract in the airship docs' backend section):
+ *   - The FIRST thing after start is `{ ready: true }`; only then does the runtime feed calls in;
+ *   - the runtime sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ *   - work that must stream to the UI pushes actively via `{ event: true, method, payload }` — `invoke` waits
+ *     only 30 s for a reply while transcoding easily runs tens of minutes, so `start` answers on submission
+ *     and completion arrives as a `job:exit` event.
  *
- * 找 ffmpeg 是这台机器上的知识，按顺序试四份来路：环境变量 `AIRSHIP_FFMPEG_PATH`（工装与开发用）
- *   → PATH 里的 `ffmpeg.exe` → python 的 imageio_ffmpeg 报的路径 → 已知 python 安装根下那张静态 exe。
- * 找不到就返回 null：界面据此念"ffmpeg 不可用"，命令行原样交给用户也是一条能走通的路。
+ * Finding ffmpeg is knowledge about this machine; four sources are tried in order: the
+ * `AIRSHIP_FFMPEG_PATH` environment variable (harness and development) → `ffmpeg.exe` on PATH →
+ * the path python's imageio_ffmpeg reports → the static exe under known python install roots.
+ * When nothing is found it returns null: the UI then reads "ffmpeg unavailable", and handing the command
+ * line to the user verbatim remains a viable path.
  *
- * 除进程那几件事，这份后端还替界面碰盘（`stat` / `head` / `copy` / `remove` / `list`）：
- * 判据在 `backendStore.ts`，这里只给 node 版的实现——渲染侧不管 fs，路径由这个应用自己拼。
+ * Besides the process verbs, this backend also touches disk for the UI (`stat` / `head` / `copy` / `remove` / `list`):
+ * the rules live in `backendStore.ts`; this file only provides the node implementation — the renderer never
+ * touches fs, and paths are assembled by this app itself.
  */
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -25,13 +30,13 @@ import { delimiter, dirname, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { handleFile, isFileMethod, type BackendIo } from './backendStore'
 
-/** runtime（utilityProcess）给的消息端口——Electron 那份类型不在这里，声明够用的形状 */
+/** The message port runtime (utilityProcess) gives us — Electron's typing is not here; declare the shape we need */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: unknown } }) => void): void
   postMessage(message: unknown): void
 }
 
-/** 一次调用的回话：{ seq, method, payload }，payload 由各个方法自己解释 */
+/** One call's exchange: { seq, method, payload }; payload is interpreted by each method itself */
 interface Incoming {
   seq?: number
   method?: string
@@ -61,7 +66,7 @@ function isFile(p: string): boolean {
   }
 }
 
-/** PATH 里找同名可执行文件；某个条目读不了就跳过，不让整次发现失败 */
+/** Look for the same-named executable on PATH; an unreadable entry is skipped rather than failing the whole discovery */
 function fromPath(): string | null {
   const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
   for (const dir of (process.env.PATH ?? process.env.Path ?? '').split(delimiter)) {
@@ -75,7 +80,7 @@ function looksLikeFfmpeg(name: string): boolean {
   return lower.startsWith('ffmpeg') && (lower.endsWith('.exe') || !lower.includes('.'))
 }
 
-/** 在若干 python 安装根下摸 imageio_ffmpeg 的静态 exe */
+/** Feel around several python install roots for imageio_ffmpeg's static exe */
 function fromImageio(): string | null {
   const roots = [
     process.env.APPDATA ? join(process.env.APPDATA, 'Python') : null,
@@ -93,7 +98,7 @@ function fromImageio(): string | null {
       continue
     }
     for (const py of pythons) {
-      // 两种装法：%APPDATA%/Python/Python313/site-packages 和 <安装目录>/Lib/site-packages
+      // Two install layouts: %APPDATA%/Python/Python313/site-packages and <install dir>/Lib/site-packages
       for (const dir of [
         join(root, py, 'site-packages', 'imageio_ffmpeg', 'binaries'),
         join(root, py, 'Lib', 'site-packages', 'imageio_ffmpeg', 'binaries')
@@ -112,7 +117,7 @@ function fromImageio(): string | null {
   return null
 }
 
-/** 问 imageio_ffmpeg 自己要路径，最准，但要求 python 在 PATH 上 */
+/** Ask imageio_ffmpeg for its own path — most accurate, but python must be on PATH */
 function fromPythonModule(): string | null {
   for (const py of ['python', 'python3', 'py']) {
     try {
@@ -124,13 +129,13 @@ function fromPythonModule(): string | null {
       const out = (res.stdout ?? '').trim()
       if (res.status === 0 && out && isFile(out)) return out
     } catch {
-      /* 没有这个解释器就试下一个 */
+      /* No such interpreter — try the next one */
     }
   }
   return null
 }
 
-/** 发现结果留在进程里：每次调用重扫一遍 PATH 与几个 python 根，界面上每问一句就得等一下 */
+/** Discovery stays cached in the process: re-scanning PATH and the python roots on every call would make the UI wait on every question */
 function locate(force = false): string | null {
   if (searched && !force) return cached
   searched = true
@@ -142,7 +147,7 @@ function locate(force = false): string | null {
 
 function needExe(): string {
   const exe = locate()
-  if (!exe) throw new Error(`没找到 ffmpeg：装一个，或设环境变量 ${ENV_KEY} 指向它的完整路径`)
+  if (!exe) throw new Error(`ffmpeg not found: install one, or set the environment variable ${ENV_KEY} to its full path`)
   return exe
 }
 
@@ -155,7 +160,7 @@ function argsOf(payload: unknown): string[] {
   return Array.isArray(raw.args) ? raw.args.map((a) => String(a)) : []
 }
 
-/** 真盘上的 io：文件动词的判据在 backendStore.ts，这里只是 node:fs 的实现 */
+/** Real-disk io: the file verbs' rules are in backendStore.ts; this is just the node:fs implementation */
 const fileIo: BackendIo = {
   stat: async (path) => {
     try {
@@ -198,7 +203,7 @@ const fileIo: BackendIo = {
   }
 }
 
-/** 一次性跑完：探测、抽字幕、取 60 秒字幕预览——拿到完整输出才算回话 */
+/** One-shot runs: probing, subtitle extraction, the 60-second preview — the reply waits for full output */
 function run(args: string[]): Promise<RunResult> {
   const exe = needExe()
   return new Promise<RunResult>((resolve, reject) => {
@@ -228,9 +233,9 @@ function run(args: string[]): Promise<RunResult> {
   })
 }
 
-/** 流式任务：提交即应答，进度与结束经 job:chunk / job:exit 推回本窗口 */
+/** Streaming job: answers at submit time; progress and completion are pushed back to this window via job:chunk / job:exit */
 function start(jobId: string, args: string[]): { jobId: string } {
-  if (jobs.has(jobId)) throw new Error(`任务 ${jobId} 还在跑`)
+  if (jobs.has(jobId)) throw new Error(`Job ${jobId} is still running`)
   const exe = needExe()
   const child = spawn(exe, args, { windowsHide: true, env: process.env }) as ChildProcessWithoutNullStreams
   jobs.set(jobId, child)
@@ -241,10 +246,10 @@ function start(jobId: string, args: string[]): { jobId: string } {
   child.stderr.on('data', (b: Buffer) => push('job:chunk', { jobId, stream: 'stderr', text: decErr.write(b) }))
   child.on('error', (err) => {
     jobs.delete(jobId)
-    push('job:exit', { jobId, code: null, signal: null, error: `起不来 ${exe}：${String(err)}` })
+    push('job:exit', { jobId, code: null, signal: null, error: `Failed to start ${exe}: ${String(err)}` })
   })
   child.on('close', (code, signal) => {
-    // 解码器里剩下的半截中文要先吐完，否则报错取的那几行少个尾巴
+    // Flush the half-formed multi-byte tail still sitting in the decoder, or the error lines lose their end
     const tail = decErr.end()
     if (tail) push('job:chunk', { jobId, stream: 'stderr', text: tail })
     jobs.delete(jobId)
@@ -256,18 +261,18 @@ function start(jobId: string, args: string[]): { jobId: string } {
 function kill(jobId: string): boolean {
   const child = jobs.get(jobId)
   if (!child) return false
-  // SIGKILL 直接带走：转码跑到一半停掉不该等它收尾
+  // SIGKILL takes it directly: stopping a half-run transcode should not wait for it to wrap up
   return child.kill('SIGKILL')
 }
 
-/** 后端进程自己收摊前把名下的 ffmpeg 带走：utilityProcess.kill 只杀这一层 */
+/** The backend process takes its ffmpegs with it before exiting: utilityProcess.kill only kills this layer */
 function killAll(): number {
   let n = 0
   for (const child of jobs.values()) {
     try {
       if (child.kill('SIGKILL')) n++
     } catch {
-      /* 已经没了 */
+      /* Already gone */
     }
   }
   jobs.clear()
@@ -281,7 +286,7 @@ function handle(method: string, payload: unknown): unknown {
   if (method === 'start') return start(String((payload as { jobId?: unknown })?.jobId ?? ''), argsOf(payload))
   if (method === 'kill') return kill(String((payload as { jobId?: unknown })?.jobId ?? ''))
   if (method === 'killAll') return killAll()
-  throw new Error(`后端不认的方法：${method}`)
+  throw new Error(`Unknown backend method: ${method}`)
 }
 
 parent.on('message', (event: { data?: Incoming }) => {
@@ -289,7 +294,7 @@ parent.on('message', (event: { data?: Incoming }) => {
   void Promise.resolve(handle(String(method), payload))
     .then((value) => parent.postMessage({ seq, ok: true, value }))
     .catch((e: unknown) => {
-      // 回给前端的 error 就是要念给用户听的人话——别回堆栈
+      // The error back to the front end is the plain language a user is meant to read — never a stack
       parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
     })
 })

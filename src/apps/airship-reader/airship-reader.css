@@ -1,4 +1,4 @@
-/* 墨读：书架 + 阅读器 */
+/* Reader: bookshelf + reader */
 
 .books-shelf {
   flex: 1;
@@ -143,7 +143,7 @@
   opacity: 1;
 }
 
-/* ---------- 阅读器 ---------- */
+/* ---------- Reader view ---------- */
 
 .books-reader {
   flex: 1;

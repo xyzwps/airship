@@ -3,24 +3,25 @@ import { HELP, type HelpKey } from './help'
 import { HelpDemo } from './HelpDemos'
 
 /**
- * 参数旁边那颗 ?：指针放上去念出「它干什么」与「代价是什么」。
+ * The ? beside a parameter: hover it and you get "what it does" and "what it costs".
  *
- * 这几条规矩是这一件的难点，都在代码里钉着：
- *   - 文件名是 HelpTip 而不是 Help：Windows 的大小写不敏感会把 `./Help` 解析到文案文件 `help.ts` 上
- *   - 卡片 `position: fixed`：面板自己会滚动，绝对定位会被 `overflow` 剪掉半张卡
- *   - 问号与卡片是同一块热区：指针从问号挪到卡片上不算离开（中间隔着 GAP 那点空，
- *     所以离开之后留一拍缓冲，另一侧接得上就不收）；卡片因此吃鼠标，里面的文字也选得中
- *   - 它是纯图标键，所以 `aria-label` 与 `role="tooltip"` 是强制项，键盘 Tab 上去也出
+ * These rules are the hard part of this piece, all nailed down in the code:
+ *   - The file is named HelpTip, not Help: Windows' case-insensitivity would resolve `./Help` onto the copy file `help.ts`
+ *   - The card is `position: fixed`: the panels scroll themselves, and absolute positioning would have `overflow` clip half the card off
+ *   - The question mark and the card are one hot zone: moving the pointer from the mark onto the card does not count as leaving
+ *     (the GAP of air between them is why a grace tick is kept after leaving — if the other side catches it in time, the card stays);
+ *     the card therefore eats the mouse, and its text can be selected
+ *   - It is a pure icon button, so `aria-label` and `role="tooltip"` are mandatory; keyboard Tab onto it shows the card too
  */
 
 const GAP = 8
 const EDGE = 8
-/** 问号与卡片之间隔着 GAP 那点空，指针挪过去要花时间：这一拍之内接得上就不收 */
+/** The GAP of air between mark and card takes time to cross: within this beat, if the other side catches the pointer, the card stays */
 const LEAVE_MS = 160
 
 /**
- * 圈里一个问号。描边风格跟着 SDK 的 IconButton 那批图形走（同宽、同圆头），
- * 这样它与「详情」那颗圈里带 i 的键在视觉上是同一家人。
+ * A question mark in a circle. The stroke style follows the SDK's IconButton glyph family (same width,
+ * same round caps), so it reads as kin to the circled-i "details" buttons.
  */
 function QuestionGlyph(): JSX.Element {
   const box = { width: 15, height: 15, viewBox: '0 0 16 16', 'aria-hidden': true } as const
@@ -40,7 +41,7 @@ function QuestionGlyph(): JSX.Element {
   )
 }
 
-/** 卡片摆在哪、翻没翻面、箭头离卡片左边多远 */
+/** Where the card sits, whether it flipped, and how far the caret is from the card's left edge */
 export interface Where {
   left: number
   top: number
@@ -49,9 +50,9 @@ export interface Where {
 }
 
 /**
- * 摆位就这一处算术，输入全是数字，所以能单独拿数验证（VC-081）。
- * 竖着先往下；下面放不下就翻到上面，箭头跟着从卡片上边挪到下边。
- * 横着以问号为中心，被视口夹住时卡片会挪开，但箭头得自己找回问号那一列。
+ * This is the whole placement arithmetic — inputs are all numbers, so it can be verified with pure numbers (VC-081).
+ * Vertically go below first; if the card does not fit below, flip above and the caret moves from the card's top edge to its bottom.
+ * Horizontally center on the mark; when the viewport squeezes the card aside, the caret must find the mark's column again.
  */
 export function placeCard(
   btn: { left: number; top: number; bottom: number; width: number },
@@ -62,7 +63,7 @@ export function placeCard(
   const below = btn.bottom + GAP
   const flip = size.h > 0 && below + size.h > view.h - EDGE
   const left = Math.min(Math.max(cx - size.w / 2, EDGE), Math.max(EDGE, view.w - size.w - EDGE))
-  // 14 是把尖从圆角上挪开的最小距离：贴边也要看得出那是支箭，不是卡片的一个角
+  // 14 is the minimum distance that pulls the caret clear of the rounded corner: even pinned to the edge it must read as an arrow, not a card corner
   const caretX = Math.min(Math.max(cx - left, 14), Math.max(14, size.w - 14))
   return { left, top: flip ? Math.max(EDGE, btn.top - GAP - size.h) : below, caretX, side: flip ? 'above' : 'below' }
 }
@@ -82,13 +83,13 @@ export function Help({ k }: { k: HelpKey }): JSX.Element {
     }
   }
 
-  /** 指针落到问号或卡片任意一侧：算"还在看"，把那一拍缓冲撤掉 */
+  /** The pointer lands on either side, mark or card: that counts as "still reading" — cancel the grace tick */
   const stay = useCallback((): void => {
     stop()
     setOpen(true)
   }, [])
 
-  /** 离开这一侧：先不收，等一拍——指针接住另一侧就留下，否则收 */
+  /** Leaving this side: do not collapse yet, wait one beat — if the pointer catches the other side the card stays, otherwise it goes */
   const leaveSoon = useCallback((): void => {
     stop()
     timer.current = window.setTimeout(() => {
@@ -97,11 +98,11 @@ export function Help({ k }: { k: HelpKey }): JSX.Element {
     }, LEAVE_MS)
   }, [])
 
-  /** 按按钮的位置摆卡片：横着居中、竖着先往下，下面放不下就翻到上面；箭头始终指着问号 */
+  /** Place the card by the button: centered horizontally, below first; flip above when it does not fit; the caret always points at the mark */
   const place = useCallback((): void => {
     const r = btn.current?.getBoundingClientRect()
     if (!r) return
-    // 按钮被滚出视口了，卡片贴在边上没有意义
+    // The button scrolled out of the viewport; pinning the card to an edge would be meaningless
     if (r.bottom < 0 || r.top > window.innerHeight) {
       setOpen(false)
       return
@@ -117,12 +118,12 @@ export function Help({ k }: { k: HelpKey }): JSX.Element {
     )
   }, [])
 
-  // 先按 0,0 渲染一帧拿高度，再在同一趟布局里挪到位——绘制之前完成，看不到跳
+  // Render one frame at 0,0 to measure the height, then move into place within the same layout pass — done before paint, no visible jump
   useLayoutEffect(() => {
     if (open) place()
   }, [open, place])
 
-  // 悬浮期间窗口 resized 或任何一层滚动，按钮会跑位：卡片跟着重摆，接不上（滚出视口）就收
+  // While hovered, a window resize or any layer of scroll moves the button: the card re-places along, and collapses if it loses contact (scrolled out of view)
   useEffect(() => {
     if (!open) return
     window.addEventListener('resize', place)
@@ -133,7 +134,7 @@ export function Help({ k }: { k: HelpKey }): JSX.Element {
     }
   }, [open, place])
 
-  // 卸载时把没跑完的那一拍清掉，别让它在已死的组件上 setState
+  // On unmount, clear the unfinished grace tick so it never setState on a dead component
   useEffect(() => stop, [])
 
   return (
@@ -143,7 +144,7 @@ export function Help({ k }: { k: HelpKey }): JSX.Element {
         type="button"
         className="vcp__help"
         data-help={k}
-        aria-label={`说明：${entry.title}`}
+        aria-label={`Help: ${entry.title}`}
         aria-describedby={open ? `vcp-help-${k}` : undefined}
         onMouseEnter={stay}
         onMouseLeave={leaveSoon}
@@ -171,11 +172,11 @@ export function Help({ k }: { k: HelpKey }): JSX.Element {
         >
           <div className="vcp__help-title">{entry.title}</div>
           <div className="vcp__help-line">
-            <span className="vcp__help-tag">作用</span>
+            <span className="vcp__help-tag">What it does</span>
             <span>{entry.what}</span>
           </div>
           <div className="vcp__help-line">
-            <span className="vcp__help-tag">代价</span>
+            <span className="vcp__help-tag">What it costs</span>
             <span>{entry.cost}</span>
           </div>
           {entry.demo && <HelpDemo name={entry.demo} />}

@@ -1,12 +1,13 @@
 import { PutObjectCommand, S3Client, CreateBucketCommand, HeadBucketCommand, ListBucketsCommand } from '@aws-sdk/client-s3'
 
 /**
- * 给本机 RustFS 灌一份可验证的材料：两个桶、几层前缀、一段中文文本、一张位图。
+ * Seed this machine's RustFS with verifiable material: two buckets, several prefix levels, a piece of
+ * Chinese text, one bitmap.
  *
- * 它是 S3 那个应用 `just shot` 与真机走查吃的材料，跟 make-mobi.py / make-jingang-epub.py 同一族：
- * 判据要看得见，就得先有东西可看。
+ * It is the material the S3 app eats during `just shot` and real-machine walkthroughs — same family as
+ * make-mobi.py / make-jingang-epub.py: for a judgment to be visible, there must first be something to look at.
  *
- * 用法（本机起着 RustFS）：
+ * Usage (RustFS running locally):
  *   node code/make-rustfs-demo.mjs
  *   S3_ENDPOINT=http://localhost:9000 S3_AK=rustfsadmin S3_SK=rustfsadmin node code/make-rustfs-demo.mjs
  */
@@ -30,7 +31,7 @@ const PNG_1PX = Buffer.from(
   'base64'
 )
 
-/** 一张最小的真位图：预览那一条判据要的是"图真画出来了"，好看与否不归它管 */
+/** The keys and bodies below are demo material the S3 app displays — Chinese data stays (same family as the GBK fixtures): what the preview criterion wants is "a real bitmap got drawn", whether it looks good is not its concern */
 const items = [
   { bucket: 'demo', key: '说明.txt', body: Buffer.from(TEXT, 'utf8'), type: 'text/plain; charset=utf-8' },
   { bucket: 'demo', key: 'logs/2026-11/run.txt', body: Buffer.from('这一条在 logs/2026-11/ 这一层里。\n', 'utf8'), type: 'text/plain; charset=utf-8' },
@@ -43,10 +44,10 @@ const items = [
 async function ensureBucket(name) {
   try {
     await client.send(new HeadBucketCommand({ Bucket: name }))
-    return '已有'
+    return 'existing'
   } catch {
     await client.send(new CreateBucketCommand({ Bucket: name }))
-    return '新建'
+    return 'created'
   }
 }
 
@@ -56,8 +57,8 @@ for (const name of ['demo', 'archive']) {
 
 for (const it of items) {
   await client.send(new PutObjectCommand({ Bucket: it.bucket, Key: it.key, Body: it.body, ContentType: it.type }))
-  console.log(`put ${it.bucket}/${it.key} ${it.body.length} 字节`)
+  console.log(`put ${it.bucket}/${it.key} ${it.body.length} bytes`)
 }
 
 const list = await client.send(new ListBucketsCommand({}))
-console.log('列出来是：', (list.Buckets ?? []).map((b) => b.Name).join(', '))
+console.log('listed buckets:', (list.Buckets ?? []).map((b) => b.Name).join(', '))

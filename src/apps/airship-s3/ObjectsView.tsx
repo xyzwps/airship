@@ -5,23 +5,30 @@ import type { ObjectRow } from './backendStore.ts'
 import './icons.ts'
 
 /**
- * 右边这一栏：面包屑 + 当前这一层的对象表 + 页脚（路径与翻页）。
+ * The middle column: breadcrumb + the object table for the current level + footer (path and paging).
  *
- * 行里只留认得出这个对象的东西（名字、大小、时间），动作挂在行尾的图标键上——
- * 文字按钮会把列撑满，一列几十行各挂四颗键，表就只剩键了。
- * 图标键必须带悬停说明与无障碍名称，这是这个仓库的硬规矩。
+ * A row carries only what identifies the object (name, size, time); actions hang on icon
+ * buttons at the row's end — text buttons would fill every column, and a few dozen rows
+ * each with four buttons would leave nothing but buttons. Icon buttons must ship a hover
+ * title and an accessible name: a hard rule of this repository.
  *
- * 单击一行 = 选中它（右侧出详情与预览）；目录行单击是进去，它那一列只有一颗删键——
- * 目录与桶在端点上没有改名的接口，重命名这一颗只挂在对象行上（判据见册子 OS-050）。
+ * Clicking a row = selecting it (details and preview on the right); clicking a directory
+ * row enters it. A directory row carries a single delete button — directories and buckets
+ * have no rename API on an endpoint, so the rename button only hangs on object rows
+ * (criterion OS-050 in the book).
  *
- * 行号列按段记：每段从 1 数起，目录行也算一行（判据 OS-057）。
- * 翻页在页脚，钉在栏底（只有表在滚）：「上一页」、「本页 M 个」、「下一页」。
- * 一段是端点回多少行就画多少行（照单全收，判据 OS-059~061）——`MaxKeys` 数的是键不是行，
- * 行数没有准，所以页脚念不出"第 N 页"，只念得出这一段摆了多少行。
- * 第一段按不动「上一页」，端点没有往后翻的 token 就按不动「下一页」。
+ * Row numbers count per batch: each batch starts at 1, and directory rows count as rows
+ * (criterion OS-057). Paging lives in the footer, pinned to the bottom of the column (only
+ * the table scrolls): 「Previous page」, 「M on this page」, 「Next page」.
+ * A batch draws exactly the rows the endpoint returned (take them as they come, criteria
+ * OS-059~061) — `MaxKeys` counts keys, not rows, so the row count is not exact and the
+ * footer cannot read out "page N"; it reads only how many rows this batch holds.
+ * The first batch cannot press 「Previous page」; without a forward token from the endpoint,
+ * 「Next page」 cannot be pressed.
  *
- * `loading` 是迟到 200ms 的转圈（观感，不进册子）：列层在跑且超过 200ms 才盖上，
- * 快网下数据回来得早，一闪都不闪。
+ * `loading` is the spinner that arrives 200ms late (looks only, not in the book): it covers
+ * the table only while listing runs past 200ms — on a fast network the data returns early
+ * and it never flickers.
  */
 export function ObjectsView({
   bucket,
@@ -51,14 +58,14 @@ export function ObjectsView({
   prefix: string
   trail: string[]
   rows: ObjectRow[]
-  /** 当前是这一层的第几段（0 起）；只用来决定「上一页」按不按得动 */
+  /** Which batch of this level we are on (0-based); only decides whether 「Previous page」 is pressable */
   pageIndex: number
   hasNext: boolean
   busy: boolean
-  /** 转圈盖不盖：上层把"列层在跑"晚 200ms 再交下来，快网下永远是假 */
+  /** Whether the spinner covers: the parent passes "listing is running" 200ms late, so it stays false on fast networks */
   loading: boolean
   selectedKey: string | null
-  /** 新建那一格 inline 条摊着没有：摊着就不许再点「新建目录」 */
+  /** Whether the create inline bar is open: when it is, 「New directory」 must not be clickable again */
   creating: boolean
   onEnterPrefix: (key: string) => void
   onCrumb: (index: number) => void
@@ -92,31 +99,31 @@ export function ObjectsView({
             </button>
           </span>
         ))}
-        {/* 没有「上一级」键：面包屑上每一段都点得动，回上一级就是点它前面那一段（2026-11-22 他点名去掉这颗重复入口） */}
-        {/* 上传与新建目录管的是"当前这一层"，所以挂在这一层的头上、推到行尾，不在全局顶栏杵着 */}
+        {/* No "up one level" button: every breadcrumb segment is clickable, and going up means clicking the segment before it (2026-11-22, he named this duplicate entry for removal) */}
+        {/* Upload and New directory act on "the current level", so they hang on this level's head, pushed to the row's end — not parked in the global top bar */}
         <div className="s3__crumb-acts">
-          <button type="button" className="icon-btn" data-test="upload" title="上传" aria-label="上传" disabled={busy || creating} onClick={onUpload}>
+          <button type="button" className="icon-btn" data-test="upload" title="Upload" aria-label="Upload" disabled={busy || creating} onClick={onUpload}>
             <Icon icon="lucide:upload" width="16" height="16" aria-hidden="true" />
           </button>
-          <button type="button" className="icon-btn" data-test="new-dir" title="新建目录" aria-label="新建目录" disabled={creating} onClick={onNewDir}>
+          <button type="button" className="icon-btn" data-test="new-dir" title="New directory" aria-label="New directory" disabled={creating} onClick={onNewDir}>
             <Icon icon="lucide:folder-plus" width="16" height="16" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {rows.length === 0 && !busy ? <p className="s3__empty">这一格里没有东西</p> : null}
+      {rows.length === 0 && !busy ? <p className="s3__empty">Nothing in here</p> : null}
 
-      {/* 只有表在滚：页脚那条翻页栏钉在栏底，滚到哪一行都读得出「本页几个」。转圈盖在表区这一层，不盖页脚 */}
+      {/* Only the table scrolls: the paging footer is pinned to the bottom of the column, and however far you scroll 「M on this page」 stays readable. The spinner covers the table stage, not the footer */}
       <div className="s3__stage">
         <div className="s3__scroll">
           <table className="s3__table">
             <thead>
               <tr>
                 <th className="s3__idx">#</th>
-                <th>名字</th>
-                <th>大小</th>
-                <th>改动时间</th>
-                <th className="s3__acts-h">动作</th>
+                <th>Name</th>
+                <th>Size</th>
+                <th>Modified</th>
+                <th className="s3__acts-h">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -126,7 +133,7 @@ export function ObjectsView({
                   className={r.kind === 'object' && r.key === selectedKey ? 's3__row--on' : ''}
                   onClick={() => (r.kind === 'prefix' ? onEnterPrefix(r.key) : onSelect(r))}
                 >
-                  {/* 行号按段记：每段都从 1 数起（判据 OS-057），目录行也算一行 */}
+                  {/* Row numbers count per batch: each batch starts at 1 (criterion OS-057); directory rows count as a row too */}
                   <td className="s3__idx" data-test={`idx:${r.key}`}>
                     {i + 1}
                   </td>
@@ -146,14 +153,14 @@ export function ObjectsView({
                   <td className="s3__acts">
                     {r.kind === 'object' ? (
                       <>
-                        <RowIcon label="下载" test={`dl:${r.key}`} icon="lucide:download" onClick={() => onDownload(r)} />
-                        <RowIcon label="复制临时链接" test={`link:${r.key}`} icon="lucide:link" onClick={() => onCopyLink(r)} />
-                        <RowIcon label="重命名" test={`ren:${r.key}`} icon="lucide:pen-line" onClick={() => onRename(r)} />
-                        <RowIcon label="删掉" test={`del:${r.key}`} icon="lucide:trash-2" onClick={() => onDelete(r)} />
+                        <RowIcon label="Download" test={`dl:${r.key}`} icon="lucide:download" onClick={() => onDownload(r)} />
+                        <RowIcon label="Copy temporary link" test={`link:${r.key}`} icon="lucide:link" onClick={() => onCopyLink(r)} />
+                        <RowIcon label="Rename" test={`ren:${r.key}`} icon="lucide:pen-line" onClick={() => onRename(r)} />
+                        <RowIcon label="Delete" test={`del:${r.key}`} icon="lucide:trash-2" onClick={() => onDelete(r)} />
                       </>
                     ) : (
-                      /* 目录行只有一颗：删掉的是那个零字节标记，不是里面的对象（话在确认句里说） */
-                      <RowIcon label="删掉目录" test={`rmdir:${r.key}`} icon="lucide:trash-2" onClick={() => onDeleteDir(r)} />
+                      /* One button only on directory rows: what gets deleted is the zero-byte marker, not the objects inside (the confirm sentence says so) */
+                      <RowIcon label="Delete directory" test={`rmdir:${r.key}`} icon="lucide:trash-2" onClick={() => onDeleteDir(r)} />
                     )}
                   </td>
                 </tr>
@@ -171,16 +178,16 @@ export function ObjectsView({
 
       <div className="s3__foot">
         <p className="s3__hint">
-          {prefix === '' ? `${bucket} 的根` : `${bucket} / ${prefix}`}
+          {prefix === '' ? `${bucket} root` : `${bucket} / ${prefix}`}
         </p>
         <div className="s3__pager">
-          <button type="button" className="icon-btn" data-test="prev" title="上一页" aria-label="上一页" disabled={pageIndex === 0 || busy} onClick={onPrev}>
+          <button type="button" className="icon-btn" data-test="prev" title="Previous page" aria-label="Previous page" disabled={pageIndex === 0 || busy} onClick={onPrev}>
             <Icon icon="lucide:chevron-left" width="16" height="16" aria-hidden="true" />
           </button>
           <span className="s3__page" data-test="page">
-            本页 {rows.length} 个
+            {rows.length} on this page
           </span>
-          <button type="button" className="icon-btn" data-test="next" title="下一页" aria-label="下一页" disabled={!hasNext || busy} onClick={onNext}>
+          <button type="button" className="icon-btn" data-test="next" title="Next page" aria-label="Next page" disabled={!hasNext || busy} onClick={onNext}>
             <Icon icon="lucide:chevron-right" width="16" height="16" aria-hidden="true" />
           </button>
         </div>
@@ -189,7 +196,7 @@ export function ObjectsView({
   )
 }
 
-/** 行尾那颗图标键：图形来自 lucide 裁出的那一份，名字靠 title 与 aria-label 说话，`test` 是用例点得动它的那枚句柄 */
+/** A row-end icon button: the glyph comes from the cut lucide set, the name is spoken by title and aria-label; `test` is the handle tests click through */
 function RowIcon({ label, test, icon, onClick }: { label: string; test: string; icon: string; onClick: () => void }): JSX.Element {
   return (
     <button

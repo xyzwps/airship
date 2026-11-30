@@ -1,8 +1,9 @@
 import type { ProbeInfo, StreamInfo } from './state'
 
 /**
- * 探测：本机没有 ffprobe，全部信息从 `ffmpeg -hide_banner -i <file>` 的 stderr 解析。
- * 正则与缩进规则逐条对应 Avalonia 版 Services/Ffmpeg.cs。
+ * Probing: there is no ffprobe on this machine; everything is parsed from the stderr of
+ * `ffmpeg -hide_banner -i <file>`. The regexes and indentation rules mirror the Avalonia
+ * version's Services/Ffmpeg.cs line by line.
  */
 
 const STREAM_RE =
@@ -97,7 +98,7 @@ export function parseStreams(text: string): StreamInfo[] {
     const trimmed = raw.trim()
     if (trimmed.length === 0) continue
     const indent = raw.length - raw.trimStart().length
-    // 缩进回到流的层级：上一条流的 metadata 结束
+    // Indent back to the stream level: the previous stream's metadata block ended
     if (indent <= streamIndent) {
       flush()
       continue
@@ -144,7 +145,7 @@ export function parseProbe(stderr: string, file: ProbeFileMeta): ProbeInfo {
   }
 }
 
-/* ---------- 字幕预览（认轨用） ---------- */
+/* ---------- Subtitle previews (for recognizing tracks) ---------- */
 
 const CUE_TAG_RE = /\{[^}]*\}|<[^>]*>/g
 
@@ -156,7 +157,7 @@ function clean(s: string): string {
     .trim()
 }
 
-/** 从 srt / ass / vtt 文本里取开头两句：既没 title 也没语言标记的字幕轨，只能靠内容认出是谁 */
+/** Take the first two lines from srt / ass / vtt text: a subtitle track with neither title nor language tag can only be recognized by its content */
 export function subSnippet(raw: string, wantCues = 2): string {
   const cues: string[] = []
 

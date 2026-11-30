@@ -1,7 +1,7 @@
 {
   "name": "@airship/cli",
   "version": "0.4.11",
-  "description": "airship 应用作者的命令行：产包、开发模式起窗、直跑产物、每用户安装器",
+  "description": "airship app authoring CLI: pack, dev-mode window, run the built artifact, per-user installers",
   "license": "MIT",
   "type": "module",
   "bin": {

@@ -1,146 +1,152 @@
 # airship-wsld-container-actions
 
 ## Purpose
-对单个容器做的四个动作：启动 / 停止 / 重启 / 删除。行上只有一颗"启动"，其余三颗在选中后的详情头部。
-容器怎么列出来、详情长什么样在 `airship-wsld-containers.md`(CL)，错误文案的清洗规矩在那本册子里已写死，
-这里只引用不重复。
+The four actions on a single container: start / stop / restart / delete. The row carries only a
+"Start" button; the other three live in the detail header once something is selected. How the
+containers are listed and what the detail looks like lives in `airship-wsld-containers.md` (CL);
+the error-text cleaning rules are already fixed there — referenced here, not repeated.
 
-### Requirement: 四颗键与 `wslc` 子命令一一对应，认 ID 不认名字
-启动 / 停止 / 重启 / 删除分别就是 `start` / `stop` / `restart` / `remove`，
-参数是容器 ID 加动作本身，不带别的选项；删除正在运行的容器必须 `-f`（实测不加会被引擎拒绝）。
+### Requirement: four buttons map one-to-one onto `wslc` subcommands, by ID not by name
+Start / stop / restart / delete are exactly `start` / `stop` / `restart` / `remove`; the argument
+is the container ID plus the verb itself, no other options; removing a running container needs
+`-f` (observed: without it the engine refuses).
 
-#### Scenario: CA-001 启动只发一条 `start <ID>`
-- **WHEN** 按下一行上或详情头部的「启动」
-- **THEN** wslc 那侧收到的命令行是 `start <容器ID>`，除此之外不多发一条
-- **AND** 不弹确认框，按下去就直接发
+#### Scenario: CA-001 start sends only `start <ID>`
+- **WHEN** "Start" is pressed on a row or in the detail header
+- **THEN** the wslc side receives exactly the command line `start <container ID>`, and nothing else
+- **AND** no confirmation appears — the press sends directly
 
-#### Scenario: CA-002 停止只发一条 `stop <ID>`
-- **WHEN** 在确认框里点了「停止」
-- **THEN** wslc 收到的命令行是 `stop <容器ID>`，没有强杀、没有超时参数、没有第二个进程
+#### Scenario: CA-002 stop sends only `stop <ID>`
+- **WHEN** "Stop" is confirmed in the dialog
+- **THEN** the wslc command line is `stop <container ID>` — no force kill, no timeout parameters, no second process
 
-#### Scenario: CA-003 重启只发一条 `restart <ID>`
-- **WHEN** 在确认框里点了「重启」
-- **THEN** wslc 收到的命令行是 `restart <容器ID>`
+#### Scenario: CA-003 restart sends only `restart <ID>`
+- **WHEN** "Restart" is confirmed in the dialog
+- **THEN** the wslc command line is `restart <container ID>`
 
-#### Scenario: CA-004 删除已停止的容器发 `remove <ID>`
-- **WHEN** 容器已停止，在确认框里点了「删除」
-- **THEN** wslc 收到的命令行是 `remove <容器ID>`，不带 `-f`
+#### Scenario: CA-004 deleting a stopped container sends `remove <ID>`
+- **WHEN** the container is stopped and "Delete" is confirmed in the dialog
+- **THEN** the wslc command line is `remove <container ID>`, without `-f`
 
-#### Scenario: CA-005 删除运行中的容器发 `remove -f <ID>`
-- **WHEN** 容器正在运行，在确认框里点了「删除」
-- **THEN** wslc 收到的命令行是 `remove -f <容器ID>`
+#### Scenario: CA-005 deleting a running container sends `remove -f <ID>`
+- **WHEN** the container is running and "Delete" is confirmed in the dialog
+- **THEN** the wslc command line is `remove -f <container ID>`
 
-#### Scenario: CA-006 用 ID 不用名称
-- **WHEN** 发起上述任何一条命令
-- **THEN** 命令行里的容器参数永远是容器 ID，不是界面上更顺眼的容器名称
-- **AND** 界面上一行连名称都没有（只认 ID）时，操作照常，发的还是那个 ID
+#### Scenario: CA-006 the ID is used, never the name
+- **WHEN** any of the above commands is issued
+- **THEN** the container argument in the command line is always the container ID, not the friendlier name shown in the UI
+- **AND** when a row has no name at all (ID only), actions proceed unchanged — still sending that ID
 
-### Requirement: ID 拿不到就一步都不迈
-容器标识为空或只有空白时，四个动作谁都不许起进程。
+### Requirement: no usable ID means not one step is taken
+When the container identifier is empty or whitespace only, none of the four actions may spawn a process.
 
-#### Scenario: CA-007 空 ID 不发任何命令
-- **WHEN** 对一条没有 ID 的容器行按下「启动」
-- **THEN** wslc 那侧一条命令都没收到，连进程都不起
-- **AND** 界面停在原地、不崩，读得到"容器 ID 不能为空。"
+#### Scenario: CA-007 an empty ID sends no command
+- **WHEN** "Start" is pressed on a container row that has no ID
+- **THEN** the wslc side receives no command at all — not even a process is spawned
+- **AND** the UI stays put without crashing and reads "Container ID must not be empty."
 
-### Requirement: 全局一次只有一个动作在飞
-同一时刻整个页面只允许一个生命周期操作；第二次触发直接被忽略，不排队、不叠加。
-动作在飞的时候不读列表，免得界面在操作中途被换血。
+### Requirement: globally one action in flight at a time
+At any instant the whole page allows exactly one lifecycle operation; a second trigger is ignored
+outright — no queueing, no stacking. While an action is in flight the list is not read, so the UI
+is never transfused mid-operation.
 
-#### Scenario: CA-008 操作进行中，所有操作键一律按不动
-- **WHEN** 有一次启动 / 停止 / 重启 / 删除正在进行
-- **THEN** 每一行的「启动」与详情头部四颗键、还有「刷新」全部是禁用态
-- **AND** 发起操作的那一行同时转起忙碌圈
+#### Scenario: CA-008 while an operation runs, every action button is unpressable
+- **WHEN** a start / stop / restart / delete operation is in progress
+- **THEN** every row's "Start", all four detail-header buttons, and the refresh button are all disabled
+- **AND** the row that started the operation spins a busy indicator at the same time
 
-#### Scenario: CA-009 二次触发被吞掉，wslc 只听见一条命令
-- **WHEN** 一次操作还没结束，又去点第二颗（或狂点同一颗）
-- **THEN** 第二次触发不产生任何 wslc 调用，界面上也不报错
-- **AND** 第一个操作结束后，按钮统一恢复可用
+#### Scenario: CA-009 a second trigger is swallowed; wslc hears one command
+- **WHEN** a second button (or the same one, mashed) is pressed before the first operation ends
+- **THEN** the second trigger produces no wslc call whatsoever, and the UI reports no error
+- **AND** once the first operation ends, the buttons all return to enabled
 
-#### Scenario: CA-010 操作期间不发出 `wslc list`
-- **WHEN** 一次操作正在进行中，用户点「刷新」
-- **THEN** 期间一条 `list -a --format json` 都不发，wslc 只听见那一次操作命令
-- **AND** 操作结束（成败都一样）后，列表照旧能刷
+#### Scenario: CA-010 no `wslc list` during an operation
+- **WHEN** the user clicks refresh while an operation is in progress
+- **THEN** not one `list -a --format json` is sent in the meantime — wslc hears only that operation command
+- **AND** after the operation ends (success or failure alike) the list can be refreshed as usual
 
-### Requirement: 成功就刷一次，失败就原地站着
-这四个命令成功时静默（退出码 0、无输出），失败时 stderr + 非 0；界面跟着这个分工走。
+### Requirement: success triggers one refresh; failure stands its ground
+These four commands are silent on success (exit code 0, no output) and fail with stderr + non-zero;
+the UI follows exactly this division.
 
-#### Scenario: CA-011 操作成功 → 列表补刷一次，状态跟着变
-- **WHEN** 一次操作以退出码 0 结束
-- **THEN** 界面只补发一次 `list -a --format json`，列表与"最近刷新"时刻随之更新
-- **AND** 那一行与详情头部的新状态同批出现：启动后读得到"运行中"，停止后读得到"已停止"
+#### Scenario: CA-011 action succeeds → one extra list read, state follows
+- **WHEN** an operation ends with exit code 0
+- **THEN** the UI sends exactly one extra `list -a --format json`, updating the list and the "Last refreshed" moment
+- **AND** the new state appears on the row and the detail header in the same pass: "Running" after start, "Stopped" after stop
 
-#### Scenario: CA-012 删除成功 → 那一行消失，详情收回
-- **WHEN** 删除操作成功
-- **THEN** 刷新之后这个容器从列表里消失
-- **AND** 右侧详情回到那句引导话（见 CL-013）
+#### Scenario: CA-012 delete succeeds → the row vanishes and the detail retracts
+- **WHEN** the delete operation succeeds
+- **THEN** after the refresh this container is gone from the list
+- **AND** the right pane returns to its guiding sentence (see CL-013)
 
-#### Scenario: CA-013 操作失败 → 不补刷，旧数据原样留着
-- **WHEN** 一次操作以非 0 退出码失败
-- **THEN** 界面不补发任何 `list`，列表还是上一次成功读回的样子
-- **AND** 错误条挂出清洗后的文案（样板话已去掉，见 CL-024）
+#### Scenario: CA-013 action fails → no extra read, stale data stays
+- **WHEN** an operation fails with a non-zero exit code
+- **THEN** the UI sends no extra `list`; the list keeps the shape of the last successful read
+- **AND** the error bar shows the cleaned-up text (boilerplate removed, see CL-024)
 
-#### Scenario: CA-014 引擎拒绝要说清是谁
-- **WHEN** 一次删除被引擎拒绝，stderr 里有错误描述与 `错误代码:` 一行
-- **THEN** 错误条读得到那句描述与错误代码那一行，连成一句
-- **AND** 读不到"欢迎提 issue"那句样板话
+#### Scenario: CA-014 an engine refusal says who refused
+- **WHEN** a delete is refused by the engine and stderr holds an error description plus an `错误代码:` line
+- **THEN** the error bar reads that description and the error-code line, joined into one sentence
+- **AND** the "file an issue if unexpected" boilerplate does not appear
 
-### Requirement: 按钮可用性只是体验优化
-启动 / 停止对状态重复的调用返回退出码 0，重启会把已停止的容器直接启动 ——
-可用性规则不是正确性前提。
+### Requirement: button enablement is only an experience tweak
+Redundant start/stop calls on the matching state return exit code 0, and restart simply starts a
+stopped container — the enablement rules are not a correctness precondition.
 
-#### Scenario: CA-015 运行中的容器，「启动」按不动
-- **WHEN** 选中的容器正在运行
-- **THEN** 详情头部的「启动」是禁用态，「停止」可按
+#### Scenario: CA-015 a running container's "Start" is unpressable
+- **WHEN** the selected container is running
+- **THEN** the header's "Start" is disabled while "Stop" is pressable
 
-#### Scenario: CA-016 已停止的容器，「停止」按不动
-- **WHEN** 选中的容器已停止
-- **THEN** 详情头部的「停止」是禁用态，行上的「启动」可按
+#### Scenario: CA-016 a stopped container's "Stop" is unpressable
+- **WHEN** the selected container is stopped
+- **THEN** the header's "Stop" is disabled while the row's "Start" is pressable
 
-#### Scenario: CA-017 「重启」与「删除」永远可按
-- **WHEN** 容器任意状态下被选中
-- **THEN** 「重启」「删除」都可按；对已停止的容器点「重启」，它会被直接启动
+#### Scenario: CA-017 "Restart" and "Delete" are always pressable
+- **WHEN** a container is selected in any state
+- **THEN** both "Restart" and "Delete" are pressable; pressing "Restart" on a stopped container simply starts it
 
-### Requirement: 会打断容器里跑着的东西，先问一句
-停止 / 重启 / 删除都算危险动作，点下去之前各问一句；「启动」不打断任何东西，照旧一键就走。
+### Requirement: anything that interrupts what runs inside asks first
+Stop / restart / delete are all dangerous actions and each asks one question before acting;
+"Start" interrupts nothing and still runs on a single press.
 
-#### Scenario: CA-018 点删除先问一句（已停止的措辞）
-- **WHEN** 对一个已停止的容器点「删除」
-- **THEN** 问话里读得到"确定要删除容器 <名称>？此操作不可恢复。"
-- **AND** 答"取消"时 wslc 一条命令都没收到，列表与详情纹丝不动
+#### Scenario: CA-018 clicking delete asks first (stopped-container wording)
+- **WHEN** "Delete" is clicked on a stopped container
+- **THEN** the question reads "Delete container <name>? This action cannot be undone."
+- **AND** answering "Cancel" means wslc receives no command at all, with list and detail untouched
 
-#### Scenario: CA-019 运行中的容器多一句红话
-- **WHEN** 对一个正在运行的容器点「删除」
-- **THEN** 问话里除了上面那句，还多一行"该容器正在运行，将强制停止并删除（wslc remove -f）。"
-- **AND** 措辞按点下去这一刻的运行状态决定
+#### Scenario: CA-019 a running container adds one more danger line
+- **WHEN** "Delete" is clicked on a running container
+- **THEN** besides the sentence above, the question carries one more line: "This container is running; it will be force-stopped and deleted (wslc remove -f)."
+- **AND** the wording is decided by the running state at the moment of the click
 
-#### Scenario: CA-020 点「停止」先问一句
-- **WHEN** 对一个正在运行的容器点「停止」
-- **THEN** 问话里读得到"确定要停止容器 <名称>？容器里正在跑的进程会被终止（wslc stop）。"
-- **AND** 答"停止"才发出 `stop <容器ID>`
+#### Scenario: CA-020 clicking "Stop" asks first
+- **WHEN** "Stop" is clicked on a running container
+- **THEN** the question reads "Stop container <name>? The processes running inside will be terminated (wslc stop)."
+- **AND** `stop <container ID>` is sent only after answering "Stop"
 
-#### Scenario: CA-021 点「重启」先问一句
-- **WHEN** 对任意状态的容器点「重启」
-- **THEN** 问话里读得到"确定要重启容器 <名称>？重启期间容器里的进程会中断（wslc restart）。"
-- **AND** 答"重启"才发出 `restart <容器ID>`
+#### Scenario: CA-021 clicking "Restart" asks first
+- **WHEN** "Restart" is clicked on a container of any state
+- **THEN** the question reads "Restart container <name>? Processes inside the container will be interrupted during the restart (wslc restart)."
+- **AND** `restart <container ID>` is sent only after answering "Restart"
 
-#### Scenario: CA-022 答"取消"什么都不发生
-- **WHEN** 任一句问话被答成"取消"
-- **THEN** wslc 那侧一条命令都没收到，选中行与详情从头到尾没换过
-- **AND** 按钮不受影响，下一次动作照旧能发起
+#### Scenario: CA-022 answering "Cancel" does nothing at all
+- **WHEN** any of these questions is answered "Cancel"
+- **THEN** the wslc side receives no command, and the selected row and detail never changed from start to finish
+- **AND** the buttons are unaffected — the next action can be initiated as usual
 
-### Requirement: 行是认 ID 续用的，不是每次重建
-刷新时按容器 ID 续用同一行，只换数据 —— 行上的忙碌状态与按钮得活得过刷新。
+### Requirement: rows are reused by ID, not rebuilt each time
+A refresh reuses the same row per container ID and only swaps the data — the row's busy state and
+buttons must survive a refresh.
 
-#### Scenario: CA-023 刷新不重建行，按钮不闪断
-- **WHEN** 列表刷新前后容器都还在
-- **THEN** 那一行还是同一个界面元素：不消失、不重建，忙碌圈不闪断
-- **AND** 状态变了时只有徽标与状态文字跟着换
+#### Scenario: CA-023 a refresh rebuilds no row and flickers no button
+- **WHEN** a container exists both before and after a list refresh
+- **THEN** that row is still the same UI element: it does not vanish, is not rebuilt, and its busy spinner never blinks out
+- **AND** when the state changed, only the badge and the state text swap along
 
-### Requirement: 界面只给这四个动作
-没有强杀键、没有多容器批量 —— 界面不该让人找得到入口。
+### Requirement: the UI offers exactly these four actions
+There is no force-kill button and no multi-container batch — the UI should not let anyone find such an entry.
 
-#### Scenario: CA-024 找不到强杀，也找不到批量
-- **WHEN** 把容器页行上与详情头部翻个遍
-- **THEN** 读不到任何"强杀 / kill"字样的键或菜单项
-- **AND** 无处勾选多行做批量：所有操作都是对一个容器一个一个来
+#### Scenario: CA-024 no force-kill, no batch anywhere
+- **WHEN** the container rows and the detail header are searched top to bottom
+- **THEN** no button or menu item bearing "kill" / 强杀 wording reads on screen
+- **AND** nowhere can multiple rows be checked for batch work: every operation applies to one container at a time

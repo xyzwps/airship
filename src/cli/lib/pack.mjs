@@ -1,14 +1,19 @@
 /**
- * `@airship/cli` 的产包核心——把一个**已经构建好**的产物目录装成一个 airship 包：
- * 校验 → 摊平成条目表 → 备好 icon.ico → zipSync → 写 `<id>.airship`（就是个 zip 换了扩展名）。
+ * The packing core of `@airship/cli` — turns an **already built** output directory into one airship
+ * package: validate → flatten into an entry table → stage icon.ico → zipSync → write `<id>.airship`
+ * (just a zip with a different extension).
  *
- * 判据**只有 `@airship/contract` 那一份**：产包侧与 runtime 注册侧调的是同一批函数，
- * 从前"Node 解不开本仓 TS 所以两侧各写一遍、用例钉相等"的局面随 contract 的 dist 一起退场了。
- * 这里只剩盘上动作与 PK-007 那条纪律（暂存后改名，失败一个字节都不留）。
+ * The judgment lives in **one place only: `@airship/contract`** — the packing side and the runtime
+ * registration side call the same functions; the old state of "Node cannot resolve this repo's TS, so
+ * each side wrote its own copy and tests pinned them equal" retired together with contract's dist.
+ * What remains here is disk mechanics plus the PK-007 discipline (stage then rename — on failure, not
+ * one byte is left behind).
  *
- * `icon.ico` 只有一条路（PK-036 / PK-039）：产物目录里**自备**那张多尺寸 ico，产包期只搬不转，
- * 缺了响亮失败——不静默降级成"任务栏穿 runtime 的图标"。仓库内那八个应用同样自备
- * （存在 `src/apps/<id>/icon.ico`，由 `code/build-apps.mjs` 与源图一起搬进产物目录）。
+ * `icon.ico` has exactly one road (PK-036 / PK-039): the multi-size ico **supplied** in the output
+ * directory — packing only moves it, never converts; absence fails loudly — no silent downgrade to
+ * "the taskbar wears the runtime's icon". The eight in-repo apps supply theirs the same way (stored at
+ * `src/apps/<id>/icon.ico`, carried into the output directory by `code/build-apps.mjs` alongside the
+ * source image).
  */
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -27,9 +32,10 @@ import {
 } from '@airship/contract'
 
 /**
- * 改名带重试：Windows 上刚写完的目录常被 Defender 或资源管理器索引短暂占用，
- * 一次 rename 会拿 EPERM。这里不吞错误——试满三轮还是不成就照原样抛，
- * 让调用方看到包没装上而不是好像装上了。
+ * Rename with retries: on Windows a directory just written is briefly held by Defender or the Explorer
+ * indexer, so one rename often gets EPERM. This does not swallow errors — after three failed attempts
+ * the original throw goes up, so the caller sees "the package was not installed" instead of imagining
+ * it was.
  */
 export function renameWithRetry(from, to, attempts = 3) {
   for (let i = 0; i < attempts; i += 1) {
@@ -48,10 +54,11 @@ function sleepSync(ms) {
 }
 
 /**
- * 把产物目录摊平成 zip 的条目表：条目名是包内的相对路径（正斜杠），值是字节。
+ * Flatten the build output directory into the zip's entry table: entry names are package-relative
+ * paths (forward slashes), values are bytes.
  *
- * 源目录里那份 `manifest.json` 被丢掉——包根写的是校验过的那一份，
- * 不是产物目录里可能存在的任何草稿。
+ * The `manifest.json` in the source directory is dropped — the package root carries the validated copy,
+ * not whatever draft may sit in the build output.
  */
 export function collectEntries(dir, prefix = '') {
   const out = {}
@@ -69,16 +76,16 @@ export function collectEntries(dir, prefix = '') {
 }
 
 /**
- * 产一个包：**zip 归档，扩展名 `.airship`**。
+ * Produce one package: **a zip archive with the extension `.airship`**.
  *
- * PK-007：先写 `<id>.airship.tmp-<pid>-<时间戳>` 再改名成正式名。
- * 中途任何一步失败，旧包原样还在，包根里不留半成品——
- * 半成的归档被扫到只会得到"读不出来"，比没有更糟。
+ * PK-007: write `<id>.airship.tmp-<pid>-<timestamp>` first, then rename to the final name.
+ * If any step fails midway, the old package is intact and no half-built file stays in the package root —
+ * a half-built archive would only ever read as "unreadable", which is worse than absent.
  */
 export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestIn }) {
   const source = resolve(srcDir)
   const root = resolve(outRoot)
-  if (!existsSync(source)) throw new Error(`产物目录不存在：${source}`)
+  if (!existsSync(source)) throw new Error(`build output directory does not exist: ${source}`)
   mkdirSync(root, { recursive: true })
 
   let manifest = manifestIn
@@ -86,7 +93,7 @@ export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestI
     const file = join(source, MANIFEST_NAME)
     const text = manifestText ?? (existsSync(file) ? readFileSync(file, 'utf8') : null)
     if (text === null) {
-      throw new Error(`${MANIFEST_NAME} 不存在：既没在产物目录 ${source} 里找到，也没用 --manifest 指定`)
+      throw new Error(`${MANIFEST_NAME} is missing: found neither in the build output ${source} nor via --manifest`)
     }
     try {
       manifest = JSON.parse(text)
@@ -100,12 +107,13 @@ export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestI
 
   const entries = collectEntries(source)
 
-  // PK-004 / PK-038：入口、图标、后端入口都要真在产物里
+  // PK-004 / PK-038: the entry, the icon and the backend entry must all really be in the build output
   const layout = packageLayoutProblems(manifest, Object.keys(entries))
   if (layout.length > 0) throw new Error(`the package failed the shape check:\n${layout.join('\n')}`)
 
-  // PK-036 / PK-039：包根那份外壳图标由应用作者备好，产包期只搬不转。判在写盘之前——
-  // 拿不到图标时旧包一个字节都没动，包根里也不留半成品（与 PK-007 同一条纪律）。
+  // PK-036 / PK-039: the shell icon at the package root is prepared by the app author; packing only moves it, never converts.
+  // The check runs before any write — when the icon cannot be found the old package has not been touched by one byte,
+  // and no half-built file stays in the package root (the same discipline as PK-007).
   if (!(WINDOWS_ICON_NAME in entries)) {
     throw new Error(
       `no ${WINDOWS_ICON_NAME} at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico. ` +
@@ -114,7 +122,7 @@ export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestI
     )
   }
 
-  // PK-006：入口文档的引用一条都不许指到包外
+  // PK-006: not one reference in the entry document may point outside the package
   const entry = entryOf(manifest)
   const refs = referenceProblems(readFileSync(join(source, entry), 'utf8'))
   if (refs.length > 0) throw new Error(`the package failed the shape check:\n${refs.join('\n')}`)
@@ -127,7 +135,7 @@ export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestI
 
   try {
     entries[MANIFEST_NAME] = strToU8(`${JSON.stringify(manifest, null, 2)}\n`)
-    // 9 档：包是发出去的文件，体积比产包快慢更要紧（实测八个包合起来比目录小一半左右）
+    // level 9: a package is a file shipped out — size matters more than packing speed (measured: the eight packages together are roughly half the size of the directories)
     writeFileSync(staging, zipSync(entries, { level: 9 }))
 
     if (existsSync(finalFile)) {
@@ -138,7 +146,7 @@ export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestI
     if (movedOld) rmSync(backup, { recursive: true, force: true })
   } catch (e) {
     rmSync(staging, { force: true })
-    // 旧包被挪走过就必须挪回来：失败的装包不许把一个好好的包留在看不见的位置
+    // if the old package was moved aside it must be moved back: a failed packing run may not leave a good package somewhere invisible
     if (movedOld && !existsSync(finalFile) && existsSync(backup)) renameWithRetry(backup, finalFile)
     throw e
   }

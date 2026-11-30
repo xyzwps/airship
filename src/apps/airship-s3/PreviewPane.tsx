@@ -8,11 +8,13 @@ import { PREVIEW_MAX, makePreview, tooBigReason, type Preview } from './preview.
 import './icons.ts'
 
 /**
- * 右侧那一栏：选中对象的详情与预览。
+ * The right column: details and preview of the selected object.
  *
- * 预览是"看一眼是不是这个文件"，不是文件管理器里的固定视图：
- * 没选中就不占地方，选中了才去取字节（取一次是一次递给后端的调用）。
- * 详情与字节是两次调用——超过上限的那一档只问详情，不去接那几十兆字节（判据 OS-019）。
+ * The preview exists to "check at a glance whether this is the file", not as a fixed
+ * pane of a file manager: nothing selected, nothing occupies the space; only on selection
+ * does it fetch bytes (each fetch is one more call handed to the backend). Details and
+ * bytes are two calls — the over-the-ceiling case asks only for details and never pulls
+ * those tens of megabytes (criterion OS-019).
  */
 export function PreviewPane({
   api,
@@ -40,14 +42,14 @@ export function PreviewPane({
     }
     let cancelled = false
     let objectUrl = ''
-    setStatus('正在取详情…')
+    setStatus('Fetching details…')
     void (async () => {
       try {
         const m = await api.backend.invoke<ObjectMeta>('head', { conn, bucket, key: row.key })
         if (cancelled) return
         setMeta(m)
         setStatus('')
-        // 大小是详情里就有的数：超过上限就不去取那几十兆字节，直接说这一条不预览
+        // The size is already in the details: past the ceiling, skip those bytes entirely and say this one gets no preview
         if (m.size > PREVIEW_MAX) {
           setPreview({ kind: 'none', reason: tooBigReason(m.size) })
           return
@@ -58,7 +60,7 @@ export function PreviewPane({
         if (p.kind === 'image') objectUrl = p.url
         setPreview(p)
       } catch (e) {
-        // 后端抛回来的已经是要念的那句中文，原样上屏
+        // What the backend throws back is already the sentence to read — straight to the screen
         if (!cancelled) setStatus(e instanceof Error ? e.message : String(e))
       }
     })()
@@ -74,18 +76,18 @@ export function PreviewPane({
     <aside className="s3__pane">
       <div className="s3__pane-head">
         <span className="s3__pane-title">{row.label}</span>
-        <button type="button" className="icon-btn" title="收起" aria-label="收起" onClick={onClose}>
+        <button type="button" className="icon-btn" title="Close" aria-label="Close" onClick={onClose}>
           <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
         </button>
       </div>
       <dl className="s3__meta">
-        <dt>键</dt>
+        <dt>Key</dt>
         <dd className="s3__key">{row.key}</dd>
-        <dt>大小</dt>
+        <dt>Size</dt>
         <dd>{formatSize(meta?.size ?? row.size)}</dd>
-        <dt>类型</dt>
-        <dd>{meta?.contentType === '' || meta === null ? '端点没写' : meta.contentType}</dd>
-        <dt>改动时间</dt>
+        <dt>Type</dt>
+        <dd>{meta?.contentType === '' || meta === null ? 'not set by the endpoint' : meta.contentType}</dd>
+        <dt>Modified</dt>
         <dd>{formatTime(meta?.lastModified ?? row.lastModified)}</dd>
       </dl>
       {status !== '' ? <p className="s3__status">{status}</p> : null}

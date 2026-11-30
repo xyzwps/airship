@@ -1,18 +1,24 @@
 import paperScope from 'paper/dist/paper-core'
 
 /**
- * Paper.js 的运行期接缝：布尔运算与 SVG 导入共用一个离屏 project。
+ * The Paper.js runtime seam: boolean operations and SVG import share one offscreen project.
  *
- * 真环境走 1×1 canvas；jsdom 这类没有 2D 上下文的环境用 Size 起手——
- * 两条都只是几何计算的底座，不往屏幕上画任何东西。
+ * The real environment uses a 1×1 canvas; environments without a 2D context (jsdom and friends)
+ * start from a Size —
+ * both are only the substrate for geometry math; nothing here paints to a screen.
  *
- * 为什么引 `paper/dist/paper-core` 而不是主入口：主入口（paper-full）带 PaperScript 编译器，
- * 它内嵌的 acorn 在**模块加载时**就用 `new Function` 生成关键字表——包的 CSP
- * （script-src 'self'，无 unsafe-eval）会在窗口启动当场炸掉它（2026-11-07 截图走查抓到）。
- * 这里只用 Path/CompoundPath 的几何与 project.importSVG，core 版全够，eval 一个不需要。
+ * Why `paper/dist/paper-core` rather than the main entry: the main entry (paper-full) carries the
+ * PaperScript compiler,
+ * whose bundled acorn generates a keyword table with `new Function` **at module load time** — the
+ * package's CSP
+ * (script-src 'self', no unsafe-eval) blows that up the moment the window starts (caught by the
+ * 2026-11-07 screenshot walkthrough).
+ * All we use here is Path/CompoundPath geometry plus project.importSVG; the core build covers it, no eval needed.
  *
- * 值叫 `paperScope`：`paper` 这个名字留给 paper.d.ts 的全局类型命名空间，
- * 别在一个文件里同时占两头。
+ * The value is called `paperScope`: the name `paper` is left to paper.d.ts's global type
+ * namespace,
+ * so one file does not occupy both ends at once.
+
  */
 
 let ready = false

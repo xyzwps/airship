@@ -1,14 +1,17 @@
 /**
- * 开发模式与直跑产物共用的那条流水线：定位应用目录 → 读清单 → vite 构建 → 装成包。
+ * The pipeline shared by dev mode and running the built artifact: locate the app directory → read the
+ * manifest → vite build → pack it.
  *
- * dev 与 start 只在最后一步分岔：dev 额外起一个 vite dev server，并把入口文档的完整地址
- * （`AIRSHIP_DEV_URL`）交给 runtime——窗口加载的是 dev server 上那份源码（热更才有效），
- * 包只提供清单与图标这两件注册期要读的东西。这正是仓库里 `just dev` 的同一条路，
- * 对外部作者重新走一遍。
+ * dev and start only diverge at the last step: dev additionally starts a vite dev server and hands the
+ * entry document's full address (`AIRSHIP_DEV_URL`) to the runtime — the window loads the source served
+ * by the dev server (that is what makes hot reload work), while the package only supplies the manifest
+ * and the icon needed at registration time. This is exactly the road `just dev` takes inside the repo,
+ * walked once more for external authors.
  *
- * 图标那条路仓库内外同一条（PK-036 / PK-039）：应用目录里的源图与那张多尺寸 icon.ico
- * 一起搬进产物目录，产包期不转格式——什么机器上都照样产得出包，
- * 缺 icon.ico 就响亮失败，不放行一个"任务栏只能穿 runtime 图标"的包。
+ * The icon road is the same inside and outside the repo (PK-036 / PK-039): the source image and the
+ * self-supplied multi-size icon.ico in the app directory are copied into the build output together, and
+ * no format conversion happens at pack time — so a package can be produced on any machine. A missing
+ * icon.ico fails loudly; a package "wearing the runtime's taskbar icon" is never let through.
  */
 
 import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
@@ -20,9 +23,11 @@ import { packPackage } from './pack.mjs'
 import { findAppManifestFile, readAppManifest } from './manifest.mjs'
 
 /**
- * 找应用目录：单应用项目的两种摆法——`<项目>/src`（手脚架默认）与项目根直接放应用文件。
- * dev server 的 root 就是项目根：入口文档地址是 `<url>/src/index.html` 或 `<url>/index.html`，
- * 由 launcher 把完整文档 URL 交给 runtime——runtime 不认识任何目录形状。
+ * Locate the app directory: the two layouts of a single-app project — `<project>/src` (the scaffold
+ * default) and app files placed directly at the project root.
+ * The dev server's root is the project root: the entry document address is `<url>/src/index.html` or
+ * `<url>/index.html`, and the launcher hands the complete document URL to the runtime — the runtime
+ * knows no directory layout at all.
  */
 export function locateApp(projectRoot) {
   for (const dir of [join(projectRoot, 'src'), projectRoot]) {
@@ -31,11 +36,11 @@ export function locateApp(projectRoot) {
     }
   }
   throw new Error(
-    `没找到应用：${projectRoot} 的 src/ 或项目根里要有 index.html 与 app.ts（或 app.mjs / app.js）`
+    `no app found: ${projectRoot} must have index.html and app.ts (or app.mjs / app.js) under src/ or at the project root`
   )
 }
 
-/** 一次构建：vite 用内联配置跑，不要求项目里有 vite.config。id 经 define 注入给 SDK 宿主（包的窗口身份） */
+/** One build: vite runs with an inline config; projects are not required to carry a vite.config. The id is injected via define to the SDK host (the package's window identity) */
 async function buildApp(appDir, outDir, id) {
   const { default: react } = await import('@vitejs/plugin-react')
   const { airshipCspPlugin } = await import('@airship/sdk/vite')
@@ -46,7 +51,7 @@ async function buildApp(appDir, outDir, id) {
     logLevel: 'warn',
     define: { 'import.meta.env.AIRSHIP_APP_ID': JSON.stringify(id) },
     resolve: {
-      // 一个包内两份 react 会让 hooks 立刻炸
+      // two copies of react inside one package blow up the hooks immediately
       dedupe: ['react', 'react-dom', 'react/jsx-runtime']
     },
     plugins: [react(), airshipCspPlugin()],
@@ -60,19 +65,21 @@ async function buildApp(appDir, outDir, id) {
 }
 
 /**
- * 图标是文件约定，vite 不搬：包根那张源图与自备的 icon.ico 都拷进产物目录。
+ * Icons are a file convention — vite does not move them: the source image at the package root and the
+ * self-supplied icon.ico are both copied into the build output.
  *
- * 源图只认 `icon.png`（2026-11-26 起 svg / jpg / jpeg / webp 退场）。应用目录根还躺着
- * 那些格式的，这里就响亮失败——全仓不转图标格式，重出 png 是作者那一步，
- * 不放行"产物里没有源图、要到产包最后一步才知道"的局面。
+ * Only `icon.png` counts as the source image (svg / jpg / jpeg / webp retired on 2026-11-26). If the app
+ * directory root still holds one of those formats, this fails loudly — no icon format is converted
+ * anywhere in the repo; re-exporting the png is the author's step. A build where "the output has no
+ * source image, discovered only at the last pack step" is never let through.
  */
 export function copyIcons(appDir, outDir) {
   const names = readdirSync(appDir)
   const stale = names.filter((n) => RETIRED_ICON_PATTERN.test(n))
   if (stale.length > 0) {
     throw new Error(
-      `源图只认 ${ICON_NAME}：${appDir} 根上那张 ${stale.join('、')} 是已退场的格式——` +
-        `在外部工具里重出一份 ${ICON_NAME}（产包与安装期都不转格式），并把旧的那张从目录根删掉`
+      `only ${ICON_NAME} counts as the source image: the ${stale.join(', ')} at the root of ${appDir} is a retired format — ` +
+        `re-export a ${ICON_NAME} with an external tool (neither packing nor install converts formats) and delete the old file from the directory root`
     )
   }
   for (const name of names) {
@@ -83,11 +90,14 @@ export function copyIcons(appDir, outDir) {
 }
 
 /**
- * 后端按约定走：应用目录里有 `backend.ts` 或 `backend.js` 就有后台，没有就没有。
- * 不读清单、不进配置——简单应用平铺一个文件；复杂应用在这个文件底下自己组织目录，
- * esbuild 把 import 的东西全 bundle 成包根那一份 `backend.js`（utilityProcess.fork 吃磁盘真文件，
- * 所以包里必须是编好的 JS；node 内置模块保持 external，其余随包带着走）。
- * 两份都在是作者没想清楚，响亮失败；编译失败也响亮失败，不产一个"安静没有后端"的包。
+ * The backend follows the file convention: a `backend.ts` or `backend.js` in the app directory means a
+ * backend, its absence means none.
+ * Not read from the manifest, not configured — simple apps keep it in one flat file; complex apps
+ * organize their own directories under that file, and esbuild bundles everything it imports into the
+ * single `backend.js` at the package root (utilityProcess.fork eats a real file on disk, so the package
+ * must carry compiled JS; node built-ins stay external, everything else travels inside the package).
+ * Both files present means the author did not decide — fail loudly; a compile failure also fails loudly,
+ * never producing a package that "quietly has no backend".
  */
 export async function compileBackend(appDir, outDir) {
   const ts = join(appDir, 'backend.ts')
@@ -112,13 +122,13 @@ export async function compileBackend(appDir, outDir) {
   })
 }
 
-/** 构建 + 装包。中间产物全在系统临时目录，只有包落在 packagesOut 里。 */
+/** Build + pack. All intermediates live in the system temp directory; only the package lands in packagesOut. */
 export async function buildAndPack({ projectRoot, id, packagesOut }) {
   const { appDir } = locateApp(projectRoot)
   const work = mkdtempSync(join(tmpdir(), 'airship-cli-'))
   try {
     const appTs = findAppManifestFile(appDir)
-    // id 的唯一真源是 package.json 的 name（命令行已校验形状），产包注入清单，app.ts 不写
+    // the id's single source of truth is package.json's name (its shape was validated by the command line); packing injects it into the manifest, app.ts never writes it
     const manifest = await readAppManifest({ appTs, workDir: work, id })
     const built = join(work, `built-${id}`)
     await buildApp(appDir, built, id)
@@ -132,14 +142,16 @@ export async function buildAndPack({ projectRoot, id, packagesOut }) {
 }
 
 /**
- * 开发模式：构建装包（注册期读清单与图标）→ 起 vite dev server → 拉起装好的 runtime。
- * 窗口加载的是 dev server 那份源码，改一行刷新即见；runtime 的家整份指到项目里的 `.airship-dev/<id>`，
- * 不与日常使用的应用抢单实例锁。
+ * Dev mode: build and pack (registration only reads the manifest and the icon) → start a vite dev
+ * server → launch the installed runtime.
+ * The window loads the dev server's sources — edit a line, refresh, see it; the runtime's home is
+ * redirected wholesale to the project's `.airship-dev/<id>`, so it never fights the everyday apps for
+ * the single-instance lock.
  */
 export async function runDev({ projectRoot, id, port = 5177, packagesOut = 'dist-apps' }) {
   const { spawn } = await import('node:child_process')
   const { appDir } = locateApp(projectRoot)
-  console.log(`[airship] 构建 ${id} 的包（注册期只读清单与图标）`)
+  console.log(`[airship] building the package for ${id} (registration only reads the manifest and the icon)`)
   const { file } = await buildAndPack({ projectRoot, id, packagesOut })
 
   const server = await createServer({
@@ -150,18 +162,18 @@ export async function runDev({ projectRoot, id, port = 5177, packagesOut = 'dist
   })
   await server.listen()
   const url = server.resolvedUrls?.local[0]?.replace(/\/$/, '')
-  if (!url) throw new Error('vite dev server 起来了却没报出本地地址')
+  if (!url) throw new Error('the vite dev server started but never reported a local address')
 
   const { findRuntime } = await import('./runtime.mjs')
   const exe = findRuntime()
-  // dev 换的是整个家（AIRSHIP_HOME），不是只换 Electron 的 userData：
-  // 数据、设置、书库与浏览器档一起落进项目里的 .airship-dev/<id>，日常那一份一个字节都不动。
+  // what dev swaps is the whole home (AIRSHIP_HOME), not just Electron's userData:
+  // data, settings, the book library and the browser profile all land in the project's .airship-dev/<id>; the everyday copy is not touched by one byte.
   const airshipHome = join(projectRoot, '.airship-dev', id)
-  // 完整文档 URL 交给 runtime——它不再猜目录形状（AIRSHIP_DEV_URL 就是那扇窗口该加载的地址）
+  // the complete document URL goes to the runtime — it no longer guesses directory layouts (AIRSHIP_DEV_URL is exactly the address this window should load)
   const rel = relative(projectRoot, appDir).split(sep).join('/')
   const devDoc = `${url}/${rel === '' ? '' : `${rel}/`}index.html`
-  console.log(`[airship] dev server ${url} —— 改 ${appDir} 下的源码，窗口里刷新即见`)
-  console.log(`[airship] runtime ${exe}（窗口数据在 .airship-dev/${id}，不碰日常的 ~/.airship）`)
+  console.log(`[airship] dev server ${url} — edit sources under ${appDir}, refresh in the window to see them`)
+  console.log(`[airship] runtime ${exe} (window data lives in .airship-dev/${id}, the everyday ~/.airship is untouched)`)
   const child = spawn(exe, [file], {
     cwd: projectRoot,
     stdio: 'ignore',
@@ -178,13 +190,13 @@ export async function runDev({ projectRoot, id, port = 5177, packagesOut = 'dist
   process.on('SIGINT', shutdown)
   process.on('SIGTERM', shutdown)
   child.on('exit', (code) => {
-    console.log(`[airship] runtime 退出了（退出码 ${code}），dev server 跟着关`)
+    console.log(`[airship] the runtime exited (code ${code}); closing the dev server along with it`)
     shutdown()
   })
   return { child, server, file }
 }
 
-/** 直跑产物：构建装包后把包指给装好的 runtime——与双击快捷方式同一条路 */
+/** Run the built artifact directly: after build-and-pack, point the package at the installed runtime — the same road as double-clicking the shortcut */
 export async function runStart({ projectRoot, id, packagesOut = 'dist-apps' }) {
   const { spawn } = await import('node:child_process')
   const { file } = await buildAndPack({ projectRoot, id, packagesOut })

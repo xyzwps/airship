@@ -1,6 +1,6 @@
 /**
- * `@airship/cli` 的门面：库用法（`code/pack-app.mjs` 这类仓内调用方）只从这里取，
- * 命令行看 bin/airship.mjs。
+ * The face of `@airship/cli`: library use (in-repo callers like `code/pack-app.mjs`) takes everything
+ * from here; for the command line see bin/airship.mjs.
  */
 
 export { packPackage, collectEntries, renameWithRetry } from './lib/pack.mjs'

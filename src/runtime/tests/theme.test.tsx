@@ -161,8 +161,8 @@ describe('Each app changes only its own theme mode', () => {
   it('TH-013 The pure-icon key states "which mode now, which mode a click moves to"', async () => {
     const { m } = await mountTitlebar({ mode: 'dark', resolved: 'dark' })
     const btn = m.container.querySelector(THEME_BTN)!
-    expect(btn.getAttribute('title')).toBe('主题：暗色（点一下换成亮色）')
-    expect(btn.getAttribute('aria-label')).toBe('主题：暗色，点一下换成亮色')
+    expect(btn.getAttribute('title')).toBe('Theme: Dark (click to switch to Light)')
+    expect(btn.getAttribute('aria-label')).toBe('Theme: Dark, click to switch to Light')
     m.unmount()
   })
 
@@ -184,7 +184,7 @@ describe('Each app changes only its own theme mode', () => {
     expect(source).not.toContain('theme:changed')
   })
 
-  it('TH-015 For 「跟随系统」 the actual light/dark is computed by this window and handed to the runtime', async () => {
+  it('TH-015 For 「Follow system」 the actual light/dark is computed by this window and handed to the runtime', async () => {
     prefs.__prefersDark = true
     const { m, calls } = await mountTitlebar({ mode: 'light', resolved: 'light' })
     // Light's next mode is follow-system: the actual light/dark is computed by this window's matchMedia (the system preference is dark here)

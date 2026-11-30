@@ -1,18 +1,23 @@
 /**
- * wsld 应用自带的后端：wslc 的可执行文件由这份文件自己找、自己起，runtime 不认识它。
+ * The backend that ships with the wsld app: this file finds and spawns the wslc executable on its
+ * own — the runtime does not know about it.
  *
- * 它是随包归档的 `backend.js`（产包流水把这份文件 bundle 到包根），runtime 只负责把它
- * 起成一个 Node 进程并把调用喂进来；`child_process` 在这条线上是普通能力，不是特权。
+ * It is the bundled `backend.js` inside the package archive (the packaging pipeline bundles this
+ * file to the package root); the runtime only starts it as a Node process and feeds calls in;
+ * `child_process` along this line is an ordinary capability, not a privilege.
  *
- * 线与规矩（契约见 airship 文档的 backend 一节）：
- *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
- *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 要流式给界面的活儿用 `{ event: true, method, payload }` 主动推——`invoke` 只等 30 秒回话，
- *     `logs -f` 会一直跟着日志跑，所以 `start` 提交即应答，输出与结束走 `job:chunk` / `job:exit`。
+ * The wire and its rules (contract: the backend section of the airship docs):
+ *   - the **first thing** after startup is to send `{ ready: true }`; only then does the runtime feed calls in;
+ *   - the runtime sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ *   - work that must stream to the UI is pushed proactively via `{ event: true, method, payload }` —
+ *     `invoke` waits 30 seconds for a reply, and `logs -f` follows logs indefinitely, so `start`
+ *     replies at submission while output and completion travel as `job:chunk` / `job:exit`.
  *
- * 找 wslc 是这台机器上的知识，按顺序试三份来路：环境变量 `AIRSHIP_WSLC_PATH`（工装与开发用）
- *   → PATH 里的 `wslc.exe` → WSL 3 的默认安装位置 `%ProgramFiles%\WSL\wslc.exe`。
- * 找不到就返回 null：界面据此念"这台机器上没有 wslc"，编排页照常能拼命令。
+ * Finding wslc is knowledge about this machine; try three sources in order: the
+ * `AIRSHIP_WSLC_PATH` environment variable (tooling and development) → `wslc.exe` on PATH → the
+ * default WSL 3 install location `%ProgramFiles%\WSL\wslc.exe`.
+ * Not found returns null: the UI then reads out "wslc is not available on this machine", and the
+ * compose page can still assemble commands.
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -20,7 +25,7 @@ import { existsSync, statSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 
-/** runtime（utilityProcess）给的消息端口——Electron 那份类型不在这里，声明够用的形状 */
+/** The message port runtime (utilityProcess) gives this process — Electron's typings are not here, so declare the shape we use */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: unknown } }) => void): void
   postMessage(message: unknown): void
@@ -60,7 +65,7 @@ function isFile(p: string): boolean {
   }
 }
 
-/** PATH 里找同名可执行文件；某个条目读不了就跳过，不让整次发现失败 */
+/** Look for the executable on PATH; an unreadable entry is skipped rather than failing the whole discovery */
 function fromPath(): string | null {
   const name = process.platform === 'win32' ? 'wslc.exe' : 'wslc'
   for (const dir of (process.env.PATH ?? process.env.Path ?? '').split(delimiter)) {
@@ -69,7 +74,7 @@ function fromPath(): string | null {
   return null
 }
 
-/** 发现结果留在进程里：每条命令都重扫一遍 PATH 是白给的延迟 */
+/** The discovery result stays in the process: rescanning PATH for every command is latency for nothing */
 function locate(force = false): string | null {
   if (searched && !force) return cached
   searched = true
@@ -84,8 +89,8 @@ function locate(force = false): string | null {
 
 function needExe(): string {
   const exe = locate()
-  // 完整的那句引导语归界面（cli.ts 的 WSLC_MISSING）：这里只在漏网的调用上给个短原因
-  if (!exe) throw new Error(`没找到 wslc：装好 WSL 3，或设环境变量 ${ENV_KEY} 指向它的完整路径`)
+  // The full guidance sentence belongs to the UI (WSLC_MISSING in cli.ts): here only a short reason for calls that slip through
+  if (!exe) throw new Error(`wslc not found: install WSL 3, or set the ${ENV_KEY} environment variable to its full path`)
   return exe
 }
 
@@ -102,7 +107,7 @@ function jobIdOf(payload: unknown): string {
   return String((payload as JobPayload)?.jobId ?? '')
 }
 
-/** 一次性跑完：列表、详情、查看几行日志——拿到完整输出才算回话 */
+/** Run to completion: lists, details, fetching a few log lines — the reply waits for the full output */
 function run(args: string[]): Promise<RunResult> {
   const exe = needExe()
   return new Promise<RunResult>((resolve, reject) => {
@@ -132,9 +137,9 @@ function run(args: string[]): Promise<RunResult> {
   })
 }
 
-/** 流式任务：提交即应答，输出与结束经 job:chunk / job:exit 推回本窗口 */
+/** Streaming job: replies at submission; output and completion are pushed back to this window via job:chunk / job:exit */
 function start(jobId: string, args: string[]): { jobId: string } {
-  if (jobs.has(jobId)) throw new Error(`任务 ${jobId} 还在跑`)
+  if (jobs.has(jobId)) throw new Error(`job ${jobId} is still running`)
   const exe = needExe()
   const child = spawn(exe, args, { windowsHide: true, env: process.env }) as ChildProcessWithoutNullStreams
   jobs.set(jobId, child)
@@ -143,7 +148,7 @@ function start(jobId: string, args: string[]): { jobId: string } {
   const decErr = new StringDecoder('utf8')
   let stdout = ''
   let stderr = ''
-  // 全文一并攒着（同样封顶）：结束后界面要拿 stderr 那句报错，不该再等一段流
+  // The full text is buffered alongside (also capped): after exit the UI needs the error sentence from stderr and should not wait on another stream
   child.stdout.on('data', (b: Buffer) => {
     const text = decOut.write(b)
     if (stdout.length < MAX_BUFFER) stdout += text
@@ -156,10 +161,10 @@ function start(jobId: string, args: string[]): { jobId: string } {
   })
   child.on('error', (err) => {
     jobs.delete(jobId)
-    push('job:exit', { jobId, code: null, signal: null, stdout: '', stderr: '', error: `起不来 ${exe}：${String(err)}` })
+    push('job:exit', { jobId, code: null, signal: null, stdout: '', stderr: '', error: `failed to launch ${exe}: ${String(err)}` })
   })
   child.on('close', (code, signal) => {
-    // 解码器里剩下的半截中文要先吐完，否则报错取的那句少个尾巴
+    // Flush any half a multibyte character left in the decoders first, or the error sentence loses its tail
     const tailOut = decOut.end()
     const tailErr = decErr.end()
     if (tailOut) push('job:chunk', { jobId, stream: 'stdout', text: tailOut })
@@ -178,21 +183,21 @@ function kill(jobId: string): boolean {
   return child.kill('SIGKILL')
 }
 
-/** 后端进程自己收摊前把名下的 wslc 带走：utilityProcess.kill 只杀这一层 */
+/** Pack up the wslc children before the backend process itself exits: utilityProcess.kill only kills this layer */
 function killAll(): number {
   let n = 0
   for (const child of jobs.values()) {
     try {
       if (child.kill('SIGKILL')) n++
     } catch {
-      /* 已经没了 */
+      /* already gone */
     }
   }
   jobs.clear()
   return n
 }
 
-/** 顶栏那两行：wslc 在不在、报的什么版本 */
+/** The two header lines: whether wslc is there and what version it reports */
 async function status(): Promise<{ found: boolean; exe: string | null; version: string | null }> {
   const exe = locate(true)
   if (!exe) return { found: false, exe: null, version: null }
@@ -208,7 +213,7 @@ function handle(method: string, payload: unknown): unknown {
   if (method === 'start') return start(jobIdOf(payload), argsOf(payload))
   if (method === 'kill') return kill(jobIdOf(payload))
   if (method === 'killAll') return killAll()
-  throw new Error(`后端不认的方法：${method}`)
+  throw new Error(`unrecognized backend method: ${method}`)
 }
 
 parent.on('message', (event: { data?: Incoming }) => {
@@ -216,7 +221,7 @@ parent.on('message', (event: { data?: Incoming }) => {
   void Promise.resolve(handle(String(method), payload))
     .then((value) => parent.postMessage({ seq, ok: true, value }))
     .catch((e: unknown) => {
-      // 回给前端的 error 就是要念给用户听的人话——别回堆栈
+      // The error sent back to the front end is the human sentence meant for the user — never a stack trace
       parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
     })
 })

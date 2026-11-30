@@ -3,8 +3,10 @@ import { build, checks, display, swapExt, syncOutPath, type Fix, type Note } fro
 import { createState, type AppState, type ProbeInfo, type StreamInfo, type SubRef } from '../state'
 
 /**
- * 移植自 Avalonia 版 Logic/SelfTest.cs 的 [5] 命令生成 与 [9] 图形字幕/封面流 两组纯逻辑用例。
- * 素材里没有的情况（蓝光 PGS、封面流）用合成流信息造，和原版做法一致。
+ * Ported from the Avalonia edition's Logic/SelfTest.cs: the [5] command-building and
+ * [9] bitmap-subtitle/cover-stream groups of pure-logic cases.
+ * Situations the real media lacks (Blu-ray PGS, cover streams) are synthesized as stream
+ * info, exactly as the original did.
  */
 
 function st(
@@ -67,7 +69,7 @@ function findFix(notes: Note[], level: Note['level'], fragment: string): Note | 
 }
 
 function applyFix(s: AppState, fix: Fix): void {
-  // 与界面上的那颗一键修正是同一套：改完交给 syncOutPath 收拾输出名，规则不在这里重抄
+  // The same set as the one-click fix in the UI: after the change, syncOutPath tidies the output name — the rule is not re-copied here
   const containerBefore = s.out.container
   switch (fix.kind) {
     case 'vcodec':
@@ -98,8 +100,8 @@ function applyFix(s: AppState, fix: Fix): void {
   syncOutPath(s, containerBefore)
 }
 
-describe('[5] 命令生成', () => {
-  it('选流 / 缩放 / 像素格式 / 输出路径', () => {
+describe('[5] Command building', () => {
+  it('Stream picking / scaling / pixel format / output path', () => {
     const s = withProbe(demoProbe())
     s.keep.videoRel = 0
     s.keep.audioRels.push(0)
@@ -111,14 +113,14 @@ describe('[5] 命令生成', () => {
     const cmd = display(args)
 
     expect(cmd).toContain('-map 0:v:0')
-    // 用同类型相对序号，不是全局流号
+    // Relative indexes within the stream type, not ffmpeg's global stream numbers
     expect(cmd).toContain('-map 0:a:0')
     expect(cmd).toContain('-vf scale=-2:1080')
     expect(cmd).toContain('-pix_fmt yuv420p')
     expect(args[args.length - 1]).toBe(s.out.path)
   })
 
-  it('VC-062 复制流 + 滤镜 → 报 error，一键修正改回 x264', () => {
+  it('VC-062 Copied stream + filters → error; the one-click fix switches back to x264', () => {
     const s = withProbe(demoProbe())
     s.keep.videoRel = 0
     s.keep.audioRels.push(0)
@@ -128,14 +130,14 @@ describe('[5] 命令生成', () => {
     s.out.vcodec = 'copy'
 
     const notes = checks(s, null)
-    const note = findFix(notes, 'error', '直接复制')
+    const note = findFix(notes, 'error', 'video codec cannot be')
     expect(note).toBeTruthy()
     expect(note!.fix).toBeTruthy()
     applyFix(s, note!.fix!)
     expect(s.out.vcodec).toBe('libx264')
   })
 
-  it('补边小于源 / 放大 / 输出与源同名', () => {
+  it('Pad smaller than the source / upscaling / output same as source', () => {
     const s = withProbe(demoProbe())
     s.keep.videoRel = 0
     s.out.path = 'T:/_selftest.mp4'
@@ -146,7 +148,7 @@ describe('[5] 命令生成', () => {
     expect(findFix(checks(s, null), 'error', 'Padded dimensions')).toBeTruthy()
     s.pad.on = false
 
-    // 放大这一档界面上不给选（比源高的档位会跳过），批量套用到小源上时由检查区兜底念出来
+    // Upscaling is not selectable in the UI (levels above the source are skipped); when batch-applied to a small source the checks area catches it
     const small = withProbe({
       ...demoProbe(),
       streams: [st(0, 0, 'video', 'hevc', 'und', true, false, 854, 480)]
@@ -155,17 +157,17 @@ describe('[5] 命令生成', () => {
     small.out.path = 'T:/_selftest.mp4'
     small.scale.on = true
     small.scale.p = 1080
-    const up = findFix(checks(small, null), 'warn', '大于源高')
-    expect(up?.msg).toBe('目标高 1080 大于源高 480，放大只会更糊、更大。')
+    const up = findFix(checks(small, null), 'warn', 'exceeds source height')
+    expect(up?.msg).toBe('Target height 1080 exceeds source height 480; upscaling only gets blurrier and bigger.')
     applyFix(small, up!.fix!)
     expect(small.scale.on).toBe(false)
 
     s.out.path = s.probe!.path
-    expect(findFix(checks(s, null), 'error', '毁掉源文件')).toBeTruthy()
+    expect(findFix(checks(s, null), 'error', 'destroy the source')).toBeTruthy()
   })
 })
 
-describe('[9] 图形字幕与封面流（仿蓝光 REMUX）', () => {
+describe('[9] Bitmap subtitles and cover streams (Blu-ray REMUX emulation)', () => {
   function pgsProbe(): ProbeInfo {
     return {
       path: 'D:/x/captain.mkv',
@@ -186,20 +188,20 @@ describe('[9] 图形字幕与封面流（仿蓝光 REMUX）', () => {
     }
   }
 
-  it('封面流不算正片；PGS 认成图形字幕', () => {
+  it('A cover stream is not the main feature; PGS is recognized as a bitmap subtitle', () => {
     const pgs = pgsProbe()
     expect(pgs.streams.filter((x) => x.type === 'video' && !x.attachedPic).length).toBe(1)
     expect(pgs.streams[2]!.codec).toBe('hdmv_pgs_subtitle')
   })
 
-  it('图形字幕 + mp4 → error，一键修正换 mkv 且路径跟着换', () => {
+  it('Bitmap subtitle + mp4 → error; the one-click fix switches to mkv and the path follows', () => {
     const s = withProbe(pgsProbe())
     s.keep.videoRel = 0
     s.keep.audioRels.push(0)
     s.keep.subs.push({ embedded: true, rel: 0, extId: 0, path: '', name: '' })
     s.out.path = 'D:/x/captain_1080p.mp4'
 
-    const note = findFix(checks(s, null), 'error', '图形字幕')
+    const note = findFix(checks(s, null), 'error', 'bitmap subtitle')
     expect(note).toBeTruthy()
     applyFix(s, note!.fix!)
     expect(s.out.container).toBe('mkv')
@@ -211,7 +213,7 @@ describe('[9] 图形字幕与封面流（仿蓝光 REMUX）', () => {
     expect(args[i + 1]).toBe('copy')
   })
 
-  it('VC-013 混轨：图形轨 copy、文字轨 srt，逐轨指定', () => {
+  it('VC-013 Mixed tracks: bitmap track copied, text track to srt, specified per track', () => {
     const s = withProbe(pgsProbe())
     s.keep.videoRel = 0
     s.keep.audioRels.push(0)
@@ -229,26 +231,26 @@ describe('[9] 图形字幕与封面流（仿蓝光 REMUX）', () => {
     expect(args[i1 + 1]).toBe('srt')
   })
 
-  it('图形字幕烧入 → error；纯文字字幕 mp4 用 mov_text', () => {
+  it('Burning a bitmap subtitle → error; pure text subtitles use mov_text on mp4', () => {
     const s = withProbe(pgsProbe())
     s.keep.videoRel = 0
     s.keep.audioRels.push(0)
     s.keep.subs.push({ embedded: true, rel: 0, extId: 0, path: '', name: '' })
     s.keep.subMode = 'burn'
     s.out.path = 'D:/x/captain.mp4'
-    expect(findFix(checks(s, null), 'error', '烧不进')).toBeTruthy()
+    expect(findFix(checks(s, null), 'error', 'cannot be burned in')).toBeTruthy()
 
     s.keep.subMode = 'soft'
     s.keep.subs = [{ embedded: true, rel: 1, extId: 0, path: '', name: '' }]
     s.out.container = 'mp4'
     const args = build(s)
     expect(args).toContain('mov_text')
-    expect(findFix(checks(s, null), 'error', '图形字幕')).toBeFalsy()
+    expect(findFix(checks(s, null), 'error', 'bitmap subtitle')).toBeFalsy()
   })
 })
 
-describe('字幕引用与占位', () => {
-  it('没抽好的内嵌烧入字幕在命令里留占位', () => {
+describe('Subtitle references and placeholders', () => {
+  it('An embedded burn-in subtitle that is not extracted yet leaves a placeholder in the command', () => {
     const s = withProbe(demoProbe())
     s.keep.videoRel = 0
     s.keep.subMode = 'burn'
@@ -258,7 +260,7 @@ describe('字幕引用与占位', () => {
     expect(args.some((a) => a.includes('@EXTRACT@0'))).toBe(true)
   })
 
-  it('抽好后用真实路径，不再留占位', () => {
+  it('Once extracted the real path is used; no placeholder remains', () => {
     const s = withProbe(demoProbe())
     s.keep.videoRel = 0
     s.keep.subMode = 'burn'
@@ -271,15 +273,15 @@ describe('字幕引用与占位', () => {
   })
 })
 
-describe('输出名永远跟着容器走', () => {
-  it('VC-074 后缀跟着容器换：主名不动，没后缀就补，整条是目录就不动', () => {
+describe('The output name always follows the container', () => {
+  it('VC-074 The extension follows the container: stem untouched, appended when missing, a bare directory left alone', () => {
     expect(swapExt('T:/media/片源.mp4', 'mkv')).toBe('T:/media/片源.mkv')
     expect(swapExt('T:\\media\\片源', 'mp4')).toBe('T:\\media\\片源.mp4')
     expect(swapExt('T:/media/a.b.c.mkv', 'mp4')).toBe('T:/media/a.b.c.mp4')
     expect(swapExt('T:/media/', 'mp4')).toBe('T:/media/')
     expect(swapExt('', 'mp4')).toBe('')
 
-    // 手敲过的主名保留，只换后缀
+    // A hand-typed stem is kept; only the extension swaps
     const touched = withProbe(demoProbe())
     touched.out.path = 'T:/media/我起的名字.mp4'
     touched.out.pathTouched = true
@@ -287,13 +289,13 @@ describe('输出名永远跟着容器走', () => {
     syncOutPath(touched, 'mp4')
     expect(touched.out.path).toBe('T:/media/我起的名字.mkv')
 
-    // 没手敲过 → 整条按当前配置重算
+    // Not hand-typed → recompute the whole thing from the current configuration
     const auto = withProbe(demoProbe())
     auto.out.container = 'mkv'
     syncOutPath(auto, 'mp4')
     expect(auto.out.path).toBe('T:/4k_demo.mkv')
 
-    // 手敲过、这一次又不是在换容器 → 一个字都不动
+    // Hand-typed, and this change is not a container swap → not one character moves
     const kept = withProbe(demoProbe())
     kept.out.path = 'T:/media/我起的名字.avi'
     kept.out.pathTouched = true
@@ -303,21 +305,21 @@ describe('输出名永远跟着容器走', () => {
     expect(kept.out.path).toBe('T:/media/我起的名字.avi')
   })
 
-  it('VC-075 后缀与容器不符：warn 说清产物会是哪一个，一键换成容器后缀', () => {
+  it('VC-075 Hand-typed extension clashes with the container: a warn spells out which product you get, with a one-click container extension', () => {
     const s = withProbe(demoProbe())
     s.keep.videoRel = 0
     s.out.path = 'T:/片源.avi'
     s.out.pathTouched = true
 
-    const note = findFix(checks(s, null), 'warn', '后缀是 .avi')
-    expect(note?.msg).toBe('输出名后缀是 .avi，容器选的却是 mp4：ffmpeg 按后缀认容器，产物会是 .avi。')
-    expect(note?.fixLabel).toBe('换成 .mp4')
+    const note = findFix(checks(s, null), 'warn', 'ends in .avi')
+    expect(note?.msg).toBe('Output name ends in .avi but the container is mp4: ffmpeg picks the container by extension, so the product will be .avi.')
+    expect(note?.fixLabel).toBe('Change to .mp4')
     applyFix(s, note!.fix!)
     expect(s.out.path).toBe('T:/片源.mp4')
-    expect(findFix(checks(s, null), 'warn', '后缀是')).toBeFalsy()
+    expect(findFix(checks(s, null), 'warn', 'ends in')).toBeFalsy()
 
-    // 一个后缀都没有 → 说的是"补上"
+    // No extension at all → the message says "append"
     s.out.path = 'T:/片源'
-    expect(findFix(checks(s, null), 'warn', '没有后缀')?.fixLabel).toBe('补上 .mp4')
+    expect(findFix(checks(s, null), 'warn', 'has no extension')?.fixLabel).toBe('Append .mp4')
   })
 })

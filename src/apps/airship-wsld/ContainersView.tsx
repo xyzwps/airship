@@ -28,16 +28,18 @@ import { LogsView } from './LogsView'
 import { useShellEvents } from './hooks'
 
 /**
- * 容器页：左边一列容器，右边选中那个的详情与日志。
+ * The Containers page: a column of containers on the left, the selected one's detail and logs on
+ * the right.
  *
- * 一行只报识别信息（名称、状态点、映射到本机的端口号），其余字段全在详情里；
- * 页上同一时刻只让一个动作在飞，动作进行中不读列表。
+ * A row reports only identifying information (name, status dot, ports mapped onto this machine);
+ * every other field lives in the detail pane. Only one action may be in flight on this page at a
+ * time, and the list is not read while an action runs.
  */
 
-const EMPTY_MACHINE = '本机还没有容器'
-const EMPTY_SEARCH = '没有匹配的容器'
-const NO_SELECTION = '点击左侧的容器查看详情'
-const GONE_CONTAINER = '未找到该容器，可能已被删除。'
+const EMPTY_MACHINE = 'No containers on this machine yet'
+const EMPTY_SEARCH = 'No matching containers'
+const NO_SELECTION = 'Select a container on the left to see its details'
+const GONE_CONTAINER = 'Container not found; it may have been deleted.'
 
 export interface PendingAction {
   jobId: string
@@ -56,7 +58,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [lastRefresh, setLastRefresh] = useState<number | null>(null)
 
-  /** 全局一把闩：有动作在飞时按钮一律按不动、列表也不读 */
+  /** One global latch: while an action is in flight every button is unpressable and the list is not read */
   const busy = useRef(false)
   const refreshing = useRef(false)
   const job = useRef<PendingAction | null>(null)
@@ -70,7 +72,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
       setError(null)
       setLastRefresh(Date.now())
     } catch (err) {
-      // 读失败不冲掉已经看见的列表，只把清洗过的话说出来
+      // A failed read keeps the already-visible list intact and only speaks the cleaned-up sentence
       setError(errorMessage(err))
     } finally {
       refreshing.current = false
@@ -82,12 +84,12 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
   }, [refresh])
 
   const runAction = async (action: ContainerActionName, container: RawContainer): Promise<void> => {
-    if (busy.current) return // 二次触发直接被吞掉，不排队、不叠加
+    if (busy.current) return // A second trigger is swallowed outright: no queueing, no stacking
 
     const force = action === 'remove' && isRunning(container.state)
     let args: string[]
     try {
-      // ID 拿不到就一步都不迈：连进程都不起
+      // No usable ID means not one step is taken: no process is even spawned
       args = containerActionArgs(action, container.id, force)
     } catch (err) {
       setError(errorMessage(err))
@@ -123,11 +125,11 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
     setPending(null)
 
     if (exit.code === 0) {
-      // 成功就补刷一次；删除成功的这个容器已经不在了，详情收回引导语
+      // Success triggers one extra refresh; the deleted container is gone, so the detail pane retracts to its prompt
       if (current.action === 'remove' && selectedId === current.id) setSelectedId(null)
       void refresh()
     } else {
-      // 失败就原地站着：不补刷，旧数据留着
+      // Failure stands its ground: no extra refresh, the stale data stays
       setError(cleanWslcError(exit.stderr))
     }
   })
@@ -141,19 +143,19 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
       <div className="wsld__toolbar row">
         <input
           className="input wsld__search"
-          placeholder="搜索名称 / 镜像 / ID"
-          aria-label="搜索名称 / 镜像 / ID"
+          placeholder="Search name / image / ID"
+          aria-label="Search name / image / ID"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <span className="hint">{containersSummary(all)}</span>
         <span className="hint wsld__refreshed">
-          最近刷新 {lastRefresh === null ? NEVER_REFRESHED : clockOfDay(lastRefresh)}
+          Last refreshed {lastRefresh === null ? NEVER_REFRESHED : clockOfDay(lastRefresh)}
         </span>
         <IconButton
           icon="refresh"
-          label="刷新容器列表（wslc list -a）"
-          testId="容器-刷新"
+          label="Refresh container list (wslc list -a)"
+          testId="containers-refresh"
           disabled={pending !== null}
           onClick={() => void refresh()}
         />
@@ -184,8 +186,8 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
                 {rowBusy && <span className="spinner" />}
                 <IconButton
                   icon="start"
-                  label="启动容器（wslc start）"
-                  testId={`行-启动-${container.id}`}
+                  label="Start container (wslc start)"
+                  testId={`row-start-${container.id}`}
                   className="wsld__row-action"
                   disabled={pending !== null || running}
                   onClick={(e) => {
@@ -218,29 +220,29 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
                 <span className="spacer" />
                 <IconButton
                   icon="start"
-                  label="启动容器（wslc start）"
-                  testId="详情-启动"
+                  label="Start container (wslc start)"
+                  testId="detail-start"
                   disabled={pending !== null || isRunning(detailOf.state)}
                   onClick={() => void runAction('start', detailOf)}
                 />
                 <IconButton
                   icon="stop"
-                  label="停止容器（wslc stop）"
-                  testId="详情-停止"
+                  label="Stop container (wslc stop)"
+                  testId="detail-stop"
                   disabled={pending !== null || !isRunning(detailOf.state)}
                   onClick={() => void runAction('stop', detailOf)}
                 />
                 <IconButton
                   icon="restart"
-                  label="重启容器（wslc restart）"
-                  testId="详情-重启"
+                  label="Restart container (wslc restart)"
+                  testId="detail-restart"
                   disabled={pending !== null}
                   onClick={() => void runAction('restart', detailOf)}
                 />
                 <IconButton
                   icon="remove"
-                  label="删除容器（wslc remove）"
-                  testId="详情-删除"
+                  label="Delete container (wslc remove)"
+                  testId="detail-remove"
                   danger
                   disabled={pending !== null}
                   onClick={() => void runAction('remove', detailOf)}
@@ -250,15 +252,15 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
               <div className="wsld__tabs row">
                 <IconButton
                   icon="detail"
-                  label="基本信息与运行状态"
-                  testId="页签-详情"
+                  label="Basic info and runtime state"
+                  testId="tab-detail"
                   on={pane === 'detail'}
                   onClick={() => setPane('detail')}
                 />
                 <IconButton
                   icon="logs"
-                  label="容器日志"
-                  testId="页签-日志"
+                  label="Container logs"
+                  testId="tab-logs"
                   on={pane === 'logs'}
                   onClick={() => setPane('logs')}
                 />
@@ -279,7 +281,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
                   </section>
                 ))}
                 <section className="card">
-                  <h4 className="card__title">标签</h4>
+                  <h4 className="card__title">Labels</h4>
                   <Labels raw={detailOf.labels} />
                 </section>
               </div>
@@ -315,11 +317,11 @@ function Labels({ raw }: { raw: string }): JSX.Element {
   )
 }
 
-/** 会打断容器里跑着的东西的动作，先问一句；措辞按按下这一刻的运行状态定 */
+/** Actions that interrupt whatever runs inside the container ask first; the wording follows the running state at the moment of the press */
 function confirmText(action: ContainerActionName, container: RawContainer, force: boolean): string {
   const name = containerLabel(container)
-  if (action === 'stop') return `确定要停止容器 ${name}？容器里正在跑的进程会被终止（wslc stop）。`
-  if (action === 'restart') return `确定要重启容器 ${name}？重启期间容器里的进程会中断（wslc restart）。`
-  const body = `确定要删除容器 ${name}？此操作不可恢复。`
-  return force ? `${body}\n该容器正在运行，将强制停止并删除（wslc remove -f）。` : body
+  if (action === 'stop') return `Stop container ${name}? The processes running inside will be terminated (wslc stop).`
+  if (action === 'restart') return `Restart container ${name}? Processes inside the container will be interrupted during the restart (wslc restart).`
+  const body = `Delete container ${name}? This action cannot be undone.`
+  return force ? `${body}\nThis container is running; it will be force-stopped and deleted (wslc remove -f).` : body
 }

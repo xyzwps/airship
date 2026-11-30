@@ -1,11 +1,12 @@
 import type { PathCommand, Shape, ShapeBase } from './model.ts'
 
 /**
- * 几何与序列化的纯函数层：数字口径、命令→d 串、形状→d 串、包围盒、
- * 平移/映射/重塑/拉手缩放、文字测量、缩放档位。全部无副作用（translateShape 除外，沿用原实现的就地修改）。
+ * The pure geometry and serialization layer: number conventions, commands → d string,
+ * shape → d string, bounding boxes, translate/map/reshape/handle scaling, text measurement, zoom steps.
+ * All side-effect free (except translateShape, which keeps the original in-place mutation).
  */
 
-/** 能拿到 opentype.Font 的鸭子切片：只有测量与描轮廓用到的那几个成员 */
+/** The duck-typed slice of opentype.Font we can get hold of: only the members measurement and outlining use */
 export interface FontLike {
   unitsPerEm: number
   ascender: number
@@ -31,29 +32,29 @@ export interface Box {
   h: number
 }
 
-/* ---------------- 数字口径 ---------------- */
+/* ---------------- number conventions ---------------- */
 
-/** 主口径：四舍五入到 2 位小数转字符串；-0 写成 "0"（导出与输入框都念它） */
+/** The main convention: round to 2 decimals and stringify; -0 is written "0" (both export and the input fields read it) */
 export function fmt(v: number, dp = 2): string {
   const j = 10 ** dp
   const n = Math.round(Number(v) * j) / j
   return Object.is(n, -0) ? '0' : String(n)
 }
 
-/** fmt 的 2 位口径速记（输入框值与坐标读数都走它） */
+/** Shorthand for fmt's 2-decimal convention (input field values and the coordinate readout both use it) */
 export function fmt2(v: number): string {
   return fmt(v, 2)
 }
 
-/** 布尔运算结果的口径：4 位小数，-0 归 0 */
+/** The boolean-result convention: 4 decimals, -0 normalised to 0 */
 export function fmt4(v: number): number {
   const n = Math.round(Number(v) * 1e4) / 1e4
   return Object.is(n, -0) ? 0 : n
 }
 
-/* ---------------- 命令 → d 串 ---------------- */
+/* ---------------- commands → d string ---------------- */
 
-/** 命令数组 → SVG path d（每段以命令字母开头；坐标走 fmt，精度与 Qn 一样可传） */
+/** Command array → SVG path d (every segment starts with its command letter; coordinates go through fmt, precision as in Qn) */
 export function commandsToPath(commands: PathCommand[], decimals = 2): string {
   const j = (v: number): string => fmt(v, decimals)
   return (Array.isArray(commands) ? commands : [])
@@ -82,7 +83,7 @@ export function commandsToPath(commands: PathCommand[], decimals = 2): string {
     .join(' ')
 }
 
-/** 矩形 → d 串：rx ≤ 1e-4 走 H/V 直角写法，否则四角圆弧（与单文件版 xf 逐字一致） */
+/** rect → d string: rx ≤ 1e-4 uses the H/V right-angle spelling, otherwise four corner arcs (character-for-character the single-file version's xf) */
 export function rectToPath(s: { x: number; y: number; w: number; h: number; rx: number }): string {
   const x = Number(s.x) || 0
   const y = Number(s.y) || 0
@@ -106,7 +107,7 @@ export function rectToPath(s: { x: number; y: number; w: number; h: number; rx: 
   ].join(' ')
 }
 
-/** 椭圆/圆 → d 串：两段大弧（与 bf 一致） */
+/** ellipse/circle → d string: two large-arc segments (same as bf) */
 export function ellipseToPath(s: { cx: number; cy: number; r?: number; rx?: number; ry?: number; type: string }): string {
   const cx = Number(s.cx) || 0
   const cy = Number(s.cy) || 0
@@ -127,14 +128,14 @@ export function ellipseToPath(s: { cx: number; cy: number; r?: number; rx?: numb
   )
 }
 
-/** 多边形 → d 串：首点 M，其余 L，闭合 Z */
+/** polygon → d string: first point M, the rest L, closed with Z */
 export function polygonToPath(points: Array<{ x: number; y: number }>): string {
   const pts = Array.isArray(points) ? points : []
   if (!pts.length) return ''
   return `M ${pts.map((p) => `${fmt(p.x)} ${fmt(p.y)}`).join(' L ')} Z`
 }
 
-/** 有面积可描的形状才有 d；line 与 text 返回 null */
+/** Only shapes with an area to stroke have a d; line and text return null */
 export function shapeToPathAttr(s: Shape): string | null {
   switch (s.type) {
     case 'rect':
@@ -151,14 +152,14 @@ export function shapeToPathAttr(s: Shape): string | null {
   }
 }
 
-/* ---------------- 命令链上的点 ---------------- */
+/* ---------------- points along the command chain ---------------- */
 
 export interface Point {
   x: number
   y: number
 }
 
-/** 逐条重放到第 index 条之前的当前点（Z 回到子路径起点） */
+/** The current point just before command index, replayed one by one (Z returns to the subpath start) */
 export function pointBefore(commands: PathCommand[], index = commands.length): Point | null {
   let cur: Point | null = null
   let start: Point | null = null
@@ -176,7 +177,7 @@ export function pointBefore(commands: PathCommand[], index = commands.length): P
   return cur
 }
 
-/** 选中命令的回落：先找最后一条非 Z */
+/** Fallback for a selected command: find the last non-Z one first */
 export function lastNonZCommand(path: { commands: PathCommand[] } | null): PathCommand | null {
   if (!path) return null
   for (let i = path.commands.length - 1; i >= 0; i -= 1) {
@@ -185,13 +186,13 @@ export function lastNonZCommand(path: { commands: PathCommand[] } | null): PathC
   return null
 }
 
-/** 新选中 path 的高亮命令：第一个曲线命令，否则最后一条非 Z */
+/** The highlighted command when a new path is selected: the first curve command, else the last non-Z one */
 export function firstCurveOrLast(path: Shape | null): PathCommand | null {
   if (!path || path.type !== 'path') return null
   return path.commands.find((c) => c.type === 'C' || c.type === 'Q') ?? lastNonZCommand(path)
 }
 
-/** 命令的某个部位坐标：默认终点 */
+/** A given part's coordinates for a command: the endpoint by default */
 export function cmdPoint(
   cmd: PathCommand,
   part: 'c1' | 'c2' | 'c' | 'end' = 'end'
@@ -208,14 +209,14 @@ export function cmdPoint(
   return { x: cmd.x, y: cmd.y }
 }
 
-/* ---------------- 曲线求值与极值 ---------------- */
+/* ---------------- curve evaluation and extrema ---------------- */
 
 export function cubicAt(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const u = 1 - t
   return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
 }
 
-/** 三次贝塞尔导数零点，只留 t∈(0,1) */
+/** Roots of a cubic bezier's derivative, keeping only t∈(0,1) */
 export function cubicExtremaT(p0: number, p1: number, p2: number, p3: number): number[] {
   const a = 3 * (-p0 + 3 * p1 - 3 * p2 + p3)
   const b = 2 * (3 * p0 - 6 * p1 + 3 * p2)
@@ -233,7 +234,7 @@ export function cubicExtremaT(p0: number, p1: number, p2: number, p3: number): n
   return out.filter((t) => t > 0 && t < 1)
 }
 
-/* ---------------- 弧：端点参数 → 中心参数 ---------------- */
+/* ---------------- arcs: endpoint parameters → centre parameters ---------------- */
 
 export interface ArcCenter {
   cx: number
@@ -247,7 +248,7 @@ export interface ArcCenter {
   delta: number
 }
 
-/** SVG 端点弧参数转中心参数；退化（半径 0 / 起终点重合）返回 null。含 radii 放大修正 */
+/** Convert SVG's endpoint arc parameters to centre form; degenerate cases (zero radius / coincident endpoints) return null. Includes the radii scale-up correction */
 export function arcToCenter(from: Point | null, cmd: PathCommand & { type: 'A' }): ArcCenter | null {
   const r = (v: number) => Number(fmt(v))
   const x1 = from ? r(from.x) : 0
@@ -323,7 +324,7 @@ export function arcContainsAngle(c: ArcCenter, angle: number): boolean {
   return d >= c.delta - 1e-7
 }
 
-/** 把弧的四极角点与端点喂给 consume(x,y) */
+/** Feed the arc's four extreme angles and its endpoints into consume(x,y) */
 export function arcExtrema(
   center: ArcCenter | null,
   from: Point,
@@ -342,7 +343,7 @@ export function arcExtrema(
   })
 }
 
-/* ---------------- 包围盒 ---------------- */
+/* ---------------- bounding boxes ---------------- */
 
 export interface TextFontLike {
   unitsPerEm: number
@@ -352,8 +353,8 @@ export interface TextFontLike {
 }
 
 /**
- * 文字测量：有 opentype 字体按字形度量；没有就按估测口径
- * （码点 > 11903 记一个字号宽、其余 0.55×，行高 1.2×，基线 0.9×）。
+ * Text measurement: with an opentype font use the glyph metrics; otherwise use the estimate
+ * (code points above 11903 count as one em wide, the rest 0.55×, line height 1.2×, baseline 0.9×).
  */
 export function textMeasure(text: string, fontSize: number, font: TextFontLike | null): {
   width: number
@@ -373,12 +374,12 @@ export function textMeasure(text: string, fontSize: number, font: TextFontLike |
   return { width: Math.max(1, w), height: fontSize * 1.2, ascent: fontSize * 0.9 }
 }
 
-/** 文字基线 y：y + ascent */
+/** Text baseline y: y + ascent */
 export function textBaselineY(s: { y: number; text: string; fontSize: number }, font: TextFontLike | null): number {
   return s.y + textMeasure(s.text, s.fontSize, font).ascent
 }
 
-/** 命令数组的紧包围盒：逐段重放 + 二次/三次极值 + 弧极值 */
+/** Tight bounding box of a command array: segment-by-segment replay + quadratic/cubic extrema + arc extrema */
 export function pathCommandsBBox(commands: PathCommand[]): Box {
   let minX = Infinity
   let minY = Infinity
@@ -442,7 +443,7 @@ export function pathCommandsBBox(commands: PathCommand[]): Box {
   return Number.isFinite(minX) ? { x: minX, y: minY, w: maxX - minX, h: maxY - minY } : { x: 0, y: 0, w: 0, h: 0 }
 }
 
-/** 形状包围盒（fontOf: fontFamily → opentype 字体或 null） */
+/** Shape bounding box (fontOf: fontFamily → an opentype font or null) */
 export function shapeBBox(s: Shape | null, fontOf: (familyKey: string) => TextFontLike | null): Box {
   if (!s) return { x: 0, y: 0, w: 0, h: 0 }
   if (s.type === 'rect') return { x: s.x, y: s.y, w: s.w, h: s.h }
@@ -472,7 +473,7 @@ export function shapeBBox(s: Shape | null, fontOf: (familyKey: string) => TextFo
   return { x: 0, y: 0, w: 0, h: 0 }
 }
 
-/** 多个包围盒的并；空列表返回 null */
+/** Union of several boxes; an empty list returns null */
 export function unionBoxes(boxes: Array<Box | null>): Box | null {
   const list = (Array.isArray(boxes) ? boxes : []).filter(Boolean) as Box[]
   if (!list.length) return null
@@ -489,9 +490,9 @@ export function unionBoxes(boxes: Array<Box | null>): Box | null {
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
 }
 
-/* ---------------- 平移 / 映射 / 重塑 ---------------- */
+/* ---------------- translate / map / reshape ---------------- */
 
-/** 就地平移一个形状（path 平移命令里所有坐标字段） */
+/** Translate a shape in place (for path, every coordinate field of every command) */
 export function translateShape(s: Shape, dx: number, dy: number): void {
   if (s.type === 'rect' || s.type === 'text') {
     s.x += dx
@@ -519,7 +520,7 @@ export function translateShape(s: Shape, dx: number, dy: number): void {
   }
 }
 
-/** 源包围盒 → 目标包围盒的线性映射；退化轴向取目标中心 */
+/** Linear map from the source box to the target box; a degenerate axis takes the target centre */
 export function mapPoint(x: number, y: number, src: Box, dst: Box): Point {
   const sx = src.w > 0.001 ? dst.w / src.w : 1
   const sy = src.h > 0.001 ? dst.h / src.h : 1
@@ -529,7 +530,7 @@ export function mapPoint(x: number, y: number, src: Box, dst: Box): Point {
   }
 }
 
-/** 非均匀缩放下 A 命令的再拟合：矩阵分解求新 rx/ry/rotation/largeArc，sweep 保持 */
+/** Refitting an A command under non-uniform scaling: matrix decomposition yields new rx/ry/rotation/largeArc, sweep kept */
 export function mapArc(cmd: PathCommand & { type: 'A' }, from: Point, src: Box, dst: Box): {
   x: number
   y: number
@@ -558,7 +559,7 @@ export function mapArc(cmd: PathCommand & { type: 'A' }, from: Point, src: Box, 
   const start = mapPoint(from.x, from.y, src, dst)
   const gc = Math.cos(center.phi)
   const gs = Math.sin(center.phi)
-  // 缩放矩阵 S ∘ R(phi) 分解成新的椭圆
+  // decompose the scaling matrix S ∘ R(phi) into a new ellipse
   const a11 = sx * center.rx * gc
   const a12 = sy * center.rx * gs
   const a21 = -sx * center.ry * gs
@@ -597,7 +598,7 @@ export function mapArc(cmd: PathCommand & { type: 'A' }, from: Point, src: Box, 
   }
 }
 
-/** 把形状从 original 的 srcBox 整体重映射到 dstBox（就地写入 target） */
+/** Remap a shape from original's srcBox wholesale onto dstBox (written in place into target) */
 export function reshapeToBounds(target: Shape, original: Shape, src: Box, dst: Box): void {
   if (target.type === 'rect') {
     target.x = dst.x
@@ -685,7 +686,7 @@ interface ArcEndLike {
   y: number
 }
 
-/** 8 向拉手拉伸：handles 是 'se' 这种方向键（含 w/e 动横边、含 n/s 动竖边）；最小 3 用户单位；lockAspect 时按原宽高比修正另一边 */
+/** 8-direction handle stretch: handles is a direction key like 'se' (w/e move the horizontal edge, n/s the vertical one); minimum 3 user units; with lockAspect the other side is corrected by the original ratio */
 export function resizeBounds(
   orig: Box,
   handles: string,
@@ -720,7 +721,7 @@ export function resizeBounds(
   return { x: left, y: top, w: right - left, h: bottom - top }
 }
 
-/* ---------------- 缩放档位 ---------------- */
+/* ---------------- zoom steps ---------------- */
 
 const ZEPS = 1e-9
 const LEVELS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 2, 2.5, 3, 4, 6, 8]
@@ -730,7 +731,7 @@ export function clampZoom(v: unknown): number {
   return Number.isNaN(n) ? 1 : Math.min(8, Math.max(0.5, n))
 }
 
-/** 沿档位表步进：dir>0 取下一档，<0 取上一档，0 原样 */
+/** Step along the zoom table: dir>0 takes the next step, <0 the previous one, 0 stays */
 export function stepZoom(current: unknown, dir: number): number {
   const z = clampZoom(current)
   if (dir > 0) return LEVELS.find((l) => l > z + ZEPS) ?? 8
@@ -738,21 +739,22 @@ export function stepZoom(current: unknown, dir: number): number {
   return z
 }
 
-/** 滚轮增量 → 倍率（指数映射，钳 [0.5,2]）；0 或非法按 1 */
+/** Wheel delta → factor (exponential mapping, clamped to [0.5,2]); 0 or invalid counts as 1 */
 export function zoomFromWheel(delta: unknown): number {
   const n = Number(delta)
   if (!Number.isFinite(n) || n === 0) return 1
   return Math.min(2, Math.max(0.5, Math.exp(-n * 0.002)))
 }
 
-/** 缩放标签："125%" */
+/** The zoom label: "125%" */
 export function zoomLabel(v: unknown): string {
   return `${Math.round(clampZoom(v) * 100)}%`
 }
 
 /**
- * 适应屏幕该给多少倍：可视区 availW×availH 相对"缩放 1 时画板占的屏幕尺寸" baseW×baseH 的比值取小，
- * 再钳进档位区间。任一边不是正数（jsdom 里 clientWidth 全是 0）回落 1，别算出 Infinity。
+ * How much zoom "fit to screen" should give: the smaller of the ratio between the visible area
+ * availW×availH and "the on-screen size the artboard takes at zoom 1" baseW×baseH,
+ * then clamped into the zoom table. A non-positive side (in jsdom clientWidth is always 0) falls back to 1 rather than yielding Infinity.
  */
 export function fitZoom(availW: unknown, availH: unknown, baseW: unknown, baseH: unknown): number {
   const aw = Number(availW)
@@ -763,9 +765,10 @@ export function fitZoom(availW: unknown, availH: unknown, baseW: unknown, baseH:
   return clampZoom(Math.min(aw / bw, ah / bh))
 }
 
-/* ---------------- opentype → 命令 ---------------- */
+/* ---------------- opentype → commands ---------------- */
 
-/** opentype 字体 getPath 的 commands 转内部命令（带 id 由调用方补） */
+/** Turn opentype's font getPath commands into internal commands (ids are added by the caller) */
+
 export function fontPathCommands(font: { getPath: FontLike['getPath'] }, text: string, x: number, y: number, size: number): Array<{ type: 'M' | 'L' | 'Q' | 'C' | 'Z'; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number }> {
   const path = font.getPath?.(String(text ?? ''), x, y, size)
   return (Array.isArray(path?.commands) ? path.commands : [])

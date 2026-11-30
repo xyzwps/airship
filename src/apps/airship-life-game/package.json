@@ -2,7 +2,7 @@
   "name": "@airship/airship-life-game",
   "version": "0.3.0",
   "private": true,
-  "description": "Life Game：康威生命游戏，100 / 200 / 300 三档网格",
+  "description": "Life Game: Conway's Game of Life on 100 / 200 / 300 grids",
   "type": "module",
   "devDependencies": {
     "@airship/contract": "*",

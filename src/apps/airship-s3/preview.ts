@@ -1,13 +1,16 @@
 import { decodeText } from '@airship/textdecode'
 
 /**
- * 预览这一格能显示什么。
+ * What the preview pane can show.
  *
- * 判据只有两条：**类型认得出**且**不太大**。认不出的一律不预览——
- * 一个桌面客户端把未知字节硬塞进 `<img>` 或 `<pre>` 里，画出来的东西比不画更容易误导人。
+ * Only two criteria: **the type is recognized** and **it is not too big**. Anything
+ * unrecognized gets no preview — a desktop client shoving unknown bytes into an
+ * `<img>` or `<pre>` misleads people more than drawing nothing at all.
  *
- * 上限 8 MiB 是这一层的设计决定：预览是为了"看一眼是不是这个文件"，
- * 要看内容就下载，要给别人看就复制链接，没必要为一眼把八兆以上搬进内存。
+ * The 8 MiB ceiling is this layer's design decision: the preview exists to "check
+ * this is the right file at a glance". To read the content, download it; to show
+ * someone else, copy the link — there is no reason to pull eight-plus megabytes
+ * into memory for one glance.
  */
 export const PREVIEW_MAX = 8 * 1024 * 1024
 
@@ -31,14 +34,16 @@ function extOf(key: string): string {
 
 const TEXT_EXTS = ['txt', 'md', 'json', 'csv', 'log', 'yml', 'yaml', 'ini', 'conf', 'ts', 'tsx', 'js', 'css', 'html', 'sh', 'py']
 
-/** 超过上限时念的那一句：大小报的是端点说的数，不是读回来的字节数 */
+/** The sentence shown past the ceiling: the size quoted is the endpoint's number, not bytes read back */
 export function tooBigReason(bytes: number): string {
-  return `有 ${Math.round(bytes / 1024 / 1024)} MB，超过预览的 8 MB`
+  return `It is ${Math.round(bytes / 1024 / 1024)} MB, over the 8 MB preview limit`
 }
 
 /**
- * 出一个预览。`contentType` 是端点存的，可能为空或不准（上传时没写类型的那些），
- * 所以类型认不出来时按扩展名再判一次——这不是猜，是这一类客户端的通行做法。
+ * Produce a preview. `contentType` is what the endpoint stored — it may be empty or
+ * wrong (objects uploaded without a type), so when the type is unrecognized the
+ * extension gets a second look. This is not guessing: it is the standard practice of
+ * this kind of client.
  */
 export function makePreview(key: string, contentType: string, bytes: Uint8Array): Preview {
   if (bytes.byteLength > PREVIEW_MAX) return { kind: 'none', reason: tooBigReason(bytes.byteLength) }
@@ -46,18 +51,19 @@ export function makePreview(key: string, contentType: string, bytes: Uint8Array)
   const ext = extOf(key)
 
   if (IMAGE_TYPES.some((t) => type.startsWith(t)) || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif'].includes(ext)) {
-    // blob: 在 CSP 的 img-src 里是放行的，这一条不是新开的口子
+    // blob: is already allowed by img-src in the CSP; this opens no new hole
     const mime = type.includes('image/') ? type.split(';')[0] : `image/${ext === 'jpg' ? 'jpeg' : ext}`
     const blob = new Blob([bytes.slice()], { type: mime })
     return { kind: 'image', url: URL.createObjectURL(blob) }
   }
 
-  // 端点没写类型时不猜"那就是文本"：只有扩展名落在这一小张表里才按文本读
+  // With no type from the endpoint we do not assume "then it must be text":
+  // only an extension in this small table is read as text
   const looksText = TEXT_TYPES.some((t) => type.startsWith(t)) || TEXT_EXTS.includes(ext)
 
   if (looksText) {
     return { kind: 'text', text: decodeText(bytes) }
   }
 
-  return { kind: 'none', reason: `这种类型不预览（${type === '' ? ext || '未知' : type}）` }
+  return { kind: 'none', reason: `No preview for this type (${type === '' ? ext || 'unknown' : type})` }
 }

@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Airship · 一个 Electron app runtime</title>
-    <meta name="description" content="Airship 是一个 Electron app runtime：运行时装一次，应用是各自独立安装的包。" />
+    <title>Airship · an Electron app runtime</title>
+    <meta name="description" content="Airship is an Electron app runtime: install the runtime once, and every app is its own independently installed package." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
   <body>
-    <a class="skip" href="#main">跳到正文</a>
+    <a class="skip" href="#main">Skip to content</a>
 
     <header class="site-header">
       <div class="wrap bar">
@@ -23,11 +23,11 @@
           </svg>
           <span class="zh">Airship</span>
         </a>
-        <nav class="site-nav" aria-label="主导航">
-          <a href="./index.html" aria-current="page">首页</a>
-          <a href="./docs.html">文档</a>
-          <a href="./apps.html">预置应用</a>
-          <a href="./develop.html">开发教程</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="./index.html" aria-current="page">Home</a>
+          <a href="./docs.html">Docs</a>
+          <a href="./apps.html">Bundled apps</a>
+          <a href="./develop.html">Tutorial</a>
         </nav>
         <button class="theme-btn" id="theme-toggle" type="button">◐</button>
       </div>
@@ -37,40 +37,41 @@
       <div class="wrap">
         <section class="hero" style="border: 0">
           <span class="eyebrow">Electron app runtime · Windows · MIT</span>
-          <h1>Airship 是一个 Electron app runtime</h1>
+          <h1>Airship is an Electron app runtime</h1>
           <p class="lede">
-            自己写的小工具，每一个都得重搭一套 Electron 壳：窗口、标题栏、主题、留白、打包安装。
-            Airship 把这一层沉进一个装一次大家共用的 runtime——应用只剩清单、一个组件、一张图标，
-            八个预置应用和外面写的应用跑的是同一份 runtime。
+            Every little tool you write for yourself otherwise needs its own Electron shell rebuilt: the window, the title bar,
+            the theme, the margins, the packaging and installers. Airship sinks that layer into one runtime, installed once and
+            shared by all — an app is left with just a manifest, one component, one icon, and the eight bundled apps and the ones
+            written outside all run on the very same runtime.
           </p>
-          <pre class="entry-code"><code><span class="c">// src/apps/airship-life-game/main.tsx —— 一个应用入口脚本的全文</span>
+          <pre class="entry-code"><code><span class="c">// src/apps/airship-life-game/main.tsx — the entire entry script of an app</span>
 import { createAirshipApp } from <span class="k">'@airship/sdk'</span>
 import { app } from <span class="k">'./app'</span>
 import LifeApp from <span class="k">'./LifeApp'</span>
 
 createAirshipApp({ meta: app, component: LifeApp, icon: <span class="k">'./icon.png'</span> })</code></pre>
           <div class="installs">
-            <div><span class="lab">runtime</span><code>just build-runtime</code><i>→</i><code>airship-runtime-Setup-&lt;版本&gt;-x64.exe</code><em>每用户一份，装进 ~\.airship\runtime</em></div>
-            <div><span class="lab">一个应用</span><code>just app-installer &lt;id&gt;</code><i>→</i><code>&lt;id&gt;-Setup-&lt;版本&gt;.exe</code><em>每用户，装完双击快捷方式直接开窗口</em></div>
+            <div><span class="lab">runtime</span><code>just build-runtime</code><i>→</i><code>airship-runtime-Setup-&lt;version&gt;-x64.exe</code><em>per-user, installs into ~\.airship\runtime</em></div>
+            <div><span class="lab">one app</span><code>just app-installer &lt;id&gt;</code><i>→</i><code>&lt;id&gt;-Setup-&lt;version&gt;.exe</code><em>per-user; after install, double-clicking the shortcut opens the window directly</em></div>
           </div>
           <div class="cards entries">
             <a class="card i1" href="./docs.html">
-              <div class="tag">文档</div>
-              <h3>架构与开发方式</h3>
-              <p>为什么这么分层、七条不许破的不变量、边界与放行那张图；以及怎样从范本造出自己的一个应用。</p>
-              <span class="more">读文档 →</span>
+              <div class="tag">Docs</div>
+              <h3>Architecture and ways of working</h3>
+              <p>Why the layers are cut this way, the seven invariants that must not break, the boundary-and-gate diagram; and how to build your own app from the template.</p>
+              <span class="more">Read the docs →</span>
             </a>
             <a class="card i2" href="./apps.html">
-              <div class="tag">预置应用</div>
-              <h3>八个跑在这上面的应用</h3>
-              <p>Reader · Dago · Life Game · FFmpeg · WSLD · SVG Editor · S3 · Icon Helper，附各自的窗口实拍与清单。</p>
-              <span class="more">看应用 →</span>
+              <div class="tag">Bundled apps</div>
+              <h3>Eight apps that run on it</h3>
+              <p>Reader · Dago · Life Game · FFmpeg · WSLD · SVG Editor · S3 · Icon Helper, each with a live screenshot of its window and its manifest.</p>
+              <span class="more">See the apps →</span>
             </a>
             <a class="card i3" href="./develop.html">
-              <div class="tag">开发教程</div>
-              <h3>手把手做一个应用</h3>
-              <p>从范本造出 hello，一路走到窗口、契约、用例、<code>&lt;id&gt;.airship</code> 包与安装器；命令与报错原文都是本机实走出来的。</p>
-              <span class="more">跟着走 →</span>
+              <div class="tag">Tutorial</div>
+              <h3>Building your first app, step by step</h3>
+              <p>From the template to hello, all the way to the window, the contract, the tests, the <code>&lt;id&gt;.airship</code> package and the installer; every command and error text was actually run on this machine.</p>
+              <span class="more">Follow along →</span>
             </a>
           </div>
         </section>
@@ -79,9 +80,9 @@ createAirshipApp({ meta: app, component: LifeApp, icon: <span class="k">'./icon.
 
     <footer class="site-footer">
       <div class="wrap cols">
-        <span>Airship · MIT 许可</span>
-        <span>仓库内真源：<code>docs/architecture.md</code>、<code>docs/specs/index.md</code>、<code>src/apps/&lt;id&gt;/app.ts</code></span>
-        <span><a href="./docs.html">文档</a> · <a href="./apps.html">预置应用</a> · <a href="./develop.html">开发教程</a></span>
+        <span>Airship · MIT licensed</span>
+        <span>Sources of truth in the repo: <code>docs/architecture.md</code>, <code>docs/specs/index.md</code>, <code>src/apps/&lt;id&gt;/app.ts</code></span>
+        <span><a href="./docs.html">Docs</a> · <a href="./apps.html">Bundled apps</a> · <a href="./develop.html">Tutorial</a></span>
       </div>
     </footer>
 

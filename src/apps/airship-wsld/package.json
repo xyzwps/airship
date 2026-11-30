@@ -2,7 +2,7 @@
   "name": "@airship/airship-wsld",
   "version": "0.3.0",
   "private": true,
-  "description": "WSLD：wslc 的只读容器与镜像视图",
+  "description": "WSLD: container and image views over wslc",
   "type": "module",
   "devDependencies": {
     "@airship/contract": "*",

@@ -11,26 +11,28 @@ import { handle, type BackendIo } from '../backendStore'
 import type { Task } from '../types'
 
 /**
- * DG 册子（src/apps/airship-dago/specs/airship-dago.md）。
+ * The DG booklet (src/apps/airship-dago/specs/airship-dago.md).
  *
- * 打勾勾的全部数据都在应用自己的 data 目录里（dagogo.json），写它的是应用自带的后端。
- * 用例把**真后端的那份 `handle`** 接在 TestAirship 的卷上跑——测的是盘上逻辑本身，
- * 不是另抄的一份；导出文件与手机版互读，托盘徽标与提示文字交给 runtime——都拿 TestAirship 断言。
+ * All of Dago's data lives in the app's own data directory (dagogo.json), written by its bundled backend.
+ * The cases wire the **real backend's `handle`** onto TestAirship's volume — what gets tested is the disk
+ * logic itself, not a second transcription; the export file cross-reads with the mobile app, and the tray
+ * badge plus tooltip go to the runtime — all asserted through TestAirship.
  *
- * 托盘那张图是渲染侧用 canvas 画的（jsdom 没有 2D 上下文，图上的字归 `just shot`），
- * 所以只把它换成一张假图，断言仍落在假 runtime 收到的 `tray.set` 入参上。
+ * The tray icon is drawn renderer-side on a canvas (jsdom has no 2D context; the glyph on it belongs to
+ * `just shot`), so it is swapped for a fake image and the assertions land on the `tray.set` arguments the
+ * fake runtime receives.
  */
 
 vi.mock('@airship/sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@airship/sdk')>()),
-  // 只替这一颗：jsdom 没有 2D 上下文，图上的字归 just shot
+  // Swap only this one: jsdom has no 2D context, the drawn glyph belongs to just shot
   renderTrayIcon: async (text: string): Promise<string> => `data:image/png;base64,FAKE${text}`
 }))
 
 const DATA_DIR = '/fake/.airship/data/airship-dago'
 const DATA = `${DATA_DIR}/dagogo.json`
 
-/** 后端的盘上事接到替身的卷上：同一份 vol，用例的 seed/text 断言照旧好使 */
+/** Wire the backend's disk work onto the fake volume: same vol, the seed/text assertions keep working */
 function fakeIo(fake: TestAirship): BackendIo {
   return {
     dataPath: (name) => `${DATA_DIR}/${name}`,
@@ -44,7 +46,7 @@ function fakeIo(fake: TestAirship): BackendIo {
     },
     copyFile: async (source, target) => {
       const hit = fake.vol.get(source)
-      if (hit === undefined) throw new Error(`读不到 ${source}`)
+      if (hit === undefined) throw new Error(`cannot read ${source}`)
       fake.vol.set(target, hit)
     },
     removeFile: async (path) => {
@@ -63,7 +65,7 @@ function shell(files?: Record<string, string>, picks?: Array<string[] | string |
   return fake
 }
 
-/** 按本地时刻造 ISO 串：换天判的是本地日历日，不是 UTC */
+/** Build an ISO string from a local time: day rollover is judged by the local calendar, not UTC */
 function localIso(dayOffset: number, hour: number, minute = 0): string {
   const d = new Date()
   d.setDate(d.getDate() + dayOffset)
@@ -89,26 +91,26 @@ async function mount(fake: TestAirship, confirm?: boolean): Promise<Mount> {
   return mountUi(<DagogoApp api={fake.api} />, { fake, confirm })
 }
 
-/** 某一节的计数：节标题旁边那个数字 */
+/** A section's count: the number next to the section label */
 function sectionCount(m: Mount, label: string): number {
   const head = m.byText(label).parentElement?.textContent ?? ''
   return Number(head.replace(/\D/g, ''))
 }
 
-/** 勾选那颗按钮只有无障碍名称、没有文字，按名称找到它再点 */
+/** The check button has only an accessible name, no text — find it by name and click */
 async function clickField(m: Mount, name: string): Promise<void> {
   const el = m.field(name)
-  if (!el) throw new Error(`界面上找不到名叫「${name}」的控件`)
+  if (!el) throw new Error(`no control named "${name}" on the UI`)
   await act(async () => {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   })
   await m.settle()
 }
 
-/** 没有可读名称的输入框（改鼓励语）按选择器找 */
+/** The input with no readable name (editing the encouragement line) is found by selector */
 async function typeIn(m: Mount, selector: string, value: string): Promise<void> {
   const el = m.container.querySelector<HTMLInputElement>(selector)
-  if (!el) throw new Error(`找不到输入框 ${selector}`)
+  if (!el) throw new Error(`input not found: ${selector}`)
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
     setter?.call(el, value)
@@ -117,28 +119,28 @@ async function typeIn(m: Mount, selector: string, value: string): Promise<void> 
   await m.settle()
 }
 
-describe('本地数据只认自家的形状', () => {
-  it('DG-001 还没有记录文件时读到空表，界面是空态', async () => {
+describe('Local data only answers to its own shape', () => {
+  it('DG-001 With no record file yet the read yields an empty list and the UI shows its empty state', async () => {
     const fake = shell()
     expect(await loadTasks(fake.api)).toEqual([])
 
     const m = await mount(fake)
-    expect(m.text()).toContain('还没有记录。上面写一件，回车就行。')
+    expect(m.text()).toContain('Nothing here yet. Write one above and press Enter.')
     m.unmount()
   })
 
-  it('DG-002 本地文件里 tasks 不是列表时报错文案原样上界面', async () => {
+  it('DG-002 A non-list tasks field surfaces the error wording verbatim', async () => {
     const fake = shell({ [DATA]: '{"version":1,"tasks":{"a":1}}' })
-    await expect(loadTasks(fake.api)).rejects.toThrow('本地数据格式不正确')
+    await expect(loadTasks(fake.api)).rejects.toThrow('local data format is invalid')
 
     const m = await mount(fake)
-    expect(m.text()).toContain('读取失败：本地数据格式不正确')
-    // 坏文件留在原地，不被改写
+    expect(m.text()).toContain('Load failed: local data format is invalid')
+    // The broken file stays in place, not rewritten
     expect(fake.text(DATA)).toBe('{"version":1,"tasks":{"a":1}}')
     m.unmount()
   })
 
-  it('DG-003 本地文件里混进不像待办的项，只留下像的', async () => {
+  it('DG-003 Records that don\'t look like to-dos are dropped, the plausible ones kept', async () => {
     const fake = shell({
       [DATA]: seedTasks([
         { id: 'a', title: '买菜', completedAt: null },
@@ -156,12 +158,12 @@ describe('本地数据只认自家的形状', () => {
   })
 })
 
-describe('与手机版互读的导出文件', () => {
-  it('DG-004 导出的文件逐字带上 app: 打勾勾 与四个字段', async () => {
+describe('The export file cross-reads with the mobile app', () => {
+  it('DG-004 The exported file verbatim carries app: 打勾勾 and the four fields', async () => {
     const fake = shell({ [DATA]: seedTasks([{ id: 'a', title: '晨跑' }]) }, [['/fake/desktop/打勾勾.json']])
     const m = await mount(fake)
-    await m.press('数据')
-    await m.press('导出到文件')
+    await m.press('Data')
+    await m.press('Export to file')
 
     const file = JSON.parse(fake.text('/fake/desktop/打勾勾.json')) as Record<string, unknown>
     expect(Object.keys(file).sort()).toEqual(['app', 'exportedAt', 'tasks', 'version'])
@@ -169,28 +171,28 @@ describe('与手机版互读的导出文件', () => {
     expect(file.version).toBe(1)
     expect(typeof file.exportedAt).toBe('string')
     expect((file.tasks as Task[]).map((t) => t.title)).toEqual(['晨跑'])
-    expect(m.text()).toContain('已导出：打勾勾.json')
+    expect(m.text()).toContain('Exported: 打勾勾.json')
     m.unmount()
   })
 
-  it('DG-005 导出时没选地方就什么都不写', async () => {
+  it('DG-005 No location chosen means nothing is written', async () => {
     const fake = shell({ [DATA]: seedTasks([{ id: 'a', title: '晨跑' }]) }, [null])
     const m = await mount(fake)
-    await m.press('数据')
-    await m.press('导出到文件')
+    await m.press('Data')
+    await m.press('Export to file')
 
     expect([...fake.vol.keys()].filter((p) => p.endsWith('.json') && !p.startsWith('/fake/.airship'))).toEqual([])
-    expect(m.text()).not.toContain('已导出')
+    expect(m.text()).not.toContain('Exported:')
     m.unmount()
   })
 
-  it('DG-006 裸数组与 {tasks: [...]} 两种都收', () => {
+  it('DG-006 Both a bare array and {tasks: [...]} are accepted', () => {
     const one = { id: 'a', title: '甲', createdAt: localIso(0, 8), completedAt: null }
     expect(normalizeImportedTasks([one])).toEqual([one])
     expect(normalizeImportedTasks({ version: 1, tasks: [one] })).toEqual([one])
   })
 
-  it('DG-007 不像待办的与空标题的跳过，全跳光就说没有可导入的', () => {
+  it('DG-007 Malformed and empty-title entries are skipped; if all are skipped, say nothing is importable', () => {
     const good = { id: 'a', title: '甲', createdAt: localIso(0, 8), completedAt: null }
     expect(
       normalizeImportedTasks([
@@ -202,18 +204,18 @@ describe('与手机版互读的导出文件', () => {
       ])
     ).toEqual([good, { ...good, id: 'e', title: '带空格' }])
     expect(() => normalizeImportedTasks([{ id: 'z', title: '', createdAt: 'x', completedAt: null }])).toThrow(
-      '文件里没有可导入的待办'
+      'no importable to-dos in the file'
     )
-    expect(() => normalizeImportedTasks([])).toThrow('文件里没有可导入的待办')
+    expect(() => normalizeImportedTasks([])).toThrow('no importable to-dos in the file')
   })
 
-  it('DG-008 不是打勾勾的 JSON 就说清不是', () => {
-    expect(() => normalizeImportedTasks({ something: 1 })).toThrow('文件不是打勾勾的 JSON 数据')
-    expect(() => normalizeImportedTasks('一句中文')).toThrow('文件不是打勾勾的 JSON 数据')
-    expect(() => normalizeImportedTasks(null)).toThrow('文件不是打勾勾的 JSON 数据')
+  it('DG-008 Not Dago JSON? Say clearly that it isn\'t', () => {
+    expect(() => normalizeImportedTasks({ something: 1 })).toThrow('this file is not Dago JSON data')
+    expect(() => normalizeImportedTasks('一句中文')).toThrow('this file is not Dago JSON data')
+    expect(() => normalizeImportedTasks(null)).toThrow('this file is not Dago JSON data')
   })
 
-  it('DG-009 书号缺了或撞了都重排，一条都不少', () => {
+  it('DG-009 Missing or clashing ids are re-stamped; not one record is lost', () => {
     const base = { title: '甲', createdAt: localIso(0, 8), completedAt: null }
     const out = normalizeImportedTasks([
       { ...base, id: 'same' },
@@ -226,7 +228,7 @@ describe('与手机版互读的导出文件', () => {
     expect(out.every((t) => t.id.length > 0)).toBe(true)
   })
 
-  it('DG-010 导入是追加，新导入的排在前面', async () => {
+  it('DG-010 Import appends, and freshly imported records come first', async () => {
     const fake = shell({ [DATA]: seedTasks([{ id: 'old', title: '原有的一条', createdAt: localIso(-1, 9) }]) }, [
       ['/fake/desktop/手机导出的.json']
     ])
@@ -243,32 +245,32 @@ describe('与手机版互读的导出文件', () => {
       })
     )
     const m = await mount(fake)
-    await m.press('数据')
-    await m.press('从文件导入')
+    await m.press('Data')
+    await m.press('Import from file')
 
     expect(storedTasks(fake).map((t) => t.title)).toEqual(['从手机来的', '另一条手机来的', '原有的一条'])
-    expect(m.text()).toContain('导入 2 条')
+    expect(m.text()).toContain('Imported 2 tasks')
     m.unmount()
   })
 })
 
-describe('今天算今天', () => {
-  it('DG-011 勾上写完成时间，取消抹掉不留历史', async () => {
+describe('Today counts as today', () => {
+  it('DG-011 Checking writes a completion time; unchecking erases it without history', async () => {
     const fake = shell({ [DATA]: seedTasks([{ id: 'a', title: '晨跑' }]) })
     const m = await mount(fake)
-    await clickField(m, '完成 晨跑')
+    await clickField(m, 'Check off 晨跑')
 
     expect(storedTasks(fake)[0]!.completedAt).not.toBeNull()
-    expect(sectionCount(m, '已完成')).toBe(1)
+    expect(sectionCount(m, 'Done')).toBe(1)
 
-    await clickField(m, '取消完成 晨跑')
+    await clickField(m, 'Uncheck 晨跑')
     expect(storedTasks(fake)[0]!.completedAt).toBeNull()
-    expect(m.has('已完成')).toBe(false)
-    expect(sectionCount(m, '待办')).toBe(1)
+    expect(m.has('Done')).toBe(false)
+    expect(sectionCount(m, 'To do')).toBe(1)
     m.unmount()
   })
 
-  it('DG-012 顶部那句只数今天勾掉的，分母是全部条数', async () => {
+  it('DG-012 The header counts only today\'s check-offs over the total record count', async () => {
     const fake = shell({
       [DATA]: seedTasks([
         { id: 'a', title: '今天的', createdAt: localIso(-3, 8), completedAt: localIso(0, 9) },
@@ -277,13 +279,13 @@ describe('今天算今天', () => {
       ])
     })
     const m = await mount(fake)
-    expect(m.text()).toContain('今天 1 / 3')
-    // 与录入日期无关：三条都是三天前记下的
-    expect(sectionCount(m, '已完成')).toBe(2)
+    expect(m.text()).toContain('Today 1 / 3')
+    // Unrelated to creation dates: all three were noted three days ago
+    expect(sectionCount(m, 'Done')).toBe(2)
     m.unmount()
   })
 
-  it('DG-013 过了午夜算新的一天，昨天深夜勾掉的不进今天', async () => {
+  it('DG-013 Past midnight starts a new day; last night\'s late check-off doesn\'t count today', async () => {
     expect(isToday(localIso(0, 0, 5))).toBe(true)
     expect(isToday(localIso(0, 23, 55))).toBe(true)
     expect(isToday(localIso(-1, 23, 55))).toBe(false)
@@ -293,36 +295,36 @@ describe('今天算今天', () => {
       [DATA]: seedTasks([{ id: 'a', title: '深夜收的尾', createdAt: localIso(-1, 22), completedAt: localIso(-1, 23, 50) }])
     })
     const m = await mount(fake)
-    expect(m.text()).toContain('今天 0 / 1')
-    expect(sectionCount(m, '已完成')).toBe(1)
+    expect(m.text()).toContain('Today 0 / 1')
+    expect(sectionCount(m, 'Done')).toBe(1)
     m.unmount()
   })
 
-  it('DG-014 每行念得出录入与完成时间，今天发生的只报时刻', async () => {
+  it('DG-014 Each row reads its created and completed times; today\'s entries show only the clock', async () => {
     const fake = shell({
       [DATA]: seedTasks([{ id: 'a', title: '交水电费', createdAt: localIso(-2, 8, 5), completedAt: localIso(0, 9, 6) }])
     })
     const m = await mount(fake)
-    expect(m.text()).toMatch(/\d+月\d+日 08:05 录入/)
-    expect(m.text()).toContain('· 09:06 完成')
+    expect(m.text()).toMatch(/[A-Z][a-z]{2} \d+ 08:05 added/)
+    expect(m.text()).toContain('· 09:06 done')
     m.unmount()
   })
 })
 
-describe('界面默认只说今天要做什么', () => {
-  it('DG-015 写一件回车就进列表，界面读得出它', async () => {
+describe('By default the UI only talks about today', () => {
+  it('DG-015 Typing one item and Enter puts it on the list, and the UI reads it back', async () => {
     const fake = shell()
     const m = await mount(fake)
-    await m.type('记一件要做的事，回车添加', '给妈妈回电话')
+    await m.type('Note a to-do here, press Enter to add', '给妈妈回电话')
     await m.key('Enter')
 
     expect(m.text()).toContain('给妈妈回电话')
-    expect(sectionCount(m, '待办')).toBe(1)
+    expect(sectionCount(m, 'To do')).toBe(1)
     expect(storedTasks(fake).map((t) => t.title)).toEqual(['给妈妈回电话'])
     m.unmount()
   })
 
-  it('DG-016 待办与已完成两节各带计数，空的那节不出现', async () => {
+  it('DG-016 To-do and Done each carry a count; an empty section doesn\'t appear', async () => {
     const fake = shell({
       [DATA]: seedTasks([
         { id: 'a', title: '要做的一件', completedAt: null },
@@ -331,35 +333,35 @@ describe('界面默认只说今天要做什么', () => {
       ])
     })
     const m = await mount(fake)
-    expect(sectionCount(m, '待办')).toBe(2)
-    expect(sectionCount(m, '已完成')).toBe(1)
+    expect(sectionCount(m, 'To do')).toBe(2)
+    expect(sectionCount(m, 'Done')).toBe(1)
     m.unmount()
 
     const onlyOne = shell({ [DATA]: seedTasks([{ id: 'a', title: '独一件', completedAt: null }]) })
     const m2 = await mount(onlyOne)
-    expect(m2.has('已完成')).toBe(false)
+    expect(m2.has('Done')).toBe(false)
     m2.unmount()
   })
 
-  it('DG-017 鼓励语点得开也改得掉，改后落进设置', async () => {
+  it('DG-017 The encouragement line opens to editing; the change lands in settings', async () => {
     const fake = shell()
     const m = await mount(fake)
-    expect(m.text()).toContain('一件一件，慢慢来')
+    expect(m.text()).toContain('One thing at a time, no rush.')
 
-    await m.press('一件一件，慢慢来')
+    await m.press('One thing at a time, no rush.')
     await typeIn(m, '.dagogo__enc-input', '先做最难的那件')
-    await m.press('保存')
+    await m.press('Save')
 
     expect(m.text()).toContain('先做最难的那件')
     expect(fake.settingsStore['prefs']).toEqual({ encouragement: '先做最难的那件', background: null })
     m.unmount()
   })
 
-  it('DG-018 删除要先确认，句子带标题原文；不确认就什么都不动', async () => {
+  it('DG-018 Deletion asks first, quoting the title verbatim; declining changes nothing', async () => {
     const data = seedTasks([{ id: 'a', title: '买菜', completedAt: null }])
 
     const refused = await mount(shell({ [DATA]: data }), false)
-    await refused.press('删除')
+    await refused.press('Delete')
     expect(refused.text()).toContain('买菜')
     expect(storedTasks(refused.fake!).length).toBe(1)
     refused.unmount()
@@ -370,35 +372,35 @@ describe('界面默认只说今天要做什么', () => {
       return true
     })
     const confirmed = await mount(shell({ [DATA]: data }))
-    await confirmed.press('删除')
+    await confirmed.press('Delete')
     spy.mockRestore()
 
-    expect(asked).toBe('删除「买菜」？录入和完成时间会一起删掉。')
+    expect(asked).toBe('Delete "买菜"? The created and completed times go with it.')
     expect(confirmed.has('买菜')).toBe(false)
     expect(storedTasks(confirmed.fake!)).toEqual([])
     confirmed.unmount()
   })
 
-  it('DG-019 没写字的时候添加那颗点不动', async () => {
+  it('DG-019 With nothing typed, the Add button can\'t be pressed', async () => {
     const fake = shell()
     const m = await mount(fake)
-    expect(m.byText('添加').disabled).toBe(true)
+    expect(m.byText('Add').disabled).toBe(true)
 
-    await m.type('记一件要做的事，回车添加', '   ')
-    expect(m.byText('添加').disabled).toBe(true)
+    await m.type('Note a to-do here, press Enter to add', '   ')
+    expect(m.byText('Add').disabled).toBe(true)
 
-    await m.type('记一件要做的事，回车添加', '一件要做的事')
-    expect(m.byText('添加').disabled).toBe(false)
-    await m.press('添加')
+    await m.type('Note a to-do here, press Enter to add', '一件要做的事')
+    expect(m.byText('Add').disabled).toBe(false)
+    await m.press('Add')
     expect(m.text()).toContain('一件要做的事')
-    expect(sectionCount(m, '待办')).toBe(1)
+    expect(sectionCount(m, 'To do')).toBe(1)
     expect((m.container.querySelector('.dagogo__add-input') as HTMLInputElement).value).toBe('')
     m.unmount()
   })
 })
 
-describe('托盘上是今天的数', () => {
-  it('DG-020 托盘提示文字念得出今天勾掉数与总数', async () => {
+describe('The tray carries today\'s number', () => {
+  it('DG-020 The tray tooltip reads out today\'s check-offs and the total', async () => {
     const fake = shell({
       [DATA]: seedTasks([
         { id: 'a', title: '勾掉的', completedAt: localIso(0, 9) },
@@ -406,13 +408,13 @@ describe('托盘上是今天的数', () => {
       ])
     })
     const m = await mount(fake)
-    expect(fake.trayState?.tooltip).toBe('打勾勾 · 今天勾掉 1 个，共 2 条')
+    expect(fake.trayState?.tooltip).toBe('Dago · 1 checked off today, 2 total')
     expect(fake.trayState?.iconDataUrl).toBe('data:image/png;base64,FAKE1')
     expect(fake.trayState?.focusOnClick).toBe(true)
     m.unmount()
   })
 
-  it('DG-021 再勾一个，托盘上的数字跟着进一位', async () => {
+  it('DG-021 One more check-off and the tray number ticks up with it', async () => {
     const fake = shell({
       [DATA]: seedTasks([
         { id: 'a', title: '第一件', completedAt: localIso(0, 9) },
@@ -420,13 +422,13 @@ describe('托盘上是今天的数', () => {
       ])
     })
     const m = await mount(fake)
-    expect(fake.trayState?.tooltip).toContain('今天勾掉 1 个')
-    await clickField(m, '完成 第二件')
-    expect(fake.trayState?.tooltip).toBe('打勾勾 · 今天勾掉 2 个，共 2 条')
+    expect(fake.trayState?.tooltip).toContain('1 checked off today')
+    await clickField(m, 'Check off 第二件')
+    expect(fake.trayState?.tooltip).toBe('Dago · 2 checked off today, 2 total')
     m.unmount()
   })
 
-  it('DG-022 打勾勾的窗口关了，托盘跟着撤掉', async () => {
+  it('DG-022 Closing Dago\'s window tears the tray entry down with it', async () => {
     const fake = shell({ [DATA]: seedTasks([{ id: 'a', title: '一件', completedAt: null }]) })
     const m = await mount(fake)
     expect(fake.trayState).not.toBeNull()

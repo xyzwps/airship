@@ -55,7 +55,7 @@ class FakeBackendChild extends EventEmitter {
       if (typeof m.seq !== 'number') return
       if (m.method === 'hang') return
       if (m.method === 'fail') {
-        this.send({ seq: m.seq, ok: false, error: '没有这条待办' })
+        this.send({ seq: m.seq, ok: false, error: 'No such todo' })
         return
       }
       this.send({ seq: m.seq, ok: true, value: m.payload })
@@ -234,7 +234,7 @@ describe('one call is one request-answer round', () => {
 
   it('BE-005 a failure from the backend reads through verbatim, wrapped in no second layer', async () => {
     const p = call('backend:invoke', TODO, 'todo', 'fail')
-    expect(reason(await p)).toBe('没有这条待办')
+    expect(reason(await p)).toBe('No such todo')
   })
 })
 

@@ -1,17 +1,19 @@
 import type { AppMeta } from '@airship/contract'
 
 /**
- * Albedo：SVG 编辑工作台。
+ * Albedo: an SVG editing workbench.
  *
- * 清单只写这个应用自己的事实：
- *   画布自动保存、语言、网格/吸附、最近字体存本应用命名空间；
- *   导入 SVG / 桌布图片 / 本机字体走对话框，导出 SVG/PNG 与字体复制落盘；
- *   「复制 SVG」「复制 path d」用剪贴板。
- * 全部东西都在本地算，不碰外部程序。
+ * The manifest states only this app's own facts:
+ *   canvas autosave, language, grid/snap and recent fonts live in this app's own namespace;
+ *   importing SVG / underlay images / local fonts goes through dialogs; exporting SVG/PNG and the
+ *   font copies write to disk;
+ *   "Copy SVG" and "Copy path d" use the clipboard.
+ * Everything is computed locally; no external program is touched.
  */
 export const app: AppMeta = {
   name: 'SVG Editor',
-  description: 'SVG 编辑工作台：形状与路径命令栈、布尔运算、对齐吸附、桌布描图、导出 SVG/PNG',
+  description: 'SVG editing workbench: shapes and a path command stack, boolean ops, snapping, underlay tracing, SVG/PNG export',
+
   flush: true,
   defaultWidth: 1440,
   defaultHeight: 900

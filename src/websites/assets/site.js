@@ -1,15 +1,15 @@
 /*
- * 官网的两件交互：主题档与文档页的当前节高亮。
- * 内容不依赖 JS：脚本没跑起来时页面照样读、照样导航。
+ * The website's two interactions: the theme preference and the docs pages' active-section highlight.
+ * Content does not depend on JS: with the script not running, the pages still read and still navigate.
  */
 
 (function () {
   var root = document.documentElement;
 
-  /* ---------- 主题：亮 / 暗 / 跟随系统三档循环，结果存在 localStorage ---------- */
+  /* ---------- Theme: cycles light / dark / follow-system, the result is stored in localStorage ---------- */
 
   var ORDER = ['system', 'light', 'dark'];
-  var LABEL = { system: '跟随系统', light: '亮色', dark: '暗色' };
+  var LABEL = { system: 'Follow system', light: 'Light', dark: 'Dark' };
   var ICON = { system: '◐', light: '☀', dark: '☾' };
   var btn = document.getElementById('theme-toggle');
 
@@ -17,14 +17,14 @@
     try { return localStorage.getItem('airship-site-theme') || 'system'; } catch (e) { return 'system'; }
   }
   function save(mode) {
-    try { localStorage.setItem('airship-site-theme', mode); } catch (e) { /* 隐私模式下存不了，不影响本档生效 */ }
+    try { localStorage.setItem('airship-site-theme', mode); } catch (e) { /* storage may fail in private mode; the choice still applies */ }
   }
   function apply(mode) {
     if (mode === 'system') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', mode);
     if (btn) {
       btn.textContent = ICON[mode];
-      btn.title = '主题：' + LABEL[mode] + '（点一下换成' + LABEL[ORDER[(ORDER.indexOf(mode) + 1) % 3]] + '）';
+      btn.title = 'Theme: ' + LABEL[mode] + ' (click to switch to ' + LABEL[ORDER[(ORDER.indexOf(mode) + 1) % 3]] + ')';
       btn.setAttribute('aria-label', btn.title);
     }
   }
@@ -38,9 +38,9 @@
     });
   }
 
-  /* ---------- 代码块：轻量高亮（无外部依赖）与悬浮复制键 ---------- */
+  /* ---------- Code blocks: lightweight highlighting (no external deps) and a hover copy button ---------- */
 
-  // 三种口径各自一条组合正则；数字前面借一个"非词字符"捕获位，避开 SHA、时间戳、版本号里的连排数字。
+  // One combined regex per dialect; numbers borrow a leading "non-word" capture slot so runs of digits inside SHAs, timestamps and version numbers are left alone.
   var RX = {
     ts: /('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\b(import|from|export|const|let|var|function|return|if|else|new|throw|try|catch|finally|for|while|async|await|interface|type|extends|implements|class|void|null|undefined|true|false|this|typeof|as|of|in|delete|switch|case|break|continue)\b|([^\w.\-:])(\d+(?:\.\d+)?)(?![\w.\-:])/g,
     css: /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|([a-zA-Z-]+)(?=\s*:)|([^\w.\-])(\d+(?:\.\d+)?(?:px|em|rem|%|s|ms|fr|vh|vw|deg)?)(?![\w.\-])/g,
@@ -85,7 +85,7 @@
 
   var pres = Array.prototype.slice.call(document.querySelectorAll('pre'));
   pres.forEach(function (pre) {
-    // 已有的注释/重点 span（.c/.k）整族跳过，只动裸文本节点
+    // Skip the existing comment/emphasis spans (.c/.k) entirely; only touch bare text nodes
     var walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT, null);
     var texts = [];
     while (walker.nextNode()) {
@@ -100,19 +100,19 @@
       }
     });
 
-    // 复制键：悬浮或键盘聚焦时亮在右上角；内容在插键之前取，键自己的字不会混进剪贴板
+    // Copy button: lights up in the top-right corner on hover or keyboard focus; the content is captured before the button is inserted, so its own label never reaches the clipboard
     var text = pre.textContent;
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'copy-btn';
-    b.textContent = '复制';
-    b.title = '复制这段内容';
-    b.setAttribute('aria-label', '复制这段内容');
+    b.textContent = 'Copy';
+    b.title = 'Copy this block';
+    b.setAttribute('aria-label', 'Copy this block');
     b.addEventListener('click', function () {
       function done() {
-        b.textContent = '已复制';
+        b.textContent = 'Copied';
         b.classList.add('done');
-        setTimeout(function () { b.textContent = '复制'; b.classList.remove('done'); }, 1600);
+        setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('done'); }, 1600);
       }
       function fallback() {
         var ta = document.createElement('textarea');
@@ -121,7 +121,7 @@
         ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        try { document.execCommand('copy'); } catch (e) { /* 复制不了也不炸页面 */ }
+        try { document.execCommand('copy'); } catch (e) { /* if copying fails, still do not break the page */ }
         document.body.removeChild(ta);
         done();
       }
@@ -134,7 +134,7 @@
     pre.appendChild(b);
   });
 
-  /* ---------- 文档页侧栏：滚到哪一节，哪一条亮起来 ---------- */
+  /* ---------- Docs sidebar: the section you scroll into lights up its entry ---------- */
 
   var links = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
   if (!links.length || !('IntersectionObserver' in window)) return;

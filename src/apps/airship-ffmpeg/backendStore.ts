@@ -1,20 +1,23 @@
 /**
- * FFmpeg 应用的后端业务：盘上那几件事的判据全在这里，进程与 fs 的实现从外面喂进来。
+ * The FFmpeg app's backend business: all the rules for the on-disk verbs live here;
+ * the process-and-fs implementation is fed in from outside.
  *
- * `backend.ts` 用 node:fs 填一份 `BackendIo`（随包自带的后端进程）；用例把同一份 `handle`
- * 接在 TestAirship 的内存卷上跑——测的是真后端那份逻辑，不是另抄的一份。
+ * `backend.ts` fills a `BackendIo` with node:fs (the bundled backend process); tests hook the same
+ * `handle` onto TestAirship's in-memory volume — what gets tested is that real backend's logic, not a re-copied one.
  *
- * 为什么这几个动词归应用自己：渲染进程只管渲染，读文件大小、拿字幕开头那几百字节、
- * 把共享的字幕副本挪进 cache 目录、清临时文件——都是应用自己的事，桥面上没有 fs 这一面。
+ * Why these verbs belong to the app: the renderer only renders. Reading file sizes, grabbing the first
+ * few hundred bytes of a subtitle, moving the shared subtitle copy into the cache dir, clearing temp
+ * files — all the app's own business; the bridge has no fs surface.
  *
- * 方法（界面侧只经 fileBridge.ts 说话）：
- *   stat    { path }              → { size, isDirectory } | null   读不到（没有这个文件）就是 null
- *   head    { path, bytes }       → base64 | null                  只取开头一截，整本字幕不必进内存
- *   copy    { source, target }    → null                           从对话框选来的路径拷进应用自己的目录
- *   remove  { path }              → null                           临时文件收摊
- *   list    { path }              → string[] | null                截图工装按目录找样片
+ * Methods (the UI side speaks only through fileBridge.ts):
+ *   stat    { path }              → { size, isDirectory } | null   unreadable (no such file) is null
+ *   head    { path, bytes }       → base64 | null                  only the head is taken; no need to load a whole subtitle into memory
+ *   copy    { source, target }    → null                           copy a dialog-picked path into the app's own directory
+ *   remove  { path }              → null                           temp files at teardown
+ *   list    { path }              → string[] | null                the shot harness looks for sample media by directory
  *
- * 路径是这个应用自己拼的，桥面上没有文件闸：后端是 Node 进程，node:fs 本来就在手边。
+ * Paths are assembled by this app itself; there is no file gate on the bridge: the backend is a Node
+ * process and node:fs is right at hand.
  */
 
 export interface FileStat {
@@ -22,14 +25,14 @@ export interface FileStat {
   isDirectory: boolean
 }
 
-/** 后端要碰盘的那几件事——真后端一份 node:fs 的，用例一份内存的 */
+/** What the backend touches on disk — one BackendIo with node:fs in production, an in-memory one in tests */
 export interface BackendIo {
   stat(path: string): Promise<FileStat | null>
-  /** 只读一截：读不到的文件给 null，不替界面决定念什么 */
+  /** Read only a slice: an unreadable file gives null; do not decide what the UI shows */
   readRange(path: string, start: number, length: number): Promise<Uint8Array | null>
   copy(source: string, target: string): Promise<void>
   remove(path: string): Promise<void>
-  /** 目录里的条目名；不是目录或读不到给 null */
+  /** Entry names in a directory; null if not a directory or unreadable */
   list(path: string): Promise<string[] | null>
 }
 
@@ -60,14 +63,14 @@ const handlers: Record<string, (payload: any, io: BackendIo) => unknown | Promis
   list: ({ path }, io) => io.list(String(path))
 }
 
-/** 这几个动词归文件那一路，进程那一路在 backend.ts 里自己认——一份名单，别在两处各写一遍 */
+/** These verbs belong to the file route; the process route recognizes its own in backend.ts — one name list, not written twice */
 export function isFileMethod(method: string): boolean {
   return Object.prototype.hasOwnProperty.call(handlers, method)
 }
 
-/** 一次调用。回给人听的永远是人话——盘上的事炸了也让异常消息原样上界面 */
+/** One call. What goes back to humans is always plain language — even when the disk blows up, the exception message reaches the UI verbatim */
 export async function handleFile(method: string, payload: unknown, io: BackendIo): Promise<unknown> {
   const handler = handlers[method]
-  if (!handler) throw new Error(`后端不认的方法：${method}`)
+  if (!handler) throw new Error(`Unknown backend method: ${method}`)
   return handler(payload ?? {}, io)
 }

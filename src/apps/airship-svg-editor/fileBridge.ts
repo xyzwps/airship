@@ -1,10 +1,12 @@
 import type { AppApi } from '@airship/contract'
 
 /**
- * 渲染侧够不着盘：读文件、写导出、字体副本都翻成对随包后端的调用。
+ * The render side cannot reach the disk: reading files, writing exports and font copies all
+ * become calls to the backend that ships with the package.
  *
- * 这里只做两件事——把参数递过去、把回来的 base64 解成字节。
- * 判据（读不到给 null、写不下去回那句人话）住在 `backendStore.ts`，用例跑的也是那一份。
+ * This does two things only — pass the arguments along, and decode the base64 that comes back into bytes.
+ * The judgement (null when unreadable, that plain sentence back when a write fails) lives in
+ * `backendStore.ts`, and the tests run that same copy.
  */
 
 const CHUNK = 0x8000
@@ -27,7 +29,7 @@ function fromB64(b64: string): Uint8Array {
   return out
 }
 
-/** 挑来的文件：读不到（不存在、是个目录）回 null */
+/** A picked file: null when it cannot be read (missing, or a directory) */
 export async function readBytes(api: AppApi, path: string): Promise<Uint8Array | null> {
   const b64 = await api.backend.invoke<string | null>('read', { path })
   return b64 === null ? null : fromB64(b64)
@@ -41,7 +43,8 @@ export function writeBytes(api: AppApi, path: string, bytes: Uint8Array): Promis
   return api.backend.invoke<void>('write', { path, b64: toB64(bytes) })
 }
 
-/** 字体副本进数据目录的 fonts/ 下，跨会话重读靠它 */
+/** The font copy lands under fonts/ in the data directory; re-reading it across sessions depends on that */
+
 export function saveFont(api: AppApi, file: string, bytes: Uint8Array): Promise<void> {
   return api.backend.invoke<void>('saveFont', { file, b64: toB64(bytes) })
 }

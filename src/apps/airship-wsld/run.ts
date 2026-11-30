@@ -1,24 +1,27 @@
 /**
- * `wslc run` 命令编排的纯函数层（RB 册子的影子）。
+ * The pure-function layer of `wslc run` command composing (the shadow of the RB book).
  *
- * 四件套全部不碰界面、不碰进程：
- *   - `runArgs` 把表单拼成进程参数数组（拼装顺序恒定，见 airship-wsld-run.md RB-005）；
- *   - `runCommand` 拼成给人复制的那一条（与参数数组同源，不存在"预览一个、执行另一个"）；
- *   - `validateRunSpec` 一次列出全部问题，复制与就地执行共用这条有效性判断；
- *   - `tryParseRun` 把一条现成的 `wslc run` 读回表单，认不出的选项整段进「其他参数」。
+ * All four pieces touch neither the UI nor processes:
+ *   - `runArgs` assembles the form into a process-argument array (the assembly order is fixed, see
+ *     airship-wsld-run.md RB-005);
+ *   - `runCommand` assembles the one line humans copy (same source as the argument array — there is
+ *     no "preview one thing, run another");
+ *   - `validateRunSpec` lists every problem at once; copy and in-place execution share this one validity check;
+ *   - `tryParseRun` reads an existing `wslc run` back into the form; unrecognized options go, whole, into "Extra arguments".
  *
- * 分词与转义按 CommandLineToArgvW 语义成对实现（tokenize 是 quote 的逆函数），
- * 保证 显示 → 复制 → 读回 → 再显示 逐字不变（RB-034）。
- * 这些语义的原版实现在 wslc-desktop 的 RunCommandBuilder.cs，实测依据见其 docs/notes/run-command.md。
+ * Tokenizing and quoting are implemented as an inverse pair following CommandLineToArgvW semantics
+ * (tokenize is quote's inverse function), guaranteeing display → copy → read-back → re-display is
+ * byte-identical (RB-034). The original implementation of these semantics lives in wslc-desktop's
+ * RunCommandBuilder.cs; the observational basis is in its docs/notes/run-command.md.
  */
 
-/* ---------------- 表单形状 ---------------- */
+/* ---------------- form shape ---------------- */
 
 export interface PortRow {
   hostIp: string
   hostPort: string
   containerPort: string
-  /** tcp 或 udp；界面只给这两个选项 */
+  /** tcp or udp; the UI offers exactly these two options */
   protocol: string
 }
 
@@ -42,7 +45,7 @@ export interface PathRow {
   path: string
 }
 
-/** 一条正在编排的 wslc run 的完整可编辑状态。字段一律"留空 = 不输出这个选项"（detach 例外：默认勾着） */
+/** The full editable state of one wslc run being composed. Every field follows "leave it empty = do not emit the option" (detach excepted: checked by default) */
 export interface RunSpec {
   image: string
   name: string
@@ -51,11 +54,11 @@ export interface RunSpec {
   publishAll: boolean
   interactive: boolean
   tty: boolean
-  /** 空串 = 不下发 --pull，让 wslc 自己的默认（missing）生效 */
+  /** Empty string = do not send --pull, let wslc's own default (missing) apply */
   pullPolicy: string
   entrypoint: string
   command: string
-  /** 跟在命令后面的参数，原样一段文本：按空白分词，带空格的片段用引号包住 */
+  /** Arguments after the command, kept as one raw text block: split on whitespace, quote fragments that contain spaces */
   arguments: string
   hostname: string
   network: string
@@ -71,7 +74,7 @@ export interface RunSpec {
   healthRetries: string
   healthStartPeriod: string
   noHealthcheck: boolean
-  /** 原样透传的额外参数（按引号感知的规则分词） */
+  /** Extra arguments passed through verbatim (tokenized with quote-aware rules) */
   extraArgs: string
   ports: PortRow[]
   volumes: VolumeRow[]
@@ -120,10 +123,10 @@ export const newEnvRow = (): EnvRow => ({ key: '', value: '' })
 export const newLabelRow = (): LabelRow => ({ key: '', value: '' })
 export const newPathRow = (): PathRow => ({ path: '' })
 
-/** `--pull` 的三个显式取值；界面上的"默认"= 不在这里 */
+/** The three explicit `--pull` values; the UI's "Default" = none of these */
 export const PULL_POLICIES = ['always', 'missing', 'never'] as const
 
-/* ---------------- 整行留空 ---------------- */
+/* ---------------- all-blank rows ---------------- */
 
 export const portIsEmpty = (row: PortRow): boolean =>
   row.hostIp.trim().length === 0 && row.hostPort.trim().length === 0 && row.containerPort.trim().length === 0
@@ -137,7 +140,7 @@ export const labelIsEmpty = (row: LabelRow): boolean => row.key.trim().length ==
 
 export const pathIsEmpty = (row: PathRow): boolean => row.path.trim().length === 0
 
-/* ---------------- 拼装 ---------------- */
+/* ---------------- assembly ---------------- */
 
 function addValue(args: string[], flag: string, value: string): void {
   const trimmed = value.trim()
@@ -164,8 +167,9 @@ const buildVolumeSpec = (volume: VolumeRow): string =>
   `${volume.source.trim()}:${volume.target.trim()}${volume.readOnly ? ':ro' : ''}`
 
 /**
- * 生成交给 `wslc` 的参数数组（首个元素是动词 run）。
- * 顺序恒定：开关 → 值选项 → 变量/标签 → 端口 → 入口 → tmpfs/挂载 → 健康检查 → 其他参数 → 镜像 → 命令 → 参数。
+ * Produce the argument array handed to `wslc` (first element is the verb run).
+ * Fixed order: flags → value options → env/labels → ports → entrypoint → tmpfs/volumes → health
+ * check → extra arguments → image → command → arguments.
  */
 export function runArgs(spec: RunSpec): string[] {
   const args: string[] = ['run']
@@ -234,11 +238,11 @@ export function runArgs(spec: RunSpec): string[] {
   return args
 }
 
-/** 拼成给人复制的一条命令（转义规则让它在 PowerShell 与 cmd 里都站得住） */
+/** Assemble the one command line meant for humans to copy (quoting rules keep it standing in both PowerShell and cmd) */
 export const runCommand = (spec: RunSpec): string =>
   `wslc ${runArgs(spec).map(quote).join(' ')}`
 
-/* ---------------- 校验 ---------------- */
+/* ---------------- validation ---------------- */
 
 export type RunIssueCode =
   | 'image-missing'
@@ -254,14 +258,14 @@ export type RunIssueCode =
   | 'health-retries'
   | 'cpus'
 
-/** Code 决定取哪句文案，Row 是 1 基行号，Value 是回显用的原始输入 */
+/** Code picks which sentence to show, Row is the 1-based row number, Value echoes the raw input */
 export interface RunIssue {
   code: RunIssueCode
   row?: number
   value?: string
 }
 
-/** 端口可以写单个（1..65535）也可以写范围（start-end，start<=end）；返回跨度供配对检查 */
+/** A port may be a single one (1..65535) or a range (start-end, start<=end); the span is returned for pairing checks */
 function portOrRange(text: string): { low: number; high: number } | null {
   if (!text.includes('-')) {
     if (!/^\d+$/.test(text)) return null
@@ -283,7 +287,7 @@ const startsContainerPath = (value: string): boolean => {
   return text.length > 0 && (text[0] === '/' || text[0] === '~')
 }
 
-/** 收集所有问题（不只第一个），界面逐行列出；空表 = 可以执行 */
+/** Collect every problem (not just the first); the UI lists them row by row; an empty list = safe to run */
 export function validateRunSpec(spec: RunSpec): RunIssue[] {
   const issues: RunIssue[] = []
 
@@ -307,7 +311,7 @@ export function validateRunSpec(spec: RunSpec): RunIssue[] {
       if (!hostRange) {
         issues.push({ code: 'port-number', row, value: host })
       } else if (containerRange && hostRange.high - hostRange.low !== containerRange.high - containerRange.low) {
-        // 一端写范围另一端写单端口（或长度不同的两个范围），wslc 会直接拒
+        // One side a range, the other a single port (or two ranges of different length) — wslc refuses outright
         issues.push({ code: 'port-range', row })
       }
     }
@@ -356,42 +360,43 @@ export function validateRunSpec(spec: RunSpec): RunIssue[] {
   return issues
 }
 
-/** 问题码 → 界面上那一句人话（带行号与回显原值） */
+/** Issue code → the one human sentence on the UI (with row number and echoed raw value) */
 export function describeRunIssue(issue: RunIssue): string {
   const row = String(issue.row ?? 0)
   switch (issue.code) {
     case 'image-missing':
-      return '镜像不能为空 —— 至少要指定一个镜像。'
+      return 'Image must not be empty — at least one image is required.'
     case 'port-container':
-      return `端口第 ${row} 行：容器端口不能为空。`
+      return `Port row ${row}: container port must not be empty.`
     case 'port-number':
-      return `端口第 ${row} 行：${issue.value ?? ''} 不像端口（可用 8080 或 8000-8010）。`
+      return `Port row ${row}: ${issue.value ?? ''} does not look like a port (use 8080 or 8000-8010).`
     case 'port-range':
-      return `端口第 ${row} 行：两端要么都写单个端口，要么都写同样长度的范围。`
+      return `Port row ${row}: both sides must be single ports, or ranges of equal length.`
     case 'port-protocol':
-      return `端口第 ${row} 行：协议只能是 tcp 或 udp。`
+      return `Port row ${row}: protocol can only be tcp or udp.`
     case 'volume-source':
-      return `挂载第 ${row} 行：缺少来源（主机路径或卷名）。`
+      return `Mount row ${row}: missing source (host path or volume name).`
     case 'volume-target':
-      return `挂载第 ${row} 行：容器内路径必须以 / 开头。`
+      return `Mount row ${row}: container path must start with /.`
     case 'tmpfs-path':
-      return `tmpfs 第 ${row} 行：路径必须以 / 开头。`
+      return `tmpfs row ${row}: path must start with /.`
     case 'env-key':
-      return `环境变量第 ${row} 行：变量名不能为空，也不能带 = 号。`
+      return `Environment row ${row}: variable name must not be empty or contain =.`
     case 'label-key':
-      return `标签第 ${row} 行：键名不能为空，也不能带 = 号。`
+      return `Label row ${row}: key must not be empty or contain =.`
     case 'health-retries':
-      return '健康检查的重试次数需要是整数。'
+      return 'Health check retries must be an integer.'
     case 'cpus':
-      return 'CPU 数需要是数字，例如 0.5、1、2.5。'
+      return 'CPU count must be a number, e.g. 0.5, 1, 2.5.'
   }
 }
 
-/* ---------------- 反向解析（读回一条现成命令） ---------------- */
+/* ---------------- read-back (parsing an existing command) ---------------- */
 
 /**
- * `wslc run` 的"带值"选项全集（对照 wslc run --help 实测抄全，含长短形式）。
- * 未知选项只透传标志本身，不会误吞后面的镜像名；表单没有对应控件的整对进「其他参数」。
+ * The complete set of value-taking options of `wslc run` (copied in full against `wslc run --help`,
+ * long and short forms alike). Unknown options pass the flag itself through and never swallow the
+ * following image name; pairs with no matching form control go whole into "Extra arguments".
  */
 const VALUE_FLAGS = new Set([
   '--cidfile', '--cpus', '--dns', '--dns-option', '--dns-search', '--domainname',
@@ -403,7 +408,7 @@ const VALUE_FLAGS = new Set([
   '--tmpfs', '--ulimit', '-u', '--user', '-v', '--volume', '-w', '--workdir'
 ])
 
-/** 读回一条 `wslc run ...`（认 wslc / wslc.exe / 绝对路径 / `wslc container run` 四种前缀）；读不懂给 null */
+/** Read one `wslc run ...` line back (accepts wslc / wslc.exe / absolute path / `wslc container run` prefixes); null when unintelligible */
 export function tryParseRun(commandLine: string): RunSpec | null {
   if (commandLine.trim().length === 0) return null
 
@@ -431,8 +436,8 @@ export function tryParseRun(commandLine: string): RunSpec | null {
   for (let i = start; i < tokens.length; i++) {
     const token = tokens[i]!
 
-    // 位置参数开始后，后面的一切都归位置参数（镜像 / 命令 / 容器参数）：
-    // 这是 docker 类 CLI 的通用约定，选项必须写在镜像之前
+    // Once positionals start, everything after them is positional (image / command / container
+    // arguments): the general docker-style CLI convention — options must precede the image.
     if (positionals.length > 0 || !token.startsWith('-') || token === '-') {
       positionals.push(token)
       continue
@@ -465,8 +470,9 @@ export function tryParseRun(commandLine: string): RunSpec | null {
         break
 
       case '--pull': {
-        // 认得的三种策略落回下拉框；认不得的（--pull if-not-present 这类）整对透传到「其他参数」，
-        // 否则下拉框显示"默认"而命令里跑的是别的，预览和执行就不一致了
+        // The three known policies land back in the dropdown; unknown ones (--pull if-not-present)
+        // pass the whole pair into "Extra arguments" — otherwise the dropdown would show "Default"
+        // while the command runs something else, and preview and execution would disagree.
         const pull = takeValue()
         if (pull === null) break
         if ((PULL_POLICIES as readonly string[]).includes(pull)) result.pullPolicy = pull
@@ -550,7 +556,7 @@ export function tryParseRun(commandLine: string): RunSpec | null {
 
       default:
         if (VALUE_FLAGS.has(token) && i + 1 < tokens.length) {
-          // 已知带值但表单没有对应控件（--gpus/--dns/--ulimit…）：整对透传到「其他参数」
+          // Known value flag with no matching form control (--gpus/--dns/--ulimit…): pass the whole pair into "Extra arguments"
           result.extraArgs = joinQuoted(result.extraArgs, token, tokens[++i]!)
         } else {
           result.extraArgs = joinQuoted(result.extraArgs, token)
@@ -579,7 +585,7 @@ function joinQuoted(current: string, ...parts: string[]): string {
   return current.trim().length === 0 ? joined : `${current.trimEnd()} ${joined}`
 }
 
-/** 协议只认 tcp/udp：写 sctp 之类的本来 wslc 也不认，归成 tcp 让表单、命令、校验说同一句话 */
+/** Only tcp/udp are recognized: exotic protocols (sctp etc.) are what wslc itself rejects anyway — normalizing to tcp keeps form, command, and validation saying the same thing */
 function parsePortSpec(text: string): PortRow {
   const row: PortRow = { hostIp: '', hostPort: '', containerPort: '', protocol: 'tcp' }
   let body = text
@@ -602,7 +608,7 @@ function parsePortSpec(text: string): PortRow {
   return row
 }
 
-/** 盘符里的冒号（`C:\data`）不能当分隔符：index 1 处且后面紧跟反斜杠的冒号属于盘符 */
+/** The colon in a drive letter (`C:\data`) is not a separator: a colon at index 1 followed by a backslash belongs to the drive */
 function parseVolumeSpec(text: string): VolumeRow {
   const parts: string[] = []
   let current = ''
@@ -624,12 +630,13 @@ function parseVolumeSpec(text: string): VolumeRow {
   }
 }
 
-/* ---------------- 分词与转义 ---------------- */
+/* ---------------- tokenizing and quoting ---------------- */
 
 /**
- * 引号感知的命令行分词：双引号内部按 CommandLineToArgvW 语义解反斜杠
- * （2n 个 + 引号 → n 个反斜杠、引号定界；2n+1 个 → n 个反斜杠 + 一个字面引号）；
- * 单引号段整段原样（我们从不生成它，只为读回 PowerShell 手写命令时不炸）。
+ * Quote-aware command-line tokenizer: backslashes inside double quotes follow CommandLineToArgvW
+ * semantics (2n backslashes + quote → n backslashes, quote delimits; 2n+1 → n backslashes + one
+ * literal quote); single-quoted spans stay verbatim (we never generate them — they exist so
+ * hand-written PowerShell commands read back without blowing up).
  */
 export function tokenize(text: string): string[] {
   const tokens: string[] = []
@@ -711,7 +718,7 @@ function needsQuotes(token: string): boolean {
   return false
 }
 
-/** 需要时才加双引号，并按 CommandLineToArgvW 规则转义（" 前与结尾的反斜杠加倍） */
+/** Double quotes only when needed, escaped by CommandLineToArgvW rules (backslashes before " and at the end are doubled) */
 export function quote(token: string): string {
   if (token.length > 0 && !needsQuotes(token)) return token
 
@@ -737,14 +744,14 @@ export function quote(token: string): string {
   return out
 }
 
-/* ---------------- 执行历史 ---------------- */
+/* ---------------- run history ---------------- */
 
-/** 只活一个会话、不落盘：它救的是"这条没跑对，我要接着改"的工作现场，不是档案 */
+/** Lives one session, never hits disk: it saves the "this one did not work, let me keep editing" working scene, not an archive */
 export const HISTORY_CAPACITY = 100
 
 export interface RunHistoryEntry {
   command: string
-  /** 列表里显示的本地时间，秒级足够分辨先后 */
+  /** Local time shown in the list; second precision is enough to tell order apart */
   timeText: string
 }
 
@@ -755,8 +762,9 @@ export const historyTimeText = (at: number): string => {
 }
 
 /**
- * 记一条执行过的命令，返回新表：最新在前；与最新一条相同则原表退回（连点两次执行不该长出两条一样的）；
- * 超出 100 条挤掉最旧的。
+ * Record one executed command and return the new list: newest first; if it equals the newest entry
+ * the old list comes back unchanged (double-clicking Run must not grow two identical lines); past
+ * 100 entries the oldest falls off.
  */
 export function recordRunHistory(
   entries: readonly RunHistoryEntry[],

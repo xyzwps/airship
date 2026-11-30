@@ -1,125 +1,133 @@
 # airship-icon
 
 ## Purpose
-Icon Helper 管的是"给一份 SVG，出这两张图"这一件事：`icon.png`（包根那张源图）与 `icon.ico`（外壳那 7 帧）。
-一本册子只管这块用户可见的东西——产包与安装期不转格式（AGENTS.md 本机事实），所以"转换"必须发生在应用里，
-而应用里出的东西对不对，就看这本册子。像素本身画得好不好归截图走查（`just check-ui`）。
+Icon Helper does exactly one thing: "one SVG in, both images out" — `icon.png` (the source image at the
+package root) and `icon.ico` (the 7 shell frames). This booklet covers only that user-visible surface —
+packaging and installation never convert formats (AGENTS.md machine facts), so "conversion" must happen
+inside the app, and whether the app's output is correct is what this booklet settles. Whether the pixels
+look good belongs to the screenshot walkthrough (`just check-ui`).
 
-### Requirement: 输入只接 SVG，读不到就说读不到
-依据：`docs/apps/icons.md` 那份标准的上游就是一份 SVG；窗口侧拿到盘上的真路径只靠对话框给的那条
-（读字节归应用随包自带的后端，见 architecture §6），拖进来的 File 对象能不能读出字节是 Electron 的行为，
-验不了就不能当它成立（AGENTS.md：没解决就说没解决）。
+### Requirement: Input is SVG only; if it can't be read, say so
+Basis: the upstream of the standard in `docs/apps/icons.md` is one SVG; the window side only learns real
+disk paths from dialogs (reading bytes is the bundled backend's job, see architecture §6); whether a
+dropped File object yields bytes is Electron behavior — unverifiable means it can't be assumed to work
+(AGENTS.md: unsolved stays unsolved).
 
-#### Scenario: IC-001 第一屏读得到三条来路
-- **WHEN** 打开这个应用
-- **THEN** 界面上读得到「Icon Helper」与「选 SVG 文件」
-- **AND** 读得到那句「拖一份 .svg 进来、按「选 SVG 文件」，或把源码贴进下面那个框。」
+#### Scenario: IC-001 The first screen reads out all three input routes
+- **WHEN** the app opens
+- **THEN** the UI reads "Icon Helper" and "Pick an SVG file"
+- **AND** the line `Drop a .svg in, press "Pick an SVG file", or paste the source into the box below.` is readable
 
-#### Scenario: IC-002 根标签没有 `<svg>` 的就拒在门口
-- **WHEN** 往那个框里贴一段没有 `<svg>` 根标签的文本
-- **THEN** 错误条原样读得到「那不是 SVG：根标签里没有 <svg>。」
-- **AND** 预览那一格仍读得到「还没有可预览的东西」
+#### Scenario: IC-002 Without a `<svg>` root tag it's refused at the door
+- **WHEN** a text without a `<svg>` root tag is pasted into the box
+- **THEN** the error strip reads verbatim "That's not an SVG: there's no <svg> root tag."
+- **AND** the preview cell still reads "Nothing to preview yet"
 
-#### Scenario: IC-003 选了文件，来源那行念得出文件名
-- **WHEN** 选中一份写得好的 `.svg`
-- **THEN** 界面读得到「来源：demo.svg」
-- **AND** 预览那一排出现 15 / 16 / 32 / 64 / 128 / 256 六档
+#### Scenario: IC-003 After picking a file, the source line reads out its name
+- **WHEN** a well-formed `.svg` is chosen
+- **THEN** the UI reads "Source: demo.svg"
+- **AND** the preview row shows six sizes: 15 / 16 / 32 / 64 / 128 / 256
 
-#### Scenario: IC-004 取消选择什么都不改
-- **WHEN** 按「选 SVG 文件」后在文件框里取消
-- **THEN** 错误条读得到「没选中文件，什么都没改。」
-- **AND** 来源那行仍是「来源：还没有」
+#### Scenario: IC-004 Cancelling the picker changes nothing
+- **WHEN** "Pick an SVG file" is pressed and the file dialog is cancelled
+- **THEN** the error strip reads "No file was picked; nothing changed."
+- **AND** the source line still reads "Source: none yet"
 
-#### Scenario: IC-005 拖进来那份读不出字节时指回合法来路
-- **WHEN** 拖一个内容为空的文件进来
-- **THEN** 错误条原样读得到「拖进来的那份读不出字节（这个窗口的 File 对象只是张标签）。请改用「选 SVG 文件」，或把源码贴进下面那个框。」
-- **AND** 不静默当成没发生
+#### Scenario: IC-005 When the dropped file yields no bytes, point back to a legal route
+- **WHEN** a file with empty content is dropped in
+- **THEN** the error strip reads verbatim `The dropped file gave no bytes (the File object in this window is only a label). Use "Pick an SVG file" instead, or paste the source into the box below.`
+- **AND** it is not silently treated as never happening
 
-#### Scenario: IC-022 选中那份读不出来时念得出原话
-- **WHEN** 文件框给回一个盘上读不到的路径（选完就被移走，或选中的是个目录）
-- **THEN** 错误条原样读得到「那份 SVG 读不出来（不在盘上了，或它是个目录）。」
-- **AND** 来源那行仍是「来源：还没有」
+#### Scenario: IC-022 When the picked file can't be read, the original sentence is speakable
+- **WHEN** the file dialog hands back a path the disk can't read (moved away right after picking, or a directory was picked)
+- **THEN** the error strip reads verbatim "That SVG couldn't be read (it's off disk now, or it's a directory)."
+- **AND** the source line still reads "Source: none yet"
 
-### Requirement: 原始比例取自 SVG 自己写的那对数
-依据：根标签没有可用宽高时图片会按 300×150 的默认盒子画，方图就歪成一条横杠——所以先量出比例、
-再把根标签的 width/height 钉成那对数；量不出来时按方图兜底并念出来，别让用户以为丢了东西。
+### Requirement: The original ratio comes from the numbers the SVG itself wrote
+Basis: with no usable width/height on the root tag the image draws into a 300×150 default box and a
+square squashes into a horizontal bar — so measure the ratio first, then pin the root tag's
+width/height to those numbers; when they can't be measured, fall back to a square and say so, rather
+than letting the user think something was lost.
 
-#### Scenario: IC-006 有 viewBox 就读它
-- **WHEN** 贴进去的 SVG 写着 `viewBox="0 0 24 24"`
-- **THEN** 状态条读得到「原始比例 24 : 24（来自 viewBox）」
+#### Scenario: IC-006 With a viewBox, read the viewBox
+- **WHEN** the pasted SVG says `viewBox="0 0 24 24"`
+- **THEN** the status line reads "Original ratio 24 : 24 (from viewBox)"
 
-#### Scenario: IC-007 只有根标签宽高也认，`px` 后缀也认
-- **WHEN** 贴进去的 SVG 没 viewBox、根标签写 `width="96px" height="64px"`
-- **THEN** 状态条读得到「原始比例 96 : 64（来自根标签的 width/height）」
+#### Scenario: IC-007 Root-tag width/height alone also counts, `px` suffixes too
+- **WHEN** the pasted SVG has no viewBox and the root tag says `width="96px" height="64px"`
+- **THEN** the status line reads "Original ratio 96 : 64 (from the root tag's width/height)"
 
-#### Scenario: IC-008 两样都没写就按方图并念出来
-- **WHEN** 贴进去的 SVG 只写 `<svg xmlns="…">`
-- **THEN** 状态条读得到「这份 SVG 没写 viewBox，也没写数字宽高，按 100 × 100 的方图出。」
+#### Scenario: IC-008 With neither present, fall back to a square and say so
+- **WHEN** the pasted SVG only says `<svg xmlns="…">`
+- **THEN** the status line reads "This SVG has no viewBox and no numeric width/height; output as a 100 × 100 square."
 
-### Requirement: 出的 icon.png 是一张方图
-依据：标准只认包根那一张 PNG；边长由作者填，画布是方的就居中留透明边（contain），不裁不拉伸。
+### Requirement: The icon.png produced is a square image
+Basis: the standard accepts exactly one PNG at the package root; the side length comes from the author,
+and a square canvas letterboxes with transparency (contain) — no cropping, no stretching.
 
-#### Scenario: IC-009 选好落点后，盘上读回来的开头是 PNG 签名
-- **WHEN** 边长填 512，按「出 icon.png」并给出落点
-- **THEN** 该路径上读得到的字节以 `137 80 78 71 13 10 26 10` 开头
-- **AND** 状态条读得到「icon.png 已写到」（后面跟着那个路径）
+#### Scenario: IC-009 After choosing a target, what reads back from disk starts with the PNG signature
+- **WHEN** the side is set to 512, "Make icon.png" is pressed, and a target is given
+- **THEN** the bytes at that path start with `137 80 78 71 13 10 26 10`
+- **AND** the status line reads "icon.png written to" (followed by that path)
 
-#### Scenario: IC-010 边长不合范围就不出图
-- **WHEN** 边长填 4 再按「出 icon.png」
-- **THEN** 错误条原样读得到「PNG 边长要在 8 – 1024 px 之间。」
-- **AND** 那一路一个字节都没落到卷上
+#### Scenario: IC-010 A side length out of range renders nothing
+- **WHEN** the side is set to 4 and "Make icon.png" is pressed
+- **THEN** the error strip reads verbatim "PNG side length must be between 8 and 1024 px."
+- **AND** not one byte lands on the volume along that path
 
-#### Scenario: IC-011 落点取消就没有文件
-- **WHEN** 按「出 icon.ico」后在落点框里取消
-- **THEN** 错误条读得到「没选落点，文件没写。」
-- **AND** 卷上那个路径读不到任何东西
+#### Scenario: IC-011 Cancelling the target means no file
+- **WHEN** "Make icon.ico (7 frames)" is pressed and the target dialog is cancelled
+- **THEN** the error strip reads "No save target picked; the file was not written."
+- **AND** nothing at that path can be read from the volume
 
-### Requirement: 出的 icon.ico 是标准那 7 帧
-依据：标准形状由仓内 12 张真 ico 实测得出（`docs/apps/icons.md`：7 帧升序、每帧 32 位、帧内是 PNG、
-目录里 256 写成 0、planes 为 0），拼完立刻用同一份读回函数自检，界面念的就是读回来的目录。
+### Requirement: The icon.ico produced is the standard's 7 frames
+Basis: the standard's shape came from measuring the 12 real icos in-repo (`docs/apps/icons.md`: 7 frames
+ascending, 32-bit each, PNG inside, 256 written as 0 in the directory, planes 0); right after assembly the
+same read-back function self-checks, and the UI speaks from the directory it read back.
 
-#### Scenario: IC-012 写完之后从盘上读回目录，7 帧升序且每帧 32 位 PNG
-- **WHEN** 给一份好 SVG，按「出 icon.ico」并给出落点
-- **THEN** 那个路径上的字节读回 7 条目录项，尺寸依次 16 / 24 / 32 / 48 / 64 / 128 / 256
-- **AND** 每一项的位深都是 32，帧内都以 PNG 签名开头
+#### Scenario: IC-012 After writing, the directory reads back from disk: 7 frames ascending, each a 32-bit PNG
+- **WHEN** a good SVG is given, "Make icon.ico (7 frames)" is pressed, and a target is given
+- **THEN** the bytes at that path read back 7 directory entries, sizes 16 / 24 / 32 / 48 / 64 / 128 / 256 in order
+- **AND** every entry has bit depth 32 and its frame starts with the PNG signature
 
-#### Scenario: IC-013 状态条念得出实际帧清单与大小
-- **WHEN** 上一那条存成功
-- **THEN** 状态条读得到「16/24/32/48/64/128/256，每帧 32 位 PNG」
+#### Scenario: IC-013 The status line reads out the actual frame list and size
+- **WHEN** the save above succeeds
+- **THEN** the status line reads "16/24/32/48/64/128/256, 32-bit PNG per frame"
 
-#### Scenario: IC-014 一帧都没有就不出文件
-- **WHEN** 拿空列表去拼 ico
-- **THEN** 念出「ico 至少要有一帧。」
+#### Scenario: IC-014 With zero frames, no file comes out
+- **WHEN** an empty list is fed to the ico assembler
+- **THEN** it says "An ico needs at least one frame."
 
-#### Scenario: IC-015 同一个尺寸只许一帧
-- **WHEN** 拿两帧 32 px 去拼 ico
-- **THEN** 念出「同一个尺寸只能有一帧：32 出现了两次」
+#### Scenario: IC-015 Only one frame per size is allowed
+- **WHEN** two 32 px frames are fed to the ico assembler
+- **THEN** it says "Only one frame per size: 32 appears twice"
 
-#### Scenario: IC-016 帧内不是 PNG 就点名第几帧
-- **WHEN** 第一帧的字节是一段 JPEG
-- **THEN** 念出「第 1 帧（32 px）不是 PNG」
+#### Scenario: IC-016 A non-PNG frame names which frame number
+- **WHEN** the first frame's bytes are a JPEG
+- **THEN** it says "Frame 1 (32 px) is not a PNG"
 
-#### Scenario: IC-017 目录写的尺寸与图本身不符就拒
-- **WHEN** 声明 32 px 却塞进一张 16 × 16 的 PNG
-- **THEN** 念出「第 1 帧写着 32 px，图本身是 16 × 16」
+#### Scenario: IC-017 A directory size disagreeing with the image is refused
+- **WHEN** 32 px is declared but a 16 × 16 PNG is stuffed in
+- **THEN** it says "Frame 1 claims 32 px but the image itself is 16 × 16"
 
-#### Scenario: IC-018 帧尺寸出格就报收到的数
-- **WHEN** 拿一帧 300 px 去拼 ico
-- **THEN** 念出「帧尺寸要在 1 – 256 px 之间，收到 300」
+#### Scenario: IC-018 A frame size out of bounds reports the number received
+- **WHEN** one 300 px frame is fed to the ico assembler
+- **THEN** it says "Frame size must be between 1 and 256 px, got 300"
 
-#### Scenario: IC-019 头对不上的文件不当 ico 读
-- **WHEN** 拿一份头字段不是 `0,0,1,0` 的字节去读目录
-- **THEN** 念出「这不是 ico：头的保留字节或类型对不上（图标应当是 0,0,1,0）。」
+#### Scenario: IC-019 A file whose header doesn't match is not read as an ico
+- **WHEN** bytes whose header fields are not `0,0,1,0` are fed to the directory reader
+- **THEN** it says "This isn't an ico: the reserved bytes or type don't match (an icon should be 0,0,1,0)."
 
-### Requirement: 画不动的那份 SVG 念人话，不静默交一张白图
-依据：含 `foreignObject` 或外部引用的 SVG 会污染画布，浏览器不把像素交出来（`toBlob` 直接失败）；
-根标签没闭合则是图片本身加载失败。两种都得点名，否则用户拿到一张透明方图还以为是自己的图坏了。
+### Requirement: SVGs that can't be drawn get plain speech, never a silent white image
+Basis: SVGs containing `foreignObject` or external references taint the canvas, and the browser refuses
+to yield pixels (`toBlob` fails outright); an unclosed root tag makes the image itself fail to load.
+Both must be named, or the user gets a transparent square and blames their own artwork.
 
-#### Scenario: IC-020 画布交不出像素时念那句原话
-- **WHEN** 画一份含 `<foreignObject>` 的 SVG 再按「出 icon.png」
-- **THEN** 错误条原样读得到「画不动这份 SVG：它含 foreignObject 或外部引用，浏览器不把像素交出来。」
-- **AND** 那个落点路径在卷上读不到东西
+#### Scenario: IC-020 When the canvas won't hand over pixels, the original sentence is read
+- **WHEN** an SVG containing `<foreignObject>` is drawn and "Make icon.png" is pressed
+- **THEN** the error strip reads verbatim "Can't draw this SVG: it contains foreignObject or external references, and the browser won't give up its pixels."
+- **AND** nothing at the target path can be read from the volume
 
-#### Scenario: IC-021 SVG 加载不开时念那句原话
-- **WHEN** 画一份根标签没闭合的 SVG，加载失败
-- **THEN** 错误条原样读得到「这份 SVG 读不开：根标签没闭合，或语法有问题。」
+#### Scenario: IC-021 When the SVG won't load, the original sentence is read
+- **WHEN** an SVG with an unclosed root tag is drawn and the load fails
+- **THEN** the error strip reads verbatim "This SVG won't load: the root tag is unclosed, or the syntax is broken."

@@ -4,17 +4,22 @@ import { AlbedoWorkspace } from './svgEditorWorkspace.ts'
 import './airship-svg-editor.css'
 
 /**
- * Albedo 的 React 外壳：只负责画静态骨架（Photoshop 式布局），
- * 真正的编辑器住在 `albedoWorkspace.ts`——舞台、手势、检查器与文档状态都在那里。
+ * Albedo's React shell: it only draws the static skeleton (a Photoshop-style layout);
+ * the real editor lives in `svgEditorWorkspace.ts` — stage, gestures, inspector and document state are all there.
  *
- * 布局五块：顶部选项条（保存态/撤销重做/文件动作/语言）、左侧竖排图标工具条、
- * 中间画布区（辅助条 + 深灰画布面 + 底部状态条）、右侧停靠面板（上属性、下图层）。
- * 外壳固定深色——深灰金属就是这套工具的样子；开局把主题落 dark，标题栏跟着外壳走（画布纸色不受影响）。
+ * Five layout blocks: the top option bar (save state / undo-redo / file actions / language), the
+ * vertical icon tool rail on the left, the canvas area in the middle (assist bar + dark grey canvas
+ * surface + bottom status bar), and the docked panel on the right (properties above, layers below).
+ * The shell is fixed to dark — dark grey metal is what this tool looks like; the theme lands on dark
+ * at start-up and the title bar follows the shell (the canvas paper colour is unaffected).
  *
- * 三处与网页原版的有意差异（各自在册子里钉着）：
- *   1. 字体模态整族删除：文字层点「选择字体」直接开系统文件框挑 .ttf/.otf/.ttc；
- *   2. 隐藏的 <input type=file> 换成系统对话框，拖放导入不受影响；
- *   3. 自动保存走 api.settings，导出/复制走 dialog + 随包后端落盘 + 浏览器剪贴板。
+ * Three deliberate differences from the original web build (each nailed down in the spec booklet):
+ *   1. the whole font modal family is deleted: "choose font" on a text layer opens the system file
+ *      dialog for a .ttf/.otf/.ttc;
+ *   2. the hidden <input type=file> became a system dialog; drop-to-import is unaffected;
+ *   3. autosave goes through api.settings, export/copy go through dialog + the package's own backend
+ *      writing to disk + the browser clipboard.
+
  */
 export default function AlbedoApp({ api }: { api: AppApi }): JSX.Element {
   const rootRef = useRef<HTMLDivElement | null>(null)

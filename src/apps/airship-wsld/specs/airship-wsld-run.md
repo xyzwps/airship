@@ -1,309 +1,309 @@
 # airship-wsld-run
 
 ## Purpose
-wsld「编排」页：把 `wslc run` 的常用选项摊成能填能勾的控件，右边一条命令边填边长出来，
-「复制」拿去终端跑、「就地执行」直接起容器、「粘贴并编辑」把现成的命令读回来接着改。
-这本册子锁这一屏：命令同源、校验闸门、读回与执行历史。页签的呈现与没有 wslc 时其余页的样子
-归 `airship-wsld-containers.md`(CL)；容器起来之后的事归 `airship-wsld-containers.md` 与 `airship-wsld-container-actions.md`(CA)。
-实测到的 wslc 行为与刻意的取舍写在原项目 wslc-desktop 的 `docs/notes/run-command.md`。
-
-### Requirement: 命令边填边长，复制走的就是就地执行的那条
-界面上显示的一条、写进剪贴板的一条、真正交给 `wslc` 的一条是同一条；拼装顺序固定，
-同样一张表填得再乱，命令长相恒定，便于肉眼比对与 diff。
-
-#### Scenario: RB-001 进页面第一眼就有一条命令
-- **WHEN** 首次进入本页，任何字段都没动
-- **THEN** 「生成命令」处读得到 `wslc run -d`
-- **AND** 满页的勾选里只有「后台运行 (-d)」默认是勾着的
-
-#### Scenario: RB-002 改哪个字段，命令就动哪一段
-- **WHEN** 填了镜像之后，取消勾选「后台运行 (-d)」，再在「容器名称 (--name)」里写 web
-- **THEN** 命令里 `-d` 消失、`--name web` 出现
-- **AND** 全程不需要点任何"生成"之类的键，改一下动一下
-
-#### Scenario: RB-003 显示的一条与交给 wslc 的一条逐段一致
-- **WHEN** 填好表单，先「复制」，再用「就地执行」跑同一条
-- **THEN** 真正交给 `wslc` 的参数与界面上那条命令分词后逐段相同
-- **AND** 剪贴板里拿到的也是这一条，不存在"预览一个、执行另一个"两副面孔
-
-#### Scenario: RB-004 填表顺序不动命令长相
-- **WHEN** 同样一批值，一次先填端口和挂载再填镜像与名称，另一次倒着填
-- **THEN** 两次生成的命令逐字相同
-
-#### Scenario: RB-005 固定顺序可以拿一条样例核对
-- **WHEN** 填上：后台运行、`--rm`、拉取策略 always、名称 web、工作目录 `/srv`、用户 `1000:1000`、变量 `TZ=Asia/Shanghai`、端口行 `18080:80/udp`、挂载行 data→/app 勾只读、其他参数 `--dns 8.8.8.8`、镜像 docker.1ms.run/library/nginx、命令 nginx
-- **THEN** 命令逐字读作 `wslc run -d --rm --pull always --name web -w /srv -u 1000:1000 -e TZ=Asia/Shanghai -p 18080:80/udp -v data:/app:ro --dns 8.8.8.8 docker.1ms.run/library/nginx nginx`
-- **AND** 顺序恒为：开关（-d -i -t --rm -P）→ `--pull --name -h --network --cpus -m --shm-size -w -u` → `-e`/`--env-file`/`-l` → `-p` → `--entrypoint` → `--tmpfs`/`-v` → 健康检查 → 其他参数 → 镜像 → 命令 → 参数
-
-### Requirement: 留空就不下发
-除"后台运行"默认勾着之外，哪个字段留空就不写它那个选项；加了一行却没填，整行视同不存在，
-不会留下空的 `-p`/`-v`/`-e`。
-
-#### Scenario: RB-006 留空的值字段不产出选项
-- **WHEN** 只填镜像，容器名称、主机名、网络、CPU 数、内存上限、工作目录、用户全部留空
-- **THEN** 命令就是 `wslc run -d <镜像>`，读不到 `--name`、`-h`、`--cpus`、`-m`、`-w`、`-u` 中的任何一个
-
-#### Scenario: RB-007 整行留空视同这一行不存在
-- **WHEN** 点「添加端口」「添加挂载」「添加环境变量」各一次，新行一个字都不填，镜像已填
-- **THEN** 命令里没有空的 `-p`、`-v`、`-e` 片段
-- **AND** 顶上不为这些空行报任何问题
-
-### Requirement: 还差什么就一次列全，复制和执行都不放行
-校验先于动作：顶上「还差这些就能执行：」一次列出全部问题，复制与就地执行共用同一套
-有效性判断。
-
-#### Scenario: RB-008 镜像为空时复制键直接灰掉
-- **WHEN** 把镜像清空
-- **THEN** 顶上读得到「还差这些就能执行：」和「镜像不能为空 —— 至少要指定一个镜像。」
-- **AND** 「复制」直接灰掉点不动，「就地执行」同样不放行
-
-#### Scenario: RB-009 多个问题一次列全，各带行号
-- **WHEN** 第 1 行端口没填容器端口，同时第 2 行环境变量的变量名里带了 = 号
-- **THEN** 顶上一次读到「端口第 1 行：容器端口不能为空。」和「环境变量第 2 行：变量名不能为空，也不能带 = 号。」
-- **AND** 不是只报第一条就没了下文
-
-#### Scenario: RB-010 问题修完，放行跟着回来
-- **WHEN** 照着清单逐条修好
-- **THEN** 「还差这些就能执行：」整块消失
-- **AND** 「复制」和「就地执行」恢复可点
-
-### Requirement: 每条提示都说清是哪一行，必要时回显原值
-能当场判定的错都拦在客户端：提示带行号定位到具体哪一格，用户填的怪值原样回显，不用猜是谁惹的。
-
-#### Scenario: RB-011 不像端口的值，原样回显在提示里
-- **WHEN** 第 1 行端口的容器端口填 `abc`（或 0、70000、90-80）
-- **THEN** 读到「端口第 1 行：abc 不像端口（可用 8080 或 8000-8010）。」
-- **AND** 提示里回显的就是用户填的那个原值
-
-#### Scenario: RB-012 范围只有两端等长才放行
-- **WHEN** 一行端口主机端口填 `8000-8010`、容器端口填 `80`
-- **THEN** 读到「端口第 1 行：两端要么都写单个端口，要么都写同样长度的范围。」
-- **AND** 容器端口改成 `80-90` 后这条消失，命令里有 `-p 8000-8010:80-90`
-
-#### Scenario: RB-013 协议只认 tcp 或 udp
-- **WHEN** 一行端口的协议取值既不是 tcp 也不是 udp
-- **THEN** 读到「端口第 1 行：协议只能是 tcp 或 udp。」
-
-#### Scenario: RB-014 挂载行缺来源
-- **WHEN** 第 1 行挂载只填了容器路径
-- **THEN** 读到「挂载第 1 行：缺少来源（主机路径或卷名）。」
-
-#### Scenario: RB-015 挂载的容器内路径必须以 / 开头
-- **WHEN** 第 1 行挂载填了来源，容器路径写 `app/data`
-- **THEN** 读到「挂载第 1 行：容器内路径必须以 / 开头。」
-
-#### Scenario: RB-016 tmpfs 路径同理
-- **WHEN** 第 1 行 tmpfs 写 `tmp`
-- **THEN** 读到「tmpfs 第 1 行：路径必须以 / 开头。」
-
-#### Scenario: RB-017 变量名与标签键不能空也不能带 = 号
-- **WHEN** 第 1 行环境变量变量名留空，第 2 行标签的键里带 = 号
-- **THEN** 读到「环境变量第 1 行：变量名不能为空，也不能带 = 号。」
-- **AND** 读到「标签第 2 行：键名不能为空，也不能带 = 号。」
-
-#### Scenario: RB-018 健康检查的重试次数要整数
-- **WHEN** 「重试次数」填 `3.5`
-- **THEN** 读到「健康检查的重试次数需要是整数。」
-
-#### Scenario: RB-019 CPU 数要数字
-- **WHEN** 「CPU 数 (--cpus)」填 `abc`、`0` 或负数
-- **THEN** 读到「CPU 数需要是数字，例如 0.5、1、2.5。」
-- **AND** 「健康检查的重试次数」填 `3.5`、`abc` 或负数时同理，要的是非负整数
-
-### Requirement: 不离开这一屏直接把容器跑起来
-「就地执行」把表单里那条命令交给 `wslc`：默认后台秒回容器 ID，取消勾选则前台逐行出话；
-运行中可终止，`wslc` 说什么界面就呈现什么。
-
-#### Scenario: RB-020 后台执行拿到容器 ID
-- **WHEN** 填好镜像、保持「后台运行」勾着，点「就地执行」
-- **THEN** 「执行输出」框拿到 `wslc run -d` 写出的那一行 64 位容器 ID
-- **AND** 界面读得到"已运行容器 <这个 ID>，可到「容器」页查看。"
-
-#### Scenario: RB-021 取消勾选后台，容器输出逐行实时落框
-- **WHEN** 取消「后台运行 (-d)」后就地执行，容器一边跑一边有输出
-- **THEN** 这些输出逐行进「执行输出」框，不等容器退出才出现
-
-#### Scenario: RB-022 执行期间不放行第二次触发
-- **WHEN** 有一次就地执行正在进行
-- **THEN** 界面读得到「正在执行…」
-- **AND** 此时再点「就地执行」不会起第二条 `wslc`
-
-#### Scenario: RB-023 终止说的是杀了谁
-- **WHEN** 执行进行中点终止
-- **THEN** 读到「已终止 wslc 进程；前台跑的容器可能已随之退出，请到容器页确认。」
-- **AND** 已经写进「执行输出」框的内容仍看得见
-
-#### Scenario: RB-024 失败时把 wslc 的报错原样呈现
-- **WHEN** 就地执行以非 0 退出，`wslc` 在 stderr 写了错误描述和一句样板话
-- **THEN** 界面读到那句错误描述，不是光秃秃一句"失败"
-- **AND** 读不到"如果此错误是意外错误，请考虑搜索现有问题或…"这句样板话
-
-### Requirement: 「复制」真的复制得上
-剪贴板走浏览器原生面（`navigator.clipboard`，不经桥），复制出去的内容与界面上显示的那条逐字相同；
-确认真没复制上才报失败。
-
-#### Scenario: RB-025 剪贴板里就是界面上那条
-- **WHEN** 表单有效时点「复制」
-- **THEN** 剪贴板内容与界面上那条命令逐字相同
-- **AND** 读到「命令已复制到剪贴板。」
-
-#### Scenario: RB-027 确认真没复制上才报失败
-- **WHEN** 剪贴板这一通道当场就出错了
-- **THEN** 读到「复制到剪贴板失败，请手动选中命令文本。」
-- **AND** 拿去终端粘得出完整命令这件事不假装成立
-
-### Requirement: 把剪贴板里的命令读回来接着改
-「粘贴并编辑」认本应用生成的、也认终端里手写的 `wslc run`；认得的选项各归各的控件，
-认不出的整段进「其他参数」，读不懂的一律不动表单。
-
-#### Scenario: RB-028 四种写法都认
-- **WHEN** 剪贴板里依次是 `wslc run …`、`wslc.exe run …`、绝对路径开头的 `wslc.exe run …`、`wslc container run …`
-- **THEN** 四种都读得回来，表单按各自的值填好
-- **AND** 每次都读到「已从剪贴板读回命令，可以继续在表单里改。」
-
-#### Scenario: RB-029 不是 wslc run 的一律拒绝，且不动表单
-- **WHEN** 剪贴板里是 `docker run …`、光一颗 `wslc`、或 `wslc ps`
-- **THEN** 各读到「这不是 wslc run 命令，没法读回来。」
-- **AND** 已经填好的表单一个字都不变
-
-#### Scenario: RB-030 剪贴板没文本另说一句
-- **WHEN** 剪贴板里没有文本时点「粘贴并编辑」
-- **THEN** 读到「剪贴板里没有文本，先复制一条 wslc run 命令再来。」
-- **AND** 表单同样不动
-
-#### Scenario: RB-031 读回来的字段各归各位，命令立刻跟着变
-- **WHEN** 读回一条带 `--rm`、`--pull always`、`-e`、`-p`（含绑定 IP）、`-v` 和命令与参数的完整命令
-- **THEN** 对应勾选项与每一格的值和命令里写的对上，端口行连绑定 IP 都摆回原格
-- **AND** 右边那条命令当场跟着重拼，不再挂着旧表单的值
-
-#### Scenario: RB-032 认不出的选项连取值整段进「其他参数」
-- **WHEN** 读回一条带 `--gpus all`、`--dns 8.8.8.8`、`--ulimit` 或非标准 `--pull` 取值的命令
-- **THEN** 这些选项连同取值原样出现在「其他参数（原样追加）」那一格
-- **AND** 一个都不会错落到别的控件里
-
-#### Scenario: RB-033 盘符带冒号与带空格的值都读得回来
-- **WHEN** 读回一条挂载写着 `C:\data:/app:ro`、某个值用引号包着空格的命令
-- **THEN** 挂载行的来源读得到 `C:\data`、容器路径读得到 `/app`、「只读」是勾着的
-- **AND** 带空格那个值没被空格切成两截
-
-#### Scenario: RB-034 显示→读回→再显示，结果不变
-- **WHEN** 把界面上那条复制出去、原样「粘贴并编辑」读回来，再看右边
-- **THEN** 重新生成的命令与原来那条逐字相同
-
-### Requirement: 拉取策略这一格不替 wslc 写死默认
-`--pull` 的真实默认是 missing；界面上的"默认"= 不下发这个选项，让 wslc 自己的默认生效。
-
-#### Scenario: RB-035 不选时显示"默认（缺了才拉）"且命令不带 --pull
-- **WHEN** 拉取策略这一格从没动过
-- **THEN** 框里显示「默认（缺了才拉）」
-- **AND** 命令里读不到 `--pull`
-
-#### Scenario: RB-036 选 never 命令就长出 --pull never
-- **WHEN** 把拉取策略选成 never
-- **THEN** 命令里出现 `--pull never`
-
-#### Scenario: RB-037 读回带 --pull missing 的命令，那一格跟着变
-- **WHEN** 读回一条带 `--pull missing` 的命令
-- **THEN** 拉取策略框里同步显示 missing
-- **AND** 命令仍带着 `--pull missing`
-
-### Requirement: 镜像候选只是搭手，不是拦路
-候选只是帮把手：取不到就空着，手打永远不受影响；一律用完整引用、不猜短名。
-
-#### Scenario: RB-038 候选用 wslc images 的完整引用
-- **WHEN** 本机 wslc 可用且有镜像时进入本页
-- **THEN** 镜像格子的候选列表读得到 `wslc images` 里那些带仓库前缀的完整引用
-
-#### Scenario: RB-039 取不到候选就留空，手打不受影响
-- **WHEN** 本机没有 wslc 或镜像列表读失败
-- **THEN** 候选是空的，不弹错
-- **AND** 直接手打一个镜像引用照样把命令长出来
-- **AND** 没有 wslc 时本页照常可用，按下「就地执行」说的是那句"这台机器上没有 wslc"
-
-### Requirement: 一键清空回到初始状态
-「清空」把整张表单一次性回到初始（后台运行仍勾着），行集合、输出、提示一并抹平；
-执行进行中不放行。
-
-#### Scenario: RB-040 清空后回到第一条命令
-- **WHEN** 一张填了各种行和值、也执行过的表单上点「清空」
-- **THEN** 所有字段回到初始，「后台运行」仍勾着，加过的行没了
-- **AND** 「执行输出」与错误/成功提示一并清空，命令回到 `wslc run -d`
-
-#### Scenario: RB-041 执行进行中不放行清空
-- **WHEN** 就地执行正进行中点「清空」
-- **THEN** 这颗键点不动，表单与输出原样不动
-
-### Requirement: 按下「就地执行」就记下那条命令
-历史记的是"这条没跑对，我要接着改"的工作现场：按下执行即记、不问成败，最新在前，
-只活一个会话、不落盘。
-
-#### Scenario: RB-042 跑失败的那条也在历史里
-- **WHEN** 点「就地执行」，这一次跑失败了
-- **THEN** 「执行历史」最前一条仍是当时那条命令
-- **AND** 该行显示执行时刻与命令原文
-
-#### Scenario: RB-043 最新在前，连续同一条只记一次
-- **WHEN** 先后执行两条不同命令，随后又原样重复执行了最新那条
-- **THEN** 历史按最新在前排
-- **AND** 连续相同的那两条只占一行
-
-#### Scenario: RB-044 超出 100 条挤掉最旧的
-- **WHEN** 会话里执行的命令超过 100 条不同写法
-- **THEN** 历史里只有最近 100 条，最旧的那条不再出现
-
-#### Scenario: RB-045 点恢复走与剪贴板读回同一条路
-- **WHEN** 点历史某行右侧的恢复入口（tooltip 写着「把这条命令填回表单，继续编辑」）
-- **THEN** 表单按那条命令填好，右边命令跟着变
-- **AND** 读到「已从执行历史读回命令，可以继续在表单里改。」
-- **AND** 填回结果与把同一条命令贴进剪贴板再「粘贴并编辑」完全一样
-
-#### Scenario: RB-046 执行中点恢复只给提示不改表单
-- **WHEN** 就地执行正进行中点某行的恢复
-- **THEN** 读到「正在执行，先取消或等它跑完再恢复历史。」
-- **AND** 表单与右边命令都不变
-
-#### Scenario: RB-047 没执行过时历史说的是空话
-- **WHEN** 本次启动以来还没就地执行过任何命令
-- **THEN** 「执行历史」读得到「还没有就地执行过命令。执行过的命令按最新在前留在这里，最多 100 条。」
-
-#### Scenario: RB-048 重开应用历史就没了
-- **WHEN** 执行过几条后关掉应用再打开
-- **THEN** 「执行历史」回到空态，历史从不写进任何文件
-
-### Requirement: 这一页只管 wslc run
-compose、多容器编排、`wslc build` 不在这一屏；长尾选项只走"其他参数"一格；
-输出框只保证看得见；终止只杀本应用起的进程。
-
-#### Scenario: RB-049 界面上找不到 run 以外的入口
-- **WHEN** 把这一页从头翻到尾
-- **THEN** 见到的字段与行全都是拼一条 `wslc run` 的
-- **AND** 没有 compose、多容器或 `wslc build` 的任何入口
-
-#### Scenario: RB-050 长尾选项原样透传、不校验
-- **WHEN** 在「其他参数（原样追加）」里写 `--mount`、`--ip`、`--cidfile` 这类选项，取值写成什么样都算
-- **THEN** 界面不对它们报任何问题
-- **AND** 命令把原话照抄在自己该在的那一段
-
-#### Scenario: RB-051 输出框是纯文本，只管看得见
-- **WHEN** 执行产生了输出；以及执行之前看同一个框
-- **THEN** 框里是纯文本，不分色、不解析 JSON
-- **AND** 画面停在最新写入的那一行；还没执行过时读得到「执行后，wslc 的输出显示在这里。」
-
-#### Scenario: RB-052 终止只杀本应用起的 wslc
-- **WHEN** 把指针停在终止键上
-- **THEN** 读到「终止 wslc 进程（已在后台跑起来的容器不会因此停下，去容器页管理）」
-- **AND** 已经在后台跑起来的容器不受这颗键影响，归「容器」页管
-
-## 册子末尾的注记
-
-**从原版（wslc-desktop `run-builder.md`）显式退场的场景**：
-
-- `RB-026`（剪贴板被占用不误报失败）钉的是 WinUI `Clipboard.Flush()` 抛 `0x800401D0` 后的重试行为，
-  属实现细节而非可观察结果，且 airship 的剪贴板走浏览器原生面、不存在那个坑；复制成功与失败的
-  那句话由 RB-025 / RB-027 钉住。
-- `RB-053`（切到英文这一页的话跟着换）随本项目"只做中文"整体退场，理由见 `docs/specs/index.md` 的总注记。
-
-**与原版措辞不同的一处**：原版 RB-019 把重试次数的 `0` 与 `3.5`、负数并列为不放行，
-而原版实现与用例放行的正是 `0`（要的是非负整数）。本册按实现行为收窄这一句，其余逐字照迁。
-
-编号规则不变：RB-### 稳定不复用。本版在架 001~053 除 026、053 之外的全部编号，无缺号。
+The "Compose" page of wsld: the common `wslc run` options spread out into fillable boxes and tickable checks, with a command on the right that grows as you type;
+"Copy" takes it to a terminal, "Run here" starts the container directly, and "Paste & edit" reads an existing command back for further editing.
+This booklet locks this screen: one command from one source, the validation gate, read-back, and the run history. Tab presentation and what the other pages do without wslc
+belong to `airship-wsld-containers.md` (CL); what happens after a container is up belongs to `airship-wsld-containers.md` and `airship-wsld-container-actions.md` (CA).
+Measured wslc behavior and deliberate trade-offs are written up in the original wslc-desktop project's `docs/notes/run-command.md`.
+
+### Requirement: The command grows as you type, and "Copy" ships exactly what "Run here" runs
+The one shown on screen, the one written to the clipboard, and the one handed to `wslc` are the same command; the assembly order is fixed,
+so however messily the form is filled, the command's shape stays constant — easy to eyeball and to diff.
+
+#### Scenario: RB-001 The command exists before you touch anything
+- **WHEN** the page is entered for the first time with no field touched
+- **THEN** the "Generated command" area reads `wslc run -d`
+- **AND** of all the checkboxes on the page, only "Run in background (-d)" is ticked by default
+
+#### Scenario: RB-002 Each field you edit moves exactly its own segment
+- **WHEN** an image is filled in, then "Run in background (-d)" is unticked, then `web` is typed into "Container name (--name)"
+- **THEN** `-d` disappears from the command and `--name web` appears
+- **AND** no "generate" button is ever needed — every edit lands immediately
+
+#### Scenario: RB-003 The shown command and the one handed to wslc match segment for segment
+- **WHEN** the form is filled, "Copy" is pressed, then "Run here" executes the very same one
+- **THEN** the arguments actually handed to `wslc` are token-for-token identical to the on-screen command
+- **AND** the clipboard receives this same command too — there is no "preview one, run another" double face
+
+#### Scenario: RB-004 Filling order does not change the command's shape
+- **WHEN** the same batch of values is entered once ports-and-mounts-first and once image-and-name-first
+- **THEN** the two generated commands are byte-identical
+
+#### Scenario: RB-005 The fixed order can be checked against one sample
+- **WHEN** filled with: run in background, `--rm`, pull policy always, name web, workdir `/srv`, user `1000:1000`, variable `TZ=Asia/Shanghai`, port row `18080:80/udp`, mount row data→/app ticked read-only, extra args `--dns 8.8.8.8`, image docker.1ms.run/library/nginx, command nginx
+- **THEN** the command reads verbatim `wslc run -d --rm --pull always --name web -w /srv -u 1000:1000 -e TZ=Asia/Shanghai -p 18080:80/udp -v data:/app:ro --dns 8.8.8.8 docker.1ms.run/library/nginx nginx`
+- **AND** the order is always: switches (-d -i -t --rm -P) → `--pull --name -h --network --cpus -m --shm-size -w -u` → `-e`/`--env-file`/`-l` → `-p` → `--entrypoint` → `--tmpfs`/`-v` → health check → extra args → image → command → arguments
+
+### Requirement: Left blank, never emitted
+Apart from "run in background" being ticked by default: a blank field emits no option at all; a row added but left unfilled counts as nonexistent —
+no empty `-p`/`-v`/`-e` fragments are ever left behind.
+
+#### Scenario: RB-006 Blank value fields emit no options
+- **WHEN** only the image is filled, leaving container name, hostname, network, CPU count, memory limit, workdir, and user all blank
+- **THEN** the command is `wslc run -d <image>`, with none of `--name`, `-h`, `--cpus`, `-m`, `-w`, `-u` readable in it
+
+#### Scenario: RB-007 An entirely blank row counts as if it did not exist
+- **WHEN** "Add port", "Add mount", and "Add environment variable" are each pressed once, the new rows stay empty, and the image is filled
+- **THEN** the command contains no empty `-p`, `-v`, or `-e` fragments
+- **AND** the top of the page reports no problem for those blank rows
+
+### Requirement: Everything still missing is listed at once, and neither copy nor run passes the gate
+Validation precedes action: the top's "Still missing before this can run:" lists every problem at once, and "Copy" and "Run here" share the same
+validity judgment.
+
+#### Scenario: RB-008 An empty image greys out the Copy button outright
+- **WHEN** the image field is cleared
+- **THEN** the top reads "Still missing before this can run:" and "Image must not be empty — at least one image is required."
+- **AND** "Copy" is greyed and unclickable, and "Run here" refuses as well
+
+#### Scenario: RB-009 Multiple problems are listed at once, each with its row number
+- **WHEN** port row 1 lacks a container port while environment row 2 has an `=` in its variable name
+- **THEN** the top reads "Port row 1: container port must not be empty." and "Environment row 2: variable name must not be empty or contain =." together
+- **AND** it does not stop after the first complaint
+
+#### Scenario: RB-010 Fix the list and the gate opens again
+- **WHEN** each listed problem is fixed one by one
+- **THEN** the "Still missing before this can run:" block disappears entirely
+- **AND** "Copy" and "Run here" become clickable again
+
+### Requirement: Every hint names its row, echoing the original value when needed
+Every error that can be judged client-side is caught here: hints carry row numbers down to the exact box, and the odd value the user typed is echoed back verbatim — no guessing who caused it.
+
+#### Scenario: RB-011 A not-a-port value is echoed verbatim in the hint
+- **WHEN** port row 1's container port is `abc` (or 0, 70000, 90-80)
+- **THEN** the page reads "Port row 1: abc does not look like a port (use 8080 or 8000-8010)."
+- **AND** the value echoed in the hint is exactly what the user typed
+
+#### Scenario: RB-012 Ranges pass only when both ends have equal length
+- **WHEN** a port row has host port `8000-8010` and container port `80`
+- **THEN** the page reads "Port row 1: both sides must be single ports, or ranges of equal length."
+- **AND** after changing the container port to `80-90` the complaint vanishes and the command contains `-p 8000-8010:80-90`
+
+#### Scenario: RB-013 Protocol only accepts tcp or udp
+- **WHEN** a port row's protocol is neither tcp nor udp
+- **THEN** the page reads "Port row 1: protocol can only be tcp or udp."
+
+#### Scenario: RB-014 A mount row missing its source
+- **WHEN** mount row 1 has only a container path filled
+- **THEN** the page reads "Mount row 1: missing source (host path or volume name)."
+
+#### Scenario: RB-015 A mount's container path must start with /
+- **WHEN** mount row 1 has a source filled and the container path written `app/data`
+- **THEN** the page reads "Mount row 1: container path must start with /."
+
+#### Scenario: RB-016 Same rule for tmpfs paths
+- **WHEN** tmpfs row 1 is written `tmp`
+- **THEN** the page reads "tmpfs row 1: path must start with /."
+
+#### Scenario: RB-017 Variable names and label keys must be non-empty and free of =
+- **WHEN** environment row 1 has a blank variable name and label row 2's key contains `=`
+- **THEN** the page reads "Environment row 1: variable name must not be empty or contain =."
+- **AND** the page reads "Label row 2: key must not be empty or contain =."
+
+#### Scenario: RB-018 Health-check retries must be an integer
+- **WHEN** "Health check retries" is filled with `3.5`
+- **THEN** the page reads "Health check retries must be an integer."
+
+#### Scenario: RB-019 CPU count must be a number
+- **WHEN** "CPU count (--cpus)" is filled with `abc`, `0`, or a negative number
+- **THEN** the page reads "CPU count must be a number, e.g. 0.5, 1, 2.5."
+- **AND** likewise when "Health check retries" is `3.5`, `abc`, or negative — it wants a non-negative integer
+
+### Requirement: Start the container without leaving this screen
+"Run here" hands the form's command to `wslc`: by default it backgrounds and returns the container ID instantly; unticked, the foreground output streams line by line;
+a running execution can be killed, and whatever `wslc` says is presented as-is.
+
+#### Scenario: RB-020 A background run yields the container ID
+- **WHEN** an image is filled, "Run in background" stays ticked, and "Run here" is pressed
+- **THEN** the "Run output" box receives the 64-character container ID line written by `wslc run -d`
+- **AND** the page reads "Container <that ID> is running; check the Containers page."
+
+#### Scenario: RB-021 Unticking background mode streams the container's output line by line
+- **WHEN** "Run in background (-d)" is unticked and the run executes while the container keeps printing
+- **THEN** the output lands in the "Run output" box line by line, not held until the container exits
+
+#### Scenario: RB-022 No second trigger while one is running
+- **WHEN** a "Run here" execution is in progress
+- **THEN** the page reads "Executing…"
+- **AND** pressing "Run here" again starts no second `wslc`
+
+#### Scenario: RB-023 The kill message says exactly who was killed
+- **WHEN** Kill is pressed while an execution is running
+- **THEN** the page reads "The wslc process was killed; a container running in the foreground may have exited with it — check the Containers page."
+- **AND** whatever was already written into the "Run output" box stays visible
+
+#### Scenario: RB-024 A failure presents wslc's own error, verbatim
+- **WHEN** the run exits non-zero and `wslc` wrote an error description plus one boilerplate sentence to stderr
+- **THEN** the page reads that error description, not a bare "failed"
+- **AND** the "如果此错误是意外错误…" boilerplate sentence does not appear
+
+### Requirement: "Copy" really copies
+The clipboard goes through the browser's native surface (`navigator.clipboard`, no bridge), and what leaves matches the on-screen command character for character;
+failure is reported only once it is confirmed the copy truly did not land.
+
+#### Scenario: RB-025 The clipboard holds exactly the on-screen command
+- **WHEN** "Copy" is pressed with a valid form
+- **THEN** the clipboard content is byte-identical to the on-screen command
+- **AND** the page reads "Command copied to the clipboard."
+
+#### Scenario: RB-027 Failure is reported only when the copy truly failed
+- **WHEN** the clipboard channel errors out on the spot
+- **THEN** the page reads "Copying to the clipboard failed; select the command text by hand."
+- **AND** it does not pretend that pasting a complete command into a terminal still works
+
+### Requirement: Read the clipboard's command back and keep editing
+"Paste & edit" accepts both this app's own output and hand-written `wslc run` from a terminal; recognized options land in their own controls,
+unrecognized ones move wholesale into "Extra arguments", and anything unreadable leaves the form untouched.
+
+#### Scenario: RB-028 All four spellings are recognized
+- **WHEN** the clipboard successively holds `wslc run …`, `wslc.exe run …`, an absolute-path `wslc.exe run …`, and `wslc container run …`
+- **THEN** all four are read back and the form fills with their respective values
+- **AND** each time the page reads "Command read back from the clipboard; keep editing it in the form."
+
+#### Scenario: RB-029 Anything that is not wslc run is refused, form untouched
+- **WHEN** the clipboard holds `docker run …`, a bare `wslc`, or `wslc ps`
+- **THEN** each reads back as "This is not a wslc run command, so it cannot be read back."
+- **AND** the already-filled form does not change by a single character
+
+#### Scenario: RB-030 An empty clipboard gets its own sentence
+- **WHEN** "Paste & edit" is pressed while the clipboard holds no text
+- **THEN** the page reads "No text on the clipboard — copy a wslc run command first."
+- **AND** the form likewise stays unchanged
+
+#### Scenario: RB-031 Read-back fields land in their own boxes and the command changes at once
+- **WHEN** a full command carrying `--rm`, `--pull always`, `-e`, `-p` (with bind IP), `-v`, a command and arguments is read back
+- **THEN** the matching checkboxes and every box hold the values written in the command, and the port row's bind IP returns to its own box
+- **AND** the command on the right reassembles on the spot, no longer showing the old form's values
+
+#### Scenario: RB-032 Unrecognized options move into "Extra arguments" together with their values
+- **WHEN** a command carrying `--gpus all`, `--dns 8.8.8.8`, `--ulimit`, or a non-standard `--pull` value is read back
+- **THEN** these options with their values appear verbatim in the "Extra arguments (appended verbatim)" box
+- **AND** none of them leaks into another control
+
+#### Scenario: RB-033 Drive-letter colons and quoted spaced values both read back
+- **WHEN** a read-back command mounts `C:\data:/app:ro` and some value is quoted with spaces inside
+- **THEN** the mount row's source reads `C:\data`, the container path reads `/app`, and "Read-only" is ticked
+- **AND** the spaced value is not chopped in two by the space
+
+#### Scenario: RB-034 Show → read back → show again yields the same result
+- **WHEN** the on-screen command is copied, read straight back via "Paste & edit", and the right side is looked at again
+- **THEN** the regenerated command is byte-identical to the original
+
+### Requirement: The pull-policy box does not hardcode a default on wslc's behalf
+`--pull`'s real default is missing; the UI's "Default" = emit no such option at all, letting wslc's own default stand.
+
+#### Scenario: RB-035 Untouched shows "Default (pull only if missing)" and the command carries no --pull
+- **WHEN** the pull-policy box has never been touched
+- **THEN** the select displays "Default (pull only if missing)"
+- **AND** the command contains no `--pull`
+
+#### Scenario: RB-036 Choosing never grows --pull never into the command
+- **WHEN** the pull policy is set to never
+- **THEN** the command contains `--pull never`
+
+#### Scenario: RB-037 Reading back a --pull missing command syncs the box
+- **WHEN** a command carrying `--pull missing` is read back
+- **THEN** the pull-policy select shows missing in step
+- **AND** the command still carries `--pull missing`
+
+### Requirement: Image candidates are a helper, not a gatekeeper
+Candidates only lend a hand: if they cannot be fetched the list stays empty, typing by hand is never affected; full references only, no short-name guessing.
+
+#### Scenario: RB-038 Candidates use the full references from wslc images
+- **WHEN** this machine's wslc is available with images and the page is entered
+- **THEN** the image box's candidate list shows the full registry-prefixed references found in `wslc images`
+
+#### Scenario: RB-039 No candidates, no problem — typing still works
+- **WHEN** this machine has no wslc or the image list fails to read
+- **THEN** the candidates are empty and no error pops
+- **AND** typing an image reference by hand still grows the command
+- **AND** without wslc the page stays usable, and pressing "Run here" reads the wslc-missing sentence: "wslc is not available on this machine: install and enable WSL 3 (it ships wslc.exe), or set the AIRSHIP_WSLC_PATH environment variable to its full path."
+
+### Requirement: One click clears everything back to the initial state
+"Clear" returns the whole form to its initial state in one go (run-in-background stays ticked); rows, output, and notices are flattened together;
+it is refused while an execution is running.
+
+#### Scenario: RB-040 After clearing, the first command is back
+- **WHEN** "Clear" is pressed on a form with assorted rows, values, and a past execution
+- **THEN** every field returns to its initial state, "Run in background" is still ticked, and added rows are gone
+- **AND** the "Run output" and all error/success notices are cleared too, and the command is back to `wslc run -d`
+
+#### Scenario: RB-041 Clearing is refused during an execution
+- **WHEN** "Clear" is pressed while a "Run here" is in progress
+- **THEN** the button is unclickable and the form and output stay as they are
+
+### Requirement: Pressing "Run here" records that command
+The history records the working scene of "this one did not run right, I want to keep editing it": pressing run records it, success or failure aside, newest first,
+session-only, never written to disk.
+
+#### Scenario: RB-042 The failed run is in the history too
+- **WHEN** "Run here" is pressed and this run fails
+- **THEN** the top "Run history" entry is still the command that just ran
+- **AND** that row shows the execution moment and the command text verbatim
+
+#### Scenario: RB-043 Newest first; a repeated identical command is recorded once
+- **WHEN** two different commands run in sequence, then the newest one is repeated verbatim
+- **THEN** the history is ordered newest first
+- **AND** the two consecutive identical entries occupy a single row
+
+#### Scenario: RB-044 Past 100 entries, the oldest is pushed out
+- **WHEN** more than 100 distinct commands have been run in the session
+- **THEN** the history holds only the most recent 100, and the oldest no longer appears
+
+#### Scenario: RB-045 Restore takes the same road as clipboard read-back
+- **WHEN** a history row's restore button is pressed (its tooltip reads "Fill this command back into the form and keep editing")
+- **THEN** the form fills from that command and the right-hand command follows
+- **AND** the page reads "Command read back from the run history; keep editing it in the form."
+- **AND** the filled result is exactly what pasting the same command into the clipboard and pressing "Paste & edit" would give
+
+#### Scenario: RB-046 Restoring during an execution only gives a notice
+- **WHEN** a row's restore is pressed while a "Run here" is in progress
+- **THEN** the page reads "Still executing; cancel or wait for it to finish before restoring from history."
+- **AND** neither the form nor the right-hand command changes
+
+#### Scenario: RB-047 With no runs yet, history speaks emptiness
+- **WHEN** nothing has been run via "Run here" since this launch
+- **THEN** the "Run history" area reads "No command has been run here yet. Executed commands stay here, newest first, up to 100."
+
+#### Scenario: RB-048 Restarting the app wipes the history
+- **WHEN** a few commands are run, then the app is closed and reopened
+- **THEN** the "Run history" is back to its empty state — history is never written into any file
+
+### Requirement: This page only handles wslc run
+Compose, multi-container orchestration, and `wslc build` are not on this screen; long-tail options travel only through the "Extra arguments" box;
+the output box only guarantees visibility; kill only kills the process this app started.
+
+#### Scenario: RB-049 No entry point beyond run is findable on screen
+- **WHEN** the page is scrolled from top to bottom
+- **THEN** every field and row seen belongs to assembling one `wslc run`
+- **AND** there is no entry point for compose, multi-container, or `wslc build` anywhere
+
+#### Scenario: RB-050 Long-tail options pass through verbatim, unvalidated
+- **WHEN** options like `--mount`, `--ip`, or `--cidfile` are written into "Extra arguments (appended verbatim)", whatever their values
+- **THEN** the UI reports no problem about them
+- **AND** the command copies them verbatim into the segment where they belong
+
+#### Scenario: RB-051 The output box is plain text, only visible
+- **WHEN** a run has produced output; and, before any run, looking at the same box
+- **THEN** the box holds plain text — no coloring, no JSON parsing
+- **AND** the view sits at the most recently written line; before any run it reads "After a run, the wslc output shows up here."
+
+#### Scenario: RB-052 Kill only kills the wslc this app started
+- **WHEN** the pointer hovers over the kill button
+- **THEN** the tooltip reads "Kill the wslc process (containers already running in the background are not stopped by this; manage them on the Containers page)"
+- **AND** containers already running in the background are unaffected by this button — they belong to the "Containers" page
+
+## Notes at the end of this booklet
+
+**Scenarios explicitly retired from the original (wslc-desktop `run-builder.md`)**:
+
+- `RB-026` (a busy clipboard must not misreport failure) pinned the retry behavior after WinUI's `Clipboard.Flush()` threw `0x800401D0` —
+  an implementation detail, not an observable outcome, and airship's clipboard goes through the browser's native surface where that pitfall does not exist; the
+  copy-success and copy-failure sentences are pinned by RB-025 / RB-027.
+- `RB-053` (switching to English changes this page's wording) retired along with this project's original "Chinese only" decision; see the general note in `docs/specs/index.md`.
+
+**One place reworded from the original**: the original RB-019 listed retries `0` alongside `3.5` and negatives as refused,
+yet the original implementation and tests passed exactly `0` (it wants a non-negative integer). This booklet narrows that sentence to the implemented behavior; everything else was migrated verbatim.
+
+Numbering rule unchanged: RB-### are stable and never reused. This edition carries all of 001~053 except 026 and 053, no gaps.

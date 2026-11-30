@@ -1,8 +1,8 @@
 import type { PathCommand } from './model.ts'
 
 /**
- * 2D 仿射矩阵与 SVG transform 属性——导入解析、导出补丁、弧变换共用的一层。
- * 行向量约定：`x' = a·x + c·y + e`，`y' = b·x + d·y + f`。
+ * 2D affine matrices and the SVG transform attribute — the layer shared by import parsing, export patching and arc transforms.
+ * Row-vector convention: `x' = a·x + c·y + e`, `y' = b·x + d·y + f`.
  */
 
 export interface Matrix {
@@ -20,7 +20,7 @@ export function identity(): Matrix {
   return { ...IDENTITY }
 }
 
-/** A 后接 B（从左到右右乘，与 SVG 规范的 transform 列表语义一致） */
+/** B after A (multiply on the right, left to right, matching the SVG spec's transform-list semantics) */
 export function multiply(A: Matrix, B: Matrix): Matrix {
   return {
     a: A.a * B.a + A.c * B.b,
@@ -36,7 +36,7 @@ export function applyMatrix(m: Matrix, x: number, y: number): { x: number; y: nu
   return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }
 }
 
-/** 行列式绝对值 ≤ 1e-9 视为不可逆，返回 null */
+/** An absolute determinant ≤ 1e-9 counts as non-invertible and returns null */
 export function invertMatrix(m: Matrix): Matrix | null {
   const a = Number(m.a) || 0
   const b = Number(m.b) || 0
@@ -61,15 +61,15 @@ export function isIdentityMatrix(m: Matrix | null): boolean {
   )
 }
 
-/** 导出补丁用：matrix(a b c d e f)，每分量 toFixed(9) 去尾零 */
+/** For the export patch: matrix(a b c d e f), each component toFixed(9) with trailing zeros stripped */
 export function matrixToSvgTransform(m: Matrix): string {
   const parts = [m.a, m.b, m.c, m.d, m.e, m.f].map((v) => Number(v.toFixed(9)))
   return `matrix(${parts.join(' ')})`
 }
 
 /**
- * transform 属性解析：只认 matrix/translate/scale/rotate/skewX/skewY 六个精确拼写；
- * 任何一段不合（参数个数不对、非数字、函数间隙有杂字、一个都没匹配上）整体判 null。
+ * Parsing the transform attribute: only the six exact spellings matrix/translate/scale/rotate/skewX/skewY;
+ * any segment that does not conform (wrong argument count, non-numeric, stray text between functions, nothing matched at all) voids the whole string.
  */
 export function parseTransformAttr(raw: string | null | undefined): Matrix | null {
   const s = String(raw || '').trim()
@@ -115,8 +115,8 @@ export function parseTransformAttr(raw: string | null | undefined): Matrix | nul
 }
 
 /**
- * viewBox → 输出视口的适配矩阵（preserveAspectRatio 全语义：meet/slice、
- * xMin/xMid/xMax、YMin/YMid/YMax、defer 前缀、none 非等比）。
+ * The fit matrix from a viewBox to the output viewport (the full preserveAspectRatio semantics:
+ * meet/slice, xMin/xMid/xMax, YMin/YMid/YMax, the defer prefix, none's non-uniform case).
  */
 export function viewBoxToFit(
   viewBox: number[] | null,
@@ -152,7 +152,7 @@ export function viewBoxToFit(
   return { a: scale, b: 0, c: 0, d: scale, e: e === 0 ? 0 : e, f: f === 0 ? 0 : f }
 }
 
-/** 弧旋转折叠回 (-90°, 90°]：半周期等价 */
+/** Fold an arc rotation back into (-90°, 90°]: half-period equivalence */
 export function normalizeAngle180(deg: number): number {
   let o = deg % 180
   if (o < 0) o += 180
@@ -172,7 +172,7 @@ function flipSweep(sweep: 0 | 1, reflect: boolean): 0 | 1 {
   return reflect ? ((1 - sweep) as 0 | 1) : sweep
 }
 
-/** 把一条 A 命令的弧参数搬过任意可逆矩阵：等比/旋转分支走角度修正，一般分支走特征值分解 */
+/** Carry one A command's arc parameters across an arbitrary invertible matrix: uniform scaling / rotation branches correct the angles, general branches use an eigendecomposition */
 export function transformArc(arc: ArcParams, m: Matrix): ArcParams | null {
   const rx = Math.abs(Number(arc.rx) || 0)
   const ry = Math.abs(Number(arc.ry) || 0)
@@ -185,7 +185,7 @@ export function transformArc(arc: ArcParams, m: Matrix): ArcParams | null {
   const eps = 1e-9 * Math.max(1, sx * sy)
 
   if (Math.abs(sx - sy) <= eps && Math.abs(dot) <= eps) {
-    // 纯旋转/反射/均匀缩放
+    // pure rotation / reflection / uniform scaling
     const scale = (sx + sy) / 2
     const theta = (Math.atan2(m.b, m.a) * 180) / Math.PI
     const orig = Number(arc.rotation) || 0
@@ -223,8 +223,9 @@ export function transformArc(arc: ArcParams, m: Matrix): ArcParams | null {
 }
 
 /**
- * 矩阵逐条作用到命令数组（维护子路径起点；零长弧丢弃、不可逆变换的弧降级成 L）。
- * 输出坐标不做舍入。
+ * Apply the matrix command by command to a command array (keeping the subpath start alive; zero-length arcs are dropped, arcs under a non-invertible transform degrade to L).
+ * Output coordinates are not rounded.
+
  */
 export function transformCommands(commands: PathCommand[], matrix?: Matrix | null): PathCommand[] {
   const m = matrix ? { ...matrix } : identity()

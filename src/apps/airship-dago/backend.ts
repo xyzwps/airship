@@ -1,23 +1,26 @@
 /**
- * 打勾勾的后端：随包自带、由 runtime 起成它自己的一份进程。
+ * Dago's backend: shipped inside the package, spawned by the runtime as its own process.
  *
- * 有它靠的是约定，不是清单：产包流水把这份文件（连同它 import 的 `backendStore.ts`）
- * 编成包根那份 `backend.js`，runtime 在包里看到那个条目才起进程。
- * 数据的事全在这里——渲染侧只剩对话框与展示，桥面上没有文件这一面。
+ * Its existence rides on a convention, not the manifest: the packaging pipeline compiles this
+ * file (together with the `backendStore.ts` it imports) into the `backend.js` at the package root,
+ * and the runtime only spawns a process when it finds that entry in the package.
+ * All data handling lives here — the renderer keeps only dialogs and display, and the bridge has
+ * no file surface.
  *
- * 线与规矩（契约见 airship 文档的 backend 一节）：
- *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
- *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 数据目录从 `AIRSHIP_DATA_DIR` 拿——与渲染侧说的是同一个目录，老数据原地不动。
+ * The wire and its rules (contract: the backend section of the airship docs):
+ *   - the FIRST thing after start is `{ ready: true }`; only then does the runtime feed calls in;
+ *   - the runtime sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ *   - the data directory comes from `AIRSHIP_DATA_DIR` — the same directory the renderer talks about, old data stays put.
  *
- * 它崩了不拖累窗口：在途的调用会听到「后端程序中途退出」，下一次调用拉起新的进程。
+ * A crash never drags the window down: in-flight calls hear "backend program exited", and the next
+ * call wakes a fresh process.
  */
 
 import { mkdir, copyFile, readFile, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { handle, type BackendIo } from './backendStore'
 
-/** runtime（utilityProcess）给的消息端口——Electron 那份类型不在这里，声明够用的形状 */
+/** The message port the runtime (utilityProcess) hands us — Electron's typings aren't here; declare the shape we use */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: unknown } }) => void): void
   postMessage(message: unknown): void
@@ -26,7 +29,7 @@ interface ParentPort {
 const parent = (process as unknown as { parentPort: ParentPort }).parentPort
 const DATA_DIR = process.env.AIRSHIP_DATA_DIR ?? '.'
 
-/** 真盘上的 io：写之前把父目录带出来，读不到就报原因 */
+/** The real-disk io: create the parent dir before writing, report the reason when a read fails */
 const io: BackendIo = {
   dataPath: (name) => join(DATA_DIR, name),
 
@@ -57,7 +60,7 @@ parent.on('message', (event) => {
   void handle(String(method), payload, io)
     .then((value) => parent.postMessage({ seq, ok: true, value }))
     .catch((e: unknown) => {
-      // 回给前端的 error 就是要念给用户听的人话——别回堆栈
+      // The error sent back to the frontend is plain speech meant to be shown to the user — never a stack trace
       parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
     })
 })

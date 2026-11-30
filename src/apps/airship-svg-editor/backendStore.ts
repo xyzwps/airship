@@ -1,40 +1,44 @@
 /**
- * 画布编辑器的后端业务：读文件、写文件、字体副本存进数据目录——纯函数，盘上的事都交给一张 io。
+ * The canvas editor's backend business: read files, write files, keep font copies in the data
+ * directory — pure functions, with everything disk-shaped delegated to a single io object.
  *
- * `backend.ts` 用 node:fs 喂它；用例把同一份 `handle` 接在 TestAirship 的内存卷上跑，
- * 测的就是真后端的逻辑本身，不是另抄的一份。
+ * `backend.ts` feeds it node:fs; the tests attach the very same `handle` to TestAirship's in-memory
+ * volume, so what gets exercised is the real backend's logic, not a second copy of it.
  *
- * 对外的方法（渲染侧 fileBridge.ts 是唯一说话人）：
- *   read   {path}          → base64 | null   挑来的 SVG / 桌布图片 / 字体文件都走这一档
- *   write  {path, text|b64}→ null            导出落盘：文本一份、位图一份
- *   saveFont {file, b64}   → null            字体副本进 data/fonts/<file>，跨会话重读靠它
+ * The exposed methods (the render side's fileBridge.ts is the only speaker):
+ *   read   {path}          → base64 | null   picked SVGs / underlay images / font files all use this one
+ *   write  {path, text|b64}→ null            export to disk: one for text, one for bitmaps
+ *   saveFont {file, b64}   → null            the font copy goes to data/fonts/<file>, re-reading across sessions relies on it
  *   readFont {file}        → base64 | null
  *
- * 字节一律 base64 过消息面（后端与渲染侧之间的线格式，见 reader 那边同样的取舍）：
- * 导出的位图与字体是几十 KB 到几 MB 量级，多出的三分之一在本地进程间不算代价。
+ * Bytes always cross the wire as base64 (the line format between the backend and the render side,
+ * same trade-off as the reader made):
+ * exported bitmaps and fonts are tens of KB to a few MB, and the extra third costs nothing between local processes.
  *
- * 读不到不是错：`read` / `readFont` 回 null，由界面念自己那句
- * （「SVG 文件读取失败」/「图片读取失败」/「无法解析字体 x」）。
- * 写不下去才是错——消息回给界面，接在「导出失败：{message}」那句里念。
+ * A failed read is not an error: `read` / `readFont` return null and the interface reads its own
+ * sentence
+ * (「SVG 文件读取失败」/「图片读取失败」/「无法解析字体 x」).
+ * A failed write is an error — the message goes back to the interface and is read out inside the
+ * 「导出失败：{message}」 sentence.
  */
 
-/** 后端要碰盘的那几件事——真后端一份 node:fs 的，用例一份内存的 */
+/** The few things the backend needs the disk for — the real backend brings node:fs, the tests bring an in-memory one */
 export interface BackendIo {
-  /** 数据目录里那个名字的绝对路径 */
+  /** the absolute path of that name inside the data directory */
   dataPath(name: string): string
-  /** 读不到（没有这个文件）就 null */
+  /** null when it cannot be read (no such file) */
   readBytes(path: string): Promise<Uint8Array | null>
-  /** 写之前把父目录带出来 */
+  /** create the parent directory before writing */
   writeBytes(path: string, data: Uint8Array): Promise<void>
 }
 
-/** 字体副本的落点：数据目录下的 fonts/ */
+/** Where font copies land: fonts/ under the data directory */
 const FONT_DIR = 'fonts'
 
-/** 字体文件名由字体自己的 PostScript 名洗出来，这里只拦得住越出 fonts/ 的写法 */
+/** The font file name is washed out of the font's own PostScript name; all this can catch is spelling that escapes fonts/ */
 function fontName(file: unknown): string {
   const name = String(file ?? '')
-  if (name === '' || /[\\/]/.test(name) || name === '..') throw new Error('字体文件名不正确')
+  if (name === '' || /[\\/]/.test(name) || name === '..') throw new Error('Invalid font file name')
   return name
 }
 
@@ -61,14 +65,15 @@ const handlers: Record<string, (payload: any, io: BackendIo) => unknown | Promis
   }
 }
 
-/** 一次调用。盘上的事炸了让异常消息原样回界面——那句要念得出口，别回堆栈 */
+/** One call. If the disk blows up, the exception message goes back to the interface verbatim — it has to be readable aloud, not a stack trace */
 export async function handle(method: string, payload: unknown, io: BackendIo): Promise<unknown> {
   const handler = handlers[method]
-  if (!handler) throw new Error(`后端不认的方法：${method}`)
+  if (!handler) throw new Error(`Method the backend does not know: ${method}`)
   return handler(payload ?? {}, io)
 }
 
-/* ---------------- base64：字节过消息面的唯一编码 ---------------- */
+/* ---------------- base64: the single encoding for bytes crossing the wire ---------------- */
+
 
 function toB64(bytes: Uint8Array): string {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')

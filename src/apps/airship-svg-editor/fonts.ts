@@ -2,27 +2,27 @@ import { parse } from 'opentype.js'
 import type { Font } from 'opentype.js'
 
 /**
- * 字体层：把用户选中的字体文件解析成 opentype.Font，并喂给 CSS 显示与导出描轮廓。
+ * The font layer: parse the font file the user picked into an opentype.Font and feed it both to CSS display and to outline export.
  *
- * 与单文件版的差别只有一处——字体来源从浏览器枚举本机字体改成
- * "dialog 选一个 .ttf/.otf/.ttc 文件"；TTC 拆面、cmap 子表修剪、按 postscriptName
- * 选面这些底层行为逐字保留（那是 opentype.js 解不开某些文件的原因，不是随手写的）。
+ * One difference from the single-file version only — the font source went from the browser enumerating
+ * local fonts to "pick a .ttf/.otf/.ttc file through a dialog"; the low-level behaviour of splitting
+ * TTC faces, trimming cmap subtables and choosing a face by postscriptName is kept word for word (that is why opentype.js cannot open certain files, not something written ad hoc).
  */
 
 export interface ParsedFont {
   font: Font
-  /** 该面单独的字体缓冲（注册 CSS FontFace 用） */
+  /** this face's own font buffer (used to register a CSS FontFace) */
   faceBuffer: ArrayBuffer
 }
 
-/** opentype 1.x 的字体名住在 names 表里：postScriptName.en（回落第一个语言值） */
+/** opentype 1.x keeps font names in the names table: postScriptName.en (falling back to the first language value) */
 export function fontPostscriptName(font: Font): string {
   const entry = font.names?.postScriptName as Record<string, string> | undefined
   if (!entry) return ''
   return entry.en || Object.values(entry)[0] || ''
 }
 
-/** family 名（en 优先）与 style 名：界面念「Family Style」用的就是这两个 */
+/** The family name (en first) and the style name: these two are what the interface reads as 「Family Style」 */
 export function fontFamilyName(font: Font): string {
   const entry = font.names?.fontFamily as Record<string, string> | undefined
   return entry ? entry.en || Object.values(entry)[0] || '' : ''
@@ -43,7 +43,7 @@ export function isTTC(buffer: ArrayBuffer): boolean {
   return readTag(new DataView(buffer), 0, 4) === 'ttcf'
 }
 
-/** TTC → 每面一个独立 sfnt 缓冲（重建表目录，数据按 4 字节对齐追加） */
+/** TTC → one standalone sfnt buffer per face (rebuild the table directory, appending data 4-byte aligned) */
 export function splitTTC(buffer: ArrayBuffer): ArrayBuffer[] {
   const view = new DataView(buffer)
   if (!isTTC(buffer)) return [buffer]
@@ -89,7 +89,7 @@ export function splitTTC(buffer: ArrayBuffer): ArrayBuffer[] {
   return out
 }
 
-/** 某些字体的 cmap 带 Microsoft 才认的子表；只留 format 4/12/14（或老式 0,0），并把留下的重排进表目录 */
+/** Some fonts carry a cmap subtable only Microsoft recognises; keep only format 4/12/14 (or the old-style 0,0) and re-lay the survivors into the table directory */
 export function pruneCmap(buffer: ArrayBuffer): ArrayBuffer {
   const view = new DataView(buffer)
   if (isTTC(buffer)) return buffer
@@ -125,14 +125,14 @@ export function pruneCmap(buffer: ArrayBuffer): ArrayBuffer {
   return buffer
 }
 
-/** 缓冲 → 可解析的面列表 */
+/** buffer → the list of faces that can be parsed */
 export function fontFaces(buffer: ArrayBuffer): ArrayBuffer[] {
   return splitTTC(buffer).map(pruneCmap)
 }
 
 /**
- * 解析一个字体缓冲，优先取 postscriptName 命中的面；
- * 一个面都解析不了 → throw "Unparseable font file"（与单文件版同话，由调用方转成界面 toast）。
+ * Parse one font buffer, preferring the face whose postscriptName matches;
+ * when no face at all parses → throw "Unparseable font file" (same wording as the single-file version; the caller turns it into the interface toast).
  */
 export function parseFontBuffer(buffer: ArrayBuffer, postscriptName = ''): ParsedFont {
   let fallback: ParsedFont | null = null
@@ -151,18 +151,18 @@ export function parseFontBuffer(buffer: ArrayBuffer, postscriptName = ''): Parse
   return fallback
 }
 
-/** CSS 家族名：albedo- 前缀 + 清洗过的 postscriptName（与注册 FontFace 用的是同一个） */
+/** The CSS family name: the albedo- prefix plus the washed postscriptName (the very same one used to register the FontFace) */
 export function cssFamilyFor(postscriptName: string): string {
   return `albedo-${String(postscriptName).replace(/[^A-Za-z0-9_-]/g, '')}`
 }
 
-/** 把解析出的面注册为可渲染的 CSS 字体；失败时回落到 local('…') */
+/** Register the parsed face as a renderable CSS font; on failure fall back to local('…') */
 export async function registerCssFont(cssFamily: string, faceBuffer: ArrayBuffer, familyName: string): Promise<void> {
   const localSafe = String(familyName).replace(/["'\\]/g, '')
   try {
     const FontFaceCtor = (globalThis as { FontFace?: typeof FontFace }).FontFace
     const fontFace = FontFaceCtor ? new FontFaceCtor(cssFamily, faceBuffer) : null
-    if (!fontFace) throw new Error('FontFace 不可用')
+    if (!fontFace) throw new Error('FontFace is unavailable')
     await fontFace.load()
     ;(document as Document & { fonts: FontFaceSet }).fonts.add(fontFace)
   } catch {
@@ -172,12 +172,13 @@ export async function registerCssFont(cssFamily: string, faceBuffer: ArrayBuffer
   }
 }
 
-/** 字体展示名："Family Style"（family 与 style 都在才拼，与单文件版 rt 一致） */
+/** The font's display name: "Family Style" (joined only when both family and style exist, same as the single-file version's rt) */
 export function fontDisplayName(entry: { family: string; style: string }): string {
   return [entry.family, entry.style].filter(Boolean).join(' ')
 }
 
-/** 字体列表排序：family 再 style（localeCompare 链，与单文件版 Vr 一致） */
+/** Font list ordering: family then style (a localeCompare chain, same as the single-file version's Vr) */
+
 export function compareFonts(
   a: { family: string; style: string },
   b: { family: string; style: string }

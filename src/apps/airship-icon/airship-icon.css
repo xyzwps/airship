@@ -1,4 +1,4 @@
-/* Icon Helper 的版心。配色一律用宿主给的变量（--fg / --bg-elev / --border / --danger …），这里不写死颜色。 */
+/* Icon Helper's layout. Colors all come from the host's variables (--fg / --bg-elev / --border / --danger …); nothing hardcoded here. */
 
 .airship-icon {
   display: flex;
@@ -85,7 +85,7 @@
   display: none;
 }
 
-/* 预览那一排：图按真实像素摆，格子底色用边框托住透明 PNG 的边缘 */
+/* The preview row: images at true pixel sizes; the cell border holds up the edge of transparent PNGs */
 .airship-icon .preview {
   display: flex;
   align-items: flex-end;

@@ -96,7 +96,7 @@ The title bar, the content-area padding, and the theme variables. Everything els
 
 #### Scenario: SH-011 the app window's title bar reads only the app name
 - **WHEN** the vcp window is opened
-- **THEN** the title-bar left shows only the app name "vcp" and its own icon; no 飞船 prefix is readable and that slash is absent
+- **THEN** the title-bar left shows only the app name "vcp" and its own icon; the fallback brand name "airship" is not readable and that slash is absent
 - **AND** every button on the title bar has an accessible name (theme / minimize / maximize or restore / close)
 
 #### Scenario: SH-012 whether padding is applied is decided by the manifest

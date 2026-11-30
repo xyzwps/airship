@@ -1,8 +1,10 @@
 import type { Box } from './geom.ts'
 
 /**
- * 对齐与等距分布。对齐是"每个形状相对目标包围盒的平移量"；
- * 分布按主轴排序后两端不动、中间等空隙（<2 个全是 0 位移，<3 个由调用方拒绝并念文案）。
+ * Alignment and even distribution. Alignment is "the offset each shape still needs to reach the
+ * target bounding box"; distribution sorts along the main axis, leaves both ends where they are
+ * and evens out the gaps between them (fewer than 2 shapes means all-zero offsets; fewer than 3
+ * is refused by the caller, which reads out its own message).
  */
 
 export type AlignKind = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
@@ -12,7 +14,7 @@ export interface Alignable {
   bounds: Box | null
 }
 
-/** 把形状 bbox 对齐到 target box；bbox 缺失原样返回 0 位移 */
+/** Align the shape bboxes onto the target box; a missing bbox returns a zero offset unchanged */
 export function alignOffset(shapeBox: Box | null, target: Box | null, kind: AlignKind): { dx: number; dy: number } {
   if (!shapeBox || !target) return { dx: 0, dy: 0 }
   switch (kind) {
@@ -39,7 +41,7 @@ export interface DistributeMove {
   dy: number
 }
 
-/** 等距分布后的位移表；排序：主轴同值时看另一轴兜底 */
+/** Offsets after even distribution; ordering falls back to the other axis when the main axis ties */
 export function distributeOffsets(items: Alignable[], axis: 'x' | 'y'): DistributeMove[] {
   const sorted = (Array.isArray(items) ? items : [])
     .filter((it) => it && it.bounds)
@@ -66,7 +68,8 @@ export function distributeOffsets(items: Alignable[], axis: 'x' | 'y'): Distribu
   })
 }
 
-/** 位移是否已经成立（用于"已经对齐/间距已经均匀"的提示）；0.01 容差 */
+/** Whether an offset is already satisfied (backs the "already aligned / gaps already even" notice); 0.01 tolerance */
+
 export function isNoop(moves: Array<{ dx: number; dy: number }>): boolean {
   return moves.every((m) => Math.abs(m.dx) < 0.01 && Math.abs(m.dy) < 0.01)
 }

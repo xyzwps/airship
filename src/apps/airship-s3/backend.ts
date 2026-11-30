@@ -1,24 +1,29 @@
 /**
- * S3 的后端：随包自带、由 runtime 起成它自己的一份进程。
+ * The S3 backend: shipped inside the package, started by the runtime as its own process.
  *
- * 有它靠的是约定，不是清单：产包流水把这份文件（连同它 import 的 `backendStore.ts`）
- * 编成包根那份 `backend.js`，runtime 在包里看到那个条目才起进程。
- * 网络与文件的事全在这里——渲染侧只剩填表、列表与进度条：请求与字节都从这份后端走，窗口既不发请求也不碰盘。
+ * Its existence is a convention, not a manifest field: the packing pipeline compiles
+ * this file (together with the `backendStore.ts` it imports) into the `backend.js`
+ * entry at the package root, and the runtime only starts a process when it sees that
+ * entry in the package. All networking and file work happens here — the renderer is
+ * left with forms, lists, and progress bars: every request and every byte passes
+ * through this backend, so the window neither sends requests nor touches disk.
  *
- * 线与规矩（契约见 airship 文档的 backend 一节）：
- *   - 启动后**第一件事**发 `{ ready: true }`，runtime 才把调用喂进来；
- *   - runtime 发来 `{ seq, method, payload }`，回 `{ seq, ok: true, value }` 或 `{ seq, ok: false, error }`；
- *   - 上传/下载是先回执、后干活：进度与结局走 `{ event: true, method, payload }` 主动推。
+ * Wire and rules (contract: the backend section of the airship docs):
+ *   - the **first thing** after start is `{ ready: true }`; only then does the runtime feed calls in;
+ *   - the runtime sends `{ seq, method, payload }`; the answer is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ *   - upload/download answer first and work later: progress and outcome are pushed actively via `{ event: true, method, payload }`.
  *
- * 它崩了不拖累窗口：在途的调用听到「后端程序中途退出」，正在搬的传输靠
- * `backend:exited` 事件让界面就地判失败；下一次调用拉起新的进程。
+ * Its crash does not drag the window down: in-flight calls hear "the backend process
+ * exited mid-flight", transfers in progress are marked failed on the spot via the
+ * `backend:exited` event; the next call spawns a fresh process.
  */
 
 import { mkdir, open, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { handle, type BackendIo, type Sink } from './backendStore'
 
-/** runtime（utilityProcess）给的消息端口——Electron 那份类型不在这里，声明够用的形状 */
+/** The message port runtime (utilityProcess) gives us — Electron's own types are not
+ *  imported here; declare the shape we use */
 interface ParentPort {
   on(
     event: 'message',
@@ -29,19 +34,19 @@ interface ParentPort {
 
 const parent = (process as unknown as { parentPort: ParentPort }).parentPort
 
-/** 主动推事件：runtime 把它转成 backend:event，只有本应用的窗口收得到 */
+/** Push an event actively: runtime turns it into a backend:event only this app's window receives */
 function emit(method: string, payload?: unknown): void {
   parent.postMessage({ event: true, method, payload })
 }
 
-/** 真盘上的 io：读按区间取（不整份进内存），写是边接边写的落点 */
+/** Real-disk io: reads fetch a range (never the whole file into memory), writes go to a streaming sink */
 const io: BackendIo = {
   fileSize: async (path) => {
     try {
       const fh = await open(path, 'r')
       try {
         const st = await fh.stat()
-        // 目录不算文件：拖到文件夹上要与"读不出来"念同一句（判据 OS-045）
+        // A directory is not a file: dropping onto a folder must read the same sentence as "could not be read" (criterion OS-045)
         return st.isFile() ? st.size : null
       } finally {
         await fh.close()
@@ -81,7 +86,7 @@ const io: BackendIo = {
       finish: async () => {
         if (fh) await (await fh).close()
         else {
-          // 零字节对象也值得落一个空文件：下载成功了却说"什么文件都没有"是撒谎
+          // A zero-byte object still deserves an empty file on disk: saying "there is no file" after a successful download would be lying
           await mkdir(dirname(path), { recursive: true })
           await writeFile(path, Buffer.alloc(0))
         }
@@ -100,7 +105,7 @@ parent.on('message', (event) => {
   void handle(String(method), payload, io, emit)
     .then((value) => parent.postMessage({ seq, ok: true, value }))
     .catch((e: unknown) => {
-      // 回给前端的 error 就是要念给用户听的那句人话——别回堆栈
+      // The error sent back to the front end is the plain sentence the user should read — never a stack trace
       parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
     })
 })

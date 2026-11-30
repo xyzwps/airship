@@ -1,186 +1,187 @@
 # airship-wsld-logs
 
 ## Purpose
-容器详情里「日志」那一档：两种读法（查看日志 / 实时日志）各自的命令、校验、上屏节奏与会话收尾。
-"读历史"和"盯新行"是两件不同的事，界面上也各走各的命令、各有一份文本。
-容器起停动作本身在 `airship-wsld-container-actions.md`(CA)，错误文案清洗在 `airship-wsld-containers.md`(CL)。
+The "Logs" tab of the container detail: two reading modes (view logs / live logs), each with its own command, validation, on-screen cadence, and session wrap-up.
+"Reading history" and "watching new lines" are different jobs; the UI gives each its own command and its own text buffer.
+Start/stop actions live in `airship-wsld-container-actions.md` (CA); error-message cleaning lives in `airship-wsld-containers.md` (CL).
 
-### Requirement: 两种读法各发各的命令，不许混
-一次性读法拼成 `logs [-t] [-n 行数] <容器>`，实时读法拼成 `logs -f [-t] --since <Unix 秒> <容器>`，
-顺序固定、实时那条永远不带 `-n`（实测没有 `--since` 的 `-f` 会把全部历史先冲出来，那就不是"实时"）。
+### Requirement: Each reading mode builds its own command — never mixed
+One-shot reads assemble as `logs [-t] [-n <lines>] <container>`; live follows assemble as `logs -f [-t] --since <unix-seconds> <container>`.
+The argument order is fixed, and the live form never carries `-n` (measured: `-f` without `--since` dumps the entire history first, which is not "live").
 
-#### Scenario: WL-001 「查看日志」拼出一条一次性命令
-- **WHEN** 勾了"显示时间戳"、行数选了"最近 500 行"，点「查看日志」
-- **THEN** wslc 那侧收到 `logs -t -n 500 <容器>`，顺序就是这么写的
-- **AND** 这条命令里读不到 `-f`，跑完这一次就结束
+#### Scenario: WL-001 "View logs" builds a one-shot command
+- **WHEN** "Show timestamps" is ticked and "Last 500 lines" is selected, then "View logs" is pressed
+- **THEN** wslc receives `logs -t -n 500 <container>`, written in exactly that order
+- **AND** the command contains no `-f`; this run ends when the process ends
 
-#### Scenario: WL-002 选"全部"时不发出 `-n`
-- **WHEN** 行数那一格选到"全部"，点「查看日志」
-- **THEN** 收到的命令是 `logs <容器>`，一个行数控件的值都不带
-- **AND** 历史有多少给多少
+#### Scenario: WL-002 Selecting "All" emits no `-n`
+- **WHEN** the Lines select is set to "All" and "View logs" is pressed
+- **THEN** the command received is `logs <container>`, carrying no line-count flag at all
+- **AND** whatever history exists is delivered in full
 
-#### Scenario: WL-003 「实时日志」拼出带起点的跟随命令
-- **WHEN** 勾了"显示时间戳"，点「实时日志」
-- **THEN** 收到的命令是 `logs -f -t --since <点下这一刻的 Unix 秒> <容器>`
-- **AND** 这条命令里读不到 `-n`
+#### Scenario: WL-003 "Live logs" builds a follow command with a start point
+- **WHEN** "Show timestamps" is ticked and "Live logs" is pressed
+- **THEN** the command received is `logs -f -t --since <unix seconds of the moment of the press> <container>`
+- **AND** the command contains no `-n`
 
-#### Scenario: WL-004 没勾时间戳就两条命令都不带 `-t`
-- **WHEN** "显示时间戳"没勾上，分别走两种读法
-- **THEN** 「查看日志」发的是不带 `-t` 的读法，「实时日志」也是不带 `-t` 的跟法
+#### Scenario: WL-004 Without the timestamp tick, neither command carries `-t`
+- **WHEN** "Show timestamps" is unticked and both reading modes are triggered
+- **THEN** "View logs" sends the read without `-t`, and "Live logs" sends the follow without `-t` too
 
-#### Scenario: WL-029 没起点就没有实时
-- **WHEN** 一次实时请求拿不到正的起点时刻
-- **THEN** 进程一次都不起，界面上不出现"其实在倒历史"的半截实时
-- **AND** 提示位置读得到那句要起点的话
+#### Scenario: WL-029 No start point, no live
+- **WHEN** a live request arrives without a positive start moment
+- **THEN** no process is spawned at all, and the UI never shows a "live" feed that is actually replaying history
+- **AND** the notice area reads Live logs need a start point, otherwise the whole history would be dumped.
 
-### Requirement: 发命令之前先把输入校验干净
-容器标识不能为空；查看模式的行数不能越界；实时必须有起点。
-非法输入在启动进程之前就被挡下，免得换回 wslc 那 8 行没有价值的 usage 噪音（退出码 1）。
+### Requirement: Validate the inputs before any command leaves
+The container reference must not be empty; the view-mode line count must stay in range; live must have a start point.
+Illegal input is stopped before a process spawns — otherwise all you get back is wslc's eight lines of worthless usage noise (exit code 1).
 
-#### Scenario: WL-005 空容器标识不起进程
-- **WHEN** 触发任一种读法时手里其实没有可用的容器标识
-- **THEN** wslc 那侧一条命令都没收到，连进程都不起
-- **AND** 提示位置读得到"容器标识不能为空。"，界面不崩
+#### Scenario: WL-005 An empty container reference starts no process
+- **WHEN** either reading mode is triggered while no usable container reference is in hand
+- **THEN** wslc receives not a single command — no process is even spawned
+- **AND** the notice area reads "Container reference must not be empty." and the UI stays intact
 
-#### Scenario: WL-006 越界的行数不拿去问 wslc
-- **WHEN** 一次读取要用的行数是负数或超过上限的整数
-- **THEN** wslc 那侧一条命令都没收到
-- **AND** 提示位置读得到那句说明行数区间的中文，而不是 wslc 的 usage 输出
+#### Scenario: WL-006 Out-of-range line counts are never sent to wslc
+- **WHEN** a read asks for a negative or above-cap integer line count
+- **THEN** wslc receives no command at all
+- **AND** the notice area reads "Log line count must be an integer between 0 (meaning all) and 100000." instead of wslc's usage output
 
-#### Scenario: WL-007 行数只能从那几档里选
-- **WHEN** 打开「行数」那一格
-- **THEN** 只选得到最近 100 / 200 / 500 / 1000 / 2000 行与"全部"这几档
-- **AND** 选了哪一档，发出去的 `-n` 就是那个数；界面上没有一处能敲进越界数字的地方
+#### Scenario: WL-007 The line count can only be picked from fixed tiers
+- **WHEN** the "Lines" select is opened
+- **THEN** only Last 100 / 200 / 500 / 1000 / 2000 lines and "All" can be chosen
+- **AND** whichever tier is picked, the `-n` sent carries exactly that number; there is no place in the UI to type an out-of-range number
 
-### Requirement: 日志文本进界面
-输出按行拆开进只读文本区：中间空行是日志的一部分，单行过长只截显示，不截存储。
+### Requirement: Log text enters the UI line by line
+Log text enters the UI line by line into a read-only area: blank lines in the middle are part of the log, and an over-long line is truncated for display only, never in storage.
 
-#### Scenario: WL-008 中间空行原样保留
-- **WHEN** 读回的日志里夹着空行，末尾还挂着换行符产生的空尾巴
-- **THEN** 空行在显示区占一行，不因为"没字"被抹掉
-- **AND** 末尾那个空尾巴不被算成一行，状态栏的"共 N 行"因此不虚高
+#### Scenario: WL-008 Blank lines in the middle stay as they are
+- **WHEN** the log read back contains blank lines and a trailing empty tail produced by a final newline
+- **THEN** each blank line still occupies one display row — it is not erased for "having no text"
+- **AND** the trailing empty tail is not counted as a line, so the footer's "N lines" does not inflate
 
-#### Scenario: WL-009 超长行截断并留话
-- **WHEN** 有一行超过了显示宽度上限
-- **THEN** 这一行只贴出前一段，末尾跟着读得到"…（本行过长，已截断显示）"
+#### Scenario: WL-009 An over-long line is truncated with a visible note
+- **WHEN** a line exceeds the display width cap
+- **THEN** only the leading portion is shown, ending with the readable suffix "… (this line is too long, display truncated)"
 
-### Requirement: 勾了时间戳才动行首
-只有本次请求带了 `-t`，才把行首的 UTC 时间戳换成本地时分秒；其余情况一个字都不改行内容。
+### Requirement: The line head is touched only when `-t` was asked for
+Only when this request carried `-t` may the leading UTC timestamp be rewritten to local time; otherwise not one character of the line changes.
 
-#### Scenario: WL-010 时间戳换成本地时分秒
-- **WHEN** 勾了"显示时间戳"，wslc 回的行首是一串 UTC 时间戳
-- **THEN** 行首被换成本地 `时:分:秒.毫秒` 那种写法，行里剩下的内容原样跟在后面
+#### Scenario: WL-010 Timestamps become local hh:mm:ss
+- **WHEN** "Show timestamps" was ticked and the line wslc returned starts with a UTC timestamp
+- **THEN** the line head is replaced with the local `hh:mm:ss.mmm` form and the rest of the line follows verbatim
+- **AND** nothing else in the line is touched
 
-#### Scenario: WL-011 解析不了就原样站着
-- **WHEN** 开了时间戳，而某一行行首不是能认出的时间戳格式
-- **THEN** 这一行原样显示，不被改写、也不被吞掉
+#### Scenario: WL-011 Unparseable lines stand there untouched
+- **WHEN** timestamps are on but a line's head is not a recognizable timestamp format
+- **THEN** that line displays exactly as it arrived — never rewritten, never swallowed
 
-### Requirement: 实时逐行到屏，慢日志也不装死
-实时读到一行就往外递、绝不攒到进程结束；行没读完整之前不上屏，读完了立刻长一行。
+### Requirement: Live output reaches the screen line by line
+Live output reaches the screen line by line and is never buffered until the process ends; a line is not shown until it is complete, and appears the moment it is.
 
-#### Scenario: WL-012 实时是一条一条长出来的
-- **WHEN** 实时日志正在收，输出一块一块地到（最后一块停在半行上）
-- **THEN** 已经完整的行一条一条出现在文本区，不是等进程结束才一次贴出全部
-- **AND** 那半行不占位，等补齐了才成为一行
+#### Scenario: WL-012 Live lines grow one by one
+- **WHEN** a live session is running and output arrives chunk by chunk (the last chunk stopping mid-line)
+- **THEN** the complete lines appear in the text area one at a time, not pasted in bulk when the process ends
+- **AND** the half line holds no place — it becomes a line only once completed
 
-#### Scenario: WL-013 状态栏跟着新行走
-- **WHEN** 实时日志很久只来一两条
-- **THEN** 状态栏"共 N 行 · 最近加载 时:分:秒"里的行数与时刻跟着新行往后走
+#### Scenario: WL-013 The status footer tracks the new lines
+- **WHEN** a live session trickles out only one or two lines over a long stretch
+- **THEN** the footer's "N lines · last loaded hh:mm:ss" keeps its count and moment advancing with each new line
 
-### Requirement: 只显示最近 2000 行，丢掉的要说
-实时挂着跑一夜不至于吃满内存；丢掉的行数在状态栏说得出口。
+### Requirement: Only the most recent 2000 lines stay visible, and the dropped count is spoken aloud
+A live follow running overnight must not eat all the memory; the footer states how many lines were pushed out.
 
-#### Scenario: WL-014 超过两千行就丢最早的
-- **WHEN** 界面已显示的行突破 2000 行上限
-- **THEN** 屏幕上始终留着最近 2000 行，最早的那批被请出去
-- **AND** 状态栏读出"已丢弃最早的 N 行"，N 是累计丢掉的行数
+#### Scenario: WL-014 Past two thousand lines, the oldest are dropped
+- **WHEN** the lines shown exceed the 2000-line cap
+- **THEN** the screen always keeps the most recent 2000 lines; the oldest batch is evicted
+- **AND** the footer reads "· dropped the oldest N lines", where N is the cumulative dropped count
 
-### Requirement: 空日志是正常，不是错误
-实测已退出或从未启动的容器，`logs` 返回退出码 0 + 空输出；界面把它说成"没内容"，不谎报成失败。
+### Requirement: Empty logs are normal, not an error
+Measured: a container that has exited or never started returns exit code 0 with empty output from `logs`; the UI says "no content", never misreports it as a failure.
 
-#### Scenario: WL-015 空输出读得到那句"没有输出"
-- **WHEN** 读取一个已停止（或从未启动）的容器，读回 0 行
-- **THEN** 提示位置读得到"这个容器目前没有任何输出。"
-- **AND** 不出现错误条——退出码 0 就是它真的没话
+#### Scenario: WL-015 Empty output shows the "no output" sentence
+- **WHEN** a stopped (or never-started) container is read and 0 lines come back
+- **THEN** the notice area reads "This container has no output so far."
+- **AND** no error bar appears — exit code 0 means it genuinely has nothing to say
 
-### Requirement: 错误进提示位，不进日志文本区
-读取失败（非 0 退出码）时，清洗后的一句话写进日志区下方的提示，日志文本区不被污染。
+### Requirement: Errors go to the notice area, never into the log text area
+When a read fails (non-zero exit), one cleaned sentence is written below the log area; the text buffer stays unpolluted.
 
-#### Scenario: WL-016 读失败给的是人话，不是半截日志
-- **WHEN** 一次读取以非 0 退出码失败（stderr 有错误描述、`错误代码:` 与那句样板话）
-- **THEN** 提示位置读得到清洗后的那句话，读不到"欢迎提 issue"那套样板话
-- **AND** 文本区保持失败前的样子，错误文本没被当成日志行贴进去
+#### Scenario: WL-016 A failed read gives plain words, not half a log
+- **WHEN** a read fails with a non-zero exit code (stderr carrying an error description, `错误代码:`, and the boilerplate sentence)
+- **THEN** the notice area reads the cleaned single sentence, without the "如果此错误是意外错误" boilerplate block
+- **AND** the text area keeps its pre-failure content — the error text is never pasted in as log lines
 
-### Requirement: 同一时刻只挂一个日志进程
-两种读法共用一把闩：读的过程中点任何日志入口都被吞掉，不让两个进程抢同一个容器。
+### Requirement: One log process at a time
+Both reading modes share one latch: while a read runs, every log entry point is swallowed — two processes must not fight over one container.
 
-#### Scenario: WL-017 读进行中，日志入口全体僵住
-- **WHEN** 一次日志读取（查看或实时）正在进行
-- **THEN** 「查看日志」「实时日志」都不响应第二次点击，行数与时间戳那两处同时是禁用态
-- **AND** wslc 那侧不会另起第二条 `logs` 进程抢同一个容器
+#### Scenario: WL-017 While a read runs, all log buttons freeze
+- **WHEN** a log read (view or live) is in progress
+- **THEN** neither "View logs" nor "Live logs" responds to a second click, and the Lines select and the timestamp checkbox are both disabled
+- **AND** wslc never sees a second `logs` process contending for the same container
 
-### Requirement: 只有运行中的容器可以实时
-对已停止的容器点「实时日志」要灰掉，并把为什么写在悬停说明里；要翻旧日志用「查看日志」。
+### Requirement: Only a running container can go live
+"Live logs" must be greyed out for a stopped container, with the reason in the hover hint; to dig up old logs use "View logs".
 
-#### Scenario: WL-018 停止的容器开不了实时
-- **WHEN** 选中一个已停止的容器，停在「日志」这一档
-- **THEN** 「实时日志」是禁用态，悬停说明读得到"容器没在运行，看不了实时日志；要翻旧日志请用「查看日志」。"
-- **AND** 「查看日志」不受这条限制，已停止的容器照样翻旧账
+#### Scenario: WL-018 A stopped container cannot start live logs
+- **WHEN** a stopped container is selected and the view sits on the "Container logs" tab
+- **THEN** "Live logs" is disabled and its hover hint reads: The container is not running, so live logs are unavailable; use "View logs" for the history.
+- **AND** "View logs" is not restricted by this rule — a stopped container can still be paged through
 
-#### Scenario: WL-019 运行状态一变，能不能实时跟着变
-- **WHEN** 一次操作把当前容器从运行中变成已停止
-- **THEN** 「实时日志」随之变成禁用态，悬停说明跟着改口
-- **AND** 正在跑的实时就地收尾，提示位置读得到"已停止实时日志。"
+#### Scenario: WL-019 Live availability tracks the running state
+- **WHEN** an action moves the current container from running to stopped
+- **THEN** "Live logs" becomes disabled and its hover hint changes its wording accordingly
+- **AND** a running live session wraps up in place and the notice area reads "Live logs stopped."
 
-### Requirement: 新一轮实时从空白开始，停下时保留已显示的行
-"从现在起"不该混进上一趟的历史；停下时眼睛看到的都留着。
+### Requirement: A new live round starts from a blank screen; stopping it keeps every line already shown
+"From now on" must not mix in the previous round's history; when you stop, what the eye already saw stays.
 
-#### Scenario: WL-020 开实时之前先把屏幕擦净
-- **WHEN** 刚用「查看日志」读回一批历史，再点「实时日志」
-- **THEN** 文本区先清成空白，上一趟读到的历史一行都不残留
-- **AND** 屏幕从点下去这一刻的新行开始长
+#### Scenario: WL-020 The screen is wiped clean before live starts
+- **WHEN** a batch of history was just read via "View logs" and then "Live logs" is pressed
+- **THEN** the text area first clears to blank — not one line from the previous read remains
+- **AND** the screen grows only from the new lines that arrive after the press
 
-#### Scenario: WL-021 点「停止实时」只停不收摊
-- **WHEN** 实时日志正在进行，点了「停止实时」
-- **THEN** 文本区已显示的行全数保留，提示位置读得到"已停止实时日志。"
-- **AND** 停下之后 wslc 那侧这个跟随进程被终止（收到带 SIGKILL 的结束）
+#### Scenario: WL-021 "Stop live" stops the feed without clearing it
+- **WHEN** a live session is running and "Stop live" is pressed
+- **THEN** all lines already displayed stay, and the notice area reads "Live logs stopped."
+- **AND** after the stop, the wslc-side follow process is terminated (it receives a SIGKILL exit)
 
-### Requirement: 实时结束要分情况说话
-容器被停止时 wslc 自己安静退场、不留一句"容器已结束"，这句话界面得替它说。
+### Requirement: A live session ending must report by case
+When the container stops, wslc exits quietly without a single "the container has ended" line — the UI has to say it on wslc's behalf.
 
-#### Scenario: WL-022 实时自然结束 → 说清多半是容器停了
-- **WHEN** 用户没点「停止实时」，这一趟跟随走到了尽头（退出码 0），期间收到过新行
-- **THEN** 提示位置读得到"实时日志已结束（容器多半已停止）。"
-- **AND** 已上屏的行留在文本区
+#### Scenario: WL-022 Live ends naturally → say it probably means the container stopped
+- **WHEN** the user never pressed "Stop live", the follow reaches its end (exit code 0), and new lines did arrive meanwhile
+- **THEN** the notice area reads "Live logs ended (the container has probably stopped)."
+- **AND** the lines already on screen stay in the text area
 
-#### Scenario: WL-023 全程一行都没来
-- **WHEN** 一次实时走到结束而期间一条新行都没收到
-- **THEN** 提示位置读得到"实时日志已结束，期间没有新日志。"
+#### Scenario: WL-023 Not a single line arrived the whole way
+- **WHEN** a live session ends without receiving any new line meanwhile
+- **THEN** the notice area reads "Live logs ended; no new lines arrived."
 
-#### Scenario: WL-024 实时里读出失败
-- **WHEN** 一次实时因 wslc 非 0 退出而结束
-- **THEN** 提示位置换回清洗后的错误文案，而不是那句"容器多半已停止"
+#### Scenario: WL-024 A read failure inside a live session
+- **WHEN** a live session ends because wslc exited non-zero
+- **THEN** the notice area switches back to the cleaned error text, not the "probably stopped" sentence
 
-### Requirement: 换容器、切页签，日志会话各归各
-日志缓冲属于"这一个容器这一次会话"，串台比少看更糟。
+### Requirement: Switching containers or tabs: each log session stays in its own lane
+The log buffer belongs to "this container, this session"; cross-contamination is worse than seeing less.
 
-#### Scenario: WL-025 换容器 = 旧会话立刻收摊
-- **WHEN** 旧容器正在跑实时，列表里点了另一个容器
-- **THEN** 旧容器的实时被终止，它的行、状态与丢弃计数一并清空，新容器的日志区是空白
-- **AND** 「实时日志」能不能按，按新容器的运行状态重新决定
+#### Scenario: WL-025 Switching containers packs up the old session at once
+- **WHEN** a live session runs on the old container and another container is clicked in the list
+- **THEN** the old container's live session is terminated; its lines, state, and drop count are all cleared, and the new container's log area is blank
+- **AND** whether "Live logs" is enabled is re-decided from the new container's running state
 
-#### Scenario: WL-026 切回「详情」只停实时不清屏
-- **WHEN** 实时进行中（或已经停掉），切到「详情」再切回「日志」
-- **THEN** 正在跑的实时停下来，但已显示的行留着，切回来还在原位
-- **AND** 切这两档不另起 `logs` 进程
+#### Scenario: WL-026 Tabbing to "Basic info" only stops live, never clears the screen
+- **WHEN** a live session is running (or already stopped), the user switches to the "Basic info and runtime state" tab and back to "Container logs"
+- **THEN** the running live session stops, but the displayed lines remain — coming back lands in the same place
+- **AND** switching between the two tabs spawns no extra `logs` process
 
-### Requirement: 自动滚到底默认开着，关掉不挡新行
-新来的行要不要拉着视图往下跑由用户说了算；关掉不等于不收。
+### Requirement: Auto-scroll to bottom is on by default; turning it off does not block new lines
+Whether new lines drag the view downward is the user's call; off does not mean "not received".
 
-#### Scenario: WL-027 默认自动滚到底
-- **WHEN** 进入「日志」这一档，什么都没动过
-- **THEN** "自动滚到底"处于已勾选状态
+#### Scenario: WL-027 Auto-scroll is on by default
+- **WHEN** the "Container logs" tab is entered with nothing touched
+- **THEN** "Auto-scroll to bottom" is in the checked state
 
-#### Scenario: WL-028 关掉自动滚，新行仍进缓冲
-- **WHEN** 取消勾选"自动滚到底"，实时继续跑
-- **THEN** 新行照样落进文本区、状态栏的行数照样往上走
+#### Scenario: WL-028 With auto-scroll off, new lines still enter the buffer
+- **WHEN** "Auto-scroll to bottom" is unticked while a live session keeps running
+- **THEN** new lines still land in the text area and the footer's line count still climbs

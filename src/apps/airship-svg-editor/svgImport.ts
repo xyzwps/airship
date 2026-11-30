@@ -15,19 +15,21 @@ import {
 } from './matrix.ts'
 
 /**
- * SVG 导入：文件文本 → 可编辑形状 + "原始来源"登记。
+ * SVG import: file text → editable shapes + an "original source" registration.
  *
- * 三条主干：
- *   1. 归一化 DOM（根尺寸统一成 width/height + viewBox="0 0 W H"，根上的
- *      opacity/transform 搬进包装 <g>），然后按文档序给可绘制元素分配配对键
- *      （现有 id 可信就沿用，否则 albedo-src-N）——导出时"未改动的元素沿用原节点"靠它。
- *   2. Paper 的 importSVG(expandShapes) 负责把 path/rect/… 统一成几何；
- *      快路先试"从原始 DOM 直接还原件"（rect/circle/ellipse/line/polygon 在可表达的
- *      变换下保留图元身份），path/polyline 走原始 d 串直解，最后才落 Paper 曲线化。
- *   3. 渐变一律简化为纯色（第一个不透明色标），色标 alpha 并进整体 opacity。
+ * Three main trunks:
+ *   1. Normalise the DOM (the root size becomes width/height plus viewBox="0 0 W H", and the
+ *      root's opacity/transform move into a wrapping <g>), then assign pairing keys to drawable
+ *      elements in document order (an existing id is trusted and reused when it can be, otherwise
+ *      albedo-src-N) — export's "untouched elements keep their original node" depends on it.
+ *   2. Paper's importSVG(expandShapes) unifies path/rect/… into geometry;
+ *      the fast path first tries "restore the item straight from the original DOM"
+ *      (rect/circle/ellipse/line/polygon keep their primitive identity under expressible transforms),
+ *      path/polyline are parsed straight from the original d string, and only then does it fall to Paper's curving.
+ *   3. Gradients are always simplified to a solid colour (the first opaque stop), and the stop's alpha folds into the overall opacity.
  *
- * 位图（Raster）、文本（PointText）、符号（SymbolItem）不导入，计入 warnings.skipped；
- * 剪裁/蒙版树内与 visible=false 的元素静默跳过、不计数。
+ * Bitmaps (Raster), text (PointText) and symbols (SymbolItem) are not imported and are counted in warnings.skipped;
+ * elements inside clip/mask trees and visible=false ones are skipped silently, without counting.
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -35,24 +37,24 @@ const CSS_UNITS: Record<string, number> = { in: 96, pt: 96 / 72, pc: 96 / 6, cm:
 const COINCIDE = 1e-7
 const NEAR_TOL = 1e-6
 
-/** 参与来源配对的元素（text/g/image 不在其列） */
+/** Elements that take part in source pairing (text/g/image are not among them) */
 const DRAWABLE_SELECTOR = 'path, rect, circle, ellipse, line, polygon, polyline, use'
 
 const DEFINITION_TAGS = new Set(['defs', 'symbol', 'clippath', 'mask', 'pattern'])
-/** 不该被搬进包装 <g> 的非绘制子节点 */
+/** Non-drawing children that must not be moved into the wrapping <g> */
 const NON_PAINTING_TAGS = new Set([
   'defs', 'style', 'title', 'desc', 'metadata', 'script', 'symbol', 'marker',
   'pattern', 'clippath', 'mask', 'lineargradient', 'radialgradient', 'filter'
 ])
 
-/* ---------------- 数值 ---------------- */
+/* ---------------- numbers ---------------- */
 
 function round3(v: unknown): number {
   const r = Math.round(Number(v) * 1e3) / 1e3
   return Object.is(r, -0) ? 0 : r
 }
 
-/** CSS 长度 → px（96dpi 族换算；% em 等一律落回 fallback；允许无单位） */
+/** CSS length → px (the 96dpi family; % em and friends always fall back to fallback; unitless allowed) */
 export function parseCssLength(raw: string | null | undefined, fallback: number): number {
   if (raw === null || raw === '') return fallback
   const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(px|in|pt|pc|cm|mm)?$/.exec(String(raw).trim())
@@ -60,7 +62,7 @@ export function parseCssLength(raw: string | null | undefined, fallback: number)
   return Number(m[1]) * (m[2] ? CSS_UNITS[m[2]]! : 1)
 }
 
-/* ---------------- DOM 读取 ---------------- */
+/* ---------------- reading the DOM ---------------- */
 
 interface ElementGeometry {
   [key: string]: number | Array<{ x: number; y: number }> | string | null | undefined
@@ -76,7 +78,7 @@ function attrNumber(el: Element, name: string, fallback: number): number {
   return parseCssLength(raw, NaN)
 }
 
-/** polygon/polyline 点列：至少 6 个有限数且成对，否则 null */
+/** polygon/polyline point list: at least 6 finite numbers, paired, otherwise null */
 function parsePointsAttr(value: string | null): Array<{ x: number; y: number }> | null {
   if (!value) return null
   const nums = value
@@ -148,7 +150,7 @@ function hasTransformInStyle(node: Element): boolean {
   return /(?:^|;)\s*transform\s*:/i.test(style)
 }
 
-/* ---------------- 根归一化与配对键 ---------------- */
+/* ---------------- root normalisation and pairing keys ---------------- */
 
 interface PreparedSvg {
   text: string
@@ -201,7 +203,7 @@ function parseSvgDocument(text: string): ParsedSvg {
   }
 }
 
-/** 把根统一成"有 width/height 且 viewBox=0 0 w h"；根上的 opacity/非单位 transform 搬进包装 g */
+/** Bring the root to "has width/height and viewBox=0 0 w h"; the root's opacity / non-identity transform move into a wrapping g */
 function normalizeRootSize(
   root: Element,
   viewBox: number[] | null,
@@ -245,7 +247,7 @@ function normalizeRootSize(
   return { width: w, height: h, viewBox: null }
 }
 
-/** "规范化纯数字串"的 id 不可信（"1"/"1.5"/".5"/"-2"），要重新分配 */
+/** An id that is a "normalised plain numeric string" cannot be trusted ("1"/"1.5"/".5"/"-2"), so it gets reassigned */
 function isNormalizedNumericId(id: string): boolean {
   return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(id) && String(Number(id)) === id
 }
@@ -292,7 +294,7 @@ function buildSourceKeyMap(workingRoot: Element, exportedRoot: Element): Map<str
   return map
 }
 
-/** 元素到视口的累计矩阵；defs/use/根 transform/style 内 transform 等判 null（降级通用处理） */
+/** The accumulated matrix from the element to the viewport; defs/use/root transform/transform inside style and the like are judged null (degrading to generic handling) */
 function accumulateElementMatrix(el: Element, prepared: PreparedSvg): Matrix | null {
   const ancestors: Element[] = []
   let cur: Element | null = el
@@ -337,7 +339,7 @@ function prepareSvgSource(text: string): PreparedSvg {
   return prepared
 }
 
-/* ---------------- paper → 命令 ---------------- */
+/* ---------------- paper → commands ---------------- */
 
 type LooseCommand = LoosePathCommand
 
@@ -359,7 +361,7 @@ function segmentToLoose(prev: paper.Segment, cur: paper.Segment, out: LooseComma
   })
 }
 
-/** 把全局矩阵烘焙进几何的克隆（不插回原树） */
+/** A clone with the global matrix baked into the geometry (not inserted back into the original tree) */
 function bakeGlobal(item: paper.Path): paper.Path {
   const copy = item.clone({ insert: false }) as paper.Path
   copy.matrix = new paperScope.Matrix()
@@ -388,7 +390,7 @@ function singlePathToCommands(item: paper.Item): LooseCommand[] {
   return out
 }
 
-/** CompoundPath 摊平成一条多 M 子路径的命令序列 */
+/** Flatten a CompoundPath into one command sequence with several M subpaths */
 function compoundToCommands(item: paper.Item): LooseCommand[] {
   const out: LooseCommand[] = []
   if (item.className === 'CompoundPath') {
@@ -411,7 +413,7 @@ function roundCommandFields(commands: LooseCommand[]): LooseCommand[] {
   })
 }
 
-/* ---------------- 样式 ---------------- */
+/* ---------------- styles ---------------- */
 
 interface PaintInfo {
   hex: string
@@ -419,7 +421,7 @@ interface PaintInfo {
   gradient: boolean
 }
 
-/** 渐变 → 第一个 alpha>0 的色标（没有就第一标）；这就是"渐变已简化为纯色" */
+/** Gradient → the first stop with alpha>0 (or the first stop when there is none); this is what "the gradient was simplified to a solid colour" means */
 function colorToPaint(color: paper.Color | null): PaintInfo | null {
   if (!color) return null
   const gradient = (color as { gradient?: { stops?: Array<{ color: paper.Color }> } | null }).gradient
@@ -455,7 +457,7 @@ function readPaperStyle(item: paper.Item, inheritedOpacity: number): PaperStyle 
   }
 }
 
-/** 样式四件套：渐变的色标 alpha 在这里额外乘进整体 opacity */
+/** The four style fields: a gradient stop's alpha is multiplied into the overall opacity once more here */
 function paintToStyle(s: PaperStyle): { fill: string; stroke: string; strokeWidth: number; opacity: number } {
   let opacity = s.opacity
   if (s.fill) opacity *= s.fill.alpha
@@ -468,7 +470,7 @@ function paintToStyle(s: PaperStyle): { fill: string; stroke: string; strokeWidt
   }
 }
 
-/* ---------------- 导入产出的形状（id/name 由应用层补） ---------------- */
+/* ---------------- shapes produced by import (id/name filled in by the app layer) ---------------- */
 
 export type ImportedShape =
   | { type: 'rect'; x: number; y: number; w: number; h: number; rx: number } & PaintFields & { sourceKey?: string | null }
@@ -496,7 +498,7 @@ function makePathShape(el: paper.Item, style: PaperStyle, commands: LooseCommand
   }
 }
 
-/** 原始 d 串 / polyline 点列直解的快路（transform 不支持则 null） */
+/** The fast path that parses the original d string / polyline points directly (null when the transform is unsupported) */
 function pathFromOriginalSource(item: paper.Item, prepared: PreparedSvg, usedKeys: Set<string>): LooseCommand[] | null {
   const name = (item as unknown as { name?: string }).name
   if (!name) return null
@@ -520,7 +522,7 @@ function pathFromOriginalSource(item: paper.Item, prepared: PreparedSvg, usedKey
   return roundCommandFields(transformed)
 }
 
-/** transformCommands 的无 id 版：按联合类型逐条窄化，坐标不舍入 */
+/** The id-less variant of transformCommands: narrowed one by one across the union type, coordinates not rounded */
 function transformCommandsLoose(commands: LooseCommand[], matrix: Matrix): LooseCommand[] {
   const m = { ...matrix }
   let cx = 0
@@ -577,7 +579,7 @@ function transformCommandsLoose(commands: LooseCommand[], matrix: Matrix): Loose
   return out
 }
 
-/** 原始图元在可表达变换下还原成 rect/ellipse/circle/line/polygon（path 不走这里） */
+/** Restore the original primitive into rect/ellipse/circle/line/polygon under an expressible transform (path does not come here) */
 function normalizeRectOrEllipse(tag: string, attrs: ElementGeometry, m: Matrix): Record<string, unknown> | null {
   const sx = Math.hypot(m.a, m.b)
   const sy = Math.hypot(m.c, m.d)
@@ -659,7 +661,7 @@ function primitiveFromSource(entry: SourceEntry, matrix: Matrix | null, style: P
   return { ...(geometry as Record<string, unknown>), ...paintToStyle(style) } as unknown as ImportedShape
 }
 
-/* ---------------- 主入口 ---------------- */
+/* ---------------- main entry ---------------- */
 
 export interface ImportOutcome {
   shapes: ImportedShape[]
@@ -764,13 +766,14 @@ export function importSvg(text: string): ImportOutcome {
   return outcome
 }
 
-/** 按 data-albedo-key 在来源 DOM 里找元素（值里的引号/反斜杠要先转义） */
+/** Find an element in the source DOM by data-albedo-key (quotes/backslashes in the value must be escaped first) */
 export function findByAlbedoKey(root: Element, key: string): Element | null {
   const safe = String(key).replace(/(["\\])/g, '\\$1')
   return root.querySelector(`[data-albedo-key="${safe}"]`)
 }
 
-/** 元素祖先链上的 opacity 连乘（属性与 style 里的都算），遇到 svg 停 */
+/** The product of opacity along an element's ancestor chain (attribute and style both count), stopping at svg */
+
 export function ancestorOpacityProduct(el: Element | null): number {
   let product = 1
   let cur = el?.parentElement ?? null

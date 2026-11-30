@@ -2,34 +2,36 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, 
 import { join, resolve } from 'node:path'
 
 /**
- * 从范本造一个新应用：`node code/new-app.mjs <id> [显示名]`
+ * Create a new app from the reference template: `node code/new-app.mjs <id> [display name]`
  *
- * 做的事只有复制与替换，不做任何"帮你决定"的事：
- * id 的形状由 `@airship/contract` 的 APP_ID_PATTERN 判（不合就拒，别写第二份判据），
- * 目录名、清单 id、包名三处必须一致，所以这里一次替换到位。
+ * It only copies and substitutes, never "decides for you": the id's shape is judged by
+ * `@airship/contract`'s APP_ID_PATTERN (reject on mismatch — do not write a second judgment), and the
+ * directory name, the manifest id and the package name must agree in all three places, so the
+ * substitution happens in one pass here.
  *
- * 造完还要跑两件事才看得见效果：`npm install`（workspaces 要重新链）与 `just build-apps`（产包）。
+ * After creating, two things still need to run before you see anything: `npm install` (workspaces must
+ * relink) and `just build-apps` (produce the package).
  */
 
 const ROOT = resolve(import.meta.dirname, '..')
 const TEMPLATE = join(ROOT, 'templates', 'app')
-/** 换占位只给文本文件做：icon.ico 那种二进制按 utf8 读再写会坏掉（与 create-airship-app 同一条判据） */
+/** Placeholder replacement is done only on text files: a binary like icon.ico read and written as utf8 would be corrupted (the same judgment as create-airship-app) */
 const TEXT_FILE = /\.(json|md|ts|tsx|js|mjs|css|html|txt)$/
 
 const [id, displayName] = process.argv.slice(2)
 if (!id) {
-  console.error('用法：node code/new-app.mjs <id> [显示名]　例如：node code/new-app.mjs hello 你好')
+  console.error('usage: node code/new-app.mjs <id> [display name]   e.g. node code/new-app.mjs hello 你好')
   process.exitCode = 1
   process.exit(1)
 }
 
 const dest = join(ROOT, 'src', 'apps', id)
 if (existsSync(dest)) {
-  console.error(`src/apps/${id} 已经存在——换 id 或先把它删掉`)
+  console.error(`src/apps/${id} already exists — pick another id or delete it first`)
   process.exit(1)
 }
 
-// 名字用契约层那一条正则判，不在这里另立一套
+// The name is judged by the contract layer's one regex; no second rule is set up here
 const pattern = readFileSync(join(ROOT, 'src', 'shared', 'contract', 'app.ts'), 'utf8').match(
   /export const APP_ID_PATTERN = (\/[^\n]+\/)/
 )?.[1]
@@ -41,7 +43,7 @@ if (!APP_ID_PATTERN.test(id)) {
 
 const name = displayName ?? id
 
-/** 范本里所有 CHANGE_ME 都是给人替换的：文件名与文件内容一起换 */
+/** Every CHANGE_ME in the template is there to be replaced by this script: file names and file contents in one go */
 function copyTree(from, to) {
   mkdirSync(to, { recursive: true })
   for (const entry of readdirSync(from)) {
@@ -52,11 +54,12 @@ function copyTree(from, to) {
       copyTree(src, dst)
       continue
     }
-    // icon.ico 那种二进制按 utf8 读再写会坏掉：占位替换只做文本，其余原样拷字节
+    // A binary like icon.ico read and written as utf8 would be corrupted: substitution covers text only, everything else is copied byte-for-byte
     if (!TEXT_FILE.test(entry)) {
       cpSync(src, dst)
       continue
     }
+    // the 显示名 token is the template's display-name placeholder (same kind of marker as CHANGE_ME): the token literal stays, only its replacement happens here
     const text = readFileSync(src, 'utf8').replace(/CHANGE_ME/g, entry.endsWith('.md') ? id : id).replace(/显示名/g, name)
     writeFileSync(dst, text, 'utf8')
   }
@@ -64,8 +67,8 @@ function copyTree(from, to) {
 
 copyTree(TEMPLATE, dest)
 
-console.log(`已造 src/apps/${id}`)
-console.log(`  显示名：${name}`)
-console.log(`  下一步：npm install && just build-apps && just shot`)
-console.log(`  要改的三处：app.ts（清单与尺寸）、${id}.css（版心）、specs/${id}.md（契约）`)
+console.log(`created src/apps/${id}`)
+console.log(`  display name: ${name}`)
+console.log(`  next steps: npm install && just build-apps && just shot`)
+console.log(`  three places to edit: app.ts (manifest and size), ${id}.css (page body), specs/${id}.md (contract)`)
 rmSync(join(dest, 'CHANGE_ME.css'), { force: true })

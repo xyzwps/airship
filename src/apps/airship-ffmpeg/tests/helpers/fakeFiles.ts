@@ -2,17 +2,19 @@ import { handleFile, isFileMethod, type BackendIo } from '../../backendStore'
 import { TestAirship } from '@airship/sdk/testing'
 
 /**
- * 后端那五个文件动词接到替身的内存卷上：跑的是 `backendStore.ts` 那份**真判据**，
- * 卷仍是 TestAirship 那一份，所以用例的 `seed` / `vol.set` / `text` 断言照旧好使。
+ * The backend's five file verbs are wired to the fake's in-memory volume: what runs is the **real** logic
+ * in `backendStore.ts`, while the volume stays the one TestAirship owns — so cases still use `seed` /
+ * `vol.set` / `text` assertions exactly as before.
  *
- * 卷是平铺的 `路径 → 内容` 映射，"目录"就按前缀认：有条目落在 `path/` 下面，它就是个目录。
+ * The volume is a flat `path → content` map; a "directory" is decided by prefix: if any entry lives under
+ * `path/`, then it is a directory.
  */
 
 function bytesOf(hit: string | Uint8Array | undefined): Uint8Array | null {
   return hit === undefined ? null : typeof hit === 'string' ? new TextEncoder().encode(hit) : hit
 }
 
-/** 平铺卷里的目录前缀（去掉结尾的分隔符） */
+/** The directory prefix inside the flat volume (trailing separator removed) */
 function dirPrefix(path: string): string {
   return `${path.replace(/[\\/]+$/, '')}/`
 }
@@ -35,7 +37,7 @@ export function fakeFileIo(fake: TestAirship): BackendIo {
 
     copy: async (source, target) => {
       const hit = fake.vol.get(source)
-      if (hit === undefined) throw new Error(`读不到 ${source}`)
+      if (hit === undefined) throw new Error(`Unreadable file: ${source}`)
       fake.vol.set(target, hit)
     },
 
@@ -56,7 +58,7 @@ export function fakeFileIo(fake: TestAirship): BackendIo {
   }
 }
 
-/** 文件动词交给真 handle；不是文件动词回 null，由用例自己的应答表接管 */
+/** File verbs go to the real handle; anything that is not a file verb returns null so the case's own reply table takes over */
 export function answerFileCall(method: string, payload: unknown, test: TestAirship): Promise<unknown> | null {
   return isFileMethod(method) ? handleFile(method, payload, fakeFileIo(test)) : null
 }

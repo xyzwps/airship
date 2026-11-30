@@ -2,154 +2,160 @@
 
 ## Purpose
 
-生命游戏：一张 n×n 的网格按 B3/S23 一代一代跑，界面上给得出经典图形，也画得出自己的初始图形。
-这本册子钉的是尺寸口径、推演结果与"点了以后变成什么"；真画出来看不看得见网格范围归 `just shot`。
+Game of Life: an n×n grid evolves generation by generation under B3/S23; the UI offers classic
+patterns and lets players paint their own starting pattern. This booklet pins size semantics,
+simulation outcomes, and "what a click turns into"; whether the grid extent is actually visible
+belongs to `just shot`.
 
-### Requirement: 世界只有网格，一格多大由可视区算
+### Requirement: The world is only the grid; cell size is computed from the viewport
 
-依据：这里没有"画布"那一层，也没有"缩放档"那一族键——只有格数（玩家选）与一格的屏幕像素（可视区算）两件事。
+Basis: there is no "canvas" layer here and no "zoom stop" family of keys — only two things:
+cell count (the player picks) and pixels per cell (computed from the viewport).
 
-#### Scenario: LF-001 状态行念得出此刻的网格与一格多大
-- **WHEN** 打开生命游戏
-- **THEN** 状态行读得到「网格 100×100」，并读得到「一格 N 像素」这一截
-- **AND** 界面上不再出现"画布 1000×1000"那类说法
+#### Scenario: LF-001 The stat line names the current grid and how big a cell is
+- **WHEN** Life Game is opened
+- **THEN** the stat line reads "Grid 100×100" and also the "N px/cell" section
+- **AND** retired wording like "画布 1000×1000" never appears again
 
-#### Scenario: LF-026 整张网格铺满可视区的短边，长边那一截空白分到两侧
-- **WHEN** 看网格区与界面上的档位键
-- **THEN** 画布的边长等于「格数 × 状态行念出的那一格像素」，横竖同一个数
-- **AND** 它落在网格区正中——空白不堆在右下角
-- **AND** 界面上没有一排"像素档"键，也没有「适应」那颗（缩放整族删了）
+#### Scenario: LF-026 The whole grid fills the viewport's short side; the long-axis slack splits to both sides
+- **WHEN** looking at the grid area and the stop keys on the UI
+- **THEN** the canvas side length equals "cell count × the px/cell the stat line names", same number for width and height
+- **AND** it sits dead center in the grid area — slack doesn't pile in the bottom-right
+- **AND** there is no row of "pixel stop" keys and no 「适应」 button (the whole zoom family was deleted)
 
-### Requirement: 网格大小是三档，换档就重开一张
+### Requirement: Grid size has three stops; switching restarts the grid
 
-#### Scenario: LF-005 换网格大小是重开：新格数、第 0 代、跑着的停下
-- **WHEN** 先点「200×200」
-- **THEN** 状态行同时读到「网格 200×200」与「第 0 代 · 存活 5」，播放不再是选中态
-- **AND** 界面上读得到「换成 200×200 的网格，从第 0 代开始」
-- **AND** 三档（100 / 200 / 300）里亮着的永远是当前这一档
+#### Scenario: LF-005 Changing grid size is a restart: new cell count, generation 0, a running sim stops
+- **WHEN** "200×200" is clicked first
+- **THEN** the stat line simultaneously reads "Grid 200×200" and "Gen 0 · Alive 5", and play is no longer in the selected state
+- **AND** the UI reads "Switched to a 200×200 grid — starting over at generation 0"
+- **AND** among the three stops (100 / 200 / 300) the lit one is always the current one
 
-#### Scenario: LF-006 图形库里的每一项在最小那一档网格上也放得下
-- **WHEN** 逐个看图形库每一项的外框
-- **THEN** 每一项都不超过 100×100 格，且都不是空图形
-- **AND** 五组里没有任何一组是空的
+#### Scenario: LF-006 Every entry of the pattern library also fits on the smallest grid stop
+- **WHEN** checking the bounding box of each library entry one by one
+- **THEN** none exceeds 100×100 cells, and none is an empty shape
+- **AND** no group among the five is empty
 
-### Requirement: 规则是 B3/S23，越界怎么数邻居由边界那一档定
+### Requirement: The rule is B3/S23; the edge stop decides how out-of-bounds neighbors count
 
-依据：贴边的格子数不到外面的东西，是"墙"；从对边接上，是"环绕"。两档都要——环绕让飞船永远走得下去，
-墙让"撞碎"这一课看得见。默认环绕。
+Basis: a cell on the edge can't count what lies outside — that's "wall"; continuing from the
+opposite edge is "wrap". Both stops are needed — wrap lets spaceships travel forever, wall makes
+"shattering against the edge" a visible lesson. Wrap is the default.
 
-#### Scenario: LF-007 墙那一档下，左上角那三格只数得到网格里的邻居
-- **WHEN** 边界选「墙」，把活格摆在 (0,0)、(1,0)、(0,1) 推一代
-- **THEN** (0,0) 数到 2 个邻居，按"2 或 3 个就活"留下
-- **AND** 网格外不算格子，也没有从右下角绕回来的邻居
+#### Scenario: LF-007 On the wall stop, the corner trio counts only neighbors inside the grid
+- **WHEN** the edge is "Wall" and live cells sit at (0,0), (1,0), (0,1), then one generation runs
+- **THEN** (0,0) counts 2 neighbors and stays, per "2 or 3 keeps it alive"
+- **AND** outside the grid nothing counts as a cell, and no neighbor wraps back from the bottom-right corner
 
-#### Scenario: LF-008 三格一线横一下竖一下，2 代回到原样
-- **WHEN** 摆一行三格，连着推两代
-- **THEN** 第 1 代是一列三格，第 2 代回到一行三格
+#### Scenario: LF-008 Three in a row flips sideways and upright, returning within 2 generations
+- **WHEN** one horizontal row of three is placed and two generations run
+- **THEN** generation 1 is a vertical column of three, generation 2 is back to the row
 
-#### Scenario: LF-009 两格挨着活不成，四格方块永远原样
-- **WHEN** 只摆两格相邻的活格推一代；再摆 2×2 方块推十代
-- **THEN** 两格都死光（各只有一个邻居），方块一格没动
+#### Scenario: LF-009 Two adjacent cells die out; a 2×2 block never moves
+- **WHEN** only two adjacent live cells run one generation; then a 2×2 block runs ten
+- **THEN** both cells die (each has only one neighbor), and the block hasn't moved a single cell
 
-#### Scenario: LF-028 环绕那一档下，贴边的格子从对边接上
-- **WHEN** 边界选「环绕」，只在右下角 (99,99) 摆一格活格
-- **THEN** 左上角 (0,0) 数到 1 个邻居——那就是绕过来的 (99,99)
-- **AND** 换到「墙」那一档，同一个位置数到 0 个
+#### Scenario: LF-028 On the wrap stop, an edge cell connects from the opposite side
+- **WHEN** the edge is "Wrap" and one live cell sits only at the bottom-right (99,99)
+- **THEN** the top-left (0,0) counts 1 neighbor — that's (99,99) wrapped around
+- **AND** switching to "Wall", the same position counts 0
 
-#### Scenario: LF-029 边界有两颗键，默认亮着环绕，换档不清盘也不动世代
-- **WHEN** 摆几格、单步两代，再点「墙」
-- **THEN** 「墙」是选中态、「环绕」不是，状态行仍是刚才那个世代与那些存活格
-- **AND** 打开界面时亮着的是「环绕」
+#### Scenario: LF-029 The edge has two keys, wrap lit by default, and switching clears neither the grid nor the generation
+- **WHEN** a few cells are placed, two single steps run, then "Wall" is clicked
+- **THEN** "Wall" is in the selected state and "Wrap" isn't, while the stat line still shows that same generation and live count
+- **AND** when the UI opens, the lit one is "Wrap"
 
-#### Scenario: LF-030 同一只滑翔机：环绕下走两百代还是五格，墙下会碎在边上
-- **WHEN** 把滑翔机摆在网格正中，两档各推两百代
-- **THEN** 环绕那一档数下来仍是 5 格（它从对边绕回来，永远走下去）
-- **AND** 墙那一档数下来不是 5 格——它撞在右下角的边上碎了
+#### Scenario: LF-030 The same glider: 200 generations on wrap still 5 cells, on wall it smashes at the edge
+- **WHEN** a glider is centered and each stop runs two hundred generations
+- **THEN** the wrap board still counts 5 cells (it wraps around and travels forever)
+- **AND** the wall board counts something other than 5 — it broke apart on the bottom-right edge
 
-### Requirement: 世代怎么往前走，界面上看得见
+### Requirement: How generations advance is visible on the UI
 
-#### Scenario: LF-010 单步一次，世代加一且画面真的推进一代
-- **WHEN** 摆一个三格一线，点「走一代」
-- **THEN** 状态行读到「第 1 代 · 存活 3」，再点一次是「第 2 代」
+#### Scenario: LF-010 One step adds one generation and the picture really advances one generation
+- **WHEN** a row of three is placed and "Step one generation" is clicked
+- **THEN** the stat line reads "Gen 1 · Alive 3", and one more click shows "Gen 2"
 
-#### Scenario: LF-011 播放按档子的节奏自己走，暂停停在当前代
-- **WHEN** 点播放，等过半秒；再点一次
-- **THEN** 世代已经往前走了一步以上
-- **AND** 再等半秒，世代停在按下去那一刻的数上不再走
+#### Scenario: LF-011 Play runs on its own at the stop's pace; pause freezes on the current generation
+- **WHEN** play is clicked and half a second passes; then it's clicked again
+- **THEN** the generation has advanced by more than one
+- **AND** after another half second, the generation stays at the number read at the moment of pressing
 
-#### Scenario: LF-012 全灭了不用人守着，它自己停下并说一句
-- **WHEN** 清空网格后只涂一格活格，点播放等它死光
-- **THEN** 状态行读到「存活 0」，播放那颗不再是选中态
-- **AND** 界面上读得到「全灭了，停下来」
+#### Scenario: LF-012 When everything dies no one has to watch: it stops itself and says a line
+- **WHEN** the grid is cleared, a single live cell is painted, play is clicked, and it waits to die out
+- **THEN** the stat line reads "Alive 0" and the play key is no longer in the selected state
+- **AND** the UI reads "All cells died — stopping."
 
-### Requirement: 初始图形完全由玩家画
+### Requirement: The starting pattern is painted entirely by the player
 
-#### Scenario: LF-013 按下去那格是死的，这一笔一路涂活
-- **WHEN** 点「清空网格」，从 (1,1) 按住拖到 (3,1)
-- **THEN** 状态行读到「存活 3」，世代仍是第 0 代
-- **AND** 中间那一格 (2,1) 也在——快速拖动只给首尾两个点，线不能断
+#### Scenario: LF-013 Pressing on a dead cell makes the whole stroke paint live
+- **WHEN** "Clear grid" is clicked, then the mouse is held from (1,1) and dragged to (3,1)
+- **THEN** the stat line reads "Alive 3" and the generation is still 0
+- **AND** the middle cell (2,1) is included too — a fast drag reports only the two endpoints, so the line must not break
 
-#### Scenario: LF-014 按下去那格是活的，这一笔就是擦
-- **WHEN** 清空后涂出 (1,1) 到 (3,1) 三格，再从 (2,1) 按住拖到 (3,1)
-- **THEN** 状态行读到「存活 1」——这一笔只擦掉按下去那格与拖过的两格
+#### Scenario: LF-014 Pressing on a live cell makes the whole stroke erase
+- **WHEN** after clearing, cells (1,1) to (3,1) are painted, then the mouse is held from (2,1) and dragged to (3,1)
+- **THEN** the stat line reads "Alive 1" — the stroke erased exactly the pressed cell plus the cells it passed over
 
-#### Scenario: LF-015 清空网格把世代与跑着的键一起归位
-- **WHEN** 摆几格并点播放，再点「清空网格」
-- **THEN** 状态行读到「第 0 代 · 存活 0」，播放不再是选中态
-- **AND** 界面上读得到「网格清空了」
+#### Scenario: LF-015 Clearing the grid resets the generation and the running key together
+- **WHEN** a few cells are placed and play is on, then "Clear grid" is clicked
+- **THEN** the stat line reads "Gen 0 · Alive 0" and play is no longer in the selected state
+- **AND** the UI reads "Grid cleared."
 
-#### Scenario: LF-016 随机那一下从第 0 代开始，同一种子给同一张图
-- **WHEN** 点「随机」
-- **THEN** 状态行读到「第 0 代」且存活格数大于 0，跑着的键停下来
-- **AND** 拿同一个种子与同一个密度铺两次，逐格一样
+#### Scenario: LF-016 The random click restarts at generation 0, and the same seed gives the same picture
+- **WHEN** the random key is clicked
+- **THEN** the stat line reads "Gen 0" with a live count above 0, and a running key stops
+- **AND** filling twice with the same seed and the same density gives cell-for-cell identical boards
 
-### Requirement: 经典图形放得进、说得出，说明书不许凭记忆写
+### Requirement: Classic patterns place and speak; no note is written from memory
 
-依据：每一个形状都有出处（公开教程的坐标，或在小窗口里穷举所有不动点摆法测出来的），
-每一个数字都是在这块网格上量出来的。写错数字，用例就红。
+Basis: every shape has a source (coordinates from published tutorials, or exhaustively measured
+fixed-point placements of two blocks in a small window), and every number was measured on this
+grid. Get a number wrong and the case goes red.
 
-#### Scenario: LF-017 图形库是手风琴：五组标题依次在，一次只展开一组
-- **WHEN** 打开生命游戏
-- **THEN** 依次读得到「静止体」「振荡器」「飞船」「长寿种子」「机枪」五个组头，每个都带着自己的个数
-- **AND** 只有「静止体」那一组是展开的，其余四组的图形在界面上读不到
+#### Scenario: LF-017 The library is an accordion: the five group headers appear in order, one group open at a time
+- **WHEN** Life Game is opened
+- **THEN** the headers "Still lifes", "Oscillators", "Spaceships", "Methusalehs", "Guns" read out in order, each carrying its own count
+- **AND** only the "Still lifes" group is expanded; the patterns of the other four groups can't be read on the UI
 
-#### Scenario: LF-018 说明书里的周期在推演里真成立
-- **WHEN** 逐个把静止体与振荡器放到网格上量周期
-- **THEN** 方块、小船、蜂房、面包周期都是 1；闪烁灯、蟾蜍、信标是 2；脉冲星是 3；十五棒是 15
+#### Scenario: LF-018 The periods the notes state really hold in the simulation
+- **WHEN** each still life and oscillator is placed on the grid and its period measured
+- **THEN** Block, Boat, Beehive, Loaf all have period 1; Blinker, Toad, Beacon 2; Pulsar 3; Pentadecathlon 15
 
-#### Scenario: LF-019 飞船说明书写的位移是真的
-- **WHEN** 量滑翔机与轻量飞船一个周期的位移
-- **THEN** 滑翔机 4 代往右下走 1 格，轻量飞船 4 代向右走 2 格
+#### Scenario: LF-019 The drift the spaceship notes state is real
+- **WHEN** the per-period drift of the glider and the lightweight spaceship is measured
+- **THEN** the glider moves 1 cell down-right in 4 generations; the lightweight spaceship moves 2 cells right in 4
 
-#### Scenario: LF-020 挣扎者会死干净，两粒种子跑很久还在变
-- **WHEN** 分别量挣扎者、橡果与 R 五连块
-- **THEN** 挣扎者到第 130 代一个不剩
-- **AND** 橡果与 R 五连块到第 300 代还活着，200 代以内没有重复过自己
+#### Scenario: LF-020 Diehard dies out clean; the two seeds are still changing long after
+- **WHEN** Diehard, Acorn, and the R-pentomino are each measured
+- **THEN** Diehard has nothing left by generation 130
+- **AND** Acorn and the R-pentomino are still alive at generation 300 and never repeated themselves within 200 generations
 
-#### Scenario: LF-021 脉冲星的活格数按 48 → 56 → 72 循环
-- **WHEN** 数脉冲星前四代的活格数
-- **THEN** 读到 48、56、72、48
+#### Scenario: LF-021 The pulsar's live counts cycle 48 → 56 → 72
+- **WHEN** the live counts of the pulsar's first four generations are read
+- **THEN** they read 48, 56, 72, 48
 
-#### Scenario: LF-022 机枪每 30 代多出一只滑翔机，且落在左上角走得开
-- **WHEN** 按图形库给的落点把机枪放到 100×100 的网格上，数第 30、60、90 代
-- **THEN** 活格数依次是 41、46、51——每 30 代正好多 5 格（一只滑翔机）
-- **AND** 它的落点贴着左上角，不是网格正中
+#### Scenario: LF-022 The gun adds one glider every 30 generations, and lands top-left where it can travel
+- **WHEN** the gun is placed on a 100×100 grid at the library's anchor and generations 30, 60, 90 are counted
+- **THEN** the live counts read 41, 46, 51 in order — exactly +5 cells (one glider) every 30 generations
+- **AND** its anchor hugs the top-left corner, not the center of the grid
 
-#### Scenario: LF-023 点图形是换一个起点：网格上只剩它、世代归零、跑着的停下
-- **WHEN** 先点「方块」让它跑几代，再点「滑翔机」
-- **THEN** 状态行读到「第 0 代 · 存活 5」——方块那四格不在了，网格上只有滑翔机
-- **AND** 播放不再是选中态，界面上读得到「换上「滑翔机」，从第 0 代开始」
+#### Scenario: LF-023 Clicking a pattern swaps in a fresh starting point: only it remains, generation resets, a running sim stops
+- **WHEN** "Block" is clicked first and run a few generations, then "Glider" is clicked
+- **THEN** the stat line reads "Gen 0 · Alive 5" — block's four cells are gone, only the glider is on the grid
+- **AND** play is no longer in the selected state, and the UI reads `Swapped in "Glider" — starting over at generation 0`
 
-#### Scenario: LF-027 点组头换展开的那一组，再点一次收起来
-- **WHEN** 点「飞船」那一行的组头
-- **THEN** 「滑翔机」与「轻量飞船」念得出来，「方块」与「闪烁灯」都不再出现
-- **AND** 再点一次「飞船」的组头，五组全收起，界面上一个图形项都读不到
+#### Scenario: LF-027 Clicking a group header switches which group is open; clicking again collapses it
+- **WHEN** the "Spaceships" row's group header is clicked
+- **THEN** "Glider" and "Lightweight spaceship" can be read, while "Block" and "Blinker" no longer appear
+- **AND** clicking the "Spaceships" header once more collapses all five groups; not a single pattern item is readable on the UI
 
-### Requirement: 第一次打开就有东西可看
+### Requirement: The first open already shows something
 
-依据：空白网格 + 一排控件是"待办清单"的样子，不是学习工具的样子；先给一只停着的滑翔机，点播放就动。
+Basis: an empty grid plus a row of controls looks like a to-do list, not a learning tool; give a
+parked glider first — press play and it goes.
 
-#### Scenario: LF-024 打开就有一只滑翔机停在第 0 代，不自己跑
-- **WHEN** 打开生命游戏
-- **THEN** 状态行读到「第 0 代 · 存活 5」，播放那颗不是选中态
-- **AND** 点播放走几代，存活格数一直是 5（它会走，不会碎）
+#### Scenario: LF-024 On open a glider sits at generation 0, not running on its own
+- **WHEN** Life Game is opened
+- **THEN** the stat line reads "Gen 0 · Alive 5" and the play key is not in the selected state
+- **AND** pressing play and running a few generations, the live count stays 5 (it travels, it doesn't shatter)

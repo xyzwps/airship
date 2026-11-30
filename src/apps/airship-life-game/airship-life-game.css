@@ -1,4 +1,4 @@
-/* 生命游戏：版心自己管（清单里 flush: true），配色全用宿主的变量，不自己另调一套。 */
+/* Game of Life: the app manages its own layout (flush: true in the manifest); colors all come from host variables, no separate palette. */
 
 .life {
   position: relative;
@@ -10,7 +10,7 @@
   padding: 10px 14px 14px;
 }
 
-/* ---------- 顶栏：动作键 + 两簇档位 + 状态行 ---------- */
+/* ---------- Top bar: action keys + two stop clusters + stat line ---------- */
 
 .life__bar {
   display: flex;
@@ -52,7 +52,7 @@
   color: var(--fg);
 }
 
-/* 亮着的那一档永远是"此刻真在用的那一档"，不是鼠标划过的那一档 */
+/* The lit stop is always "the one actually in use", never the one the mouse is hovering */
 .life__seg--on {
   background: var(--bg-active);
   color: var(--fg);
@@ -65,7 +65,7 @@
   white-space: nowrap;
 }
 
-/* ---------- 画布与图形库 ---------- */
+/* ---------- Canvas and pattern library ---------- */
 
 .life__main {
   display: flex;
@@ -79,8 +79,8 @@
   min-width: 0;
   overflow: auto;
   display: grid;
-  /* 网格是方的，可视区通常是扁的：长边那一截空白分到两侧，不堆在右下角。
-     写两行是因为 `safe` 关键字在不支持的引擎上会把整条声明丢掉。 */
+  /* The grid is square but the viewport is usually wide: split the long-axis slack to both sides instead of piling it in the bottom-right.
+     Written as two lines because the `safe` keyword makes unsupported engines drop the whole declaration. */
   place-items: center;
   place-items: safe center;
   border: 1px solid var(--border);
@@ -90,7 +90,7 @@
 
 .life__canvas {
   display: block;
-  /* 放大到 200% 以上时保持方块边缘硬，不糊成一片 */
+  /* Keep block edges crisp above ~200% zoom instead of smearing */
   image-rendering: pixelated;
 }
 
@@ -118,7 +118,7 @@
   margin-bottom: 2px;
 }
 
-/* 手风琴的组头：整行都是热区，箭头只说"这一组现在是展开还是收起" */
+/* Accordion group header: the whole row is the hot zone; the chevron only says "expanded or collapsed" */
 .life__group-head {
   display: flex;
   align-items: center;
@@ -190,7 +190,7 @@
   padding-top: 8px;
 }
 
-/* 说一句就走，不占版面：所以浮在左下角，不把画布顶得跳一下 */
+/* Says a line and leaves, no layout taken: floats at the bottom-left so it never shoves the canvas */
 .life__notice {
   position: absolute;
   left: 14px;

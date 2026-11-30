@@ -5,14 +5,16 @@ import { identity, isIdentityMatrix, multiply, parseTransformAttr, type Matrix }
 import { findByAlbedoKey } from './svgImport.ts'
 
 /**
- * SVG 导出的两条路径：
- *   exportPatched —— 导入时留了"原始来源"的文档：在来源 DOM 的克隆上就地补丁，
- *     **未改动的元素连属性顺序都不变**（沿用原节点），改过的换成按模型重建的节点，
- *     并靠祖先矩阵的逆变换保住视觉位置；
- *   exportFromModel —— 没有来源（画布全手写或来源丢了）时整幅重画：两空格缩进、2 位小数。
+ * The two SVG export paths:
+ *   exportPatched —— a document that kept an "original source" from import: patches are applied
+ *     in place on a clone of the source DOM, so an **untouched element keeps even its attribute
+ *     order** (the original node is reused); changed ones are swapped for nodes rebuilt from the model,
+ *     and the visual position is preserved through the inverse of the ancestor matrix;
+ *   exportFromModel —— with no source (canvas written by hand, or the source lost) the whole thing is redrawn: two-space indent, 2 decimals.
  *
- * 两条路径的数字精度不同（补丁 6 位、整幅 2 位），这是原行为，不是笔误。
- * 桌布与画布背景色都不进导出——界面文案向用户承诺过。
+ * The two paths use different numeric precision (6 decimals patched, 2 redrawn). That is the
+ * original behaviour, not a slip.
+ * Neither the underlay nor the canvas background colour is exported — the interface copy promised the user that.
  */
 
 export const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -25,12 +27,12 @@ export function escapeXml(v: unknown): string {
     .replace(/"/g, '&quot;')
 }
 
-/** fontFamily(postscriptName) → 已加载的 opentype 字体，或 null */
+/** fontFamily(postscriptName) → the loaded opentype font, or null */
 export type FontsOf = (postscriptName: string) => { font: TextFontLike & Parameters<typeof fontPathCommands>[0] } | null
 
-/* ---------------- 整幅重画：字符串序列化（2 位小数） ---------------- */
+/* ---------------- whole redraw: string serialization (2 decimals) ---------------- */
 
-/** 单个形状 → 带两空格缩进的一行（或一组两行）；空串 = 这个形状不进导出 */
+/** One shape → one line with two-space indent (or a pair of lines); empty string = this shape is not exported */
 export function serializeShapeToText(shape: Shape, fontsOf: FontsOf): string {
   const style: string[] = []
   const fill = shape.type === 'line' ? 'none' : shape.fill
@@ -72,7 +74,7 @@ export function serializeShapeToText(shape: Shape, fontsOf: FontsOf): string {
   }
 }
 
-/** 整幅重画：XML 头 + svg 根 + 每个形状一行，文件以换行结尾；画布没有名字，所以不写 <title> */
+/** Whole redraw: XML header + svg root + one line per shape, the file ends with a newline; the canvas has no name, so no <title> is written */
 export function exportFromModel(doc: Doc, fontsOf: FontsOf): string {
   const lines: string[] = []
   lines.push('<?xml version="1.0" encoding="UTF-8"?>')
@@ -88,16 +90,16 @@ export function exportFromModel(doc: Doc, fontsOf: FontsOf): string {
   return lines.join('\n')
 }
 
-/* ---------------- 补丁式导出：DOM 上的就地替换（6 位小数） ---------------- */
+/* ---------------- patched export: in-place replacement on the DOM (6 decimals) ---------------- */
 
 const fmt6 = (v: number): string => fmt(v, 6)
 
-/** 6 位小数版：矩阵 → matrix(a b c d e f) */
+/** The 6-decimal variant: matrix → matrix(a b c d e f) */
 export function matrixToTransform(m: Matrix): string {
   return `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => String(Number(v.toFixed(6)))).join(' ')})`
 }
 
-/** 元素到 root（不含自身、含 root）的累积 transform；style 内 transform 或解析失败判 null */
+/** The accumulated transform from the element up to root (self excluded, root included); a transform inside style, or a parse failure, is judged null */
 export function ancestorMatrixChain(el: Element, root: Element): Matrix | null {
   const chain: Element[] = []
   for (let cur = el.parentElement; cur; cur = cur.parentElement) {
@@ -117,7 +119,7 @@ export function ancestorMatrixChain(el: Element, root: Element): Matrix | null {
   return acc
 }
 
-/** 形状 → 真 SVGElement（6 位小数）；文字缺字体返回 null（调用方保留原节点） */
+/** Shape → a real SVGElement (6 decimals); text without its font returns null (the caller keeps the original node) */
 export function createShapeElement(shape: Shape, fontsOf: FontsOf): Element | null {
   const paint: Record<string, string | number> = {
     fill: shape.type === 'line' ? 'none' : shape.fill,
@@ -176,9 +178,9 @@ export function createShapeElement(shape: Shape, fontsOf: FontsOf): Element | nu
   }
 }
 
-/* ---------------- "改没改"的判据 ---------------- */
+/* ---------------- the "did it change or not" test ---------------- */
 
-/** 键排序的稳定 JSON——baseline 比对与"未改动"判定共用 */
+/** Stable JSON with sorted keys — shared by the baseline comparison and the "untouched" verdict */
 export function canonicalJson(value: unknown): string {
   return JSON.stringify(sortDeep(value))
 }
@@ -194,9 +196,10 @@ function sortDeep(v: unknown): unknown {
 }
 
 /**
- * 形状指纹：归一化后剥掉 id/name/sourceKey/visible 与命令 id，只剩几何+样式。
- * 导入时记为 baseline；导出时与当前形状再算一次比相等——相等就连节点都不动。
- * visible 不进指纹：隐藏只是编辑时的清场，不该让一份原稿在导出时变了写法。
+ * Shape fingerprint: after normalising, strip id/name/sourceKey/visible and the command ids, leaving
+ * geometry + style only.
+ * Recorded as the baseline at import time; recomputed and compared at export time — equal means the node is not touched at all.
+ * visible is not in the fingerprint: hiding is only a view-time clear-out, it must not make a source document change its spelling on export.
  */
 export function shapeSignature(shape: Shape): string {
   const normalized = normalizeDoc({ width: 64, height: 64, shapes: [shape] }, 'en').shapes[0] as
@@ -230,14 +233,14 @@ export interface SourceDocState {
   entries: Map<string, SourceEntryRecord>
 }
 
-/** 祖先 opacity 除法：模型里的透明度已经乘过祖先那份，重建的节点仍挂在同一祖先下 */
+/** Dividing back the ancestor opacity: the model's opacity already multiplied the ancestor's share, and the rebuilt node still hangs under that same ancestor */
 export function divideAncestorOpacity(shape: Shape, entry: SourceEntryRecord): Shape {
   const v = Number(entry.ancestorOpacity)
   if (!(v > 0) || Math.abs(v - 1) < 1e-9) return shape
   return { ...shape, opacity: Math.min(1, Math.max(0, shape.opacity / v)) }
 }
 
-/** 只改几何没改外观时，把原元素上的外观属性整体搬到新元素（含 url(#) 引用与 opacity 还原） */
+/** When only geometry changed and the look did not, move the old element's presentational attributes wholesale onto the new one (including url(#) references and opacity restoration) */
 export function carryOriginalPaint(oldEl: Element, newEl: Element, shape: Shape, entry: SourceEntryRecord): void {
   let baseline: Record<string, unknown>
   try {
@@ -268,7 +271,7 @@ export function carryOriginalPaint(oldEl: Element, newEl: Element, shape: Shape,
   }
 }
 
-/** 同父节点下的已配对元素按模型顺序重排（注释占位法；一处两个以上才处理） */
+/** Reorder paired siblings into model order (the comment-placeholder trick; only handled when one parent holds more than two) */
 export function fixDomOrder(
   workDoc: Document,
   root: Element,
@@ -312,11 +315,13 @@ export interface PatchedExportInput {
 }
 
 /**
- * 补丁式导出；没有来源文档时返回 **null**，调用方回落整幅重画。
+ * The patched export; returns **null** when there is no source document and the caller falls back to the whole redraw.
  *
- * 步骤：覆写根尺寸 → 摘掉根上的 <title>（画布没有名字）→ 已配对元素按模型顺序重排 → 逐形状：
- * 无 entry/查无原节点 → 新元素追到根尾；指纹相等 → 原节点整个不动；改过 → 重建 +
- * 搬外观 + 逆变换保位置（变换链不支持时退化为"摘原节点、挂根尾"）→ 删除模型里已不存在的原节点 → 清配对键。
+ * Steps: overwrite the root size → remove <title> from the root (the canvas has no name) → reorder
+ * paired siblings into model order → per shape:
+ * no entry / node not found → the new element is appended to the root's end; equal fingerprint → the
+ * original node stays completely untouched; changed → rebuild +
+ * move appearance + inverse-transform to keep the position (if the transform chain is unsupported this degrades to "detach the node, append at root end") → remove original nodes no longer in the model → clear the pairing keys.
  */
 export function exportPatched(input: PatchedExportInput): string | null {
   const { source, doc, fontsOf } = input
@@ -386,5 +391,6 @@ function invert6(m: Matrix): Matrix | null {
   }
 }
 
-/** 命令数组序列化到任意精度（pathCode 预览用 2 位，导出用 6 位） */
+/** Serialize a command array at any precision (pathCode preview uses 2 decimals, export uses 6) */
+
 export { commandsToPath }

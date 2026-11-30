@@ -8,40 +8,40 @@ import type { AppApi } from '@airship/contract'
 import type { WslcResult } from '../cli'
 
 /**
- * wsld 用例的公共工装。
+ * Shared harness for the wsld tests.
  *
- * 一切外部事实都由 TestAirship 的后端替身编排：`locate` 决定"这台机器上有没有 wslc"，
- * `run` 决定一次性调用的应答，`start` + `ctl` 决定流式任务什么时候结束、吐出什么。
- * 断言只落在可观察结果上：界面文字、`commands(fake)` 里真实发出的命令行、事件流。
+ * Every external fact is orchestrated by the TestAirship backend stand-in: `locate` decides "does this machine have wslc",
+ * `run` answers the one-shot calls, `start` + `ctl` decide when a streaming job ends and what it emits.
+ * Assertions land only on observable outcomes: UI text, the command lines really emitted in `commands(fake)`, the event stream.
  */
 
 export const WSLC_EXE = 'C:/fake/wslc.exe'
 
-/** 流式任务的一次提交（后端收到的那一份） */
+/** One submission of a streaming job (the one the backend receives) */
 export interface JobCall {
   jobId: string
   args: string[]
 }
 
-/** 用例手里的流式任务：往本窗口推一段输出 / 报一次结束（不给结果就是干净退出） */
+/** A streaming job in the test's hands: push a chunk to this window / report one exit (no result means a clean exit) */
 export interface JobCtl {
   chunk(stream: 'stdout' | 'stderr', text: string): void
   exit(result?: { code?: number | null; signal?: string | null; stdout?: string; stderr?: string }): void
 }
 
 export interface FakeSetup {
-  /** 一次性调用的应答；不给就是干净退出 */
+  /** Answers for one-shot calls; absent means a clean exit */
   run?: (args: string[]) => Partial<WslcResult>
-  /** 流式任务：用例自己拿 ctl 喂 chunk 与 exit */
+  /** Streaming jobs: the test drives chunk and exit through ctl */
   start?: (call: JobCall, ctl: JobCtl) => void
-  /** 这台机器上没有 wslc 时传 null；默认有 */
+  /** Pass null when this machine has no wslc; present by default */
   wslc?: string | null
   confirm?: boolean
 }
 
 export function makeFake(setup: FakeSetup = {}): TestAirship {
   const exe = setup.wslc === undefined ? WSLC_EXE : setup.wslc
-  /** 还在跑的流式任务：kill 要像真后端那样把它结算掉，界面那句"已取消/已停止"才说得出 */
+  /** Still-running streaming jobs: kill must settle them like the real backend, otherwise the UI's "cancelled/stopped" sentence cannot be shown */
   const live = new Map<string, JobCtl>()
   return new TestAirship({
     id: 'airship-wsld',
@@ -78,7 +78,7 @@ export function makeFake(setup: FakeSetup = {}): TestAirship {
         for (const job of live.values()) job.exit({ code: null, signal: 'SIGKILL' })
         return n
       }
-      throw new Error(`工装不认的后端方法：${method}`)
+      throw new Error(`Backend method the harness does not recognize: ${method}`)
     }
   })
 }
@@ -91,16 +91,16 @@ export async function mountWsld(fake: TestAirship, confirm = true): Promise<Moun
   return m
 }
 
-/** 点开的窗口一律收掉：留着上一用例的残骸会让这一用例的界面查询认岔对象 */
+/** Unmount every opened window: leftover DOM from the previous test makes this test's UI queries bind to the wrong node */
 export function unmountAll(): void {
   while (mounted.length > 0) mounted.pop()?.unmount()
 }
 
 /**
- * 装配成应用真正拿到的 AppApi。
+ * Assemble the AppApi the application really receives.
  *
- * 替身的 `.api` 是把实例摊开成一个对象，原型上的方法（on / paths / theme）跟着丢了，
- * 而 wsld 要订阅后端推来的事件——所以这里把这三颗补回来，语义仍然由替身自己判。
+ * The stand-in's `.api` spreads the instance into a plain object, so prototype methods (on / paths / theme) get lost,
+ * while wsld subscribes to events pushed by the backend — hence these three are wired back here, semantics still decided by the stand-in itself.
  */
 export function appApiOf(fake: TestAirship): AppApi {
   return {
@@ -111,17 +111,17 @@ export function appApiOf(fake: TestAirship): AppApi {
   }
 }
 
-/** 按 data-test 点：文本相同的多颗键（行上的「启动」与详情头部的「启动」）靠它区分 */
+/** Tap by data-test: it separates buttons that share the same text (the row's "Start" and the detail header's "Start") */
 export async function tap(m: Mount, name: string): Promise<void> {
   const el = m.field(name)
-  if (!el) throw new Error(`界面上找不到名为「${name}」的控件`)
+  if (!el) throw new Error(`No control named "${name}" found on screen`)
   await act(async () => {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   })
   await m.settle()
 }
 
-/** 把确认框的问话抄下来，并按用例给的答案答它 */
+/** Record the confirm dialog's question and answer it with the test's chosen verdict */
 export function askConfirm(answer: boolean): string[] {
   const asked: string[] = []
   Object.defineProperty(globalThis, 'confirm', {
@@ -135,7 +135,7 @@ export function askConfirm(answer: boolean): string[] {
   return asked
 }
 
-/** 真发出的命令行，形如 `wslc list -a --format json`；册子里允许出现命令行，那是系统边界 */
+/** The command lines actually emitted, shaped like `wslc list -a --format json`; the booklets may quote command lines — that is the system boundary */
 export function commands(fake: TestAirship): string[] {
   return fake.backendCalls
     .filter((call) => call.method === 'run' || call.method === 'start')
@@ -146,11 +146,11 @@ export function countOf(fake: TestAirship, needle: string): number {
   return commands(fake).filter((line) => line.includes(needle)).length
 }
 
-/* ---------------- 真样本 ---------------- */
+/* ---------------- real samples ---------------- */
 
 /**
- * wslc 3.0.1 的真实输出，跟着用例放在本目录的 fixtures/ 下。
- * 解析类断言一律吃这些样本，不手搓假 JSON——真输出换个排版也要能被吃下，那才是要钉的东西。
+ * Real wslc 3.0.1 output, kept in this directory's fixtures/ beside the tests.
+ * Parsing assertions always consume these samples instead of hand-made fake JSON — what must be pinned is that a real output re-laid-out still parses.
  */
 export const sample = (name: string): string => readFileSync(join(__dirname, 'fixtures', name), 'utf8')
 
@@ -167,7 +167,7 @@ export const logsUsage = (): string => sample('wslc-logs-usage-error.txt')
 export const pullNew = (): string => sample('wslc-pull-new.txt')
 export const pullUpToDate = (): string => sample('wslc-pull-uptodate.txt')
 
-/** 按行拆开 NDJSON 样本（真实字段形态，改哪一格自己说） */
+/** Split an NDJSON sample into rows (real field shapes; say which cell you changed yourself) */
 export function rows(text: string): Record<string, unknown>[] {
   return text
     .split('\n')
@@ -180,13 +180,13 @@ export const ndjson = (list: readonly Record<string, unknown>[]): string =>
   list.map((row) => JSON.stringify(row)).join('\n')
 
 /**
- * 两台容器：一台在跑、一台已停，字段全抄真样本，只换标识与状态。
- * 真样本本身各自只有一行，够不上"排序"这类要看两行以上的判据。
+ * Two containers: one running, one stopped — fields copied wholesale from the real samples, only identifiers and states swapped.
+ * Each real sample holds a single line, not enough for judgments like ordering that need two or more.
  */
 export function twoContainers(): string {
   const [running] = rows(listRunning())
   const [exited] = rows(listExited())
-  if (!running || !exited) throw new Error('真样本读不出容器行')
+  if (!running || !exited) throw new Error('The real sample yields no container row')
   return ndjson([
     { ...running, ID: 'bbbb22222222', Names: 'zeta', State: 'running', Status: 'Up Less than a second' },
     {
@@ -200,10 +200,10 @@ export function twoContainers(): string {
   ])
 }
 
-/** 同一个镜像 ID 带两个标签：真样本里那两行改出来的 */
+/** One image ID carrying two tags: derived from the two lines in the real sample */
 export function twoTags(): string {
   const [busy] = rows(imagesNdjson())
-  if (!busy) throw new Error('真样本读不出镜像行')
+  if (!busy) throw new Error('The real sample yields no image row')
   return ndjson([
     { ...busy, Tag: 'latest' },
     { ...busy, Tag: 'backup' },

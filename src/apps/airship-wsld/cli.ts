@@ -2,28 +2,31 @@ import { cleanWslcError, parseContainers, parseImages, type RawContainer, type R
 import type { AppApi } from '@airship/contract'
 
 /**
- * wslc 那一侧的门。
+ * The door to the wslc side.
  *
- * 命令行在这里拼，进程交给应用随包自带的后端（同目录 `backend.ts`）去起，界面只管要数据和听结果：
- *   - 一次性读（列表、查看日志、拉取收尾）走 `run`；
- *   - 要看得见"正在做"的动作（起停删、实时日志、删除镜像）走 `start`，
- *     结束由后端推回来的 `job:exit` 说了算——不然界面没法把"进行中"这段摆出来。
+ * Command lines are assembled here; spawning processes is left to the backend that ships with the
+ * package (same directory, `backend.ts`), and the UI only asks for data and listens for results:
+ *   - one-shot reads (lists, log fetches, pull wrap-up) go through `run`;
+ *   - actions that must show "in progress" (start/stop/remove, live logs, image deletion) go
+ *     through `start`, and the backend's `job:exit` event alone decides when they end — otherwise
+ *     the UI cannot render that "in progress" stretch.
  *
- * 可执行文件由后端定位（三份来路见那个文件）：拿不到就按"这台机器上没有"处理，
- * 渲染侧从头到尾不知道 wslc 落在哪个目录，也不自己去摸一条路径出来跑。
+ * The executable is located by the backend (the three lookup sources are documented there): no
+ * hit means "not on this machine". The render side never learns which directory wslc lives in,
+ * and never probes a path of its own to run.
  */
 
-/** 后端 run / job:exit 的回话形状（写在这里的是应用自己的读法） */
+/** Shape of the backend's run / job:exit replies (this is the app's own reading of them) */
 export interface WslcResult {
   code: number | null
   signal: string | null
   stdout: string
   stderr: string
-  /** 起不来时的原因（连进程都没开成，没有退出码） */
+  /** Reason it failed to launch (the process never started, so there is no exit code) */
   error?: string
 }
 
-/** 后端推来的一条流式输出 */
+/** One streamed output chunk pushed by the backend */
 export interface WslcChunk {
   jobId: string
   stream: 'stdout' | 'stderr'
@@ -32,13 +35,13 @@ export interface WslcChunk {
 
 export type WslcExit = WslcResult & { jobId: string }
 
-/** 定位不到 wslc 时给用户的句子：说清下一步该怎么办，而不是一堆报错 */
+/** The sentence shown when wslc cannot be located: state the next step, not a pile of errors */
 export const WSLC_MISSING =
-  '这台机器上没有 wslc：请安装并启用 WSL 3（自带 wslc.exe），或设环境变量 AIRSHIP_WSLC_PATH 指向它的完整路径。'
+  'wslc is not available on this machine: install and enable WSL 3 (it ships wslc.exe), or set the AIRSHIP_WSLC_PATH environment variable to its full path.'
 
-/* ---------------- 命令行 ---------------- */
+/* ---------------- command lines ---------------- */
 
-/** `wslc list -a --format json`：含已停止的容器，一次读全 */
+/** `wslc list -a --format json`: includes stopped containers, one read gets them all */
 export const listContainersArgs = (): string[] => ['list', '-a', '--format', 'json']
 
 /** `wslc images --format json` */
@@ -47,21 +50,21 @@ export const listImagesArgs = (): string[] => ['images', '--format', 'json']
 export type ContainerActionName = 'start' | 'stop' | 'restart' | 'remove'
 
 /**
- * 容器动作。ID 为空一步都不迈；删除运行中的容器必须 `-f`，
- * 不加会被引擎以"容器正在运行"拒绝（实测 WSLC_E_CONTAINER_IS_RUNNING）。
+ * Container actions. An empty ID takes no step at all; removing a running container needs `-f`,
+ * otherwise the engine refuses it with "container is running" (observed: WSLC_E_CONTAINER_IS_RUNNING).
  */
 export function containerActionArgs(action: ContainerActionName, id: string, force = false): string[] {
   const target = id.trim()
-  if (target.length === 0) throw new Error('容器 ID 不能为空。')
+  if (target.length === 0) throw new Error('Container ID must not be empty.')
   return action === 'remove' && force ? ['remove', '-f', target] : [action, target]
 }
 
-/** `wslc pull <引用>`：不用 -q，详细输出末尾那行 Status: 能区分"新下载"和"本来就最新" */
+/** `wslc pull <reference>`: no -q — the trailing Status: line in the detailed output tells a fresh download from "already up to date" */
 export function pullArgs(reference: string): string[] {
   return ['pull', requireReference(reference)]
 }
 
-/** `wslc rmi [-f] <引用>`：一次只交一个引用——实测多交时遇到第一个失败就停手 */
+/** `wslc rmi [-f] <reference>`: one reference per call — observed: with several, wslc stops at the first failure */
 export function rmiArgs(reference: string, force = false): string[] {
   const target = requireReference(reference)
   return force ? ['rmi', '-f', target] : ['rmi', target]
@@ -69,32 +72,33 @@ export function rmiArgs(reference: string, force = false): string[] {
 
 function requireReference(reference: string): string {
   const trimmed = reference.trim()
-  if (trimmed.length === 0) throw new Error('镜像引用不能为空。')
+  if (trimmed.length === 0) throw new Error('Image reference must not be empty.')
   return trimmed
 }
 
-/* ---------------- 日志请求 ---------------- */
+/* ---------------- log requests ---------------- */
 
-/** 行数取这个值表示"全部"，此时不发 `-n` */
+/** This line-count value means "all"; no `-n` is sent then */
 export const ALL_LINES = 0
 
-/** 界面上能选的那几档（顺序即下拉顺序，末尾是"全部"） */
+/** The choices the dropdown offers (array order = dropdown order; the last one is "All") */
 export const TAIL_CHOICES: readonly number[] = [100, 200, 500, 1000, 2000, ALL_LINES]
 
 export const DEFAULT_TAIL_LINES = 200
 
-/** 再大也只是把无意义的数字发给 CLI */
+/** Anything larger only sends a meaningless number to the CLI */
 export const MAX_TAIL_LINES = 100_000
 
 /**
- * 一次日志请求。两种读法各一档：查看模式带行数，实时模式带起点，
- * 走错档（跟着却拿不到起点）在拼命令那一步就拦下。
+ * One log request. Two reading modes, one shape each: view mode carries a line count, live mode
+ * carries a start point. Picking the wrong mode (live without a usable start point) is stopped at
+ * the command-assembly step.
  */
 export type LogQuery =
   | {
       follow: false
       containerRef: string
-      /** 查看模式要看尾部几行；0 表示全部，此时不发 -n */
+      /** How many trailing lines view mode asks for; 0 means all, and no -n is sent then */
       tailLines: number
       timestamps: boolean
     }
@@ -102,28 +106,28 @@ export type LogQuery =
       follow: true
       containerRef: string
       timestamps: boolean
-      /** 实时模式的起点（Unix 秒）：跟随必须给，否则 wslc 会把全部历史冲出来 */
+      /** Live-mode start point (Unix seconds): following requires it, otherwise wslc dumps the whole history */
       sinceEpochSeconds?: number
     }
 
 export const tailLabel = (lines: number): string =>
-  lines === ALL_LINES ? '全部' : `最近 ${lines} 行`
+  lines === ALL_LINES ? 'All' : `Last ${lines} lines`
 
 /**
- * 拼 `logs [-f] [-t] [--since 起点] [-n 行数] <容器>`，顺序固定。
+ * Assembles `logs [-f] [-t] [--since start] [-n lines] <container>`, fixed order.
  *
- * 非法输入在这一步就挡下来：实测 `wslc logs -n 0` / `-n abc` 只换回 8 行 usage
- * 加退出码 1，对使用者毫无价值。
+ * Illegal input is stopped here: observed, `wslc logs -n 0` / `-n abc` only returns 8 lines of
+ * usage plus exit code 1 — worthless to the user.
  */
 export function logsArgs(query: LogQuery): string[] {
   const reference = query.containerRef.trim()
-  if (reference.length === 0) throw new Error('容器标识不能为空。')
+  if (reference.length === 0) throw new Error('Container reference must not be empty.')
 
   const args = ['logs']
   if (query.follow) {
     const since = query.sinceEpochSeconds
     if (typeof since !== 'number' || !Number.isInteger(since) || since <= 0) {
-      throw new Error('实时日志要给起点，否则会把全部历史都冲出来。')
+      throw new Error('Live logs need a start point, otherwise the whole history would be dumped.')
     }
     args.push('-f')
     if (query.timestamps) args.push('-t')
@@ -136,7 +140,7 @@ export function logsArgs(query: LogQuery): string[] {
         query.tailLines < ALL_LINES ||
         query.tailLines > MAX_TAIL_LINES
       ) {
-        throw new Error(`日志行数得是 ${ALL_LINES}（表示全部）到 ${MAX_TAIL_LINES} 之间的整数。`)
+        throw new Error(`Log line count must be an integer between ${ALL_LINES} (meaning all) and ${MAX_TAIL_LINES}.`)
       }
       args.push('-n', String(query.tailLines))
     }
@@ -145,14 +149,14 @@ export function logsArgs(query: LogQuery): string[] {
   return args
 }
 
-/** 点下"实时日志"那一刻的起点（Unix 秒） */
+/** The start point (Unix seconds) at the moment "Live logs" is clicked */
 export const nowEpochSeconds = (): number => Math.floor(Date.now() / 1000)
 
-/* ---------------- 起进程 ---------------- */
+/* ---------------- spawning processes ---------------- */
 
 let jobSeq = 0
 
-/** 任务标识在同一应用内要唯一，结束后由后端把那份记录摘掉 */
+/** Job ids must be unique within one app; the backend drops the record once the job ends */
 export function nextJobId(kind: string): string {
   jobSeq += 1
   return `${kind}-${jobSeq}`
@@ -160,9 +164,9 @@ export function nextJobId(kind: string): string {
 
 export interface WslcRunner {
   readonly api: AppApi
-  /** 一次性跑完，拿退出码与全文 */
+  /** Run to completion in one shot, get the exit code and the full text */
   run(args: string[]): Promise<WslcResult>
-  /** 后台跑，输出与结束由事件回流（提交就已应答，不等 wslc 跑完） */
+  /** Run in the background; output and completion flow back as events (the reply arrives at submission, not at wslc's exit) */
   start(jobId: string, args: string[]): Promise<unknown>
   kill(jobId: string): Promise<boolean>
 }
@@ -181,8 +185,9 @@ export function makeRunner(api: AppApi): WslcRunner {
 }
 
 /**
- * 从后端推来的事件里认出某个任务的一条消息（`method` 对不上或没有任务号就给 null）。
- * 后端的主动消息都裹在 `backend:event` 里，视图层不必各自认这层壳。
+ * Recognize one message for a given job from the events the backend pushes (null when the
+ * `method` does not match or there is no job id). All backend-initiated messages are wrapped in
+ * `backend:event`; view layers should not each unwrap that shell themselves.
  */
 export function jobEvent<T>(event: { kind: string; method?: string; payload?: unknown }, method: string): T | null {
   if (event.kind !== 'backend:event' || event.method !== method) return null
@@ -190,20 +195,20 @@ export function jobEvent<T>(event: { kind: string; method?: string; payload?: un
   return typeof hit?.jobId === 'string' ? (event.payload as T) : null
 }
 
-/** 非 0 退出一律换成清洗过的那句人话（见 parse.ts 的错误清洗） */
+/** Any non-zero exit becomes the cleaned-up human sentence (see the error cleaning in parse.ts) */
 async function mustSucceed(runner: WslcRunner, args: string[], stdoutOf: (r: WslcResult) => string): Promise<string> {
   const result = await runner.run(args)
   if (result.code !== 0) throw new Error(cleanWslcError(result.stderr))
   return stdoutOf(result)
 }
 
-/** 本机容器（含已停止的） */
+/** This machine's containers (stopped ones included) */
 export async function loadContainers(runner: WslcRunner): Promise<RawContainer[]> {
   const stdout = await mustSucceed(runner, listContainersArgs(), (r) => r.stdout)
   return parseContainers(stdout)
 }
 
-/** 本机镜像：一个"仓库:标签"是一行，同一镜像 ID 可以占好几行 */
+/** This machine's images: one "repo:tag" is one row, and one image ID can span several rows */
 export async function loadImages(runner: WslcRunner): Promise<RawImage[]> {
   const stdout = await mustSucceed(runner, listImagesArgs(), (r) => r.stdout)
   return parseImages(stdout)

@@ -1,10 +1,10 @@
-# 版本号管理
+# Version numbering
 
-目前本项目有两类包体：
+The project currently has two kinds of packages:
 
-1. 基础包。包括 `@airship/contract`, `@airship/sdk`, `@airship/cli`, `create-airship-app` 等
-2. 应用包。在 `src/apps` 目录下。
+1. Base packages: `@airship/contract`, `@airship/sdk`, `@airship/cli`, `create-airship-app`, etc.
+2. App packages: under the `src/apps` directory.
 
-我们约定版本号演进是这样的：基础包的版本号统一一致演进，应用包的版本号各自演进。
+The agreed convention is: the base packages' version numbers evolve together, unified; the app packages' version numbers evolve independently.
 
-此外，我们说增加版本号的时候，没有明确说明的时候，总是增加 patch 号，而不是增加 major 和 minor。
+Also, when we say "bump the version" without further specification, we always mean bumping the patch number, never the major or minor.

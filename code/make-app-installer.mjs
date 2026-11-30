@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 /**
- * airship 应用安装器生成器（仓库内驱动）—— 把 dist-apps/<id>.airship 裹成一枚每用户 setup.exe。
+ * The airship app installer generator (in-repo driver) — wraps dist-apps/<id>.airship into one per-user setup.exe.
  *
- * 流水本身住在 @airship/cli（src/cli/lib/installer.mjs），外部作者与这里跑的是同一份；
- * 这个文件只做仓库特有的三件事：
- *   - 名单与版本：应用清单来自 code/app-dirs.mjs，版本读 src/apps/<id>/package.json；
- *   - makensis：用 electron-builder 缓存里那份（just build-runtime 第一次会下载它）；
- *   - 落点：release/apps/ 与产物同名 .sha256。
+ * The pipeline itself lives in @airship/cli (src/cli/lib/installer.mjs); external authors and this entry
+ * run the same copy. This file only does the three repo-specific things:
+ *   - roster and version: the app list comes from code/app-dirs.mjs, the version is read from src/apps/<id>/package.json;
+ *   - makensis: use the copy in the electron-builder cache (just build-runtime downloads it on first run);
+ *   - landing spot: release/apps/ plus a same-named .sha256 next to each artifact.
  *
- * 契约在 src/apps/specs/package.md（PK-031 ~ PK-035）。措辞全部从 @airship/contract 烘进脚本，
- * 图标取包根那份 icon.ico（PK-036，产包时随应用目录那张源图一起备好的），安装器只取不转——
- * 全仓已没有任何转图标的脚本。
+ * The contract is src/apps/specs/package.md (PK-031 ~ PK-035). All wording is baked into the script from
+ * @airship/contract, and the icon is the icon.ico taken from the package root (PK-036, prepared at pack time
+ * alongside the source image from the app directory) — the installer only takes it, never converts.
+ * There is no icon-conversion script left anywhere in the repo.
  *
- * 用法：node code/make-app-installer.mjs <id>    只出那一个（`just app-installer <id>` 会先产它的包再调它）
- *       node code/make-app-installer.mjs         不给 id 就出全部，名单与产包同源（code/app-dirs.mjs）
- * 产物：release/apps/<id>-Setup-<版本>.exe + 同名 .sha256。
+ * Usage: node code/make-app-installer.mjs <id>    only that one (`just app-installer <id>` packs its package first, then calls this)
+ *        node code/make-app-installer.mjs         no id means all apps — same roster source as packing (code/app-dirs.mjs)
+ * Artifacts: release/apps/<id>-Setup-<version>.exe + same-named .sha256.
  */
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
@@ -28,11 +29,11 @@ export { installerScript, nsisText }
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)))
 
-/** makensis 用 electron-builder 缓存里那份：nsis-<版本>/<hash>/Bin/makensis.exe */
+/** makensis is the copy in the electron-builder cache: nsis-<version>/<hash>/Bin/makensis.exe */
 function findMakensisInCache() {
   const cache = join(process.env.LOCALAPPDATA ?? '', 'electron-builder', 'Cache')
-  const hint = '先跑一次 just build-runtime（electron-builder 会下载 NSIS 到缓存），再回来产应用安装器。'
-  if (!existsSync(cache)) throw new Error(`找不到 electron-builder 的缓存目录。${hint}`)
+  const hint = 'run just build-runtime once first (electron-builder downloads NSIS into the cache), then come back to build the app installers.'
+  if (!existsSync(cache)) throw new Error(`cannot find the electron-builder cache directory. ${hint}`)
   for (const dir of readdirSync(cache)) {
     if (!dir.startsWith('nsis-') || dir.startsWith('nsis-resources')) continue
     const root = join(cache, dir)
@@ -44,17 +45,17 @@ function findMakensisInCache() {
       }
     }
   }
-  throw new Error(`electron-builder 缓存里没有 makensis。${hint}`)
+  throw new Error(`no makensis inside the electron-builder cache. ${hint}`)
 }
 
-/** 一个应用的安装器：读那份归档的版本与落点规矩，流水交给 @airship/cli */
+/** One app's installer: read that archive's version and the landing-spot conventions, hand the pipeline to @airship/cli */
 function installerFor(id) {
   const appPkgPath = join(SRC_APPS, id, 'package.json')
-  if (!existsSync(appPkgPath)) throw new Error(`没有这个应用：src/apps/${id}/package.json 不在`)
+  if (!existsSync(appPkgPath)) throw new Error(`no such app: src/apps/${id}/package.json is not there`)
   const version = JSON.parse(readFileSync(appPkgPath, 'utf8')).version
 
   const archive = join(repo, 'dist-apps', `${id}${PACKAGE_SUFFIX}`)
-  if (!existsSync(archive)) throw new Error(`没有 ${id} 的包：先跑 just build-apps`)
+  if (!existsSync(archive)) throw new Error(`no package for ${id}: run just build-apps first`)
 
   buildInstaller({
     archivePath: archive,
@@ -67,27 +68,27 @@ function installerFor(id) {
 }
 
 async function cli() {
-  // 不给 id 就是全部应用：名单与 just build-apps 同源（code/app-dirs.mjs），
-  // 所以 just build 出来的包与安装器必然是一批东西，不会一个八个、一个七个。
+  // No id means every app: the roster shares its source with just build-apps (code/app-dirs.mjs),
+  // so the packages and installers that just build produces must come from one batch — never eight here, seven there.
   const wanted = process.argv.slice(2).filter((a) => !a.startsWith('-'))
   if (wanted.length > 1) {
-    throw new Error('用法：node code/make-app-installer.mjs [<id>]（不给 id 就是全部应用，一次一个请走 just app-installer <id>）')
+    throw new Error('usage: node code/make-app-installer.mjs [<id>] (no id means every app; for one at a time use just app-installer <id>)')
   }
   if (wanted.length === 1 && !APP_ID_PATTERN.test(wanted[0])) {
-    throw new Error('用法：node code/make-app-installer.mjs <id>（id 要是小写字母开头的那一档形状）')
+    throw new Error('usage: node code/make-app-installer.mjs <id> (the id must have the lowercase-letter-starting shape)')
   }
   const ids = wanted.length === 1 ? wanted : appIds()
-  if (ids.length === 0) throw new Error('src/apps 下一个完整的应用都没有（名单判据见 code/app-dirs.mjs）')
-  // 全量名单时先问"有没有目录只差那张源图"：不在名单里就是这枚安装器凭空少一个应用
+  if (ids.length === 0) throw new Error('not a single complete app under src/apps (the roster judgment lives in code/app-dirs.mjs)')
+  // When producing the full roster, first ask "is any directory missing just the source image": if it drops off the roster, this run silently builds one installer fewer for that app
   if (wanted.length === 0) {
     const stalled = incompleteApps()
     if (stalled.length > 0) throw new Error(incompleteAppsMessage(stalled))
   }
-  if (ids.length > 1) console.log(`产 ${ids.length} 枚应用安装器 → release/apps`)
+  if (ids.length > 1) console.log(`building ${ids.length} app installers → release/apps`)
   for (const id of ids) installerFor(id)
 }
 
-// 直接跑就进 CLI，被用例 import 就不动（与 pack-app.mjs 同一个做法）。
+// Run directly and it enters the CLI; imported by a test case and it does nothing (same arrangement as pack-app.mjs).
 const selfPath = fileURLToPath(import.meta.url)
 const invokedDirectly = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(selfPath)
 if (invokedDirectly) {

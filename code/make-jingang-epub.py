@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""造一个带内嵌封面的最小 EPUB，用来复现与验证"书架封面显示"。
+"""Build a minimal EPUB with an embedded cover, to reproduce and verify "shelf cover display".
 
-为什么要有这个脚本：封面那条路（foliate getCover → 写进 covers/ → 渲染侧 <img>）
-只有拿真 EPUB 跑一遍才看得见，手搓假数据验不到。
+Why this script exists: the cover path (foliate getCover -> written into covers/ -> <img> on the render
+side) is only visible by running a real EPUB through it — hand-made fake data does not reach it.
 
-正文是《金刚经》（姚秦鸠摩罗什译本）的**节选**，只取开篇与几段人人认得的四句偈，
-不是全本；这个文件的用途是测试样本，别当经文读。
-封面图直接用仓库里真实的 src/runtime/assets/icon.png——不自己画图。
+The body text is an **excerpt** of the Diamond Sutra (姚秦鸠摩罗什译本), only the opening plus a few
+widely known four-line gathas — not the full text; this file is test material, not scripture to read.
+The cover image is a real file from the repo: src/runtime/assets/icon.png — nothing is drawn by hand.
 
-用法：python code/make-jingang-epub.py
-产物：src/apps/airship-reader/tests/fixtures/金刚经.epub
+Usage: python code/make-jingang-epub.py
+Output: src/apps/airship-reader/tests/fixtures/金刚经.epub
 """
 
 import io
@@ -24,7 +24,7 @@ BOOK_ID = 'urn:uuid:6b9d2f4a-1f0e-4c1a-9d3b-0d6e2f7a1b55'
 TITLE = '金刚经（测试节选）'
 AUTHOR = '鸠摩罗什译（节选）'
 
-# 节选：开篇 + 三段流传最广的经文。只作测试文本用。
+# Excerpt: the opening + the three most widely circulated passages. Test text only.
 CHAPTERS = [
     (
         '开篇',
@@ -100,7 +100,7 @@ def opf(items: list[tuple[str, str, str, str]]) -> str:
     <dc:creator id="creator">{AUTHOR}</dc:creator>
     <dc:language>zh-CN</dc:language>
     <meta property="dcterms:modified">2026-11-06T00:00:00Z</meta>
-    <!-- 封面：EPUB3 用 properties，EPUB2 用 meta name="cover"，两条都给，foliate 认哪条都能拿到 -->
+    <!-- Cover: EPUB3 uses properties, EPUB2 uses meta name="cover"; both are written so foliate finds it either way -->
     <meta name="cover" content="cover-image"/>
   </metadata>
   <manifest>
@@ -161,7 +161,7 @@ def build() -> None:
         cover_bytes = f.read()
 
     with zipfile.ZipFile(OUT, 'w') as z:
-        # mimetype 必须是第一个条目且不压缩，否则部分阅读器不认
+        # mimetype must be the first entry, stored uncompressed, or some readers refuse the file
         z.writestr(zipfile.ZipInfo('mimetype'), MIMETYPE)
         z.writestr('META-INF/container.xml', CONTAINER)
         z.writestr('OEBPS/content.opf', opf(items))
@@ -172,7 +172,7 @@ def build() -> None:
         for n, (t, ps) in enumerate(chapters, 1):
             z.writestr(f'OEBPS/ch{n:02d}.xhtml', xhtml(t, ps))
 
-    print(f'已生成 {OUT}  {os.path.getsize(OUT)} 字节，章节 {len(chapters)} 节，封面 {len(cover_bytes)} 字节')
+    print(f'generated {OUT}  {os.path.getsize(OUT)} bytes, {len(chapters)} sections, cover {len(cover_bytes)} bytes')
 
 
 if __name__ == '__main__':

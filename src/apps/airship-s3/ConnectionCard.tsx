@@ -4,17 +4,20 @@ import { DEFAULT_ENDPOINT, DEFAULT_REGION, type Source, type SourceInput } from 
 import './icons.ts'
 
 /**
- * 连接卡：一个源的五个格子。
+ * The connection card: five fields for one source.
  *
- * 标签在左、输入在同一行，五行共用一个网格——标签列按内容宽、输入列吃下剩下的空间，
- * 不写死宽度（中文标签三个字与"Access Key"六个字各占多少本来就不该由代码定）。
- * 错误条与按钮行都在这个网格之外：它们横穿整张卡，混进网格里会把标签列撑宽、
- * 把输入格挤成一个字宽。
+ * Label left, input on the same row; all five rows share one grid — the label column
+ * hugs its content, the input column swallows the rest. No fixed widths (how much a
+ * three-character label versus "Access Key" deserves was never code's call).
+ * The error strip and the button row stay outside that grid: they run across the whole
+ * card, and mixing them in would stretch the label column and squeeze an input to one
+ * character wide.
  *
- * 新增与编辑走同一张卡：带着 `current` 就是编辑那一个源（名字可以改），不给就是新增。
- * 卡顶的 title 念得出是哪一种（「添加源」/「修改源」，判据见册子 OS-062）；
- * 底部三颗：删掉靠左，取消与保存靠右（取消在前、保存在后）。
- * 重名由应用层判（它才知道列表里已有谁），卡片只管这五个格子。
+ * Add and edit share one card: with `current` it edits that source (the name may change);
+ * without it, it adds. The card title says which one (「Add source」/「Edit source」,
+ * criterion OS-062 in the book). Three buttons at the bottom: delete far left, cancel and
+ * save far right (cancel before save). Duplicate names are judged by the app layer (only
+ * it knows who is already in the list); the card only minds these five fields.
  */
 export function ConnectionCard({
   current,
@@ -28,7 +31,7 @@ export function ConnectionCard({
   error: string
   busy: boolean
   onCancel?: () => void
-  /** 只有编辑一个已有的源时才有：删掉它就在这张卡里，改哪个删哪个 */
+  /** Only present when editing an existing source: it is deleted from this card — whichever one you edit is the one removed */
   onRemove?: () => void
   onSubmit: (input: SourceInput) => void
 }): JSX.Element {
@@ -42,21 +45,21 @@ export function ConnectionCard({
 
   return (
     <div className="s3__card">
-      <p className="s3__card-title">{current ? '修改源' : '添加源'}</p>
+      <p className="s3__card-title">{current ? 'Edit source' : 'Add source'}</p>
       <div className="s3__fields">
         <div className="s3__field">
-          <label htmlFor="s3-name">名字</label>
+          <label htmlFor="s3-name">Name</label>
           <input
             className="input"
             id="s3-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && submit()}
-            placeholder="家里的 RustFS"
+            placeholder="Home RustFS"
           />
         </div>
         <div className="s3__field">
-          <label htmlFor="s3-endpoint">端点</label>
+          <label htmlFor="s3-endpoint">Endpoint</label>
           <input
             className="input"
             id="s3-endpoint"
@@ -67,7 +70,7 @@ export function ConnectionCard({
           />
         </div>
         <div className="s3__field">
-          <label htmlFor="s3-region">区域</label>
+          <label htmlFor="s3-region">Region</label>
           <input
             className="input"
             id="s3-region"
@@ -102,16 +105,16 @@ export function ConnectionCard({
       {error !== '' ? <p className="s3__error">{error}</p> : null}
       <div className="s3__card-foot">
         {onRemove ? (
-          <button type="button" className="icon-btn icon-btn--danger s3__card-del" data-test="source-remove" title="删掉这个源" aria-label="删掉这个源" onClick={onRemove}>
+          <button type="button" className="icon-btn icon-btn--danger s3__card-del" data-test="source-remove" title="Remove this source" aria-label="Remove this source" onClick={onRemove}>
             <Icon icon="lucide:trash-2" width="16" height="16" aria-hidden="true" />
           </button>
         ) : null}
         {onCancel ? (
-          <button type="button" className="icon-btn" title="取消" aria-label="取消" onClick={onCancel}>
+          <button type="button" className="icon-btn" title="Cancel" aria-label="Cancel" onClick={onCancel}>
             <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
           </button>
         ) : null}
-        <button type="button" className="icon-btn s3__ibtn--go" title={current ? '存下' : '连上'} aria-label={current ? '存下' : '连上'} disabled={busy} onClick={submit}>
+        <button type="button" className="icon-btn s3__ibtn--go" title={current ? 'Save' : 'Connect'} aria-label={current ? 'Save' : 'Connect'} disabled={busy} onClick={submit}>
           <Icon icon="lucide:check" width="16" height="16" aria-hidden="true" />
         </button>
       </div>

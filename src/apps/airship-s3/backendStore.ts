@@ -17,44 +17,52 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { Source } from './connection.ts'
 
 /**
- * 后端进程里的全部网络活：与对象存储端点说话，也搬本地文件的字节。
+ * All the networking work inside the backend process: talking to the object-storage
+ * endpoint, and moving local file bytes.
  *
- * 这一族从前住在渲染进程（`client.ts` + `transfer.ts` + 那条 `net` 声明），
- * 2026-11-24 整族搬到这里：窗口不再直连外部服务，SDK 的 fetch 换成后端进程的 HTTPS 模块，
- * CSP 与同源策略都不需要为它放宽——所以这份文件里没有一处 `fetch`。
+ * This family used to live in the renderer (`client.ts` + `transfer.ts` + that `net`
+ * declaration); on 2026-11-24 it moved here wholesale: the window no longer connects
+ * to external services directly, the SDK's fetch runs over the backend process's HTTPS
+ * module, and neither CSP nor same-origin policy needs relaxing for it — which is why
+ * there is not a single `fetch` in this file.
  *
- * 业务全在可换的 io 上过：`backend.ts` 喂真文件系统，用例把同一份 `handle`
- * 接在替身的内存卷上跑（端点侧仍对真 HTTP 假端点说话，判据不变）。
+ * The business logic runs entirely over the swappable io: `backend.ts` feeds it the real
+ * filesystem, while the test suite runs the same `handle` against an in-memory stand-in
+ * volume (the endpoint side still speaks to a real HTTP fake — the criteria are unchanged).
  *
- * 两处是照着**真端点**调出来的，不是照文档写的，改之前先连一次 RustFS 看看：
+ * Two decisions were tuned against **a real endpoint**, not read off the docs — connect
+ * to a RustFS once before changing them:
  *
- *   - `forcePathStyle`：桶名在路径里，不在主机名里（自建端点普遍只认这种）；
- *   - 校验和两档：SDK 3.750 之后默认给 PutObject 带上 CRC32 校验和，
- *     并按响应里的校验和做校验——S3 兼容端点大多不认这套，请求会在服务端被拒成一句看不懂的 XML。
- *     `WHEN_REQUIRED` 才是"只在协议要求时才带"，也就是不带。
+ *   - `forcePathStyle`: the bucket name is in the path, not the hostname (self-hosted
+ *     endpoints almost universally accept only this);
+ *   - the two checksum tiers: since SDK 3.750 PutObject carries a CRC32 checksum by
+ *     default and validates the response's — most S3-compatible endpoints reject that
+ *     with an unreadable XML error. `WHEN_REQUIRED` means "send one only when the
+ *     protocol requires it" — i.e. don't.
  *
- * 调用**无状态**：每一次都把连接（端点、密钥）随载荷带进来，后端自己不记。
- * 后端进程崩了再拉起，不需要"恢复会话"——这是它随窗口生死也不伤数据的底气。
+ * Calls are **stateless**: every one brings its connection (endpoint, keys) in with the
+ * payload; the backend stores nothing itself. If the process dies and is respawned there
+ * is no "session to restore" — that is what makes dying with the window safe for data.
  */
 
 export interface BucketRow {
   name: string
-  /** ISO 串；有的自建端点不返回创建时间，留空就不在界面上念 */
+  /** ISO string; some self-hosted endpoints never return a creation date — with none, the UI says none */
   createdAt: string
 }
 
-/** 对象列表里的一行：要么是"目录"（公共前缀），要么是一个对象 */
+/** One row in the object list: either a "directory" (common prefix) or an object */
 export interface ObjectRow {
   kind: 'prefix' | 'object'
-  /** 目录行给的是前缀本身，对象行给的是键 */
+  /** A directory row carries the prefix itself; an object row carries the key */
   key: string
-  /** 界面上念的那一段名字：去掉当前前缀后的头一段（目录行带尾斜杠） */
+  /** The name the UI reads out: the first segment after the current prefix (directory rows keep the trailing slash) */
   label: string
   size: number
   lastModified: string
 }
 
-/** 一段对象，加上"还有下一段"那一点信息 */
+/** A batch of objects, plus the hint that "there is a next batch" */
 export interface ObjectPage {
   rows: ObjectRow[]
   nextToken: string | null
@@ -66,23 +74,23 @@ export interface ObjectMeta {
   lastModified: string
 }
 
-/** 每段问端点几把键：固定 500，没有档位可选（判据 OS-059）。MaxKeys 数的是键，不是行 */
+/** How many keys to ask the endpoint per batch: fixed 500, no tiers to choose (criterion OS-059). MaxKeys counts keys, not rows */
 export const LIST_PAGE_KEYS = 500
 
-/** 到这个数以上就分段（S3 的分段最小 5 MiB，最后一块除外） */
+/** Above this size, upload in parts (S3's minimum part is 5 MiB, except the last one) */
 export const MULTIPART_FROM = 32 * 1024 * 1024
-/** 分段大小 */
+/** Part size */
 export const PART_SIZE = 8 * 1024 * 1024
 
-/* ---------------- 盘上的事（可注入） ---------------- */
+/* ---------------- Disk work (injectable) ---------------- */
 
-/** 后端要碰盘的那几件事——`backend.ts` 一份 node:fs 的，用例一份内存的 */
+/** The few things the backend needs from disk — one node:fs implementation in `backend.ts`, one in-memory in tests */
 export interface BackendIo {
-  /** 这个本机路径的字节数；不存在、读不出、不是文件——都回 null，不区分原因 */
+  /** Byte count of this local path; missing, unreadable, or not a file — all return null, no cause distinguished */
   fileSize(path: string): Promise<number | null>
-  /** 按区间读；读不出来抛（调用方换成"读不出来"那句人话） */
+  /** Read a range; throws when unreadable (the caller turns it into the "could not be read" sentence) */
   readRange(path: string, start: number, length: number): Promise<Uint8Array>
-  /** 下载的落点：边接边收，finish 定稿返回字节数，abort 连半份文件都不留 */
+  /** Where a download lands: appended while receiving, finish commits and returns the byte count, abort leaves no half file */
   sink(path: string): Sink
 }
 
@@ -92,16 +100,17 @@ export interface Sink {
   abort(): Promise<void>
 }
 
-/** 主动推给窗口的事件（backend:event 那一族），由 backend.ts / 用例注入 */
+/** Events pushed actively to the window (the backend:event family), injected by backend.ts / the tests */
 export type Emit = (method: string, payload?: unknown) => void
 
-/* ---------------- 客户端 ---------------- */
+/* ---------------- Client ---------------- */
 
 /**
- * 连接 → 客户端的小账本。
+ * A small ledger from connection to client.
  *
- * 每次调用都新建 S3Client 会把 TLS 握手白付一遍；按连接字段全量拼键，
- * 改了任何一项自然换一份，不需要谁通知谁。
+ * Building a new S3Client per call pays for the TLS handshake every time; the map key
+ * is every connection field joined, so changing any one naturally gets a fresh client
+ * without anyone notifying anyone.
  */
 const clients = new Map<string, S3Client>()
 
@@ -121,7 +130,7 @@ export function clientFor(conn: Source): S3Client {
   return created
 }
 
-/* ---------------- 短调用 ---------------- */
+/* ---------------- Short calls ---------------- */
 
 export async function listBuckets(conn: Source): Promise<BucketRow[]> {
   const out = await clientFor(conn).send(new ListBucketsCommand({}))
@@ -132,17 +141,21 @@ export async function listBuckets(conn: Source): Promise<BucketRow[]> {
 }
 
 /**
- * 列一层里的一段：分隔符固定 `/`，所以键里的斜杠在界面上就是目录。
+ * List one batch of one level: the delimiter is fixed to `/`, so slashes in keys read
+ * as directories in the UI.
  *
- * 一次问 500 把键，端点回多少行就显示多少行（照单全收，判据 OS-059~061）：
- * `MaxKeys` 数的是**键**不是**行**，一层全是目录时几把键聚合成一行，
- * 一次回话的行数可以远少于 500（2026-11-20 RustFS 实拍：50 档只回 25 行目录）。
- * 从前这里按行拼页、凑满档位才罢休（OS-058 一族），2026-11-21 退场：
- * 拼页在一个大目录面前要烧掉上百条串问，而各家端点对"一个目录算几把键"的账还不一样
- * （AWS 的文档说 roll-up 按一条计，RustFS 按底层键计），应用侧拼不起端点的账。
+ * One call asks for 500 keys and the UI draws exactly the rows the endpoint returns
+ * (take them as they come, criteria OS-059~061): `MaxKeys` counts **keys**, not **rows** —
+ * when a level is all directories, several keys collapse into one row, so one response
+ * can carry far fewer rows than 500 (2026-11-20 RustFS field observation: the 50 tier
+ * returned only 25 directory rows). This used to stitch pages until the tier was full
+ * (the OS-058 family), retired 2026-11-21: stitching burns over a hundred round trips in
+ * front of one big directory, and vendors keep different books on "how many keys a
+ * directory costs" (AWS's docs count one rolled-up entry, RustFS counts the underlying
+ * keys) — the app cannot out-ledger the endpoint.
  *
- * 往后翻是端点原生支持的 `NextContinuationToken`（只有往后的，没有往前的——
- * 上一页靠应用记住沿途的 token，判据见册子 OS-054）。
+ * Forward paging uses the endpoint's native `NextContinuationToken` (forward only, never
+ * backward — "previous page" replays the token remembered along the way, see book OS-054).
  */
 export async function listObjects(conn: Source, bucket: string, prefix: string, token: string | undefined): Promise<ObjectPage> {
   const out = await clientFor(conn).send(
@@ -161,7 +174,7 @@ export async function listObjects(conn: Source, bucket: string, prefix: string, 
   }
   for (const o of out.Contents ?? []) {
     const key = o.Key ?? ''
-    // 前缀本身也会作为一条对象回来（"目录"这一格是自己存出来的空键），列出来只是噪音
+    // The prefix itself comes back as an object row (the "directory" cell is a stored empty key); listing it would be noise
     if (key === prefix) continue
     rows.push({
       kind: 'object',
@@ -174,7 +187,7 @@ export async function listObjects(conn: Source, bucket: string, prefix: string, 
   return { rows, nextToken: out.IsTruncated ? (out.NextContinuationToken ?? null) : null }
 }
 
-/** 列表头一段的名字：公共前缀留着尾斜杠，一眼分得出它是"目录" */
+/** The row name in the list: common prefixes keep their trailing slash — one glance says it is a "directory" */
 function labelOf(key: string, prefix: string): string {
   const rest = key.startsWith(prefix) ? key.slice(prefix.length) : key
   if (rest.includes('/')) {
@@ -194,8 +207,10 @@ export async function headObject(conn: Source, bucket: string, key: string): Pro
 }
 
 /**
- * 取回整个对象的字节——只有预览用，上限由界面那侧判（OS-019：超过 8 MB 只问 HEAD 不接字节）。
- * 下载不从这里走：那是一条边接边写的路（downloadJob），没有内存上限。
+ * Fetch the whole object's bytes — used only by the preview, with the ceiling judged on
+ * the UI side (OS-019: past 8 MB, ask only HEAD, never pull the bytes).
+ * Downloads do not come through here: that is a receive-while-writing path
+ * (downloadJob) with no memory ceiling.
  */
 export async function getObjectBytes(conn: Source, bucket: string, key: string): Promise<Uint8Array> {
   const out = await clientFor(conn).send(new GetObjectCommand({ Bucket: bucket, Key: key }))
@@ -204,20 +219,22 @@ export async function getObjectBytes(conn: Source, bucket: string, key: string):
 }
 
 /**
- * 目录标记：一个以 `/` 结尾的零字节对象。
+ * A directory marker: a zero-byte object whose key ends in `/`.
  *
- * 端点本来没有目录，`logs/` 这一行之所以看得见，是因为里面有对象被分隔符卷到了一起。
- * 空目录要能存在，就得多存这一个键——各家控制台建"文件夹"存的都是它。
+ * Endpoints have no directories; the `logs/` row is visible only because objects inside
+ * it are rolled up by the delimiter. For an empty directory to exist, this one extra key
+ * must be stored — every vendor's console stores exactly this when you "create a folder".
  */
 export async function putDirMarker(conn: Source, bucket: string, key: string): Promise<void> {
   await clientFor(conn).send(new PutObjectCommand({ Bucket: bucket, Key: key }))
 }
 
 /**
- * 端点上有没有这个目录标记（`logs/` 那樣的键）。
+ * Whether the endpoint holds this directory marker (a key like `logs/`).
  *
- * 只有 404 才算"没有标记"——那是从里面的对象读出来的合成目录。
- * 403 与连不上一句都不能吞：吞了就把"密钥被拒"念成"没有单独的标记可删"。
+ * Only a 404 counts as "no marker" — that case is a synthetic directory inferred from
+ * the objects inside. 403 and connection failures must not be swallowed: swallowing them
+ * would read "the key was refused" as "there is no separate marker to delete".
  */
 export async function dirMarkerExists(conn: Source, bucket: string, key: string): Promise<boolean> {
   try {
@@ -230,11 +247,13 @@ export async function dirMarkerExists(conn: Source, bucket: string, key: string)
 }
 
 /**
- * 服务端把对象复制成一个新键——重命名用的就是它。
+ * Server-side copy of an object to a new key — this is what renaming uses.
  *
- * S3 没有"重命名"这个操作；`CopyObject` + 删源是所有兼容端点都实现的组合，
- * AWS 自家控制台念的"rename"也是这条。上限是**服务端一次复制 5 GB**——
- * 更大的对象要做就得走分段复制那一整套，界面上不接这活，当场把两个数念出来（判据 OS-049）。
+ * S3 has no "rename" operation; `CopyObject` + delete-source is the combination every
+ * compatible endpoint implements, and AWS's own console's "rename" is exactly this. The
+ * ceiling is **5 GB per server-side copy** — bigger objects would need the whole
+ * multipart-copy machinery; the UI does not take that job and reads out both numbers on
+ * the spot (criterion OS-049).
  */
 export async function copyObject(conn: Source, bucket: string, sourceKey: string, destKey: string): Promise<void> {
   await clientFor(conn).send(
@@ -246,7 +265,7 @@ export async function copyObject(conn: Source, bucket: string, sourceKey: string
   )
 }
 
-/** 桶段照原样，键按段转义：中文与空格的键在头里必须是百分号形式 */
+/** The bucket segment stays verbatim; the key is escaped segment by segment: keys with non-ASCII or spaces must be percent-form in the header */
 function encodeCopySource(source: string): string {
   return source.split('/').map(encodeURIComponent).join('/')
 }
@@ -260,27 +279,29 @@ export async function createBucket(conn: Source, bucket: string): Promise<void> 
 }
 
 /**
- * 一条有时效的读链接。
+ * A time-limited read link.
  *
- * 有效期是"这链接给别人能用多久"，界面上只给一档默认一小时；签好名的地址本身不含密钥，
- * 拿到它的人在那一段时间里就能读这个对象——所以它是"临时"的，值得界面上把秒数念出来。
+ * The validity is "how long someone else can use this link"; the UI offers one default —
+ * one hour. The signed URL itself contains no secret: whoever holds it can read the
+ * object for that window — which is why it is "temporary", and why the UI should read the
+ * duration out loud.
  */
 export async function presignGet(conn: Source, bucket: string, key: string, seconds = 3600): Promise<string> {
   return getSignedUrl(clientFor(conn), new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: seconds })
 }
 
-/* ---------------- 长任务：上传与下载 ---------------- */
+/* ---------------- Long tasks: upload and download ---------------- */
 
 export interface UploadPayload {
   conn: Source
   bucket: string
   key: string
-  /** 本机路径：按钮选来的与拖进来的在这一步之后同形 */
+  /** Local path: picked-by-button and dropped items take the same shape from here on */
   path: string
-  /** 界面上那一行认它 */
+  /** The row in the UI recognizes it by this */
   name: string
   contentType: string
-  /** 来路是拖进来的：读不出来时念那句专门的话（判据 OS-045） */
+  /** Came in by drag-drop: when unreadable, read the sentence specific to it (criterion OS-045) */
   dropped?: boolean
   job: string
 }
@@ -295,17 +316,18 @@ export interface DownloadPayload {
 }
 
 /**
- * 先判盘、后交任务：本地文件读不出来就在**这次调用**上抛（界面上直接见那句人话），
- * 不是先回"收下了"再在事件里补一句失败。判过了才回执、才异步搬字节。
+ * Check the disk first, hand off the task second: an unreadable local file throws **on this
+ * call** (the UI shows the plain sentence right there) instead of answering "accepted" and
+ * adding a failure in a later event. Only after the check: acknowledge, then move bytes async.
  */
 export async function startUpload(conn: Source, io: BackendIo, p: UploadPayload, emit: Emit): Promise<true> {
   const size = await io.fileSize(p.path)
-  if (size === null) throw new Error(p.dropped ? '拖进来的那一样读不出来，没上传' : '读不到这个文件')
+  if (size === null) throw new Error(p.dropped ? 'The dropped item could not be read; nothing was uploaded' : 'The file could not be read')
   void runUpload(conn, io, p, size, emit)
   return true
 }
 
-/** 上传一份本地文件；进度与结局全部走事件，invoke 那句回执早就发出去了 */
+/** Upload one local file; progress and outcome all travel by events — the invoke acknowledgment went out long ago */
 async function runUpload(conn: Source, io: BackendIo, p: UploadPayload, size: number, emit: Emit): Promise<void> {
   const { job, name, bucket, key, contentType } = p
   const client = clientFor(conn)
@@ -335,11 +357,11 @@ async function runUpload(conn: Source, io: BackendIo, p: UploadPayload, size: nu
           new CompleteMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId, MultipartUpload: { Parts: parts } })
         )
       } catch (err) {
-        // 半途而废要先把那笔分段上传撤掉，不然端点上留一堆没人收的碎片（占着流量与存储）
+        // Giving up midway must first abort the multipart upload, or the endpoint keeps orphaned fragments nobody claims (billed by traffic and storage)
         try {
           await client.send(new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId }))
         } catch {
-          /* 撤不掉也不能把原来的错盖住 */
+          /* Failing to abort must not cover up the original error */
         }
         throw err
       }
@@ -351,11 +373,13 @@ async function runUpload(conn: Source, io: BackendIo, p: UploadPayload, size: nu
 }
 
 /**
- * 下载一个对象到本机路径：边接边写，没有内存上限。
+ * Download one object to a local path: receive while writing, no memory ceiling.
  *
- * 从前这里"一次接一整份"，所以钉了 256 MB 的拒收线（已删除的 OS-015，注记在册子里）；
- * 搬进后端进程后 body 是流，写盘不再需要先装下整个对象。
- * 半途断线要把那半份文件删干净——留一个"看着下载完了其实缺一块"的文件比报错更坏（OS-063）。
+ * This used to "receive the whole thing at once", which is why a 256 MB refusal line was
+ * pinned (OS-015, deleted; note in the book). After the move into the backend process the
+ * body is a stream, and writing to disk no longer needs the whole object in memory first.
+ * A mid-flight disconnect must delete the partial file cleanly — leaving a "looks complete,
+ * missing a piece" file is worse than an error (OS-063).
  */
 export async function startDownload(conn: Source, io: BackendIo, p: DownloadPayload, emit: Emit): Promise<true> {
   void runDownload(conn, io, p, emit)
@@ -377,11 +401,13 @@ async function runDownload(conn: Source, io: BackendIo, p: DownloadPayload, emit
 }
 
 /**
- * 端点回的对象体拆成一块块字节。
+ * Chop the object body the endpoint returned into byte chunks.
  *
- * Node 侧这份 body 在 SDK 各版本里转过形（node:Readable → web ReadableStream），
- * 两代都能 `for await`；万一撞上只有整份接口的实现，退回一次性读完——
- * 那种退回只可能出现在没见过的 SDK 形状上，与其悄悄丢数据不如照常办成。
+ * On the Node side this body has changed shape across SDK versions (node:Readable → web
+ * ReadableStream); both generations support `for await`. If an implementation with only a
+ * whole-read API shows up, fall back to reading it in one gulp — such a fallback can only
+ * come from an SDK shape we have not seen, and carrying on normally beats silently losing
+ * data.
  */
 async function* bodyChunks(body: unknown): AsyncGenerator<Uint8Array> {
   if (!body) return
@@ -396,7 +422,7 @@ async function* bodyChunks(body: unknown): AsyncGenerator<Uint8Array> {
   yield await whole.transformToByteArray()
 }
 
-/* ---------------- 方法表 ---------------- */
+/* ---------------- Method table ---------------- */
 
 const handlers: Record<string, (payload: any, io: BackendIo, emit: Emit) => unknown | Promise<unknown>> = {
   listBuckets: (p) => listBuckets(p.conn),
@@ -414,12 +440,13 @@ const handlers: Record<string, (payload: any, io: BackendIo, emit: Emit) => unkn
 }
 
 /**
- * 一次调用的落点。抛出去的原因就是要念给用户听的那句人话——
- * SDK 的对象、堆栈都不许原样出这道门（`backend.ts` 把 message 装进回话）。
+ * Where one call lands. Whatever is thrown out is meant to be the plain sentence the user
+ * reads — SDK objects and stack traces must never leave through this door (`backend.ts`
+ * puts the message into the reply).
  */
 export async function handle(method: string, payload: unknown, io: BackendIo, emit: Emit): Promise<unknown> {
   const fn = handlers[method]
-  if (!fn) throw new Error(`后端不认的方法：${method}`)
+  if (!fn) throw new Error(`Method the backend does not know: ${method}`)
   try {
     return await fn(payload ?? {}, io, emit)
   } catch (e) {
@@ -428,9 +455,10 @@ export async function handle(method: string, payload: unknown, io: BackendIo, em
 }
 
 /**
- * SDK 抛回来的错是 JS 对象（`$metadata`、`Code` 这些），界面要念的是一句话。
- * 端点连不上与密钥不对是两种完全不同的下一步，所以这里把它们分开说。
- * 措辞一字没改地搬了过来——它们仍是用户看得见的那句中文（册子 OS-003 一族）。
+ * Errors thrown by the SDK are JS objects (`$metadata`, `Code` and friends); the UI must
+ * read one sentence. "Cannot reach the endpoint" and "wrong keys" demand completely
+ * different next steps, so they are spoken apart here.
+ * The wording moved over unchanged in meaning — these remain the sentences the user sees (book OS-003 family).
  */
 export function errorText(error: unknown): string {
   const e = error as { name?: string; message?: string; $metadata?: { httpStatusCode?: number }; Code?: string }
@@ -438,17 +466,17 @@ export function errorText(error: unknown): string {
   const code = e?.Code ?? ''
   const status = e?.$metadata?.httpStatusCode ?? 0
 
-  if (name === 'NoSuchBucket' || code === 'NoSuchBucket') return '这个桶不存在'
-  if (status === 403 || name === 'AccessDenied' || code === 'AccessDenied') return '端点拒绝了这个密钥（403）'
-  if (status === 404) return '端点上找不到这个东西（404）'
-  // 端口写错、服务没起、地址拼不上、下到一半断了——这几类在 Node 里各有各的话，都归到"连不上"
-  // （`premature close` 与 `aborted` 都是流半路没货时 Node 的原话——OS-063 实测断线念的是 `aborted`）
+  if (name === 'NoSuchBucket' || code === 'NoSuchBucket') return 'This bucket does not exist'
+  if (status === 403 || name === 'AccessDenied' || code === 'AccessDenied') return 'The endpoint rejected this key (403)'
+  if (status === 404) return 'Not found on the endpoint (404)'
+  // Wrong port, service not running, unresolvable address, cut mid-download — Node phrases these differently; they all land on "cannot reach"
+  // (`premature close` and `aborted` are Node's own words when a stream runs out mid-way — the OS-063 field check read `aborted`)
   if (/ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket hang up|premature close|aborted|network|ERR_/i.test(`${name} ${e?.message ?? ''}`)) {
-    return `连不上端点（${e?.message ?? name}）`
+    return `Cannot reach the endpoint (${e?.message ?? name})`
   }
   if (name === 'SignatureDoesNotMatch' || code === 'SignatureDoesNotMatch') {
-    return '签名对不上：Secret Key 或区域填错了'
+    return 'Signature mismatch: wrong Secret Key or region'
   }
   const message = (e?.message ?? '').trim()
-  return message === '' ? '端点返回了没认出来的错误' : message
+  return message === '' ? 'The endpoint returned an unrecognized error' : message
 }

@@ -1,95 +1,95 @@
 # library
 
 ## Purpose
-Reader 管的那份书库：书目索引、导入判重、封面位置、阅读进度。
-数据落在 Reader 自己数据目录的 `library/` 下（`~\.airship\data\airship-reader\library\`），整份索引只归这一个入口。
-谁把元数据与封面读出来是应用自己的事，书库只管存与索引。
+The library Reader manages: the book index, import dedup, cover locations, reading progress.
+Data lands under `library/` in Reader's own data directory (`~\.airship\data\airship-reader\library\`); the whole index answers to this one entry.
+Whoever extracts metadata and covers is the app's own business; the library only stores and indexes.
 
-### Requirement: 索引文件自己带版本，对不上就明说怎么办
-不做静默迁移，也不留兼容字段：迁移代码是长期负债，自用阶段不背。
+### Requirement: The index file carries its own version; on mismatch, say what to do
+No silent migration, no compatibility fields: migration code is long-term debt, not worth carrying in the self-use stage.
 
-#### Scenario: LB-001 书库还空着时读到的是空表
-- **WHEN** 书库目录里还没有 `library.json`
-- **THEN** 读出一张空表，不报错——第一次用与刚删干净是同一个样子
+#### Scenario: LB-001 While the library is still empty the read yields an empty list
+- **WHEN** `library.json` does not exist in the library directory yet
+- **THEN** an empty list comes back with no error — first use and just-wiped look identical
 
-#### Scenario: LB-002 v2 的索引按原样读出
-- **WHEN** 索引文件里写的是 `version: 2` 与若干本书
-- **THEN** 每本读出来都带 id、标题、作者、格式、本体位置、封面位置、大小、进度与附加信息
-- **AND** 落盘的文件里 `version` 是 2
+#### Scenario: LB-002 A v2 index is read back as-is
+- **WHEN** the index file carries `version: 2` and a few books
+- **THEN** every book reads back with id, title, author, format, body location, cover location, size, progress and extras
+- **AND** the file on disk has `version` 2
 
-#### Scenario: LB-003 版本对不上时报出该删哪个文件
-- **WHEN** 索引文件里写着的 `version` 是 1
-- **THEN** 读不出书目，错误原文以「书库索引是 v1，本包只认 v2。」开头
-- **AND** 同一句里读得到「删掉 ~/.airship/data/airship-reader/library/library.json」与「书本体和封面不用动」
-- **AND** 没写 `version` 的索引同样被拒，念出来的是「书库索引是 v?，本包只认 v2。」
+#### Scenario: LB-003 A version mismatch names the file to delete
+- **WHEN** the index file says `version` 1
+- **THEN** no books are read, and the raw error starts with 「Library index is v1, but this package only accepts v2.」
+- **AND** the same sentence contains 「Delete ~/.airship/data/airship-reader/library/library.json」 and 「the book files and covers are untouched」
+- **AND** an index with no `version` written is refused the same way, reading out 「Library index is v?, but this package only accepts v2.」
 
-#### Scenario: LB-004 索引里 books 不是列表时单独报错
-- **WHEN** 索引文件是合法 JSON，但 `books` 是个对象或缺失
-- **THEN** 错误原文是「书库索引格式不正确」，不与版本不符那句话混用
+#### Scenario: LB-004 When books is not a list, a separate error is raised
+- **WHEN** the index file is valid JSON but `books` is an object or missing
+- **THEN** the raw error is 「Library index has an invalid format」, not mixed up with the version-mismatch sentence
 
-### Requirement: 判重在拷贝之前
-同一本文件重复导入不该在书库里留两份副本；
-判重要早于拷贝，否则先拷再删会在 Windows 上留下删不掉的孤儿副本。
+### Requirement: Dedup happens before copying
+Re-importing the same file must not leave two copies in the library;
+dedup must precede the copy, otherwise copy-then-delete leaves an undeletable orphan copy on Windows.
 
-#### Scenario: LB-005 大小与标题都对上就算同一本
-- **WHEN** 导入的文件大小与标题都和已有记录相同
-- **THEN** 返回的是那条已有记录（id 不变），索引条数不增加
-- **AND** 书库里不出现第二份本体副本
+#### Scenario: LB-005 Size and title both matching counts as the same book
+- **WHEN** the imported file's size and title both match an existing record
+- **THEN** that existing record is returned (same id) and the index does not grow
+- **AND** no second body copy appears in the library
 
-#### Scenario: LB-006 只有大小对上不是同一本
-- **WHEN** 导入的文件与某本大小相同但标题不同
-- **THEN** 当成新书登记，新书有自己的 id 与本体副本
+#### Scenario: LB-006 Only the size matching is not the same book
+- **WHEN** the imported file has the same size as some book but a different title
+- **THEN** it registers as a new book with its own id and body copy
 
-#### Scenario: LB-007 新书排在最前，本体落在 files/<书号>.<扩展名>
-- **WHEN** 成功导入一本 `/某处/书名.epub`
-- **THEN** 它排在书目最前面，记录里的本体位置是 `files/<id>.epub`
-- **AND** 书库里那个位置上真有一份与源文件字节相同的副本，之后源文件删掉也不影响读
+#### Scenario: LB-007 A new book sorts first, its body lands at files/<book id>.<extension>
+- **WHEN** `/某处/书名.epub` imports successfully
+- **THEN** it is at the front of the book list and the record's body location is `files/<id>.epub`
+- **AND** at that location in the library there really is a copy byte-identical to the source, and deleting the source afterwards does not affect reading
 
-### Requirement: 封面由导入方交进来
-书库不绑任何渲染库：谁导入谁把封面字节给它，谁先导入都行。
+### Requirement: Covers are handed in by the importer
+The library binds to no rendering library: whoever imports hands over the cover bytes; either importer may go first.
 
-#### Scenario: LB-008 给了封面字节就存，没给也照样导入
-- **WHEN** 一次导入带上封面字节，另一次不带
-- **THEN** 前者的封面位置是 `covers/<id>.<扩展名>` 且文件存在，后者的封面位置是空
-- **AND** 两次都登记成功——没有封面不是导入失败的理由
+#### Scenario: LB-008 Give cover bytes and they are stored; give none and the import still succeeds
+- **WHEN** one import carries cover bytes and another carries none
+- **THEN** the first gets cover location `covers/<id>.<extension>` with the file present; the second's cover location is empty
+- **AND** both register — no cover is not a reason for import failure
 
-#### Scenario: LB-009 封面地址交给图片就能真画出来
-- **WHEN** 一本书有封面，界面拿它的封面地址放进 `<img>`
-- **THEN** 得到的是 runtime 的界面允许加载的图片来源（应用窗口那条策略里 `img-src` 列出的那几种之一），书架上画得出来而不是破图
-- **AND** 没有封面的那本得到空值，而不是一个指不到东西的地址
+#### Scenario: LB-009 A cover address given to an image actually renders
+- **WHEN** a book has a cover and the UI puts its cover address into an `<img>`
+- **THEN** what comes back is an image source the runtime's UI permits loading (one of the schemes listed under `img-src` in the app-window policy), so the shelf draws it instead of a broken image
+- **AND** the book without a cover gets an empty value, not an address pointing at nothing
 
-### Requirement: 删除连索引带文件一起清
-书架上少一本，磁盘上就该少一本；留着副本等于让用户自己去找目录删。
+### Requirement: Deletion clears the index and the files together
+One fewer book on the shelf means one fewer book on disk; leaving copies means making the user hunt the directory down themselves.
 
-#### Scenario: LB-010 删一本书把本体与封面一起删掉
-- **WHEN** 从索引里删掉一本有封面的书
-- **THEN** 索引里不再有这个 id，`files/` 与 `covers/` 下它那两个文件也不存在了
-- **AND** 别的书的记录与文件一条都不被碰
+#### Scenario: LB-010 Deleting a book removes its body and cover together
+- **WHEN** a book with a cover is deleted from the index
+- **THEN** the id is gone from the index and its two files under `files/` and `covers/` no longer exist
+- **AND** no other book's record or file is touched
 
-#### Scenario: LB-011 删一个没登记过的书号什么都不动
-- **WHEN** 拿一个不在索引里的 id 去删
-- **THEN** 索引条数不变，书库里的文件一个都不少，也不报错
+#### Scenario: LB-011 Deleting an unregistered book id changes nothing
+- **WHEN** an id that is not in the index is passed to remove
+- **THEN** the index count is unchanged, no file in the library is lost, and no error is raised
 
-### Requirement: 进度与附加信息都存在记录上
-续读靠 `cfi`，没有就退回节号加节内比例；
-每本的附加信息是开放键值，不给某个格式开专属字段（否则这个包就开始替一个应用说话了）。
+### Requirement: Progress and extras both live on the record
+Resuming relies on `cfi`; without it, fall back to section number plus in-section fraction;
+each book's extras are an open key-value map — no dedicated field for any one format (otherwise this package starts speaking for one app).
 
-#### Scenario: LB-012 进度四个字段存得下也读得出
-- **WHEN** 给一本书写下节号 3、节内比例 0.25、CFI 与更新时间
-- **THEN** 重新读出的四个字段与写进去的一致
-- **AND** 再写一次空进度，这本书的进度就读不到了
+#### Scenario: LB-012 The four progress fields survive a write-read round trip
+- **WHEN** a book is given section 3, fraction 0.25, a CFI and an update time
+- **THEN** re-reading yields the same four fields as written
+- **AND** writing an empty progress again makes the book's progress unreadable
 
-#### Scenario: LB-014 附加信息各存各的键，互不干涉
-- **WHEN** 一本存了 `pages`，另一本存了自己那几个键
-- **THEN** 两本各自的键都读得出来，索引里没有为某个格式专设的顶层字段
-- **AND** 更新其中一本的进度不改动另一本的附加信息
+#### Scenario: LB-014 Extras keep their keys apart, without interfering
+- **WHEN** one book stores `pages` and another stores its own set of keys
+- **THEN** each book's own keys read back, and the index has no top-level field dedicated to one format
+- **AND** updating one book's progress does not alter the other's extras
 
-#### Scenario: LB-015 连续导入两本，后一次不吞掉前一次
-- **WHEN** 一本刚登记完就导入下一本
-- **THEN** 索引里两本都在，落盘的是一份完整可解析的 JSON
-- **AND** 两次写盘各自排队，任何时候读到的都不是半截文件
+#### Scenario: LB-015 Two imports in a row: the later one does not swallow the earlier one
+- **WHEN** the next book is imported as soon as the previous one finished registering
+- **THEN** both books are in the index, and what lands on disk is one complete parseable JSON
+- **AND** the two writes queue behind each other, so at no moment does a read see a half-written file
 
 ---
 
-退场注记：LB-013（墨读写的进度，PDF 读到的是同一份）于 2026-11-26 显式删除——PDF 应用连同 `pdf` 格式位一起退场，
-"两个入口共读一份索引"这层契约不再有第二个消费者。编号不复用。
+Retirement note: LB-013 (progress written by Reader, read identically by PDF) was explicitly deleted on 2026-11-26 — the PDF app
+retired together with the `pdf` format slot, and the "two entries reading one index" layer no longer has a second consumer. The number is not reused.

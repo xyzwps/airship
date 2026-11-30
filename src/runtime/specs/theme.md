@@ -13,17 +13,17 @@ The theme belongs to window look-and-feel (same family as minimize/close), not t
 - **AND** every app window gets a setter; a "read-only" answer does not exist
 
 #### Scenario: TH-004 Light and dark land as directly resolved results
-- **WHEN** the key is clicked to switch to 「亮色」
+- **WHEN** the key is clicked to switch to 「Light」
 - **THEN** the request sent to the runtime carries mode `light` and resolved `light`
 
 #### Scenario: TH-012 The theme key on the title bar is an icon cycling three modes
-- **WHEN** the theme key on an app window's title bar is clicked four times starting from 「跟随系统」
-- **THEN** it is an icon key drawing the current mode: 「跟随系统」 is a half-lit circle, 「暗色」 a crescent, 「亮色」 a sun
-- **AND** it passes through 「暗色」, 「亮色」, back to 「跟随系统」, then 「暗色」 again — the cycle never reverses or skips, and there is no theme dropdown in the UI
+- **WHEN** the theme key on an app window's title bar is clicked four times starting from 「Follow system」
+- **THEN** it is an icon key drawing the current mode: 「Follow system」 is a half-lit circle, 「Dark」 a crescent, 「Light」 a sun
+- **AND** it passes through 「Dark」, 「Light」, back to 「Follow system」, then 「Dark」 again — the cycle never reverses or skips, and there is no theme dropdown in the UI
 
 #### Scenario: TH-013 The pure-icon key states "which mode now, which mode a click moves to"
 - **WHEN** the mouse hovers over the key, or a screen reader reads its accessible name
-- **THEN** the hover text reads 「主题：暗色（点一下换成亮色）」 and the accessible name reads 「主题：暗色，点一下换成亮色」
+- **THEN** the hover text reads 「Theme: Dark (click to switch to Light)」 and the accessible name reads 「Theme: Dark, click to switch to Light」
 - **AND** the mode names match the actual cycle; no icon-only key with an empty hover text exists
 
 #### Scenario: TH-014 Changing the mode touches only this app; other apps do not follow
@@ -31,8 +31,8 @@ The theme belongs to window look-and-feel (same family as minimize/close), not t
 - **THEN** the other's theme snapshot reads back unchanged, and its settings file has not changed by a single byte
 - **AND** no theme-broadcast channel exists; a mode-change request writes only its own settings
 
-#### Scenario: TH-015 For 「跟随系统」 the actual light/dark is computed by this window and handed to the runtime
-- **WHEN** the system preference is dark and the key is clicked to switch to 「跟随系统」
+#### Scenario: TH-015 For 「Follow system」 the actual light/dark is computed by this window and handed to the runtime
+- **WHEN** the system preference is dark and the key is clicked to switch to 「Follow system」
 - **THEN** the request sent to the runtime carries `system` together with the actually computed `dark`
 - **AND** the main process never guesses the system preference (it has no matchMedia)
 

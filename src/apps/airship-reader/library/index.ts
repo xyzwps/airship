@@ -1,20 +1,20 @@
 import type { AppApi } from '@airship/contract'
 
 /**
- * Reader 的书库门脸：渲染侧说的那几句话，翻成对后台进程的调用。
+ * Reader's library facade: the few sentences the renderer says, translated into backend calls.
  *
- * 真活住在 `backendStore.ts`（Node 侧，随包自带的后端进程跑）——
- * 书目、导入判重、封面、进度都在那里判、在那里落盘。
- * 桥面上没有文件动词：渲染进程只管渲染，字节的路归后端。
- * 这里只剩两件事——把参数递过去、把回来的字节地址解成能用的形状。
+ * The real work lives in `backendStore.ts` (Node side, run by the packaged backend process) —
+ * records, import dedup, covers and progress are all decided and persisted there.
+ * The bridge has no file verbs: the renderer only renders; the byte road belongs to the backend.
+ * All that is left here — pass the arguments along, turn returned byte URLs into usable shapes.
  *
- * 契约带版本：公开 API 变更要升 `LIBRARY_API_VERSION`；
- * 持久结构自己也有 version（library.json 里那个，在 `backendStore.ts`）。
+ * The contract is versioned: a public API change must bump `LIBRARY_API_VERSION`;
+ * the persisted structure has its own version (the one in library.json, in `backendStore.ts`).
  *
- * 数据落在应用数据目录的 library/ 下（`~/.airship/data/airship-reader/library/`）：
- *   library.json        书目索引
- *   files/<id><ext>     书的本体（导入时拷进来，不依赖用户原路径还活着）
- *   covers/<id>.<ext>   封面图
+ * Data lands under library/ in the app data directory (`~/.airship/data/airship-reader/library/`):
+ *   library.json        the book index
+ *   files/<id><ext>     the book body (copied in at import, not depending on the user's original path staying alive)
+ *   covers/<id>.<ext>   cover images
  */
 
 export { LIBRARY_API_VERSION } from './backendStore'
@@ -22,20 +22,20 @@ export { LIBRARY_API_VERSION } from './backendStore'
 export type { BookFormat, BookMeta, BookProgress, BookRecord } from './backendStore'
 import type { BookFormat, BookMeta, BookProgress, BookRecord } from './backendStore'
 
-/** 发给后端的载荷是 base64，渲染侧这一层继续收 Uint8Array：调用方不该关心线上传输的形状 */
+/** Payloads to the backend are base64; this renderer-side layer keeps taking Uint8Array: callers shouldn't care about the wire shape */
 export interface AddBookInput {
   sourcePath: string
   format: BookFormat
   title: string
   author: string
   meta?: BookMeta
-  /** 封面字节；不提供则无封面 */
+  /** Cover bytes; omit for no cover */
   coverBytes?: Uint8Array
   coverExt?: string
 }
 
 /**
- * 浏览器侧的 base64：没有 Buffer，分片走 btoa，免得超长字符串把栈吃掉。
+ * Browser-side base64: no Buffer here, so chunked btoa, lest one huge string eat the stack.
  */
 function toB64(bytes: Uint8Array): string {
   let out = ''
@@ -75,12 +75,12 @@ export async function setProgress(api: AppApi, id: string, progress: BookProgres
   await api.backend.invoke<void>('progress', { id, progress })
 }
 
-/** 导入前问一句大小：读不到就是 null，界面据此报错 */
+/** Ask the size before import: unreadable means null, and the UI reports the error from that */
 export function fileSize(api: AppApi, path: string): Promise<number | null> {
   return api.backend.invoke<number | null>('sizeOf', { path })
 }
 
-/** 一段字节（base64）——foliate 每次只取它那一节用到的范围，整本不进内存 */
+/** A slice of bytes (base64) — foliate only ever asks for the range one section needs; the whole book never enters memory */
 export function readRange(
   api: AppApi,
   where: { path?: string; rel?: string; id?: string },
@@ -91,13 +91,16 @@ export function readRange(
 }
 
 /**
- * 封面转成能直接给 `<img>` 用的地址。
+ * Turn the cover into a URL `<img>` can use directly.
  *
- * 后端把图读成 data: URL 递回来：应用窗口的 CSP 放行 `'self' blob: data:`，而页面本身是
- * `file://` 加载的——Chromium 不把 `file:` 子资源算作 `'self'`，拼出来的地址会被拦下来，
- * 书架上就是一座破图。data URL 随消息一起到，省掉渲染侧再解一次字节。
+ * The backend reads the image into a data: URL and hands it back: the app window's CSP allows
+ * `'self' blob: data:`, while the page itself loads over `file://` — Chromium does not count
+ * `file:` subresources as `'self'`, so a URL assembled that way gets blocked and the shelf shows
+ * a field of broken images. The data URL arrives with the message, saving the renderer another
+ * byte decode.
  *
- * 同一本书按 id 缓存：书架每次刷新都重新取一遍地址，不该每次都让后端读盘。
+ * Cached per book by id: every shelf refresh re-fetches the URLs, and the backend shouldn't have
+ * to hit the disk each time.
  */
 const coverCache = new Map<string, string>()
 

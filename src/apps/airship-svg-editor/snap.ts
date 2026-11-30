@@ -1,9 +1,9 @@
 import type { Box } from './geom.ts'
 
 /**
- * 吸附：候选线来自其他形状与画布的边/中心（kind "shape"）、参与拖动自身的节点（kind "node"）、
- * 网格（kind "grid"）。优先级 shape > node > grid——同距离时先形状后网格。
- * 阈值由调用方按屏幕像素换算成用户单位传入（enabled 关或阈值 ≤0 就原样返回）。
+ * Snapping: candidate lines come from the edges/centres of other shapes and the canvas (kind "shape"),
+ * the nodes of the drag itself (kind "node") and the grid (kind "grid"). Priority shape > node > grid — at equal distance a shape line wins over a grid line.
+ * The threshold is converted by the caller from screen pixels into user units (disabled or a threshold ≤0 returns the input unchanged).
  */
 
 export type SnapKind = 'shape' | 'node' | 'grid'
@@ -19,11 +19,11 @@ export interface SnapOptions {
   enabled: boolean
   threshold: number
   grid: { enabled?: boolean; size: number }
-  /** 其他形状与画布的包围盒（不含正在拖动的） */
+  /** the bounding boxes of the other shapes and the canvas (excluding whatever is being dragged) */
   targets: SnapCandidateSource[]
-  /** 参与拖动的形状自身的顶点（node 级候选） */
+  /** the drag's own shape vertices (node-level candidates) */
   points?: Array<{ x: number; y: number } | null>
-  /** 画布本体：0、宽/2、宽（或高）三根 shape 级候选线 */
+  /** the canvas itself: three shape-level candidate lines at 0, width/2, width (or height) */
   artboard?: { w: number; h: number } | null
 }
 
@@ -42,7 +42,7 @@ interface SnapHit {
 
 const KIND_PRIORITY: Record<SnapKind, number> = { shape: 3, node: 2, grid: 1 }
 
-/** 一根轴上的候选值：targets 的 边/中心/边 + 画布 0/中/宽 + points 的顶点 */
+/** Candidate values on one axis: the targets' edges/centres/edges + the canvas's 0/middle/width + the points' vertices */
 export function snapCandidates(opts: SnapOptions, axis: 'x' | 'y'): Array<{ value: number; kind: SnapKind }> {
   const out: Array<{ value: number; kind: SnapKind }> = []
   const push = (v: number, kind: SnapKind): void => {
@@ -79,7 +79,7 @@ export function snapCandidates(opts: SnapOptions, axis: 'x' | 'y'): Array<{ valu
   return out
 }
 
-/** 在一组"测量值"里找最近的候选（含网格）；返回修正量与来源 */
+/** Find the nearest candidate (grid included) within a set of "measurements"; returns the correction and its source */
 function bestSnap(measures: number[], candidates: Array<{ value: number; kind: SnapKind }>, grid: { enabled?: boolean; size: number } | undefined, threshold: number): SnapHit | null {
   if (!(threshold > 0)) return null
   let best: SnapHit | null = null
@@ -106,7 +106,7 @@ function guide(hit: SnapHit | null, axis: 'x' | 'y'): SnapGuide | null {
   return { axis, value: h.value, kind: h.kind }
 }
 
-/** 同轴同值（0.001 内）的 guide 只画一根 */
+/** Guides with the same axis and value (within 0.001) are drawn once */
 export function dedupeGuides(guides: Array<SnapGuide | null>): SnapGuide[] {
   const seen = new Set<string>()
   const kept: SnapGuide[] = []
@@ -126,7 +126,7 @@ export interface MoveSnapResult {
   guides: SnapGuide[]
 }
 
-/** 拖动整体：以 {x, y, w, h} 的 边/中线 为测量值，返回修正后的 dx/dy 与要画的 guide */
+/** Dragging as a whole: uses the {x, y, w, h} edges/centre lines as measurements, returns the corrected dx/dy and the guides to draw */
 export function snapMove(box: Box, dx: number, dy: number, opts: SnapOptions): MoveSnapResult {
   if (!opts.enabled || !box) return { dx, dy, guides: [] }
   const threshold = Number(opts.threshold) || 0
@@ -147,7 +147,7 @@ export interface ResizeSnapResult {
   guides: SnapGuide[]
 }
 
-/** 拉手缩放：只吸被拖的那两条边（handles 是 'se' 这种方向键），最小 1 用户单位 */
+/** Handle scaling: only the two dragged edges snap (handles is a direction key like 'se'), minimum 1 user unit */
 export function snapResize(bounds: Box, handles: string, opts: SnapOptions): ResizeSnapResult {
   if (!opts.enabled || !bounds || !handles) return { bounds, guides: [] }
   const threshold = Number(opts.threshold) || 0
@@ -193,7 +193,8 @@ export function snapResize(bounds: Box, handles: string, opts: SnapOptions): Res
   return { bounds: { x: left, y: top, w: right - left, h: bottom - top }, guides: dedupeGuides(guides) }
 }
 
-/** 单点吸附（节点拖动） */
+/** Single-point snapping (node dragging) */
+
 export function snapPoint(point: { x: number; y: number } | null, opts: SnapOptions): { point: { x: number; y: number } | null; guides: SnapGuide[] } {
   if (!opts.enabled || !point) return { point, guides: [] }
   const threshold = Number(opts.threshold) || 0

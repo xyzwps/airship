@@ -1,10 +1,11 @@
 import { parseLabels, type RawContainer, type RawImage } from './parse'
 
 /**
- * 状态映射与展示文案。
+ * State mapping and display copy.
  *
- * 这一层只做一件事：把 wslc 报回来的字段翻译成人读的话。
- * 判定规矩都来自实测——比如 `State` 的大小写不保证一致、`<none>` 不是仓库名而是"没有标签"。
+ * This layer does one thing: turn the fields wslc reports back into human-readable words.
+ * Every rule comes from observation — e.g. the casing of `State` is not guaranteed, and
+ * `<none>` is not a repository name but "no tag".
  */
 
 export const DASH = '—'
@@ -14,12 +15,12 @@ export const dash = (value: string | null | undefined): string => {
   return text.length === 0 ? DASH : text
 }
 
-/* ---------------- 容器 ---------------- */
+/* ---------------- containers ---------------- */
 
-/** `State` 为 running（不区分大小写）才算运行中 */
+/** `State` counts as running only when it is running (case-insensitive) */
 export const isRunning = (state: string): boolean => state.trim().toLowerCase() === 'running'
 
-/** `Names` 可能是逗号分隔的别名列表：取第一个，并去掉 docker 风格的前导 `/` */
+/** `Names` may be a comma-separated alias list: take the first, and strip the docker-style leading `/` */
 export function containerName(names: string): string {
   const first = names
     .split(',')
@@ -32,12 +33,12 @@ export const containerLabel = (container: RawContainer): string =>
   containerName(container.names) || container.id
 
 export const stateLabel = (container: RawContainer): string =>
-  isRunning(container.state) ? '运行中' : '已停止'
+  isRunning(container.state) ? 'Running' : 'Stopped'
 
-/** 行首那颗状态点的三档颜色，判据只有状态与健康检查这两个字段 */
+/** The three tones of the leading status dot; the judgment uses only the state and health-check fields */
 export type ContainerTone = 'running' | 'error' | 'stopped'
 
-/** 明确报出来的坏状态；认不出的状态一律按"没在跑"算，不猜成错误 */
+/** Explicitly reported bad states; any unrecognized state counts as "not running" — never guessed as an error */
 const ERROR_STATES = ['error', 'dead']
 
 export function containerTone(container: RawContainer): ContainerTone {
@@ -47,10 +48,10 @@ export function containerTone(container: RawContainer): ContainerTone {
   return 'stopped'
 }
 
-/** 标签里那份容器元数据记着创建时的端口映射，容器停了之后 `Ports` 就空了，只剩它 */
+/** The container-metadata label records the port mapping from creation time; once the container stops, `Ports` goes empty and only this remains */
 const METADATA_LABEL = 'com.microsoft.wsl.container.metadata'
 
-/** `127.0.0.1:9000->9000/tcp` 这种写法里，冒号与箭头之间那个号是本机的 */
+/** In a form like `127.0.0.1:9000->9000/tcp`, the number between the colon and the arrow is the local one */
 const HOST_PORT_RE = /(?::|^)\s*(\d{1,5})\s*->/
 
 function toPort(value: unknown): number | null {
@@ -88,11 +89,12 @@ function portsFromMetadata(labels: string): number[] {
 }
 
 /**
- * 映射到本机的端口号，升序去重。
+ * Port numbers mapped onto this machine, ascending and de-duplicated.
  *
- * 实测（wslc 3.0.1）：运行中的 `Ports` 写成 `127.0.0.1:9000->9000/tcp, 127.0.0.1:9001->9001/tcp`，
- * 一停下来 `Ports` 就是空串，映射只剩在标签元数据的 `V1.Ports[].HostPort` 里——两处都读，
- * 行上要报的是"这台机器上哪个端口能连到它"，跟容器此刻在不在跑无关。
+ * Observed (wslc 3.0.1): a running container writes `Ports` as
+ * `127.0.0.1:9000->9000/tcp, 127.0.0.1:9001->9001/tcp`; once stopped, `Ports` is an empty string
+ * and the mapping survives only in the metadata label's `V1.Ports[].HostPort` — read both. What the
+ * row must report is "which local port can reach this container", regardless of whether it runs now.
  */
 export function hostPorts(container: RawContainer): number[] {
   const ports = new Set(hostPortsIn(container))
@@ -104,13 +106,13 @@ function hostPortsIn(container: RawContainer): number[] {
   return live.length > 0 ? live : portsFromMetadata(container.labels)
 }
 
-/** 一个映射都没有时给横杠，别留一格空白让人以为渲染坏了 */
+/** When there is no mapping at all, show a dash — an empty cell makes people suspect a rendering bug */
 export const hostPortsText = (container: RawContainer): string => {
   const ports = hostPorts(container)
   return ports.length === 0 ? DASH : ports.join(', ')
 }
 
-/** 运行中的在前，同档内按名称排（不区分大小写） */
+/** Running ones first, then by name within each tier (case-insensitive) */
 export function sortContainers(list: readonly RawContainer[]): RawContainer[] {
   return [...list].sort((a, b) => {
     const rank = Number(isRunning(a.state)) - Number(isRunning(b.state))
@@ -119,7 +121,7 @@ export function sortContainers(list: readonly RawContainer[]): RawContainer[] {
   })
 }
 
-/** 搜索只在已经读回来的数据里挑：名称、镜像、ID 的任一片段，不区分大小写、不要求从头 */
+/** Search only picks among data already loaded: any substring of name, image, or ID — case-insensitive, no anchor */
 export function containerMatches(container: RawContainer, needle: string): boolean {
   const want = needle.trim().toLowerCase()
   if (want.length === 0) return true
@@ -128,9 +130,9 @@ export function containerMatches(container: RawContainer, needle: string): boole
   )
 }
 
-/** 汇总说的是全机，不是眼前这几行 */
+/** The summary speaks of the whole machine, not just the rows in view */
 export const containersSummary = (list: readonly RawContainer[]): string =>
-  `共 ${list.length} 个容器 · ${list.filter((c) => isRunning(c.state)).length} 个运行中`
+  `${list.length} containers · ${list.filter((c) => isRunning(c.state)).length} running`
 
 export const platformText = (container: RawContainer): string => {
   const parts = [container.platformOs, container.platformArch].map((p) => p.trim()).filter((p) => p.length > 0)
@@ -147,47 +149,47 @@ export interface DetailSection {
   fields: DetailField[]
 }
 
-/** 详情那几节：字段一个都不落在列表里，没有值的摆成横杠 */
+/** The detail sections: not one field lands in the list; values that are missing are shown as dashes */
 export function containerSections(container: RawContainer): DetailSection[] {
   return [
     {
-      title: '基本信息',
+      title: 'Basic info',
       fields: [
         { label: 'ID', value: dash(container.id) },
-        { label: '镜像', value: dash(container.image) },
-        { label: '命令', value: dash(container.command) },
-        { label: '创建时间', value: dash(container.createdAt) },
-        { label: '平台', value: dash(platformText(container)) },
-        { label: '大小', value: dash(container.size) }
+        { label: 'Image', value: dash(container.image) },
+        { label: 'Command', value: dash(container.command) },
+        { label: 'Created', value: dash(container.createdAt) },
+        { label: 'Platform', value: dash(platformText(container)) },
+        { label: 'Size', value: dash(container.size) }
       ]
     },
     {
-      title: '运行状态',
+      title: 'Runtime state',
       fields: [
-        { label: '状态', value: dash(container.state) },
-        { label: '状态详情', value: dash(container.status) },
-        { label: '健康检查', value: dash(container.health) }
+        { label: 'State', value: dash(container.state) },
+        { label: 'Status detail', value: dash(container.status) },
+        { label: 'Health check', value: dash(container.health) }
       ]
     },
     {
-      title: '网络',
+      title: 'Networking',
       fields: [
-        { label: '端口', value: dash(container.ports) },
-        { label: '网络', value: dash(container.networks) }
+        { label: 'Ports', value: dash(container.ports) },
+        { label: 'Networks', value: dash(container.networks) }
       ]
     }
   ]
 }
 
-/* ---------------- 镜像 ---------------- */
+/* ---------------- images ---------------- */
 
-/** 空、`<none>`、`<null>`、`-` 都不算真值 */
+/** Empty, `<none>`, `<null>`, `-` — none count as a real value */
 function isPlaceholder(value: string): boolean {
   const text = value.trim()
   return text.length === 0 || text === '<none>' || text === '<null>' || text === '-'
 }
 
-/** wslc 用字符串表示引用它的容器数量；认不出来就按没人用说 */
+/** wslc reports the referencing container count as a string; if it cannot be read, say nobody uses it */
 export function imageContainerCount(image: RawImage): number {
   const raw = image.containers.trim()
   if (!/^\d+$/.test(raw)) return 0
@@ -196,12 +198,12 @@ export function imageContainerCount(image: RawImage): number {
 
 export const imageInUse = (image: RawImage): boolean => imageContainerCount(image) > 0
 
-/** 有真实仓库名才算"有标签" */
+/** Only a real repository name counts as "tagged" */
 export const imageIsTagged = (image: RawImage): boolean => !isPlaceholder(image.repository)
 
 const imageTagText = (image: RawImage): string => (isPlaceholder(image.tag) ? '' : image.tag.trim())
 
-/** 主标题用的引用；无标签镜像退化成镜像 ID */
+/** The reference used as the main title; an untagged image degrades to its image ID */
 export function imageReference(image: RawImage): string {
   if (!imageIsTagged(image)) return image.id
   const tag = imageTagText(image)
@@ -210,14 +212,14 @@ export function imageReference(image: RawImage): string {
 }
 
 export const imageDisplayName = (image: RawImage): string =>
-  imageIsTagged(image) ? imageReference(image) : `无标签 · ${imageShortId(image)}`
+  imageIsTagged(image) ? imageReference(image) : `Untagged · ${imageShortId(image)}`
 
 export const imageShortId = (image: RawImage): string => image.id.slice(0, 12)
 
 export const imageSizeText = (image: RawImage): string => dash(image.size)
 
 export const imageUsageText = (image: RawImage): string =>
-  imageInUse(image) ? `被 ${imageContainerCount(image)} 个容器引用` : '未被容器引用'
+  imageInUse(image) ? `Used by ${imageContainerCount(image)} containers` : 'Not used by any container'
 
 const CREATED_RE =
   /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:\s*(?:GMT|UTC)?([+-]\d{2}):?(\d{2}))?/
@@ -225,9 +227,10 @@ const CREATED_RE =
 const pad = (value: number, width = 2): string => String(value).padStart(width, '0')
 
 /**
- * 创建时间：wslc 写的是 `2026-05-13 10:21:49 +0800 GMT+8`，
- * 末尾那个时区名会让通用解析器犯糊涂，所以自己拆字段算成本地时刻。
- * 认不出来就退回相对时间，再不行原样显示——不留空白也不报错。
+ * Creation time: wslc writes `2026-05-13 10:21:49 +0800 GMT+8`. The trailing timezone name confuses
+ * generic parsers, so the fields are split apart and computed into local time by hand.
+ * If it cannot be recognized, fall back to the relative time; failing that, show the raw text —
+ * never a blank cell, never an error.
  */
 export function imageCreatedText(image: RawImage): string {
   const raw = image.createdAt.trim()
@@ -251,11 +254,11 @@ export function imageCreatedText(image: RawImage): string {
 }
 
 export function imageSubtleLine(image: RawImage): string {
-  const base = `ID ${imageShortId(image)} · 创建 ${imageCreatedText(image)}`
-  return isPlaceholder(image.digest) ? base : `${base} · 摘要 ${image.digest.trim()}`
+  const base = `ID ${imageShortId(image)} · created ${imageCreatedText(image)}`
+  return isPlaceholder(image.digest) ? base : `${base} · digest ${image.digest.trim()}`
 }
 
-/** 被引用的在前，其次仓库名、再标签，都不区分大小写 */
+/** In-use images first, then repository name, then tag — all case-insensitive */
 export function sortImages(list: readonly RawImage[]): RawImage[] {
   return [...list].sort((a, b) => {
     const rank = Number(imageInUse(a)) - Number(imageInUse(b))
@@ -273,29 +276,30 @@ export function imageMatches(image: RawImage, needle: string): boolean {
 }
 
 export function imagesSummary(list: readonly RawImage[]): string {
-  if (list.length === 0) return '本机还没有镜像'
+  if (list.length === 0) return 'No images on this machine yet'
   const tagged = list.filter(imageIsTagged).length
   const inUse = list.filter(imageInUse).length
-  return `共 ${list.length} 个镜像 · ${tagged} 个有标签 · ${inUse} 个正被容器引用`
+  return `${list.length} images · ${tagged} tagged · ${inUse} used by containers`
 }
 
-/* ---------------- 时刻 ---------------- */
+/* ---------------- moments ---------------- */
 
-export const NEVER_REFRESHED = '尚未刷新'
+export const NEVER_REFRESHED = 'Not refreshed yet'
 
-/** "最近刷新"精确到秒 */
+/** "Last refreshed" is precise to the second */
 export function clockOfDay(at: number): string {
   const d = new Date(at)
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
 /**
- * 拉取卡片上的时长说法。
- * 引擎在这台机器上不中途吐输出（管道、文件、伪终端三条路实测都是结束时整份到），
- * 所以进行中唯一真的在走的就是这个数。
+ * Duration wording on the pull card.
+ * On this machine the engine does not stream output mid-run (all three routes — pipe, file,
+ * pseudo-TTY — were observed delivering the whole text at exit), so during "in progress" this
+ * ticking number is the only thing genuinely moving.
  */
 export function elapsedText(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds))
-  if (whole < 60) return `${whole} 秒`
-  return `${Math.floor(whole / 60)} 分 ${pad(whole % 60)} 秒`
+  if (whole < 60) return `${whole}s`
+  return `${Math.floor(whole / 60)}m ${pad(whole % 60)}s`
 }

@@ -1,359 +1,361 @@
 # airship-ffmpeg
 
 ## Purpose
-vcp —— FFmpeg 编排台：打开一个媒体文件，挑要保留的流、勾处理链、看将要执行的那行命令，
-把任务丢进串行队列。这本册子钉的是界面念得出什么、发给 ffmpeg 的命令行是什么形状、任务栏里念得出什么。
-窗口与主题归 runtime（`src/runtime/specs/`），不在这里重复。
-
-> 真素材与真编码那一档（`just e2e`）要本机 ffmpeg 与素材才跑，
-> 默认跳过；实测数据记在 [架构](../../../../docs/architecture.md) §3.1。
-
-### Requirement: 打开文件就是问 ffmpeg 一句话，答案念到顶栏上
-探测与转码只走应用后端找到的那一个 ffmpeg（发现来路与线规矩见 [架构](../../../../docs/architecture.md) §6.2）。
-
-#### Scenario: VC-001 探测就问 ffmpeg 一句话：-hide_banner -i <文件>
-- **WHEN** 点「打开视频」并选中一个媒体文件
-- **THEN** 执行的是这台机器上找到的那一个 ffmpeg，参数逐字三条：`-hide_banner`、`-i`、所选文件的路径
-- **AND** 探测这一步不写出任何输出文件
-
-#### Scenario: VC-002 顶栏念得出时长、格式、码率、大小与流数
-- **WHEN** 打开一份 4K 的 `4k_demo.mkv`
-- **THEN** 顶栏读得到文件名 `4k_demo.mkv`，还有「00:01:40.00」「matroska」「5000 kb/s」「2.0 MB」「6 条流」
-- **AND** 「还没打开视频」那句不再出现
-
-#### Scenario: VC-008 选流列表里认得出封面流与图形字幕
-- **WHEN** 打开一份带封面图与蓝光图形字幕轨的文件
-- **THEN** 视频那组读得到「v:0 hevc 3840x2160 25fps」，封面那条带着「（封面）」字样
-- **AND** 字幕那组里图形轨带着「（图形）」字样，文字轨不带
-
-#### Scenario: VC-051 打开视频后输出路径自动落在源文件同目录
-- **WHEN** 打开 `T:/media/4k_demo.mkv`
-- **THEN** 「输出到」那一栏已经是 `T:/media/4k_demo.mp4`（同目录、主名不变、后缀跟着容器走）
-
-#### Scenario: VC-052 什么视频都没打开时界面说的话
-- **WHEN** 刚进 vcp，还没选过任何文件
-- **THEN** 顶栏读得到「还没打开视频」，选流区读得到「打开视频后在这里选视频 / 音频 / 字幕轨。」
-- **AND** 「批量套用」与「提交任务」都点不动，右栏读得到「队列空」与「队列是空的。」
-
-#### Scenario: VC-069 ffmpeg 不可用时顶栏那枚与硬开视频的原因
-- **WHEN** 这台机器上没有可用的 ffmpeg，点「打开视频」
-- **THEN** 顶栏那枚读得到「ffmpeg 不可用」，点完之后错误条原样是「没找到 ffmpeg」
-- **AND** 界面上不出现 `Error invoking remote method` 这类 runtime 的内部措辞
-
-### Requirement: 保留哪些流，决定命令里的 -map / -vn / -an
-命令用的是同类型内的相对序号（`0:v:0`、`0:a:1`），不是 ffmpeg 报出来的全局流号。
-
-#### Scenario: VC-009 不要画面就 -vn，不要声音就 -an
-- **WHEN** 视频选「不要视频」，音频一条都不勾
-- **THEN** 命令里出现 `-vn` 与 `-an`，且一条 `-map` 都不出现
-- **AND** 只去掉音频、保留画面时是 `-map` 加 `-an`，不出现 `-vn`
-
-#### Scenario: VC-010 保留音频的条数决定有几条 -map 0:a
-- **WHEN** 保留画面并勾上两条音频
-- **THEN** 命令里一共三条 `-map`，音频那两条写作 `0:a:0` 与 `0:a:1`
-
-#### Scenario: VC-011 内嵌软字幕的 map 是同类型相对序号
-- **WHEN** 勾上一条内嵌文字字幕并把字幕方式留在软字幕
-- **THEN** 命令里出现 `-map 0:s:0`
-
-#### Scenario: VC-012 外挂字幕按 -i 出现的顺序编号，map 用的是那个输入序号
-- **WHEN** 挂两份外挂 srt，只勾第二份
-- **THEN** 命令里一共三个 `-i`：源文件在最前，两份外挂依次跟在后面
-- **AND** 选中的那份写作 `-map 2:s:0`，不出现 `1:s:0`
-
-#### Scenario: VC-013 图形字幕在 mkv 里只能原样复制
-- **WHEN** 保留一条蓝光图形字幕，容器选 mkv，方式是软字幕
-- **THEN** 字幕编码器是 `-c:s copy`
-- **AND** 图形轨与文字轨混在同一条命令里时逐轨指定：`-c:s:0 copy`、`-c:s:1 srt`
-
-### Requirement: 处理链只把开着的开关写进命令
-顺序与 ffmpeg 滤镜的写法是外部契约：缩放、补边、色彩、水印、帧率。
-
-#### Scenario: VC-014 开关开着的才进 -vf，顺序是缩放、补边、色彩、水印、帧率
-- **WHEN** 打开缩放（落在 1080p），再开色彩与帧率 30
-- **THEN** 命令里逐字是 `-vf scale=-2:1080,eq=brightness=0:contrast=1:saturation=1,fps=fps=30`
-- **AND** 一颗开关都不开时，命令里根本没有 `-vf`
-
-#### Scenario: VC-015 快速定位把 -ss 放在输入之前，慢定位放在之后，-to 总在输入之后
-- **WHEN** 裁剪 00:01:00 → 00:02:30，勾着「快速定位」
-- **THEN** `-ss` 出现在第一个 `-i` 之前，`-to` 出现在 `-i` 之后
-- **AND** 取消「快速定位」后 `-ss` 挪到 `-i` 之后，并且整个命令里只出现一次
-
-#### Scenario: VC-016 滤镜里的路径是正斜杠、冒号转义、单引号包住
-- **WHEN** 滤镜参数里带一个 Windows 路径（`T:\字幕\第一份.srt`、`C:/Windows/Fonts/msyh.ttc`）
-- **THEN** 写成 `'T\:/字幕/第一份.srt'` 与 `'C\:/Windows/Fonts/msyh.ttc'`（反斜杠换正斜杠、冒号前加反斜杠、整体单引号）
-- **AND** 烧一份带空格的外挂字幕时，命令里读得到 `subtitles=filename='C\:/字幕 第一.srt'`
-
-#### Scenario: VC-017 水印默认字体与四角位置
-- **WHEN** 开文字水印，内容是「我的水印」，位置选「右上」
-- **THEN** 滤镜里有 `drawtext=text='我的水印'`，字体逐字是 `'C\:/Windows/Fonts/msyh.ttc'`
-- **AND** 位置那截写作 `x=w-tw-24:y=24`
-
-#### Scenario: VC-018 音量与响度串成两个滤镜，但一条音频都没留时不发 -af
-- **WHEN** 音量倍率填 2 并同时开响度归一
-- **THEN** 命令里是 `-af volume=2,loudnorm=I=-16:TP=-1.5:LDI=11`
-- **AND** 把音频全去掉后，命令里不再出现 `-af`
-
-#### Scenario: VC-082 开关关着的那一行只剩开关，后面的控件不出现
-- **WHEN** 八行处理链全部关着，再把「补边」那颗开关打开
-- **THEN** 关着时处理链里一个输入框都没有，「快速定位」「倍」这些也跟着不出现
-- **AND** 打开补边后那两个宽高才出现，再关掉又收回去
-
-### Requirement: 缩放只有两档：1080p 与 2160p，比源高的不给选
-不给手填宽高。开关与其余七行同形，档位是并排两颗键，选中那档亮着。
-
-#### Scenario: VC-083 缩放有开关：打开后两档键才出现，选一档，选中那档亮着
-- **WHEN** 缩放关着时看那一行，再打开缩放，再点 2160p，再关掉缩放
-- **THEN** 关着时那一行只有开关；打开后出现 `1080p` 与 `2160p` 两颗键，落在 1080p 上，命令里多出 `-vf scale=-2:1080`
-- **AND** 点 2160p 后亮的那颗换成 2160p、命令换成 `-vf scale=-2:2160`；再关掉时两颗键都不出现，`scale=` 整个不见
-
-#### Scenario: VC-084 两档都比源高时开关自己灰掉并念出原因；只有一档比源高时那一档灰掉
-- **WHEN** 打开一份 854×480 的视频；再打开一份 1920×1080 的视频并把缩放打开
-- **THEN** 480 那份的缩放开关是灰的，悬停念「源高 480，1080p 与 2160p 都是放大，不给选」，两颗档位键根本不出现
-- **AND** 1080 那份只有 `2160p` 灰着，念「2160p 大于源高 1080，是放大，不给选」；开着 2160p 换到这份源时，档位自己落到 1080p，输出名跟着换成 `小片_1080p.mp4`
-
-### Requirement: 编码档位、容器与默认输出名各有各的条件
-`-crf` / `-cq` 与编码器挂钩，输出名的规则是用户认得出的那一截。
-
-#### Scenario: VC-019 nvenc 用 -cq，x264 这类用 -crf，直接复制两个都不给
-- **WHEN** 质量填 23，编码分别选 `libx264`、`hevc_nvenc`、`copy`
-- **THEN** `libx264` 得到 `-crf 23` 且没有 `-cq`；`hevc_nvenc` 得到 `-cq 23` 且没有 `-crf`
-- **AND** 选 `copy` 时 `-crf`、`-cq`、`-preset` 一个都不出现
-
-#### Scenario: VC-020 像素格式与 faststart 各自的条件
-- **WHEN** 容器 mp4、画面重编码
-- **THEN** 命令里有 `-pix_fmt` 与 `-movflags`
-- **AND** 画面改直接复制时两个都没有；容器换 mkv 时 `-movflags` 没有；不保留画面时 `-pix_fmt` 没有
-
-#### Scenario: VC-021 音频码率只在重编码音频时给，附加参数排在输出路径之前，输出路径永远最后一位
-- **WHEN** 附加参数填 `-max_muxing_queue_size 1024`
-- **THEN** 音频重编码时命令里有 `-b:a 192k`，音频选直接复制时没有 `-b:a`
-- **AND** 附加参数原样进命令，且最后一个参数是输出路径（那一栏空着时末位是 `out.mp4`）
-
-#### Scenario: VC-022 命令行显示：带空格或引号的参数加双引号，里面的引号要转义
-- **WHEN** 看界面「命令」那一行念出的参数
-- **THEN** 带空格的路径写作 `ffmpeg -i "T:/a b.mp4"`，不需要引号的参数直接空格相接：`ffmpeg -y -an`
-- **AND** 参数内部的双引号转义成 `\"`（`drawtext=text='说"唱"'` 念出来是 `"drawtext=text='说\"唱\"'"`）
-
-#### Scenario: VC-023 输出名里的档位：开着写 `_1080p` 或 `_2160p`，关着不带那一截
-- **WHEN** 开着缩放分别选 1080p 与 2160p，再关掉缩放
-- **THEN** 默认输出名分别是 `片源_1080p.mp4`、`片源_2160p.mp4`、`片源.mp4`
-
-#### Scenario: VC-074 输出名跟着配置走：缩放那一截自己长收，后缀永远跟着容器换
-- **WHEN** 打开 `T:/media/4k_demo.mkv`（源 3840×2160）后打开缩放（落在 1080p），换到 2160p，再关掉缩放，再把容器换成 mkv
-- **THEN** 「输出到」那一栏依次是 `T:/media/4k_demo_1080p.mp4`、`T:/media/4k_demo_2160p.mp4`、`T:/media/4k_demo.mp4`、`T:/media/4k_demo.mkv`
-- **AND** 手敲过名字之后主名不再被覆盖，但换容器时后缀照样跟着换：`我起的名字.mp4` 换 mkv 成 `我起的名字.mkv`
-
-#### Scenario: VC-085 编码选项（视频与音频）每一项后面都跟着"怎么选"那一截
-- **WHEN** 展开「视频编码」或「音频」的下拉，再选中其中一项
-- **THEN** 每一项都念得出这一项的取舍，如 `libx264 · CPU 编码，兼容性最好`、`copy · 不重编码原样搬，任何画面处理都不生效`、`aac · 兼容性最好，网页与手机都认`
-- **AND** 选中那一项在框里也带着这一截念出来；这些说法只有一份，收在 `help.ts`
-
-### Requirement: 检查区念得出问题在哪，能一键修的就给一键
-每条提示是一句中文原话；error 挡住执行，warn 与 info 只提醒（依据：[架构](../../../../docs/architecture.md) §11）。
-
-#### Scenario: VC-025 还没打开视频时只念那一句
-- **WHEN** 什么都没打开就去看检查区
-- **THEN** 只有「还没有打开视频。」这一条，别的一句都不念
-
-#### Scenario: VC-026 没填输出路径
-- **WHEN** 「输出到」那一栏被清空
-- **THEN** 检查区读得到「没填输出路径。」
-
-#### Scenario: VC-027 一条流都没保留
-- **WHEN** 视频选「不要视频」且音频一条都不勾
-- **THEN** 检查区读得到「一条流都没保留，输出会是空文件。」
-
-#### Scenario: VC-028 音频直接复制却要加音量：报 error 并给"改用 aac"
-- **WHEN** 音频编码选「直接复制」，同时开着音量
-- **THEN** 检查区读得到「音量/响度滤镜需要重编码音频，当前音频是直接复制。」，旁边一枚「改用 aac」
-- **AND** 按那枚改完之后这一条消失
-
-#### Scenario: VC-029 音量与响度同开只是提醒，不挡执行
-- **WHEN** 音量与响度归一同时开着
-- **THEN** 检查区读得到「音量和响度归一同时开，归一会盖过手动倍数。」
-- **AND** 这一条旁边没有一键修正的按钮
-
-#### Scenario: VC-030 结束时间不晚于开始时间就报错，两个时间相等也算
-- **WHEN** 裁剪填 00:02:00 → 00:01:30，或填 00:02:00 → 00:02:00
-- **THEN** 检查区读得到「结束时间早于开始时间。」
-- **AND** 结束时间改成 00:02:01 后这一条消失
-
-#### Scenario: VC-031 输出已存在：念出大小，一键"另存为新名"换个名字
-- **WHEN** 输出路径上已经躺着一个 5.0 MB 的文件
-- **THEN** 检查区读得到「输出文件已存在（5.0 MB），执行会直接覆盖。」，旁边一枚「另存为新名」
-- **AND** 那个位置不存在文件时这一条不出现
-
-#### Scenario: VC-032 输出与源同名（大小写与斜杠不同也算）
-- **WHEN** 输出写成 `t:\media\片源.mp4`，源是 `T:/media/片源.mp4`
-- **THEN** 检查区读得到「输出路径与源文件相同，会毁掉源文件。」
-
-#### Scenario: VC-075 手敲的后缀与容器不符：念出来说清产物会是哪一个，并给一键
-- **WHEN** 容器是 mp4，「输出到」写成 `T:/media/片源.avi`
-- **THEN** 检查区读得到「输出名后缀是 .avi，容器选的却是 mp4：ffmpeg 按后缀认容器，产物会是 .avi。」，旁边一枚「换成 .mp4」
-- **AND** 按完之后那一栏是 `T:/media/片源.mp4`，这一条消失
-
-### Requirement: 字幕与容器怎么搭配，检查区提前把话说明白
-图形字幕转不了也烧不进画面，这是 ffmpeg 的硬限制，界面上提前念出来。
-
-#### Scenario: VC-038 mp4 装文字软字幕只是提醒，一键换成 mkv
-- **WHEN** 保留一条文字软字幕，容器还是 mp4
-- **THEN** 检查区读得到带 `mov_text` 的那句提醒，旁边一枚「换成 mkv」
-- **AND** 这一条不是 error：读不到「装不下」那句报错
-
-#### Scenario: VC-039 烧内嵌字幕前会先抽成临时文件，这条写给用户看
-- **WHEN** 选中一条内嵌文字字幕并把字幕方式改成「烧进画面」
-- **THEN** 检查区读得到「先抽成临时 srt」那句说明
-
-#### Scenario: VC-040 源是 4K 又没开缩放，提醒 CPU 编码会慢
-- **WHEN** 源是 3840×2160，缩放开关没开，画面重编码
-- **THEN** 检查区读得到「源是 4K 又没开缩放，CPU 编码会非常慢。」，旁边一枚「降到 1080p」
-- **AND** 开了缩放后这一条消失
-
-#### Scenario: VC-041 一处问题都没有时不产生任何提示
-- **WHEN** 1080p 源、输出是个还不存在的新名字、字幕一条不选、处理链一颗都不开
-- **THEN** 检查区一条提示都不产生
-
-### Requirement: 队列里每一条的状态与进度都念得出来
-状态话术与进度算法对用户可感知；ffmpeg 用 `-progress pipe:1` 往标准输出打 key=value 行。
-
-#### Scenario: VC-042 六种状态各念各的那句
-- **WHEN** 队列里分别有刚提交、已起跑（42%）、跑完（写出 5.0 MB）、砸了、被停、被取消的任务
-- **THEN** 状态那一列依次念「排队中」「启动中」「进行中 42%」「已完成 5.0 MB」「失败」「已停止」「已取消」
-
-#### Scenario: VC-043 进行中那一栏念得出倍速、还剩多久与已用多久
-- **WHEN** 一条跑到 50%、倍速 2.50x、已跑 10 秒
-- **THEN** 第二行念得出「2.50x」「约剩 0:10」与「已用 10 秒」
-- **AND** 刚起跑（1%）还估不出剩余时，只念「已用 1 秒」
-
-#### Scenario: VC-044 失败那一栏念最后一行报错，一句报错都没有就念"失败"
-- **WHEN** 一条任务的报错是多行文本
-- **THEN** 第二行念最后一行有字的：`error: 输出写不进去`
-- **AND** 报错全是空行时念「失败」；排队中的那条则原样念它提交时写下的说明（如「输出撞名，改名 片源_2.mp4」）
-
-#### Scenario: VC-055 进度按 out_time 折算，封顶 99.5，看到 end 才算完
-- **WHEN** 一条 100 秒的任务依次报出 `out_time=00:00:50.000000`、`speed=3.20x`、`out_time=00:05:00.000000`
-- **THEN** 百分比先是 50，倍速念「3.20x」，超出源时长后停在 99.5 不越界
-- **AND** 报来 `frame=123` 这类与时间无关的行不改百分比；`progress=end` 才到 100
-- **AND** `out_time=00:00:00.000000` 不算进度，百分比维持原样
-
-### Requirement: 提交与批量：把界面上的配置冻结成任务
-快照一次成型，之后界面怎么改都不影响已提交的那条；撞名自动让路（依据：[架构](../../../../docs/architecture.md) §7.5）。
-
-#### Scenario: VC-056 还没打开视频就提交，说的是这一句
-- **WHEN** 什么都没打开就提交
-- **THEN** 得到「还没打开视频。」，队列里不多出任务
-
-#### Scenario: VC-057 字幕还没抽出来就提交，说稍一下再提交
-- **WHEN** 选中内嵌字幕要烧进画面，但那份临时 srt 还没抽好
-- **THEN** 得到「字幕还没抽出来，稍一下再提交。」，这条不入队
-
-#### Scenario: VC-058 提交后的输出名撞了队列里的名字，改名与说明都写在任务上
-- **WHEN** 同一份配置连提两次，输出都是 `T:/media/同名.mp4`
-- **THEN** 第二条的输出换成 `T:/media/同名_2.mp4`，说明写着「输出和队列里已有的撞名，改名 同名_2.mp4」
-- **AND** 它那一串参数的最后一位跟着换成新名字
-
-#### Scenario: VC-059 批量：视频与音频按目标文件重选，配不上的字幕写进说明
-- **WHEN** 带着「简体中文」字幕的配置套用到一个只有 1080p 画面、英文音频、没有中文字幕轨的文件
-- **THEN** 这条按目标文件重选：画面 0、音频 0，字幕一条都不保留
-- **AND** 说明里写着「没找到「简体中文」对应的字幕轨，这个文件不带字幕」
-
-#### Scenario: VC-060 批量时目标文件连正片视频都没有，说明里写这一句
-- **WHEN** 批量套用的目标只有一条音频轨
-- **THEN** 这条不保留画面，说明里读得到「没有正片视频流」
-
-#### Scenario: VC-061 撞名的输出排到 _3，没人占着的名不改
-- **WHEN** `T:/a.mp4` 与只差大小写的 `T:/A_2.mp4` 都已经在队列里
-- **THEN** 新的 `T:/a.mp4` 让到 `T:/a_3.mp4`
-- **AND** 没被占着的 `T:/b.mp4` 原样不动
-
-### Requirement: 命令、检查与一键修正都在同一屏上
-底部那行命令就是将要执行的参数，改哪里它跟着变（依据：[架构](../../../../docs/architecture.md) §10）。
-
-#### Scenario: VC-062 一键修正在界面上点得动：画面选了复制时那句改完命令跟着变
-- **WHEN** 开着缩放又把视频编码选成 `copy`
-- **THEN** 命令里是 `-c:v copy`，检查区读得到「视频不能选“直接复制”」，旁边一枚「改用 x264」
-- **AND** 点那枚之后命令变成 `-c:v libx264`，那句话从检查区消失
-
-#### Scenario: VC-063 命令那一行就是将要执行的参数，随界面改动走
-- **WHEN** 打开 `T:/media/4k_demo.mkv` 后看「命令」那一行
-- **THEN** 读得到 `ffmpeg -y -i T:/media/4k_demo.mkv`、`-map 0:v:0`，末尾是输出路径
-- **AND** 打开缩放，这一行立刻多出 `-vf scale=-2:1080`
-
-#### Scenario: VC-064 检查里有 error 时提交点不动，改回能保留的流就能提交
-- **WHEN** 视频选「不要视频」再取消唯一的音频
-- **THEN** 检查区读得到「一条流都没保留，输出会是空文件。」，「提交任务」是点不动的
-- **AND** 把那条音频重新勾回去，「提交任务」就能点了
-
-#### Scenario: VC-068 复制命令：剪贴板里是那一行，按钮改口说"已复制"
-- **WHEN** 点「复制命令」
-- **THEN** 剪贴板里的内容逐字就是界面那一行命令
-- **AND** 那颗按钮改口读作「已复制」
-
-### Requirement: 任务跑起来之后，右栏的队列念得出来
-一次只跑一条，跑完自动接下一条；停止与清掉完成各管各的（依据：[架构](../../../../docs/architecture.md) §6.2 流式任务）。
-
-#### Scenario: VC-065 提交后右栏出现 #1，后端收到的命令行带着进度管道
-- **WHEN** 打开视频后点「提交任务」
-- **THEN** 右栏出现 `#1` 与源文件名 `4k_demo.mkv`
-- **AND** 交给后端执行的参数前四位是 `-hide_banner -nostats -progress pipe:1`，最后一位是输出路径
-
-#### Scenario: VC-066 进行中：状态与速度念得出后端推来的那一截
-- **WHEN** 这条任务报回 `out_time=00:00:50.000000` 与 `speed=2.35x`
-- **THEN** 状态念「进行中 50%」，第二行念得出「2.35x」与「已用」
-- **AND** 这一条带着「停止」那颗键
-
-#### Scenario: VC-067 跑完：状态念得出"已完成"与实际写出来的大小
-- **WHEN** 任务报出结束并以退出码 0 收尾，输出位置上真有一个 2.0 MB 的文件
-- **THEN** 状态念「已完成 2.0 MB」，汇总念得出「完成 1」
-- **AND** 这一条带着「移除」那颗键
-
-#### Scenario: VC-070 跑砸了：状态念"失败"，第二行念最后一句报错
-- **WHEN** 任务的错误输出里有 `[libx264] error: 写不进去`，最后以退出码 1 结束
-- **THEN** 状态念「失败」，第二行念得出「error: 写不进去」
-- **AND** 汇总念得出「失败 1」
-
-#### Scenario: VC-071 全部停止：在跑的念"已停止"，排队的念"已取消"
-- **WHEN** 两条任务（一跑一排队，汇总「进行中 1 · 排队 1」）时点「全部停止」
-- **THEN** 在跑的那条状态念「已停止」，排着的那条念「已取消」
-
-#### Scenario: VC-072 批量套用：两个文件各成一条，撞名的自动改名并写在说明里
-- **WHEN** 带着当前配置点「批量套用」并选中两个文件（其中一个的输出与另一条撞名）
-- **THEN** 右栏各成一条 `#1` 与 `#2`，撞名的那条输出是 `4k_demo_2.mp4`
-- **AND** 它的说明念得出「改名 4k_demo_2.mp4」
-
-#### Scenario: VC-073 两条任务排队时汇总分项念得出来，跑着的那条不被"清掉完成"带走
-- **WHEN** 两条任务（一条在跑一条排队）时点「清掉完成」
-- **THEN** 汇总还是「进行中 1 · 排队 1」，两条都留在右栏
-- **AND** 在跑的那条以退出码 0 结束后，汇总念「进行中 1 · 完成 1」——排着的那条自动接上跑
-
-### Requirement: 参数旁边那颗 ? 说清作用与代价，指针停着才说
-文案一处一份、只有两句，收在 `help.ts`；问号与卡片算同一块热区，两边都离开才收（依据：[架构](../../../../docs/architecture.md) §11）。
-
-#### Scenario: VC-076 悬停 ? 出说明卡，两句都念得出来
-- **WHEN** 把指针停在「缩放」旁边的圈问号上
-- **THEN** 卡片读得到标题「缩放」，还有「作用」那句「在两档里挑一个：1080p 或 2160p」与「代价」那句「折档必须重编码」
-
-#### Scenario: VC-077 那颗 ? 是纯图标键：无障碍名称带参数名，键盘聚焦同样出卡
-- **WHEN** 不用鼠标，Tab 走到「质量 / 速度」旁边那颗 ?
-- **THEN** 它念得出「说明：质量 / 速度」，聚焦时卡片同样出现
-
-#### Scenario: VC-078 靠文字说不清的三处各带一段小动画，其余只有文字
-- **WHEN** 分别悬停「质量 / 速度」、「faststart」、「yuv420p」与「缩放」的 ?
-- **THEN** 前三张卡片里各有 `.vcp__demo` 那一段（旋钮与体积此消彼长、moov 从尾搬到头、色度那一层摊开一倍）
-- **AND** 「缩放」那张只有两句文字
-
-#### Scenario: VC-079 每一个参数旁边都有一颗 ?：界面上的 ? 与文案表一处不差
-- **WHEN** 打开视频后数一遍界面上所有 ? 键，与 `help.ts` 里那份文案对照
-- **THEN** 两边一处不多、一处不少（选流 4 项、处理链 8 项、输出 8 项共 20 颗），每一颗悬停都出卡片
-- **AND** 每张卡片里「作用」与「代价」两句都念得出话，带动画的仍然只有那三张
-
-#### Scenario: VC-080 问号与卡片是同一块热区：指针挪到卡片上不收，两边都离开才收
-- **WHEN** 悬停问号出卡后，指针离开问号、落到卡片上并停住
-- **THEN** 卡片还在原地还是那一张，里面的文字能用鼠标选中
-- **AND** 指针从卡片上也离开、隔了一拍没再接住另一侧，卡片才收掉
-
-#### Scenario: VC-081 卡片靠问号那一头有支箭头：翻面时跟着翻，卡片挪位时仍指着问号
-- **WHEN** 问号下面有余地时出卡，与问号贴着视口底边、下面放不下卡片时出卡
-- **THEN** 前者卡片在问号下面、尖朝上指着它；后者卡片翻到问号上面、尖跟着朝下
-- **AND** 卡片被视口左右边界夹住挪了位子时，尖仍旧对着问号那一列，不留在卡片正中
+vcp — the FFmpeg orchestration console: open a media file, pick the streams to keep, tick the processing
+chain, review the command line about to run, and push jobs into a serial queue. This booklet pins what the
+UI reads out, the shape of the command line sent to ffmpeg, and what the queue column reads out.
+Windows and theming belong to runtime (`src/runtime/specs/`) and are not repeated here.
+
+> The real-media / real-encoding tier (`just e2e`) needs a local ffmpeg and the fixtures; it is skipped by
+> default; measured numbers live in [architecture](../../../../docs/architecture.md) §3.1.
+
+### Requirement: Opening a file asks ffmpeg one question, and the answer is read in the top bar
+Probing and transcoding only go through the single ffmpeg the app's backend found (discovery routes and
+wire rules: [architecture](../../../../docs/architecture.md) §6.2).
+
+#### Scenario: VC-001 Probing asks ffmpeg one question: -hide_banner -i <file>
+- **WHEN** the user clicks "Open video" and picks a media file
+- **THEN** it runs the one ffmpeg found on this machine, with exactly three arguments: `-hide_banner`, `-i`, and the picked file's path
+- **AND** the probe step writes no output file
+
+#### Scenario: VC-002 The top bar reads out duration, format, bitrate, size and stream count
+- **WHEN** a 4K `4k_demo.mkv` is opened
+- **THEN** the top bar shows the file name `4k_demo.mkv`, plus「00:01:40.00」「matroska」「5000 kb/s」「2.0 MB」「6 streams」
+- **AND** the「No video opened yet」line is gone
+
+#### Scenario: VC-008 The stream list recognizes cover streams and bitmap subtitles
+- **WHEN** a file with a cover image and a Blu-ray bitmap subtitle track is opened
+- **THEN** the video group reads「v:0 hevc 3840x2160 25fps」, and the cover entry carries the「(cover)」tag
+- **AND** in the subtitle group the bitmap track carries the「(bitmap)」tag while text tracks do not
+
+#### Scenario: VC-051 After opening a video the output path lands automatically in the source directory
+- **WHEN** `T:/media/4k_demo.mkv` is opened
+- **THEN** the「Output to」field already reads `T:/media/4k_demo.mp4` (same directory, same stem, extension following the container)
+
+#### Scenario: VC-052 What the UI says when no video has been opened
+- **WHEN** vcp has just started and no file has been picked
+- **THEN** the top bar reads「No video opened yet」, and the stream area reads「After opening a video, pick video / audio / subtitle tracks here.」
+- **AND**「Batch apply」and「Submit job」are both unclickable, and the right column reads「Queue empty」and「The queue is empty.」
+
+#### Scenario: VC-069 With ffmpeg unavailable: the top-bar chip and the reason from forcing an open
+- **WHEN** this machine has no usable ffmpeg and the user clicks「Open video」
+- **THEN** the top-bar chip reads「ffmpeg unavailable」, and after the click the error bar reads verbatim「ffmpeg not found」
+- **AND** no runtime-internal wording like `Error invoking remote method` appears anywhere in the UI
+
+### Requirement: Which streams to keep decides the -map / -vn / -an in the command
+The command uses relative indexes within each stream type (`0:v:0`, `0:a:1`), not ffmpeg's global stream numbers.
+
+#### Scenario: VC-009 No picture means -vn, no sound means -an
+- **WHEN** the video choice is「No video」and no audio track is ticked
+- **THEN** the command contains `-vn` and `-an`, and not a single `-map`
+- **AND** dropping only the audio while keeping the picture yields `-map` plus `-an`, with no `-vn`
+
+#### Scenario: VC-010 The number of kept audio tracks decides how many -map 0:a there are
+- **WHEN** the picture is kept and two audio tracks are ticked
+- **THEN** the command has three `-map` in total, the audio pair written as `0:a:0` and `0:a:1`
+
+#### Scenario: VC-011 An embedded soft subtitle maps by the relative index within its type
+- **WHEN** an embedded text subtitle is ticked and the subtitle mode stays soft
+- **THEN** the command contains `-map 0:s:0`
+
+#### Scenario: VC-012 External subtitles are numbered by the order their -i appears; map uses that input index
+- **WHEN** two external srt files are attached and only the second is ticked
+- **THEN** the command has three `-i` in total: the source file first, the two external files after it in order
+- **AND** the picked one is written `-map 2:s:0`, never `1:s:0`
+
+#### Scenario: VC-013 A bitmap subtitle in mkv can only be copied verbatim
+- **WHEN** a Blu-ray bitmap subtitle is kept, the container is mkv, and the mode is soft
+- **THEN** the subtitle codec is `-c:s copy`
+- **AND** when bitmap and text tracks share one command they are specified per track: `-c:s:0 copy`, `-c:s:1 srt`
+
+### Requirement: The processing chain only writes switched-on filters into the command
+The order and the ffmpeg filter syntax are the external contract: scale, pad, eq, drawtext, fps.
+
+#### Scenario: VC-014 Only switched-on filters enter -vf, in the order scale, pad, color, watermark, fps
+- **WHEN** scaling is on (landing on 1080p), then color and fps 30 are switched on
+- **THEN** the command reads verbatim `-vf scale=-2:1080,eq=brightness=0:contrast=1:saturation=1,fps=fps=30`
+- **AND** with no toggle on, there is no `-vf` in the command at all
+
+#### Scenario: VC-015 Fast seek puts -ss before the input, slow seek after it; -to is always after the input
+- **WHEN** the trim is 00:01:00 → 00:02:30 with「Fast seek」ticked
+- **THEN** `-ss` appears before the first `-i`, and `-to` appears after the `-i`
+- **AND** unchecking「Fast seek」moves `-ss` after the `-i`, and it still appears exactly once in the whole command
+
+#### Scenario: VC-016 Filter paths: forward slashes, escaped colon, wrapped in single quotes
+- **WHEN** a filter argument carries a Windows path (`T:\字幕\第一份.srt`, `C:/Windows/Fonts/msyh.ttc`)
+- **THEN** it is written `'T\:/字幕/第一份.srt'` and `'C\:/Windows/Fonts/msyh.ttc'` (backslashes → forward slashes, backslash before the colon, the whole path in single quotes)
+- **AND** burning an external subtitle with a space in its name, the command reads `subtitles=filename='C\:/字幕 第一.srt'`
+
+#### Scenario: VC-017 Watermark default font and the four corner positions
+- **WHEN** the text watermark is on, its text is「我的水印」, and the position is「Top right」
+- **THEN** the filter contains `drawtext=text='我的水印'`, and the font is verbatim `'C\:/Windows/Fonts/msyh.ttc'`
+- **AND** the position segment reads `x=w-tw-24:y=24`
+
+#### Scenario: VC-018 Volume and loudness chain into two filters, but no -af when no audio is kept
+- **WHEN** the volume multiplier is 2 and loudness normalization is also on
+- **THEN** the command reads `-af volume=2,loudnorm=I=-16:TP=-1.5:LDI=11`
+- **AND** after dropping all audio, `-af` no longer appears
+
+#### Scenario: VC-082 A row whose toggle is off keeps only the switch; trailing controls do not appear
+- **WHEN** all eight processing-chain rows are off, then the「Pad」toggle is switched on
+- **THEN** while off the chain holds not one input field, and captions like「Fast seek」and「×」do not appear either
+- **AND** after opening Pad its two width/height fields appear, and closing it again retracts them
+
+### Requirement: Scaling has exactly two levels: 1080p and 2160p; levels above the source are not selectable
+No hand-typed width/height. The toggle has the same shape as the other seven rows; the levels are two side-by-side keys, the chosen one lit.
+
+#### Scenario: VC-083 Scale has a toggle: the two level keys appear only once on; pick a level and the chosen one lights up
+- **WHEN** the row is inspected with scale off, then scale is switched on, then 2160p is clicked, then scale is switched off
+- **THEN** while off the row holds only the toggle; after switching on, the `1080p` and `2160p` keys appear, landing on 1080p, and the command gains `-vf scale=-2:1080`
+- **AND** after clicking 2160p the lit key is 2160p and the command becomes `-vf scale=-2:2160`; switching off removes both keys and the whole `scale=`
+
+#### Scenario: VC-084 Both levels above the source: the toggle greys itself out and reads the reason; one level above: only that level greys
+- **WHEN** an 854×480 video is opened; then a 1920×1080 video is opened with scaling switched on
+- **THEN** on the 480 source the scale toggle is disabled, hover reads「Source height 480: both 1080p and 2160p would upscale, not selectable」, and the level keys do not appear at all
+- **AND** on the 1080 source only `2160p` is greyed, reading「2160p exceeds source height 1080; that is upscaling, not selectable」; switching to this source while 2160p is selected drops the level to 1080p on its own, and the output name follows to `小片_1080p.mp4`
+
+### Requirement: Encoder, container and the default output name each have their own conditions
+`-crf` / `-cq` hang off the codec; the output-name rule is the part users recognize.
+
+#### Scenario: VC-019 nvenc uses -cq, x264-style codecs use -crf, straight copy gets neither
+- **WHEN** quality is 23 and the codec is `libx264`, `hevc_nvenc`, and `copy` respectively
+- **THEN** `libx264` gets `-crf 23` with no `-cq`; `hevc_nvenc` gets `-cq 23` with no `-crf`
+- **AND** with `copy` chosen, none of `-crf`, `-cq`, `-preset` appears
+
+#### Scenario: VC-020 Pixel format and faststart each have their own conditions
+- **WHEN** the container is mp4 and the picture is re-encoded
+- **THEN** the command contains `-pix_fmt` and `-movflags`
+- **AND** switching the picture to straight copy leaves both out; switching the container to mkv drops `-movflags`; keeping no picture drops `-pix_fmt`
+
+#### Scenario: VC-021 Audio bitrate only when re-encoding audio; extra args sit before the output path, which is always last
+- **WHEN** the extra-arguments field holds `-max_muxing_queue_size 1024`
+- **THEN** with audio re-encoded the command has `-b:a 192k`; with audio set to copy there is no `-b:a`
+- **AND** the extra arguments enter the command verbatim, and the last argument is the output path (with that field empty, the last one is `out.mp4`)
+
+#### Scenario: VC-022 Command-line display: arguments with spaces or quotes get double quotes; inner quotes are escaped
+- **WHEN** the「Command」row on the UI is read
+- **THEN** a path with a space is written `ffmpeg -i "T:/a b.mp4"`, and arguments that need no quoting are space-joined: `ffmpeg -y -an`
+- **AND** inner double quotes are escaped to `\"` (`drawtext=text='说"唱"'` reads out as `"drawtext=text='说\"唱\"'"`)
+
+#### Scenario: VC-023 The level inside the output name: `_1080p` or `_2160p` when on, that segment absent when off
+- **WHEN** scaling is on with 1080p and 2160p respectively, then switched off
+- **THEN** the default output names are `片源_1080p.mp4`, `片源_2160p.mp4`, `片源.mp4`
+
+#### Scenario: VC-074 The output name follows the configuration: the scale segment grows and retracts on its own, the extension always follows the container
+- **WHEN** `T:/media/4k_demo.mkv` (source 3840×2160) is opened, scaling switched on (landing on 1080p), then moved to 2160p, then switched off, then the container changed to mkv
+- **THEN** the「Output to」field reads in order `T:/media/4k_demo_1080p.mp4`, `T:/media/4k_demo_2160p.mp4`, `T:/media/4k_demo.mp4`, `T:/media/4k_demo.mkv`
+- **AND** after a hand-typed name the stem is never overwritten again, but a container swap still swaps the extension: `我起的名字.mp4` becomes `我起的名字.mkv` on switching to mkv
+
+#### Scenario: VC-085 Every codec option (video and audio) is followed by its "how to choose" segment
+- **WHEN** the「Video codec」or「Audio」dropdown is expanded and one option picked
+- **THEN** every option spells out its trade-off, e.g. `libx264 · CPU encoding, best compatibility`, `copy · Copies the stream without re-encoding; no video processing takes effect`, `aac · Best compatibility; web and phones all accept it`
+- **AND** the selected option also reads that segment inside the box; these wordings exist exactly once, in `help.ts`
+
+### Requirement: The checks area names each problem, with a one-click fix where one exists
+Each note is one full sentence; error blocks the run, warn and info only remind (basis: [architecture](../../../../docs/architecture.md) §11).
+
+#### Scenario: VC-025 With no video opened, that one sentence is all it reads
+- **WHEN** the checks area is inspected before opening anything
+- **THEN** there is only「No video has been opened yet.」, and not a single other line
+
+#### Scenario: VC-026 No output path given
+- **WHEN** the「Output to」field is cleared
+- **THEN** the checks area reads「No output path given.」
+
+#### Scenario: VC-027 Not a single stream kept
+- **WHEN** the video choice is「No video」and no audio track is ticked
+- **THEN** the checks area reads「No stream is kept; the output would be an empty file.」
+
+#### Scenario: VC-028 Audio set to copy while volume is on: an error plus "Use aac"
+- **WHEN** the audio codec is set to copy and the volume is switched on
+- **THEN** the checks area reads「Volume/loudness filters require re-encoding the audio; the audio is currently set to copy.」with a「Use aac」button beside it
+- **AND** pressing that button makes the note disappear
+
+#### Scenario: VC-029 Volume plus loudness is only a reminder; it does not block the run
+- **WHEN** the volume and loudness normalization are both on
+- **THEN** the checks area reads「Volume and loudness normalization are both on; normalization will override the manual multiplier.」
+- **AND** this note has no one-click fix button
+
+#### Scenario: VC-030 An end time that is not after the start time errors out; equal counts too
+- **WHEN** the trim reads 00:02:00 → 00:01:30, or 00:02:00 → 00:02:00
+- **THEN** the checks area reads「End time is earlier than the start time.」
+- **AND** changing the end time to 00:02:01 makes the note disappear
+
+#### Scenario: VC-031 Output already exists: the size is read out, and "Save under a new name" renames it in one click
+- **WHEN** a 5.0 MB file already lies at the output path
+- **THEN** the checks area reads「Output file already exists (5.0 MB); running will overwrite it directly.」with a「Save under a new name」button beside it
+- **AND** when nothing exists at that path, this note does not appear
+
+#### Scenario: VC-032 Output same as the source (differing case or slashes still count)
+- **WHEN** the output is `t:\media\片源.mp4` while the source is `T:/media/片源.mp4`
+- **THEN** the checks area reads「Output path is the same as the source file; it would destroy the source.」
+
+#### Scenario: VC-075 Hand-typed extension clashes with the container: it spells out which product you get, with a one-click fix
+- **WHEN** the container is mp4 while「Output to」reads `T:/media/片源.avi`
+- **THEN** the checks area reads「Output name ends in .avi but the container is mp4: ffmpeg picks the container by extension, so the product will be .avi.」with a「Change to .mp4」button beside it
+- **AND** after pressing it the field reads `T:/media/片源.mp4` and the note is gone
+
+### Requirement: Subtitles vs containers — the checks area says it up front
+Bitmap subtitles are neither convertible nor burnable; that is a hard ffmpeg limit, and the UI reads it out in advance.
+
+#### Scenario: VC-038 Text soft subs in mp4 are only a reminder, with a one-click switch to mkv
+- **WHEN** a text soft subtitle is kept while the container is still mp4
+- **THEN** the checks area reads the mov_text reminder「MP4 soft subtitles use mov_text; some TVs/boxes do not accept it; mkv is the safe choice.」with a「Switch to mkv」button
+- **AND** this note is not an error: the「cannot hold it」bitmap error is nowhere to read
+
+#### Scenario: VC-039 Burning embedded subtitles extracts a temp file first — this note is written for the user
+- **WHEN** an embedded text subtitle is selected and the subtitle mode switched to「Burn into video」
+- **THEN** the checks area reads the explanation containing「extracted to a temp srt first」
+
+#### Scenario: VC-040 A 4K source with scaling off: a reminder that CPU encoding will be slow
+- **WHEN** the source is 3840×2160, the scale toggle is off, and the picture is re-encoded
+- **THEN** the checks area reads「Source is 4K and scaling is off; CPU encoding will be very slow.」with a「Downscale to 1080p」button
+- **AND** after switching scaling on the note disappears
+
+#### Scenario: VC-041 With no issue at all, no notes are produced
+- **WHEN** the source is 1080p, the output is a brand-new name that does not exist, no subtitle is selected, and no chain toggle is on
+- **THEN** the checks area produces not a single note
+
+### Requirement: Every job's state and progress in the queue is readable
+The status wording and progress math are user-perceivable; ffmpeg streams key=value lines to stdout via `-progress pipe:1`.
+
+#### Scenario: VC-042 Each of the six states reads its own phrase
+- **WHEN** the queue holds, respectively, a just-submitted, a started (42%), a finished (5.0 MB written), a crashed, a stopped, and a cancelled job
+- **THEN** the status column reads in order「Queued」「Starting」「Running 42%」「Done 5.0 MB」「Failed」「Stopped」「Cancelled」
+
+#### Scenario: VC-043 The running row reads the speed factor, the time left and the time elapsed
+- **WHEN** a job is at 50%, speed 2.50x, running for 10 seconds
+- **THEN** the second line reads「2.50x」「about 0:10 left」and「10 s elapsed」
+- **AND** right after the start (1%), when the remainder cannot be estimated, it reads only「1 s elapsed」
+
+#### Scenario: VC-044 The failed row reads the last error line; with no error text at all it reads "Failed"
+- **WHEN** a job's error output is multi-line text
+- **THEN** the second line reads the last non-empty line: `error: 输出写不进去`
+- **AND** when the error text is all blank lines it reads「Failed」; a queued job instead reads verbatim the note written at submit time (e.g.「Output name clashed, renamed to 片源_2.mp4」)
+
+#### Scenario: VC-055 Progress derives from out_time, capped at 99.5; only progress=end counts as done
+- **WHEN** a 100-second job reports `out_time=00:00:50.000000`, then `speed=3.20x`, then `out_time=00:05:00.000000`
+- **THEN** the percentage is first 50, the speed reads「3.20x」, and past the source duration it pins at 99.5 without overshooting
+- **AND** time-unrelated lines like `frame=123` do not move the percentage; only `progress=end` reaches 100
+- **AND** `out_time=00:00:00.000000` does not count as progress; the percentage stays as it was
+
+### Requirement: Submit and batch: freezing the UI configuration into a job
+One snapshot, taken once; later UI edits never affect the submitted job, and name clashes yield automatically (basis: [architecture](../../../../docs/architecture.md) §7.5).
+
+#### Scenario: VC-056 Submitting with no video opened says exactly this
+- **WHEN** a submit is attempted before anything was opened
+- **THEN** it yields「No video opened yet.」, and the queue gains no job
+
+#### Scenario: VC-057 Submitting before the subtitle is extracted asks to wait a moment
+- **WHEN** an embedded subtitle is selected to burn but its temp srt has not been extracted yet
+- **THEN** it yields「Subtitles have not been extracted yet; wait a moment before submitting.」, and this job does not enter the queue
+
+#### Scenario: VC-058 An output name clashing with the queue renames; both the name and the note are written on the job
+- **WHEN** the same configuration is submitted twice, both outputting to `T:/media/同名.mp4`
+- **THEN** the second job's output becomes `T:/media/同名_2.mp4`, and its note reads「Output name clashed with one already queued, renamed to 同名_2.mp4」
+- **AND** the last of its argument list follows the rename
+
+#### Scenario: VC-059 Batch: video and audio are re-picked per target; an unmatched subtitle is written into the note
+- **WHEN** a configuration carrying the「简体中文」subtitle is applied to a file that has only a 1080p picture, English audio, and no Chinese subtitle track
+- **THEN** this job re-picks per target: video 0, audio 0, and no subtitle kept
+- **AND** the note reads「No subtitle track matching "简体中文" was found; this file carries no subtitles」
+
+#### Scenario: VC-060 A batch target without even a main video track writes this into the note
+- **WHEN** the batch target has only one audio track
+- **THEN** this job keeps no picture, and the note reads「No main video stream」
+
+#### Scenario: VC-061 A clashing output queues up at _3; an unclaimed name stays put
+- **WHEN** both `T:/a.mp4` and `T:/A_2.mp4` (differing only in case) are already in the queue
+- **THEN** a new `T:/a.mp4` steps aside to `T:/a_3.mp4`
+- **AND** the unclaimed `T:/b.mp4` is left untouched
+
+### Requirement: Command, checks and one-click fixes all sit on one screen
+The command row at the bottom is exactly the arguments about to run, and it follows every change (basis: [architecture](../../../../docs/architecture.md) §10).
+
+#### Scenario: VC-062 The one-click fix is clickable in the UI: choosing copy for the picture changes the command after the fix
+- **WHEN** scaling is on and the video codec is set to `copy`
+- **THEN** the command contains `-c:v copy`, and the checks area reads the sentence containing `video codec cannot be "copy"`, with a「Use x264」button beside it
+- **AND** pressing that button turns the command into `-c:v libx264`, and the note disappears from the checks area
+
+#### Scenario: VC-063 The command row is exactly the arguments about to run, following every UI change
+- **WHEN** `T:/media/4k_demo.mkv` is opened and the「Command」row is read
+- **THEN** it reads `ffmpeg -y -i T:/media/4k_demo.mkv`, `-map 0:v:0`, ending with the output path
+- **AND** switching scaling on makes this row gain `-vf scale=-2:1080` immediately
+
+#### Scenario: VC-064 An error in the checks greys out Submit; restoring a keepable stream makes it clickable
+- **WHEN** the video choice becomes「No video」and the only audio track is unticked
+- **THEN** the checks area reads「No stream is kept; the output would be an empty file.」, and「Submit job」is unclickable
+- **AND** re-ticking that audio makes「Submit job」clickable again
+
+#### Scenario: VC-068 Copy command: the clipboard holds that row, and the button switches to "Copied"
+- **WHEN**「Copy command」is pressed
+- **THEN** the clipboard content is verbatim the command row shown on screen
+- **AND** the button changes to read「Copied」
+
+### Requirement: Once jobs run, the right-hand queue is readable
+One job runs at a time, the next starts automatically when it finishes; Stop all and Clear finished each do their own thing (basis: [architecture](../../../../docs/architecture.md) §6.2 streaming jobs).
+
+#### Scenario: VC-065 After submitting, #1 appears on the right, and the command line reaching the backend carries the progress pipe
+- **WHEN**「Submit job」is pressed after a video was opened
+- **THEN** the right column shows `#1` with the source file name `4k_demo.mkv`
+- **AND** the arguments handed to the backend start with `-hide_banner -nostats -progress pipe:1`, and the last one is the output path
+
+#### Scenario: VC-066 Running: the status and speed read out the chunk the backend pushed
+- **WHEN** this job reports back `out_time=00:00:50.000000` and `speed=2.35x`
+- **THEN** the status reads「Running 50%」, and the second line reads「2.35x」and the elapsed time
+- **AND** this row carries a「Stop」button
+
+#### Scenario: VC-067 Finished: the status reads "Done" plus the size actually written out
+- **WHEN** the job reports its end and exits with code 0, and a real 2.0 MB file now sits at the output path
+- **THEN** the status reads「Done 2.0 MB」, and the summary reads「Done 1」
+- **AND** this row carries a「Remove」button
+
+#### Scenario: VC-070 Crashed: the status reads "Failed", the second row reads the last error line
+- **WHEN** the job's error output contains `[libx264] error: 写不进去` and it ends with exit code 1
+- **THEN** the status reads「Failed」, and the second line reads「error: 写不进去」
+- **AND** the summary reads「Failed 1」
+
+#### Scenario: VC-071 Stop all: the running one reads "Stopped", the queued one "Cancelled"
+- **WHEN**「Stop all」is pressed while two jobs exist (one running, one queued; summary「Running 1 · Queued 1」)
+- **THEN** the running job's status reads「Stopped」, and the queued one reads「Cancelled」
+
+#### Scenario: VC-072 Batch apply: two files each become one job; a clashing name renames itself and writes it into the note
+- **WHEN**「Batch apply」is pressed with the current configuration and two files picked (one of whose outputs clashes with another job's)
+- **THEN** the right column gets one `#1` and one `#2` each, and the clashing job's output is `4k_demo_2.mp4`
+- **AND** its note reads「renamed to 4k_demo_2.mp4」
+
+#### Scenario: VC-073 With two queued jobs the summary reads each count, and the running one is not swept away by "Clear finished"
+- **WHEN**「Clear finished」is pressed while two jobs exist (one running, one queued)
+- **THEN** the summary still reads「Running 1 · Queued 1」, and both rows stay in the right column
+- **AND** after the running job exits with code 0, the summary reads「Running 1 · Done 1」— the queued one has automatically picked up
+
+### Requirement: The ? beside each parameter spells out what it does and what it costs, shown only while hovering
+The copy exists once per entry, two sentences only, in `help.ts`; the question mark and the card share one hit zone, and the card closes only after both sides are left (basis: [architecture](../../../../docs/architecture.md) §11).
+
+#### Scenario: VC-076 Hovering ? shows the help card; both sentences are readable
+- **WHEN** the pointer rests on the ? button beside「Scale」
+- **THEN** the card reads the title「Scale」, plus the "what it does" line containing「pick one of two levels: 1080p or 2160p」and the "what it costs" line beginning「Stepping down requires re-encoding」
+
+#### Scenario: VC-077 A pure icon button: the accessible name carries the parameter name, keyboard focus also shows the card
+- **WHEN** the mouse stays away and Tab walks to the ? button beside「Quality / speed」
+- **THEN** it announces「Help: Quality / speed」, and focusing it shows the card just the same
+
+#### Scenario: VC-078 The three spots words cannot explain each carry a tiny animation; the rest are text only
+- **WHEN** the ? buttons of「Quality / speed」, 「faststart」, 「yuv420p」and「Scale」are each hovered
+- **THEN** the first three cards each contain the `.vcp__demo` segment (knob vs file size moving opposite ways, moov moving from tail to head, the chroma layer stretched 2x)
+- **AND** the「Scale」card holds only the two sentences of text
+
+#### Scenario: VC-079 A ? beside every parameter: the on-screen ? buttons and the copy table match one for one
+- **WHEN** after opening a video all ? buttons on screen are counted and compared against the copy table in `help.ts`
+- **THEN** neither side has one more or one less (stream picker 4, processing chain 8, output 8 — 20 in total), and every one of them shows a card on hover
+- **AND** every card reads both the「What it does」and「What it costs」sentences, and the ones with animation are still exactly those three
+
+#### Scenario: VC-080 The ? and the card are one hit zone: moving onto the card keeps it; leaving both closes it
+- **WHEN** after hovering the ? shows the card, the pointer leaves the ? and lands on the card, resting there
+- **THEN** the card stays in place, the same one, and its text can be selected with the mouse
+- **AND** only after the pointer also leaves the card and the grace beat passes without catching the other side does the card close
+
+#### Scenario: VC-081 The card's edge facing the ? carries a caret: it flips with the card, and still points at the ? when the card shifts
+- **WHEN** the card shows with room below the ?, and again when the ? hugs the viewport's bottom edge with no room below
+- **THEN** in the first case the card sits below the ? with its caret pointing up at it; in the second the card flips above the ? and the caret follows, pointing down
+- **AND** when the viewport's left/right edge squeezes the card sideways off-center, the caret still lines up with the ? column instead of the card's center

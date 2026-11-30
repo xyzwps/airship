@@ -10,14 +10,14 @@ import {
 } from './state'
 
 /**
- * ffmpeg 命令构建，逐条对应 Avalonia 版 Logic/CommandBuilder.cs。
- * 纯函数（checks 例外，它需要输出文件的存在性，由调用方查好传进来），
- * 所以能直接拿原版的 84 条 selftest 当单测跑。
+ * ffmpeg command building, item-by-item against the Avalonia version's Logic/CommandBuilder.cs.
+ * Pure functions (checks excepted — it needs the output file's existence, looked up by the caller and passed in),
+ * so the original's 84 selftest cases can run as unit tests directly.
  */
 
 const NEEDS_QUOTE = /[\s"'`$]/
 
-/** 滤镜图里的路径：正斜杠 + 转义冒号 + 单引号包住 */
+/** Path inside a filter graph: forward slashes + escaped colon + wrapped in single quotes */
 export function fpath(p: string): string {
   return `'${p.replace(/\\/g, '/').replace(/:/g, '\\:')}'`
 }
@@ -32,11 +32,11 @@ function n(v: number): string {
 
 function posXY(p: string): string {
   switch (p) {
-    case '右下':
+    case 'Bottom right':
       return 'x=w-tw-24:y=h-th-24'
-    case '左下':
+    case 'Bottom left':
       return 'x=24:y=h-th-24'
-    case '右上':
+    case 'Top right':
       return 'x=w-tw-24:y=24'
     default:
       return 'x=24:y=24'
@@ -71,7 +71,7 @@ function extInputIndex(s: AppState, sub: SubRef): number {
   return 1 + s.extSubs.findIndex((e) => subKey(e) === subKey(sub))
 }
 
-/** extract 传进来时用调用方自己的临时字幕表（任务快照要持有自己的副本），否则用界面上那份 */
+/** When extract is passed in, use the caller's own temp-subtitle table (a job snapshot keeps its own copy); otherwise use the UI's */
 export function build(s: AppState, extract?: Record<string, string>): string[] {
   const extracted = extract ?? s.extracted
   const a: string[] = ['-y']
@@ -120,7 +120,7 @@ export function build(s: AppState, extract?: Record<string, string>): string[] {
     const codecs = s.keep.subs.map((sub) => subCodec(s, sub))
     const distinct = new Set(codecs)
     if (distinct.size === 1) a.push('-c:s', codecs[0]!)
-    // 图形轨和文字轨混在一起时，只能逐轨指定编码器
+    // When bitmap and text tracks are mixed in one command, encoders can only be set per track
     else codecs.forEach((c, i) => a.push(`-c:s:${i}`, c))
   }
 
@@ -131,14 +131,14 @@ export function build(s: AppState, extract?: Record<string, string>): string[] {
   return a
 }
 
-/** 内嵌的是位图字幕：转不了 srt/mov_text，也烧不进画面 */
+/** An embedded bitmap subtitle: neither convertible to srt/mov_text nor burnable into the picture */
 function bitmapSub(s: AppState, sub: SubRef): boolean {
   if (!sub.embedded || !s.probe) return false
   const stream = s.probe.streams.find((x) => x.type === 'subtitle' && x.rel === sub.rel)
   return stream ? isBitmapSub(stream) : false
 }
 
-/** 位图字幕只能原样复制；文字字幕按容器转 srt（mkv）或 mov_text（mp4） */
+/** Bitmap subtitles can only be copied verbatim; text subtitles convert per container: srt (mkv) or mov_text (mp4) */
 function subCodec(s: AppState, sub: SubRef): string {
   if (bitmapSub(s, sub)) return 'copy'
   return s.out.container === 'mkv' ? 'srt' : 'mov_text'
@@ -156,38 +156,39 @@ export function display(args: string[]): string {
 export function defaultOutPath(s: AppState): void {
   if (!s.probe) return
   const stem = s.probe.name.replace(/\.[^.]+$/, '')
-  // 档位就两档，名字里那一截直接照档位写，不再从宽度反算高度
+  // There are exactly two levels; the name carries the chosen level verbatim, no back-computing height from width
   const tag = s.scale.on ? `_${s.scale.p}p` : ''
   s.out.path = `${s.probe.dir}/${stem}${tag}.${s.out.container}`
 }
 
-/** 两档都在这儿，界面上照这份列，别处不再抄一遍 */
+/** Both levels live here; the UI lists from this one copy, never re-transcribed elsewhere */
 export const SCALE_LEVELS = [1080, 2160] as const
 
-/** 源高决定哪几档可用：比源还高的那一档是放大 */
+/** Source height decides which levels are usable: the one above the source would upscale */
 export function usableLevels(srcH: number): ScaleLevel[] {
   return SCALE_LEVELS.filter((p) => p <= srcH)
 }
 
-/** 选中与灰掉念的是同一份原因，所以只在这一处写 */
+/** The selected and the greyed-out keys speak the same reason, so it is written in this one place */
 export function levelReason(p: ScaleLevel, probe: ProbeInfo | null, srcH: number): string {
-  if (!probe) return `${p}p：还没打开视频，读不到源高`
-  if (srcH === 0) return `${p}p：没保留画面，缩放无处生效`
-  if (p > srcH) return `${p}p 大于源高 ${srcH}，是放大，不给选`
-  return `缩放到 ${p}p（源高 ${srcH}）`
+  if (!probe) return `${p}p: no video opened yet, source height unknown`
+  if (srcH === 0) return `${p}p: no video kept, scaling has nothing to act on`
+  if (p > srcH) return `${p}p exceeds source height ${srcH}; that is upscaling, not selectable`
+  return `Scale to ${p}p (source height ${srcH})`
 }
 
-/** 两档都比源高时不是"某一档灰掉"而是整条无处可用，那句说在开关上 */
+/** When both levels sit above the source it is not "one greyed level" but the whole row unusable; that sentence goes on the switch */
 export function scaleSwitchReason(probe: ProbeInfo | null, srcH: number): string {
-  if (!probe) return '还没打开视频，缩放无处生效'
-  if (srcH === 0) return '没保留画面，缩放无处生效'
-  return `源高 ${srcH}，1080p 与 2160p 都是放大，不给选`
+  if (!probe) return 'No video opened yet; scaling has nothing to act on'
+  if (srcH === 0) return 'No video kept; scaling has nothing to act on'
+  return `Source height ${srcH}: both 1080p and 2160p would upscale, not selectable`
 }
 
 /**
- * 后缀永远跟着容器换，主名一个字不动。
- * ffmpeg 是按输出文件名的后缀认容器的，容器改了而后缀没改，产物就是后缀那一个——名字在说谎。
- * 结尾没有点（或点打头）就当没有后缀，直接补一个；整条以分隔符结尾（那是个目录）原样退回。
+ * The extension always follows the container; not one character of the stem moves.
+ * ffmpeg picks the container by the output file's extension — if the container changes but the extension does not,
+ * the product is the extension's one, i.e. the name lies.
+ * No trailing dot (or a leading one) counts as no extension: append one; a path ending in a separator (a directory) is returned as-is.
  */
 export function swapExt(path: string, container: string): string {
   if (path.length === 0) return path
@@ -199,7 +200,7 @@ export function swapExt(path: string, container: string): string {
   return `${dir}${dot > 0 ? base.slice(0, dot) : base}.${container}`
 }
 
-/** 输出名结尾那一段后缀，小写；没有后缀给空串 */
+/** Extension at the tail of the output name, lowercased; empty string when there is none */
 function outExt(path: string): string {
   const base = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
   const dot = base.lastIndexOf('.')
@@ -207,17 +208,17 @@ function outExt(path: string): string {
 }
 
 /**
- * 每一次界面改动之后收拾输出名，规则只在这里写一遍（界面上的 mut 与一键修正都走它）：
- *   - 用户没亲手动过「输出到」：整条按当前设置重算（缩放那一截、容器后缀都在名字里）
- *   - 手敲过：主名不再被覆盖，但换容器时后缀跟着换
- * containerBefore 是这次改动之前的容器，用来认出"这一次是不是在换容器"。
+ * Tidy the output name after every UI change; the rule is written once here (both the UI's mut and the one-click fixes go through it):
+ *   - The user never touched "Output to" by hand: recompute the whole path from current settings (scale tag and container extension are in the name)
+ *   - Hand-typed: the stem is never overwritten again, but the extension follows when the container changes
+ * containerBefore is the container before this change, used to recognize "is this change a container switch".
  */
 export function syncOutPath(s: AppState, containerBefore: string): void {
   if (!s.out.pathTouched) defaultOutPath(s)
   else if (s.out.container !== containerBefore) s.out.path = swapExt(s.out.path, s.out.container)
 }
 
-/* ---------- 校验 ---------- */
+/* ---------- Checks ---------- */
 
 export type Fix =
   | { kind: 'vcodec'; value: string }
@@ -243,7 +244,7 @@ export function checks(s: AppState, outStat: OutStat | null): Note[] {
   const v: Note[] = []
   const o = s.out
   if (!s.probe) {
-    v.push({ level: 'error', msg: '还没有打开视频。' })
+    v.push({ level: 'error', msg: 'No video has been opened yet.' })
     return v
   }
 
@@ -252,40 +253,40 @@ export function checks(s: AppState, outStat: OutStat | null): Note[] {
   const main = mainVideo(s)
 
   if (s.keep.videoRel === null && s.keep.audioRels.length === 0)
-    v.push({ level: 'error', msg: '一条流都没保留，输出会是空文件。' })
+    v.push({ level: 'error', msg: 'No stream is kept; the output would be an empty file.' })
 
   if (o.vcodec === 'copy' && (vf.length > 0 || burn.length > 0))
     v.push({
       level: 'error',
-      msg: `画面要经过 ${vf.length + burn.length} 步处理，视频不能选“直接复制”，否则这些处理全部不生效。`,
-      fixLabel: '改用 x264',
+      msg: `The video goes through ${vf.length + burn.length} processing steps; video codec cannot be "copy", or all these effects are lost.`,
+      fixLabel: 'Use x264',
       fix: { kind: 'vcodec', value: 'libx264' }
     })
 
   if (main && s.scale.on && s.scale.p > main.h)
     v.push({
       level: 'warn',
-      msg: `目标高 ${s.scale.p} 大于源高 ${main.h}，放大只会更糊、更大。`,
-      fixLabel: '关掉缩放',
+      msg: `Target height ${s.scale.p} exceeds source height ${main.h}; upscaling only gets blurrier and bigger.`,
+      fixLabel: 'Turn off scaling',
       fix: { kind: 'scale-level', value: 0 }
     })
 
   if (main && s.pad.on && (s.pad.w < main.w || s.pad.h < main.h))
     v.push({
       level: 'error',
-      msg: `补边画布 ${s.pad.w}×${s.pad.h} 小于源 ${main.w}×${main.h}，ffmpeg 会报 “Padded dimensions cannot be smaller than input dimensions”。`
+      msg: `Pad canvas ${s.pad.w}×${s.pad.h} is smaller than the source ${main.w}×${main.h}; ffmpeg will report “Padded dimensions cannot be smaller than input dimensions”.`
     })
 
   if (o.acodec === 'copy' && audioFilters(s).length > 0)
     v.push({
       level: 'error',
-      msg: '音量/响度滤镜需要重编码音频，当前音频是直接复制。',
-      fixLabel: '改用 aac',
+      msg: 'Volume/loudness filters require re-encoding the audio; the audio is currently set to copy.',
+      fixLabel: 'Use aac',
       fix: { kind: 'acodec', value: 'aac' }
     })
 
   if (s.vol.on && s.loud.on)
-    v.push({ level: 'warn', msg: '音量和响度归一同时开，归一会盖过手动倍数。' })
+    v.push({ level: 'warn', msg: 'Volume and loudness normalization are both on; normalization will override the manual multiplier.' })
 
   if (
     s.trim.on &&
@@ -293,13 +294,13 @@ export function checks(s: AppState, outStat: OutStat | null): Note[] {
     s.trim.ss.length > 0 &&
     s.trim.to.localeCompare(s.trim.ss) <= 0
   )
-    v.push({ level: 'error', msg: '结束时间早于开始时间。' })
+    v.push({ level: 'error', msg: 'End time is earlier than the start time.' })
 
   if (s.keep.subs.length > 0 && s.keep.subMode === 'soft' && o.container === 'mp4')
     v.push({
       level: 'info',
-      msg: 'mp4 软字幕用 mov_text，部分电视/盒子不认；要稳选 mkv。',
-      fixLabel: '换成 mkv',
+      msg: 'MP4 soft subtitles use mov_text; some TVs/boxes do not accept it; mkv is the safe choice.',
+      fixLabel: 'Switch to mkv',
       fix: { kind: 'container', value: 'mkv' }
     })
 
@@ -308,8 +309,8 @@ export function checks(s: AppState, outStat: OutStat | null): Note[] {
   if (softBitmap.length > 0 && o.container !== 'mkv')
     v.push({
       level: 'error',
-      msg: `s:${softBitmap.map((b) => b.rel).join('、s:')} 是蓝光图形字幕，mp4 装不下它（mov_text 只收文字字幕），执行会报 “Subtitle encoding currently only possible from text to text or bitmap to bitmap”。`,
-      fixLabel: '换成 mkv，图形字幕原样复制',
+      msg: `s:${softBitmap.map((b) => b.rel).join(', s:')} is a Blu-ray bitmap subtitle; mp4 cannot hold it (mov_text accepts text subtitles only), and running will report “Subtitle encoding currently only possible from text to text or bitmap to bitmap”.`,
+      fixLabel: 'Switch to mkv, copy bitmap subs',
       fix: { kind: 'container', value: 'mkv' }
     })
 
@@ -317,25 +318,25 @@ export function checks(s: AppState, outStat: OutStat | null): Note[] {
   if (burnBitmap.length > 0)
     v.push({
       level: 'error',
-      msg: '图形字幕烧不进画面：subtitles 滤镜只读文字字幕，抽不成 srt。',
-      fixLabel: '改用软字幕',
+      msg: 'Bitmap subtitles cannot be burned in: the subtitles filter only reads text subtitles and cannot extract an srt.',
+      fixLabel: 'Use soft subtitles',
       fix: { kind: 'submode-soft' }
     })
 
   if (burn.some((b) => b.embedded && !(subKey(b) in s.extracted)))
     v.push({
       level: 'info',
-      msg: '烧入内嵌字幕：选中时会先抽成临时 srt，因为 subtitles 滤镜只读文件不读流。'
+      msg: 'Burning embedded subtitles: when selected they are extracted to a temp srt first, because the subtitles filter reads files, not streams.'
     })
 
-  if (o.path.length === 0) v.push({ level: 'error', msg: '没填输出路径。' })
+  if (o.path.length === 0) v.push({ level: 'error', msg: 'No output path given.' })
   else if (o.path.replace(/\\/g, '/').toLowerCase() === s.probe.path.toLowerCase())
-    v.push({ level: 'error', msg: '输出路径与源文件相同，会毁掉源文件。' })
+    v.push({ level: 'error', msg: 'Output path is the same as the source file; it would destroy the source.' })
   else if (outStat)
     v.push({
       level: 'warn',
-      msg: `输出文件已存在（${(outStat.size / 1048576).toFixed(1)} MB），执行会直接覆盖。`,
-      fixLabel: '另存为新名',
+      msg: `Output file already exists (${(outStat.size / 1048576).toFixed(1)} MB); running will overwrite it directly.`,
+      fixLabel: 'Save under a new name',
       fix: { kind: 'out-rename' }
     })
 
@@ -345,9 +346,9 @@ export function checks(s: AppState, outStat: OutStat | null): Note[] {
       v.push({
         level: 'warn',
         msg: ext
-          ? `输出名后缀是 .${ext}，容器选的却是 ${o.container}：ffmpeg 按后缀认容器，产物会是 .${ext}。`
-          : `输出名没有后缀，而容器选的是 ${o.container}：ffmpeg 按后缀认容器，产物会没有格式。`,
-        fixLabel: ext ? `换成 .${o.container}` : `补上 .${o.container}`,
+          ? `Output name ends in .${ext} but the container is ${o.container}: ffmpeg picks the container by extension, so the product will be .${ext}.`
+          : `Output name has no extension while the container is ${o.container}: ffmpeg picks the container by extension, so the product would have no format.`,
+        fixLabel: ext ? `Change to .${o.container}` : `Append .${o.container}`,
         fix: { kind: 'out-ext' }
       })
   }
@@ -355,8 +356,8 @@ export function checks(s: AppState, outStat: OutStat | null): Note[] {
   if (main && main.w >= 3840 && !s.scale.on && o.vcodec !== 'copy')
     v.push({
       level: 'info',
-      msg: '源是 4K 又没开缩放，CPU 编码会非常慢。',
-      fixLabel: '降到 1080p',
+      msg: 'Source is 4K and scaling is off; CPU encoding will be very slow.',
+      fixLabel: 'Downscale to 1080p',
       fix: { kind: 'scale-level', value: 1080 }
     })
 

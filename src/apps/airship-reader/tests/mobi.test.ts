@@ -5,18 +5,19 @@ import { join } from 'node:path'
 import { makeBook } from 'foliate-js/view.js'
 
 /**
- * BK-032：MOBI 这条通路拿真文件验。
+ * BK-032: the MOBI path is verified against a real file.
  *
- * 样本是 `python code/make-mobi.py` 造的《道德經》（全本八十一章，MOBI6、不压缩、UTF-8）。
- * 验的是我们这条链：按扩展名归到 mobi → remoteFile 那个"按范围取字节"的 File-like →
- * 元数据、节数与逐节正文都落得下来。再往下的解压器分支属于 foliate-js，不在这本册子上。
- * 排版观感归 `just shot`（AIRSHIP_AUTOTEST 指这份文件就能看到阅读器真打开它）。
+ * The sample is the 《道德經》 built by `python code/make-mobi.py` (all eighty-one chapters, MOBI6,
+ * uncompressed, UTF-8). What gets verified is our chain: extension → mobi → the "read bytes by
+ * range" File-like of remoteFile → metadata, section count and per-section bodies all land. The
+ * decompressor branches further down belong to foliate-js and are not on this booklet.
+ * Typographic look belongs to `just shot` (point AIRSHIP_AUTOTEST at this file and the reader really opens it).
  */
 
 const FIXTURE = join(__dirname, 'fixtures', '道德经.mobi')
 const bytes = () => new Uint8Array(readFileSync(FIXTURE))
 
-/** foliate 要的 File-like：只用 slice(...).arrayBuffer()，按范围取字节 */
+/** The File-like foliate wants: only slice(...).arrayBuffer() is used, bytes fetched by range */
 function fileFrom(buf: Uint8Array, name: string) {
   return {
     name,
@@ -35,23 +36,23 @@ type OpenedBook = {
   sections: Array<{ id: number; size: number; createDocument(): Promise<Document> }>
 }
 
-describe('MOBI 读得开（BK-032）', () => {
-  it('BK-032 交一个 MOBI 出去，读得出书名、作者与分节', async () => {
-    // 只问我们这一侧的事：把这个文件交出去，runtime 拿到的是一本有名字、有节、能翻页的书。
-    // 解压器那三条分支（不压 / PalmDOC LZ77 / huff）在 foliate-js 里，是它的实现细节，不在这里的契约上。
+describe('MOBI opens (BK-032)', () => {
+  it('BK-032 handing out a MOBI reads title, author and sections', async () => {
+    // Ask only about our side: hand this file out and the runtime gets a book with a name, sections, and working paging.
+    // The three decompressor branches (none / PalmDOC LZ77 / huff) live in foliate-js — its implementation detail, not on our contract.
     const file = fileFrom(bytes(), '道德经.mobi')
     const book = (await makeBook(file as never)) as OpenedBook
     expect(String(book.metadata?.title)).toContain('道德經')
     expect(String(JSON.stringify(book.metadata?.author))).toContain('老子')
-    // 扉页 + 道经/德经两册 + 八十一章
+    // Title page + the 道经/德经 two books + eighty-one chapters
     expect(book.sections.length).toBe(84)
-    // 每一节都得有内容：第一版把 pagebreak 放在最前面，切出一张空页，真打开就是白屏
-    for (const section of book.sections) expect(section.size, `第 ${section.id} 节`).toBeGreaterThan(0)
+    // Every section must have content: the first version put the pagebreak at the very front, which cut out an empty page and showed a blank screen on a real open
+    for (const section of book.sections) expect(section.size, `section ${section.id}`).toBeGreaterThan(0)
   }, 30_000)
 
-  it('BK-032 正文按章切开，翻到第一章读到的是第一章的字', async () => {
+  it('BK-032 the body splits by chapter; chapter one reads chapter one\'s words', async () => {
     const book = (await makeBook(fileFrom(bytes(), '道德经.mobi') as never)) as OpenedBook
-    // 节 0 是扉页，节 1 是「道經」那一册的封面页，节 2 起才是章
+    // Section 0 is the title page, section 1 is the cover page of the 「道經」 book; chapters start at section 2
     const ch1 = await book.sections[2].createDocument()
     expect(ch1.body.textContent).toContain('第一章')
     expect(ch1.body.textContent).toContain('道，可道也')

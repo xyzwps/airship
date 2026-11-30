@@ -1,262 +1,271 @@
 # airship-wsld-images
 
 ## Purpose
-wsld「镜像」页：从 `wslc images --format json` 读进来、一行报哪几样、搜索与排序与汇总怎么说，
-以及页上那两个动作（拉取 `pull` / 删除 `rmi [-f]`）——命令怎么发、提示怎么说、取消与互斥怎么算、
-被占用时怎么升到"强制删除"；拉取进行时开一张卡片，报已等时长与收到的输出。
-真百分比做不了（本机引擎不中途吐进度，缘由见 `docs/todo.md` TD-009），本期不做；镜像源改写也不做。
+wsld's "Images" page: what is read in from `wslc images --format json`, what one row reports, how
+search, sorting, and the summary speak, plus the page's two actions (pull `pull` / delete
+`rmi [-f]`) — how commands are sent, what the notices say, how cancel and mutual exclusion behave,
+and how an in-use refusal upgrades to "force delete"; while a pull runs, one card shows the waited
+time and the output received. A real percentage is impossible (the engine on this machine does not
+stream progress — see `docs/todo.md` TD-009) and is out of scope for this round; registry-mirror
+rewriting is likewise out of scope.
 
-### Requirement: 摆出来的就是本机有的镜像
-数据只来自 `wslc images --format json` 这一条命令。字段名首字母大写、数字写成字符串、
-同一镜像 ID 可以占好几行，这些都是 wslc 的实际形态；应用不自己拼数字，也不按 ID 猜该合并谁。
+### Requirement: what is shown is what this machine has
+Data comes only from `wslc images --format json`. Field names are capitalized, numbers arrive as
+strings, and one image ID can occupy several rows — all of that is wslc's actual shape; the app
+does not compute counts itself and never merges by guessing from IDs.
 
-#### Scenario: IM-001 停在镜像页就自动加载一次
-- **WHEN** 本机有镜像，切到「镜像」页
-- **THEN** 不用点任何东西，wslc 那侧收到 `images --format json` 这一条命令
-- **AND** 本机的镜像逐条摆出来，与手敲 `wslc images` 看到的行一一对应
+#### Scenario: IM-001 landing on the Images page loads once automatically
+- **WHEN** this machine has images and the "Images" page is opened
+- **THEN** without any click the wslc side receives the one command `images --format json`
+- **AND** the machine's images are listed one by one, matching row for row what `wslc images` shows by hand
 
-#### Scenario: IM-002 一行报的只有这几样
-- **WHEN** 停在「镜像」页看任一行
-- **THEN** 读得到 `仓库名:标签`、大小、被引用情况
-- **AND** 下面那行小字读得到短 ID 与创建时间，形如"ID aaef90e06523 · 创建 2026-05-13 10:21"
+#### Scenario: IM-002 one row reports only these things
+- **WHEN** resting on the "Images" page and looking at any row
+- **THEN** `repo:tag`, size, and the usage status read on screen
+- **AND** the subtle line beneath reads the short ID and the creation time, shaped like "ID aaef90e06523 · created 2026-05-13 10:21"
 
-#### Scenario: IM-003 引用数写成字符串还是写成数字都读得出
-- **WHEN** 同一个镜像，wslc 一次把它写成 `"Containers":"2"`，一次写成 `"Containers":2`
-- **THEN** 两种写法下那一行都读得到"被 2 个容器引用"
+#### Scenario: IM-003 the container count parses whether written as string or number
+- **WHEN** for the same image wslc once writes `"Containers":"2"` and once writes `"Containers":2`
+- **THEN** both writings make the row read "Used by 2 containers"
 
-#### Scenario: IM-004 引用数读不成数字时按没人用说
-- **WHEN** 那一行的引用数写着 `N/A`、写着空串，或干脆没有这个字段
-- **THEN** 那一行读得到"未被容器引用"
-- **AND** 界面不说解析失败，这一行也不消失
+#### Scenario: IM-004 an unparseable count is reported as nobody using it
+- **WHEN** the count on a row reads `N/A`, reads empty, or the field is simply absent
+- **THEN** that row reads "Not used by any container"
+- **AND** the UI never says parsing failed, and the row does not disappear
 
-#### Scenario: IM-005 没有标签的镜像有自己的说法
-- **WHEN** 本机有一个仓库名与标签都写着 `<none>` 的镜像
-- **THEN** 那一行读得到"无标签 · <短 ID>"，不是把 `<none>` 直接甩给用户
-- **AND** 只有仓库名而标签是 `<none>` 时，这一行说的就是这个仓库名本身
+#### Scenario: IM-005 an untagged image has its own wording
+- **WHEN** this machine has an image whose repository and tag both read `<none>`
+- **THEN** the row reads "Untagged · <short ID>" instead of throwing `<none>` at the user
+- **AND** when there is a repository name but the tag is `<none>`, the row says that repository name itself
 
-#### Scenario: IM-006 同一镜像的两个标签占两行
-- **WHEN** 一个镜像在本机有两个标签
-- **THEN** 列表里是两行，名称分别是两个 `仓库:标签`
-- **AND** 这两行的短 ID 与被引用数一模一样，界面不按 ID 把它们并成一行
+#### Scenario: IM-006 two tags of one image take two rows
+- **WHEN** an image has two tags on this machine
+- **THEN** the list shows two rows named by the two `repo:tag` references
+- **AND** the two rows' short IDs and usage counts are identical, yet the UI never merges them by ID
 
-#### Scenario: IM-007 创建时间与大小按人能读的样子写
-- **WHEN** wslc 把创建时间写成 `2026-05-13 10:21:49 +0800 GMT+8`
-- **THEN** 那一行读得到本地时刻"2026-05-13 10:21"，大小照 wslc 给的写法读（如 `4.45MB`）
-- **AND** 这段时刻解析不动时，那一行把 wslc 写的话原样显示出来，不空着也不报错
+#### Scenario: IM-007 creation time and size are written the way humans read them
+- **WHEN** wslc writes the creation time as `2026-05-13 10:21:49 +0800 GMT+8`
+- **THEN** the row reads the local moment "2026-05-13 10:21", and the size reads exactly as wslc gives it (e.g. `4.45MB`)
+- **AND** when that timestamp cannot be parsed, the row shows wslc's own words verbatim — never blank, never an error
 
-### Requirement: 拉取一个引用只发那一条命令
-引用先去掉首尾空白再拼进去；不用 `-q`，因为详细输出末尾那行 `Status:` 能区分
-"真下载了新东西"和"本机本来就最新"，值得给用户两句不同的话。
+### Requirement: pulling one reference sends only that command
+The reference is trimmed before assembly; `-q` is not used, because the trailing `Status:` line in
+the detailed output distinguishes "actually downloaded something new" from "already up to date" —
+worth two different sentences for the user.
 
-#### Scenario: IM-008 拉取只发一条 `pull <引用>`
-- **WHEN** 在拉取框里写一个引用（前后多打了空格）并点「拉取」
-- **THEN** wslc 那侧收到 `pull <引用>`，引用前后的空白没被带进命令
-- **AND** 除此之外不多发一条命令
+#### Scenario: IM-008 pull sends only `pull <reference>`
+- **WHEN** a reference is typed into the pull box (with stray spaces around it) and "Pull" is clicked
+- **THEN** the wslc side receives `pull <reference>` with the surrounding spaces not carried into the command
+- **AND** no other command is sent
 
-#### Scenario: IM-009 框里是空的就什么都不发
-- **WHEN** 拉取框空着或只有空格，用户在框里按回车
-- **THEN** 读得到"请先输入要拉取的镜像引用，例如 docker.1ms.run/library/redis:7。"
-- **AND** wslc 那侧一条命令都没收到，「拉取」那颗键也点不动
+#### Scenario: IM-009 an empty box sends nothing at all
+- **WHEN** the pull box is empty or whitespace-only and the user presses Enter in it
+- **THEN** the screen reads "Enter an image reference to pull first, e.g. docker.1ms.run/library/redis:7."
+- **AND** the wslc side receives no command, and the "Pull" button is unpressable
 
-#### Scenario: IM-010 回车等同于点拉取
-- **WHEN** 在拉取框里写完引用按回车
-- **THEN** 与点「拉取」一模一样：发出 `pull <引用>`，进行中的标记与提示区同步开始
+#### Scenario: IM-010 Enter is the same as clicking Pull
+- **WHEN** a reference is typed in the pull box and Enter is pressed
+- **THEN** it behaves exactly like clicking "Pull": `pull <reference>` goes out, and the in-progress marker and notice area start together
 
-#### Scenario: IM-011 新下载的报"已拉取"
-- **WHEN** `wslc pull` 以退出码 0 结束，输出里写着 `Status: Downloaded newer image for X`
-- **THEN** 提示读得到"已拉取 X"
-- **AND** 列表随后自己刷新一次，只补发一条 `images --format json`
+#### Scenario: IM-011 a fresh download reports "Pulled"
+- **WHEN** `wslc pull` exits 0 with `Status: Downloaded newer image for X` in its output
+- **THEN** the notice reads "Pulled X"
+- **AND** the list then refreshes once by itself, sending exactly one extra `images --format json`
 
-#### Scenario: IM-012 本来就最新的报"已是最新"
-- **WHEN** 拉的是本机已有的镜像，输出里写着 `Status: Image is up to date for X`
-- **THEN** 提示读得到"X 已是最新"，不说"已拉取"
-- **AND** 列表同样只刷新一次
+#### Scenario: IM-012 already current reports "up to date"
+- **WHEN** the pull is for an image already on this machine and the output reads `Status: Image is up to date for X`
+- **THEN** the notice reads "X is already up to date", not "Pulled X"
+- **AND** the list likewise refreshes exactly once
 
-#### Scenario: IM-013 没有 Status 行也照样收尾
-- **WHEN** `wslc pull` 成功退出，但输出里一行 `Status:` 都没有
-- **THEN** 提示按"已拉取 X"说
-- **AND** 界面不说解析失败，也不挂错误条
+#### Scenario: IM-013 no Status line still wraps up
+- **WHEN** `wslc pull` exits successfully but its output holds no `Status:` line at all
+- **THEN** the notice says "Pulled X"
+- **AND** the UI never claims a parse failure and shows no error bar
 
-#### Scenario: IM-014 拉错了能停，停了就是没发生
-- **WHEN** 拉取正在进行，用户在拉取期间点「取消」
-- **THEN** 提示读得到"已取消拉取 X"，界面不挂错误条
-- **AND** 那个拉取进程被终止，列表不刷新
+#### Scenario: IM-014 a wrong pull can be cancelled, and cancelled means it did not happen
+- **WHEN** a pull is in progress and the user clicks "Cancel" during it
+- **THEN** the notice reads "Cancelled pull of X" and no error bar appears
+- **AND** that pull process is killed and the list is not refreshed
 
-### Requirement: 拉取进行时看得见一张卡片，时间真的在走
-这台机器上的 `wslc pull` 不中途吐输出（管道、文件、伪终端三条路实测都是进程结束时整份到），
-所以进行中原样摆得出的只有两样：发出去的那句命令，和一秒一秒走的已等时长。
-输出的行什么时候到就什么时候上屏，界面不编百分比、不编层数。
+### Requirement: while a pull runs, one card is visible and its time truly moves
+The `wslc pull` on this machine emits no output mid-run (pipes, files, pseudo-TTY — all three
+observed delivering the whole text at process exit), so only two things can be shown as they are
+while it runs: the command line sent out, and the waited time ticking second by second. Output
+lines appear on screen when they arrive; the UI invents no percentages and no layer counts.
 
-#### Scenario: IM-040 点下拉取就出现卡片
-- **WHEN** 写完引用点「拉取」
-- **THEN** 页上出现拉取卡片，读得到本轮引用与发出的那句 `wslc pull <引用>`
-- **AND** 卡片里读得到"已等 0 秒"
+#### Scenario: IM-040 clicking Pull makes the card appear
+- **WHEN** a reference is typed and "Pull" is clicked
+- **THEN** the pull card appears on the page, reading this round's reference and the `wslc pull <reference>` line sent out
+- **AND** the card reads "waited 0s"
 
-#### Scenario: IM-041 已等时长一秒一秒往前走
-- **WHEN** 一次拉取进行了 3 秒还没结束
-- **THEN** 卡片那句走到"已等 3 秒"，页面上只剩这一个数，旧的不再同屏
+#### Scenario: IM-041 the waited time advances second by second
+- **WHEN** a pull has been running 3 seconds without finishing
+- **THEN** the card's line has reached "waited 3s", and this single number is the only one of its kind on screen — old values are not stacked
 
-#### Scenario: IM-042 等过一分钟改说几分几秒
-- **WHEN** 一次拉取已等 65 秒
-- **THEN** 卡片读得到"已等 1 分 05 秒"，秒数占两位
+#### Scenario: IM-042 past one minute it switches to minutes and seconds
+- **WHEN** a pull has waited 65 seconds
+- **THEN** the card reads "waited 1m 05s", the seconds zero-padded to two digits
 
-#### Scenario: IM-043 输出到了就原样逐行摆出来
-- **WHEN** 拉取的输出分几块推来，块里是完整的行
-- **THEN** 卡片按到达顺序逐行读出这些原文，不改写、不挑行、不去重
-- **AND** 一行都还没到时卡片说的是"这台机器上的 wslc 要跑完才报详细输出。"
+#### Scenario: IM-043 output arrives line by line, verbatim
+- **WHEN** the pull's output arrives in several chunks, whole lines inside
+- **THEN** the card reads those raw lines in arrival order — no rewriting, no filtering, no deduplication
+- **AND** before a single line has arrived the card says "The wslc on this machine only reports detailed output once it finishes."
 
-#### Scenario: IM-044 拆成两块推来的行拼成一屏一条
-- **WHEN** 某一行分成两块推来，第一块结尾没有换行
-- **THEN** 卡片里它是一条，不会先蹦出前半句再多出一条
+#### Scenario: IM-044 a line split across two chunks shows as one line
+- **WHEN** one line arrives split into two chunks, the first ending without a newline
+- **THEN** the card holds exactly one entry for it — the front half never flashes up as its own row first
 
-#### Scenario: IM-045 卡片里那颗取消只在进行中看得见
-- **WHEN** 拉取进行中看这张卡片，然后点它上面的「取消」
-- **THEN** 进行中卡片读得到「取消」，收尾后的卡片只有「关闭」
-- **AND** 点下去的结果与 IM-014 说的一样，卡片停在"已取消"且还在页上
+#### Scenario: IM-045 the card's Cancel button exists only while running
+- **WHEN** the card is inspected during a pull and its "Cancel" is clicked
+- **THEN** the running card reads a "Cancel" button, while a closed-out card only has "Close"
+- **AND** the outcome matches IM-014; the card rests at "Cancelled" and stays on the page
 
-#### Scenario: IM-046 收尾后卡片不自己关
-- **WHEN** 一次拉取以成功收尾
-- **THEN** 卡片仍在页上，那句换成"已结束 · 已用 N 秒"，时间不再往前走
-- **AND** 提示区那句照 IM-011 / IM-012 说，卡片与它说的是同一轮
+#### Scenario: IM-046 after wrap-up the card does not close itself
+- **WHEN** a pull wraps up successfully
+- **THEN** the card is still on the page, its line now "Done · took Ns", and the timer no longer advances
+- **AND** the notice area speaks per IM-011 / IM-012, and the card and the notice describe the same round
 
-#### Scenario: IM-047 失败的卡片留着说清哪一步
-- **WHEN** 一次拉取以非 0 退出码收尾
-- **THEN** 卡片停在"失败"，里面读得到 IM-029 那句清洗后的错误，卡片不消失
-- **AND** 错误条同步挂着，关掉卡片后错误条仍在
+#### Scenario: IM-047 a failed card stays and says which step failed
+- **WHEN** a pull wraps up with a non-zero exit code
+- **THEN** the card rests at "Failed", inside it reads IM-029's cleaned-up error sentence, and the card does not disappear
+- **AND** the error bar hangs alongside; after closing the card the error bar is still there
 
-#### Scenario: IM-048 关掉卡片之后下一轮从零开始
-- **WHEN** 用户关掉一张已收尾的卡片（「关闭」或 Esc 都算），再发起下一次拉取
-- **THEN** 新卡片的时间从"已等 0 秒"重新起算，输出区不带上一轮的行
-- **AND** 关卡片不影响上一轮已经报出的结果：列表、提示与键位与没关时一样
+#### Scenario: IM-048 closing the card starts the next round from zero
+- **WHEN** the user closes a wrapped-up card (either "Close" or Esc counts) and starts another pull
+- **THEN** the new card's timer restarts at "waited 0s" and its output area carries no lines from the previous round
+- **AND** closing the card does not disturb the results already reported: list, notice, and button states are as if it were never closed
 
-### Requirement: 删除一次只交一个引用
-`wslc rmi A B C` 实测遇到第一个失败就停手，剩下的根本不被处理 —— 所以一行就是一个引用。
-强制删除是真把镜像从磁盘上拿走、留下的容器再也起不来，那是破坏性动作，平时不给。
+### Requirement: one delete hands over exactly one reference
+Observed: `wslc rmi A B C` stops at the first failure and never processes the rest — hence one
+reference per row. Force delete really takes the image off the disk and leaves its containers
+unable to start again; that is a destructive action, not offered ordinarily.
 
-#### Scenario: IM-015 删除前先问一句，没被占用的说清只取消标签
-- **WHEN** 在一个没被容器引用的行上点删除
-- **THEN** 问话里读得到"确定要删除镜像引用 X？"与"如果这个镜像还有其它标签，这一步只会取消当前标签。"
-- **AND** 答"取消"时 wslc 一条命令都没收到
+#### Scenario: IM-015 delete asks first; an unused image hears "this only untags"
+- **WHEN** delete is clicked on a row no container references
+- **THEN** the question reads "Delete image reference X?" plus "If this image has other tags, this step only untags the current one."
+- **AND** answering "Cancel" means wslc receives no command at all
 
-#### Scenario: IM-016 被引用的镜像在问话里就把话说完
-- **WHEN** 在一个正被 N 个容器引用的行上点删除
-- **THEN** 问话里多一句"该镜像正被 N 个容器引用，这样删除会被拒绝，届时可再选择强制删除。"
-- **AND** 这一句只是预告：答"删除"发的仍是不带 `-f` 的 `rmi <引用>`
+#### Scenario: IM-016 a referenced image gets the whole story inside the question
+- **WHEN** delete is clicked on a row referenced by N containers
+- **THEN** the question adds "This image is referenced by N containers; a plain delete will be refused — you can then choose force delete."
+- **AND** that sentence is only a forewarning: answering "Delete" still sends `rmi <reference>` without `-f`
 
-#### Scenario: IM-017 删干净了怎么说
-- **WHEN** `rmi`（或 `rmi -f`）以退出码 0 结束
-- **THEN** 提示读得到"已删除 X"，列表刷新一次后那一行没了
-- **AND** 这一行的键回到"删除"
+#### Scenario: IM-017 how a clean deletion is reported
+- **WHEN** `rmi` (or `rmi -f`) exits with code 0
+- **THEN** the notice reads "Deleted X", and after one list refresh that row is gone
+- **AND** the row's button returns to the plain delete state
 
-#### Scenario: IM-018 被占用拒绝后那一行换个键
-- **WHEN** 常规删除被拒绝，stderr 里是 `must force` 或 `unable to remove repository reference` 那一类
-- **THEN** 那一行的键换成强制删除那一档：悬停说明与无障碍名称都是"强制删除镜像引用（wslc rmi -f）"，图标改用危险色
-- **AND** 错误条末尾追加一句"该镜像正被容器使用，再点一次「强制删除」才能把它从磁盘上移除。"
+#### Scenario: IM-018 an in-use refusal swaps that row's button
+- **WHEN** the plain delete is refused and stderr holds the `must force` / `unable to remove repository reference` class
+- **THEN** the row's button upgrades to the force-delete tier: both tooltip and accessible name read "Force-delete image reference (wslc rmi -f)", and the icon switches to the danger tone
+- **AND** the error bar gets one appended sentence: This image is used by containers; click "Force delete" once more to remove it from disk.
 
-#### Scenario: IM-019 别的失败不给这个选项
-- **WHEN** 删除失败的原因是找不到镜像（`WSLC_E_IMAGE_NOT_FOUND`）或别的错误
-- **THEN** 那一行的键仍是删除那一档（悬停说明"删除镜像引用（wslc rmi）"，不带危险色），错误条里也没有那句追加的话
+#### Scenario: IM-019 other failures never get this option
+- **WHEN** the failure is a missing image (`WSLC_E_IMAGE_NOT_FOUND`) or any other error
+- **THEN** the row's button stays at the plain tier (tooltip "Delete image reference (wslc rmi)", no danger tone), and the error bar carries no appended sentence
 
-#### Scenario: IM-020 强制删除是第二次显式动作
-- **WHEN** 已经升级到"强制删除"的那一行被再次点击并在问话里答"强制删除"
-- **THEN** 问话里读得到"该镜像正被 N 个容器引用，强制删除后这些容器将无法再次启动。"
-- **AND** 这时才发出 `rmi -f <引用>`；答"取消"时 wslc 那侧什么都没收到
+#### Scenario: IM-020 force delete is a second explicit action
+- **WHEN** a row already upgraded to "Force delete" is clicked again and the question is answered in the affirmative
+- **THEN** the question reads "Force-delete image: this image is referenced by N containers; after the forced delete those containers will not be able to start again."
+- **AND** only now goes out `rmi -f <reference>`; answering "Cancel" leaves the wslc side hearing nothing
 
-#### Scenario: IM-021 一次只删一个引用
-- **WHEN** 一个镜像有两个标签，用户删掉其中一行
-- **THEN** 只发出一条 `rmi <那一行的引用>`，不是把两个标签一起交上去
-- **AND** 另一行照旧留在列表里
+#### Scenario: IM-021 one delete removes one reference
+- **WHEN** an image has two tags and the user deletes one of its rows
+- **THEN** exactly one `rmi <that row's reference>` is sent, not both tags together
+- **AND** the other row stays in the list unchanged
 
-#### Scenario: IM-022 无标签镜像删的是它自己
-- **WHEN** 在"无标签 · <短 ID>"那一行上发起删除
-- **THEN** wslc 那侧收到的是 `rmi <镜像 ID>`，不是 `rmi <none>:<none>`
+#### Scenario: IM-022 an untagged image deletes itself
+- **WHEN** a delete is initiated on an "Untagged · <short ID>" row
+- **THEN** the wslc side receives `rmi <image ID>`, never `rmi <none>:<none>`
 
-#### Scenario: IM-023 手动刷新不冲掉强制那一档
-- **WHEN** 某行已经变成"强制删除"，用户点了刷新而它仍被容器引用
-- **THEN** 刷新前后这一行都停在强制删除那一档（悬停说明不变），中间不闪回删除那一档
-- **AND** 不用把常规删除再失败一次才重新拿到这个选项
+#### Scenario: IM-023 a manual refresh does not wipe the force tier
+- **WHEN** a row has already become "Force delete" and the user refreshes while it is still referenced
+- **THEN** the row sits in the force tier before and after the refresh (tooltip unchanged), never flickering back to the plain delete mid-way
+- **AND** the option does not require failing a plain delete all over again
 
-#### Scenario: IM-024 占用消失了就收回这个入口
-- **WHEN** 某行原本是"强制删除"，刷新后它不再被任何容器引用
-- **THEN** 键回到删除那一档（悬停说明回到"删除镜像引用（wslc rmi）"、危险色收回），界面不再提供 `-f` 这条路
+#### Scenario: IM-024 when the usage disappears the entry is withdrawn
+- **WHEN** a row was "Force delete" but after a refresh no container references it any more
+- **THEN** the button returns to the plain tier (tooltip back to "Delete image reference (wslc rmi)", danger tone withdrawn) and the UI no longer offers the `-f` route
 
-### Requirement: 同一时刻只有一个动作在跑
-拉取与删除共用一把闩；中途列表被换掉会让用户点在被冲掉的行上，所以操作期间一律不刷新。
-一个动作接着一个动作时，屏幕上同时挂着旧结果和新结果会让人误读，旧话一律让位。
+### Requirement: one action runs at a time
+Pull and delete share one latch; replacing the list mid-run would let the user click a row that
+has just been flushed away, so no refresh happens during an action. When actions follow each other,
+stale and fresh results side by side invite misreading — the old message always yields.
 
-#### Scenario: IM-025 期间别的动作点不动
-- **WHEN** 有一次拉取或删除正在进行
-- **THEN** 「拉取」那颗键与每一行的删除键都是禁用态
-- **AND** 硬点第二下也不会让 wslc 那侧多出第二个进程
+#### Scenario: IM-025 other actions are unpressable meanwhile
+- **WHEN** a pull or delete is in progress
+- **THEN** the "Pull" button and every row's delete button are disabled
+- **AND** force-clicking a second time still cannot make the wslc side grow a second process
 
-#### Scenario: IM-026 操作期间不读列表
-- **WHEN** 有一次拉取或删除正在进行，用户点「刷新」
-- **THEN** 期间不会发出 `images --format json`，列表还是原来那几行
+#### Scenario: IM-026 the list is not read during an action
+- **WHEN** a pull or delete is in progress and the user clicks refresh
+- **THEN** no `images --format json` goes out meanwhile; the list stays the same rows
 
-#### Scenario: IM-027 动作一结束一切照常
-- **WHEN** 拉取或删除收尾（成功、失败、取消都算）
-- **THEN** 「拉取」与各行删除键恢复可用，刷新照常发出 `images --format json`
+#### Scenario: IM-027 everything returns to normal when the action ends
+- **WHEN** a pull or delete wraps up (success, failure, or cancellation all count)
+- **THEN** "Pull" and the per-row delete buttons become pressable again, and refresh sends `images --format json` as usual
 
-#### Scenario: IM-028 开始新动作就清掉旧提示
-- **WHEN** 上一次的绿色提示或红色错误条还挂着，用户开始下一次拉取或删除
-- **THEN** 那两处同时空出来，不再与这一轮的结果同屏
+#### Scenario: IM-028 starting a new action clears the old notice
+- **WHEN** the previous green notice or red error bar is still up and the user starts another pull or delete
+- **THEN** both slots empty at once, never sharing the screen with this round's result
 
-#### Scenario: IM-029 失败说的是清洗后的一句话
-- **WHEN** 动作失败，wslc 在 stderr 里写了错误描述、`错误代码:` 与那句"欢迎提 issue"
-- **THEN** 错误条读得到错误描述与错误代码，读不到样板话
-- **AND** 绿色提示空着，列表还是上一次成功时那几行
+#### Scenario: IM-029 failure speaks one cleaned-up sentence
+- **WHEN** an action fails and wslc wrote an error description, an `错误代码:` line, and the "file an issue" boilerplate onto stderr
+- **THEN** the error bar reads the description and the error-code line, and not the boilerplate
+- **AND** the green notice stays empty and the list keeps the rows from the last success
 
-### Requirement: wslc 的输出形态怎么变都读得进
-无镜像时输出是空的；正常输出是每行一个对象；同一批数据也可能被排成 JSON 数组或带缩进的整块。
-读不懂的行要说清是哪一行，而且说的是「镜像」。
+### Requirement: wslc's output shapes all parse
+With no images the output is empty; normally it is one object per line; the same data may also
+arrive as a JSON array or an indented block. An unreadable line must say which line, and name it as "image" data.
 
-#### Scenario: IM-030 空输出不是错误
-- **WHEN** 本机一个镜像都没有，wslc 一个字都没输出
-- **THEN** 界面不出现错误条
-- **AND** 汇总位置读得到"本机还没有镜像"
+#### Scenario: IM-030 empty output is not an error
+- **WHEN** this machine has no images and wslc prints not one character
+- **THEN** no error bar appears
+- **AND** the summary slot reads "No images on this machine yet"
 
-#### Scenario: IM-031 排版变了行也还在
-- **WHEN** 同一批镜像被排成每行一个对象、JSON 数组或带缩进的整块 JSON
-- **THEN** 界面列出的镜像行数与字段一种不多一种不少
+#### Scenario: IM-031 a changed layout keeps the rows
+- **WHEN** the same images are laid out as one object per line, a JSON array, or an indented JSON block
+- **THEN** the listed image rows and fields are exactly the same — none extra, none missing
 
-#### Scenario: IM-032 读不懂的行要说清是哪一行
-- **WHEN** wslc 的输出里有一行不是有效的镜像 JSON
-- **THEN** 错误条读得到是第几行，以及那一行的原文片段
-- **AND** 说的是"镜像"这类数据读错了，不是含糊的一句"解析失败"
+#### Scenario: IM-032 an unreadable line names itself
+- **WHEN** one line of wslc's output is not valid image JSON
+- **THEN** the error bar reads which line it was, plus that line's source snippet
+- **AND** it names the failure as "image" data gone wrong (as in "wslc output line 3 is not valid image JSON"), not a vague "parse failed"
 
-#### Scenario: IM-033 读失败不冲掉已经看见的列表
-- **WHEN** 上一次加载成功，这一次 `wslc images` 以非 0 退出码失败
-- **THEN** 列表还是上一次那几行，一行的内容都没被清空
-- **AND** 错误条同时挂出来，下次加载成功它就没了
+#### Scenario: IM-033 a failed read keeps the already-visible list
+- **WHEN** the previous load succeeded and this `wslc images` run exits non-zero
+- **THEN** the list still shows the previous rows, with no content cleared
+- **AND** the error bar appears alongside, and disappears on the next successful load
 
-#### Scenario: IM-034 刷新没读完不叠加下一次
-- **WHEN** 一次读取还在进行，又点了一次「刷新」
-- **THEN** 这一轮被直接跳过，wslc 那侧不会同时挂着两条 `images`，界面不闪断
+#### Scenario: IM-034 an unfinished refresh does not stack another
+- **WHEN** "refresh" is clicked again while a read is still running
+- **THEN** this round is skipped outright; the wslc side never holds two `images` calls at once and the UI does not flicker
 
-### Requirement: 找一个镜像不用翻页，顺序与汇总说的是全量
-搜索只在已经读回来的数据里挑，一次进程都不起。默认顺序只为"清理时先看有用的"服务：被引用的在前。
-镜像不像容器那样起起停停，所以这一页不做自动轮询。
+### Requirement: finding an image needs no paging; order and summary speak of the whole set
+Search picks only among data already read back; it never spawns a process. The default order only
+serves "when cleaning up, look at the useful ones first": referenced images come first. Images do
+not start and stop like containers, so this page never auto-polls.
 
-#### Scenario: IM-035 输入即过滤，且不惊动 wslc
-- **WHEN** 在搜索框（提示语写着"搜索仓库名 / 标签 / ID"）里输入某镜像的仓库名、标签或 ID 的任一片段
-- **THEN** 列表立刻只剩匹配的那些行，匹配不区分大小写、不要求从头开始
-- **AND** 输入与清空的全过程里，wslc 那侧一条命令都没多收到
+#### Scenario: IM-035 typing filters immediately without disturbing wslc
+- **WHEN** any substring of an image's repository, tag, or ID is typed into the search box (placeholder "Search repo / tag / ID")
+- **THEN** the list instantly keeps only matching rows; matching is case-insensitive and not anchored
+- **AND** through typing and clearing alike, the wslc side receives not one extra command
 
-#### Scenario: IM-036 一个都没匹配上
-- **WHEN** 搜索词把每一行都筛掉了
-- **THEN** 读得到"没有匹配的镜像"，界面不出现错误条
+#### Scenario: IM-036 nothing matches
+- **WHEN** the search term filters out every row
+- **THEN** "No matching images" reads on screen, and no error bar appears
 
-#### Scenario: IM-037 被引用的排前面
-- **WHEN** 本机既有被容器引用的镜像，也有没人引用的镜像
-- **THEN** 被引用的那些行排在前面
-- **AND** 同一档内按仓库名、再按标签排，都不区分大小写
+#### Scenario: IM-037 referenced images sort first
+- **WHEN** the machine has both container-referenced and unreferenced images
+- **THEN** the referenced rows come first
+- **AND** within one tier the order is repository name then tag, both case-insensitive
 
-#### Scenario: IM-038 汇总报的是全量
-- **WHEN** 本机有 N 个镜像、其中 M 个有标签、K 个正被容器引用
-- **THEN** 读得到"共 N 个镜像 · M 个有标签 · K 个正被容器引用"
-- **AND** 输入搜索词只剩几行时，这三个数不变
+#### Scenario: IM-038 the summary reports the whole set
+- **WHEN** the machine has N images, M of them tagged, K in use by containers
+- **THEN** the screen reads "N images · M tagged · K used by containers"
+- **AND** while a search term narrows the visible rows to a few, these three numbers do not change
 
-#### Scenario: IM-039 停在页面上不会自己变
-- **WHEN** 停在「镜像」页，谁都不点
-- **THEN** 页面底部读得到"· 镜像不会自动变化，拉取或删除后会自动更新列表"
-- **AND** 除了进来那一次，wslc 那侧不再收到别的 `images` 请求
+#### Scenario: IM-039 resting on the page changes nothing by itself
+- **WHEN** the user sits on the "Images" page touching nothing
+- **THEN** the page footer reads "· Images do not change on their own; the list refreshes after a pull or a delete"
+- **AND** apart from the single load on entry, the wslc side receives no further `images` request

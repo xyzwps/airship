@@ -1,42 +1,46 @@
 /**
- * 生命游戏的推演内核：只有常量、数据与纯函数，不认识 React，也不认识 runtime。
+ * The Life simulation kernel: constants, data, and pure functions only — it knows neither React nor the runtime.
  *
- * 三条自己定的规矩：
- *   - **只有网格，没有"画布"**：世界就是 n×n 个格子（100 / 200 / 300 三档）。
- *     早先这里还有一层"1000×1000 世界像素、每格 10 像素"的抽象，那是多余的一层——
- *     它让"缩放"变成"缩世界"，还要额外解释一格到底多大。现在缩放只回答一个问题：
- *     **一格在屏幕上画几像素**。
- *   - 越界怎么数邻居是**边界那一档**的事：默认环绕（对边接上，滑翔机永远撞不碎），
- *     也可以选墙（贴边就碎，那一课也要看得见）。判据见 specs/airship-life-game.md LF-007 / LF-028。
- *   - 活不活只有 0/1，用 Uint8Array 摊平存。300×300 是 90000 格，一次推演 72 万次邻居加法，
- *     对象与 Set 那两种写法在这一档尺寸上会先撑不住。
+ * Three self-imposed rules:
+ *   - **Only the grid, no "canvas"**: the world is n×n cells (stops 100 / 200 / 300). This place
+ *     once carried an extra layer of abstraction — "a 1000×1000 pixel world, 10 px per cell" —
+ *     which was one layer too many: it turned "zoom" into "shrink the world" and still needed an
+ *     explanation of how big a cell actually is. Now zoom answers exactly one question:
+ *     **how many pixels a cell draws on screen**.
+ *   - How out-of-bounds neighbors count is **the edge stop's** business: wrap by default (opposite
+ *     edges join, a glider can never crash), or wall (structures touching the edge shatter —
+ *     that lesson must be visible too). Criteria: specs/airship-life-game.md LF-007 / LF-028.
+ *   - Alive is only 0/1, stored flat in a Uint8Array. 300×300 is 90000 cells and one generation is
+ *     720k neighbor additions; the object- and Set-based shapes fall over first at this size.
  */
 
-/** 网格大小的档位（每边格数） */
+/** Grid-size stops (cells per side) */
 export const GRID_SIZES = [100, 200, 300] as const
 export type GridSize = (typeof GRID_SIZES)[number]
 
 /**
- * 边界那一档：数邻居走到网格外面时怎么办。
- *   - `wrap` 环绕：对边接上，整张网格是个环面——滑翔机走到右下角就从左上角继续，永远撞不碎。
- *   - `wall` 墙：外面没有格子，贴边的结构会撞碎——这也是要看得见的一课。
- * 它是这张盘自己的属性（跟着盘走），不然一次推演里可能一半按墙数、一半按环绕数。
+ * The edge stop: what happens when neighbor-counting walks outside the grid.
+ *   - `wrap`: opposite edges join, the whole grid is a torus — a glider leaving the bottom-right
+ *     continues at the top-left and can never crash.
+ *   - `wall`: nothing lies outside, structures touching the edge shatter — also a lesson to show.
+ * It's a property of the board itself (it travels with the board), otherwise one generation could
+ * count half its cells by wall and half by wrap.
  */
 export type Edge = 'wrap' | 'wall'
 
-/** 一张盘：边长、边界那一档、摊平的格子 */
+/** A board: side length, edge stop, flattened cells */
 export interface Board {
   readonly n: number
   readonly edge: Edge
   readonly cells: Uint8Array
 }
 
-/** 一格的屏幕像素小于这个数就不画细网格线——那时线比格子还粗，只会糊成一团 */
+/** Skip fine grid lines when a cell is smaller than this many pixels — there the line is thicker than the cell and only smears */
 export const GRID_LINE_MIN_PX = 6
-/** 细线画不出来时，每隔这么多格仍要有一条刻度线，否则看不出这堆东西有多大 */
+/** When fine lines can't draw, a tick line every this many cells still holds the line — otherwise you can't tell how big this field is */
 export const MAJOR_EVERY = 10
 
-/** 空格子 */
+/** An empty board */
 export function emptyBoard(n: number, edge: Edge = 'wrap'): Board {
   return { n, edge, cells: new Uint8Array(n * n) }
 }
@@ -45,12 +49,12 @@ export function inBounds(board: Board, x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < board.n && y < board.n
 }
 
-/** 取一格；越界时按边界那一档办：环绕就从对边接上，墙就当那里没有格子 */
+/** Read one cell; out of bounds follows the edge stop: wrap continues on the opposite edge, wall counts nothing there */
 export function cellAt(board: Board, x: number, y: number): number {
   const { n, edge } = board
   if (x < 0 || x >= n || y < 0 || y >= n) {
     if (edge !== 'wrap') return 0
-    // 只绕一圈就够：邻居最远只差一格，而网格比任何图形都大
+    // Wrapping once is enough: neighbors differ by at most one cell, and the grid is bigger than any pattern
     const wx = x < 0 ? x + n : x >= n ? x - n : x
     const wy = y < 0 ? y + n : y >= n ? y - n : y
     if (wx < 0 || wx >= n || wy < 0 || wy >= n) return 0
@@ -59,7 +63,7 @@ export function cellAt(board: Board, x: number, y: number): number {
   return board.cells[y * n + x]!
 }
 
-/** 八邻域里的活格数 */
+/** Live cells in the eight-neighborhood */
 export function neighbors(board: Board, x: number, y: number): number {
   let m = 0
   for (let dy = -1; dy <= 1; dy++) {
@@ -72,14 +76,15 @@ export function neighbors(board: Board, x: number, y: number): number {
 }
 
 /**
- * 一代规则（B3/S23）：活格有 2 或 3 个活邻居就活下来，死格正好 3 个就生。
- * 单独一颗键，是因为界面要在"跑着的世代"之外还能钉住某一格讲清为什么。
+ * One-generation rule (B3/S23): a live cell survives with 2 or 3 live neighbors; a dead cell is
+ * born with exactly 3. Its own key exists because beyond "the running generation" the UI can pin
+ * down one cell and explain why.
  */
 export function survives(live: number, wasAlive: boolean): boolean {
   return wasAlive ? live === 2 || live === 3 : live === 3
 }
 
-/** 推进一步，返回新盘（不原地改：编辑与推演共用一份引用会互相踩） */
+/** Advance one generation, return a new board (never in place: editing and simulating sharing one reference would trample each other) */
 export function step(board: Board): Board {
   const { n, cells } = board
   const next = new Uint8Array(n * n)
@@ -92,7 +97,7 @@ export function step(board: Board): Board {
   return { n, edge: board.edge, cells: next }
 }
 
-/** 走 k 代 */
+/** Advance k generations */
 export function steps(board: Board, k: number): Board {
   let cur = board
   for (let i = 0; i < k; i++) cur = step(cur)
@@ -111,15 +116,15 @@ export function sameBoard(a: Board, b: Board): boolean {
   return true
 }
 
-/** 整个网格有没有一格活着 */
+/** Does any cell on the whole grid still live */
 export function isDead(board: Board): boolean {
   return countAlive(board) === 0
 }
 
 /**
- * 置活/置死一格，返回新盘；这一格本来就这副样子或越界就返回 null。
- * 界面靠"是不是 null"决定要不要换 state——拖动时鼠标每动一下都进来一趟，
- * 没变化就不该惊动整棵 React 树。
+ * Set one cell alive/dead, return a new board; null when the cell already looks like that or is out
+ * of bounds. The UI uses "null or not" to decide whether to swap state — during a drag the mouse
+ * ticks in on every move, and nothing changed shouldn't wake the whole React tree.
  */
 export function paintCell(board: Board, x: number, y: number, alive: boolean): Board | null {
   if (!inBounds(board, x, y)) return null
@@ -131,7 +136,7 @@ export function paintCell(board: Board, x: number, y: number, alive: boolean): B
   return { n: board.n, edge: board.edge, cells }
 }
 
-/** 屏幕像素 → 格坐标（向下取整）；越界返回 null */
+/** Screen pixels → cell coordinates (floored); null when out of bounds */
 export function cellOfPoint(px: number, py: number, cellPx: number, board: Board) {
   const x = Math.floor(px / cellPx)
   const y = Math.floor(py / cellPx)
@@ -139,15 +144,16 @@ export function cellOfPoint(px: number, py: number, cellPx: number, board: Board
 }
 
 /**
- * 一个图形：`rows` 是逐行的形状，`#` 活、`.` 死；左上角对齐，行尾的死格可以省。
- * 之所以用字符串而不是坐标数组：图形库有二十来项，形状本身才是要看的东西，
- * 坐标列表读起来全是噪声，而且形状写错了肉眼看得见、坐标写错了看不见。
+ * A shape: `rows` is the picture row by row, `#` alive, `.` dead; left-aligned, trailing dead cells
+ * of a row may be omitted. Strings rather than coordinate arrays because the library runs to about
+ * twenty entries: the picture itself is the thing you look at, a coordinate list is all noise — and
+ * a typo in a picture is visible to the eye, a typo in coordinates isn't.
  */
 export interface Shape {
   readonly rows: readonly string[]
 }
 
-/** 形状展开成相对左上角的活格坐标 */
+/** Expand a shape into live-cell coordinates relative to its top-left */
 export function shapeCells(shape: Shape): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = []
   shape.rows.forEach((row, y) => {
@@ -156,7 +162,7 @@ export function shapeCells(shape: Shape): { x: number; y: number }[] {
   return out
 }
 
-/** 形状的外框（宽×高，单位是格） */
+/** A shape's bounding box (width × height, in cells) */
 export function shapeSize(shape: Shape): { w: number; h: number } {
   const h = shape.rows.length
   const w = shape.rows.reduce((max, row) => Math.max(max, row.length), 0)
@@ -164,9 +170,10 @@ export function shapeSize(shape: Shape): { w: number; h: number } {
 }
 
 /**
- * 把一个图形盖到盘上，`at` 是它左上角落到的格坐标。
- * 落在网格外的格子直接丢掉（不报错：图形库里的东西本来就都在范围内，
- * 越界只会来自用户把边缘当落点，那时候盖得进去的部分就是全部能给的）。
+ * Stamp a shape onto the board; `at` is the cell coordinate its top-left lands on.
+ * Cells falling outside the grid are dropped silently (not an error: everything in the library fits
+ * in range by design, and going out of bounds only happens when a user picks an edge as the anchor —
+ * then whatever fits is all there is to give).
  */
 export function stamp(board: Board, shape: Shape, atX: number, atY: number): Board {
   const cells = new Uint8Array(board.cells)
@@ -178,16 +185,17 @@ export function stamp(board: Board, shape: Shape, atX: number, atY: number): Boa
   return { n: board.n, edge: board.edge, cells }
 }
 
-/** 图形放在网格正中时它的左上角落在哪一格（外框居中，不是左上角居中） */
+/** Where the top-left sits when a shape is centered in the grid (bounding box centered, not the corner cell centered) */
 export function centeredAt(n: number, shape: Shape): { x: number; y: number } {
   const { w, h } = shapeSize(shape)
   return { x: Math.floor((n - w) / 2), y: Math.floor((n - h) / 2) }
 }
 
 /**
- * 可复现的伪随机（xorshift32）。
- * 用它而不是 Math.random：随机填充是"给学习者一个起点"的功能，
- * 同一个种子必须给同一张图，否则用例钉不住，用户也说不出"我刚看到的那个图案"。
+ * Reproducible pseudorandom (xorshift32).
+ * Used instead of Math.random: random fill is a "give the learner a starting point" feature —
+ * the same seed must produce the same picture, otherwise cases can't pin anything and a user can
+ * never describe "that pattern I just saw".
  */
 export function makeRandom(seed: number): () => number {
   let s = seed >>> 0 || 0x9e3779b9
@@ -201,7 +209,7 @@ export function makeRandom(seed: number): () => number {
   }
 }
 
-/** 按密度随机铺满整张网格（密度 0~1） */
+/** Randomly fill the whole grid at a density (density 0~1) */
 export function randomBoard(n: number, density: number, seed: number, edge: Edge = 'wrap'): Board {
   const board = emptyBoard(n, edge)
   const rand = makeRandom(seed)
@@ -210,9 +218,10 @@ export function randomBoard(n: number, density: number, seed: number, edge: Edge
 }
 
 /**
- * 形状指纹：把活格平移到"外框左上角对齐原点"再压成字符串，并记下外框落点。
- * 飞船每 4 代整体挪一格，绝对坐标永不重复，所以要按形状本身比——
- * 周期与位移是两件事。
+ * Shape fingerprint: translate the live cells so the bounding box's top-left sits at the origin,
+ * squash into a string, and record where that box landed. A spaceship shifts one cell as a whole
+ * every 4 generations, so absolute coordinates never repeat — compare the shape itself:
+ * period and drift are two different things.
  */
 export function shapeOf(board: Board): { key: string; x: number; y: number; cells: number } {
   const { n, cells } = board
@@ -241,19 +250,21 @@ export function shapeOf(board: Board): { key: string; x: number; y: number; cell
 }
 
 export interface Measurement {
-  /** 形状重复的最小代数；到 maxGens 还没重复就是 null */
+  /** Smallest generation count after which the shape repeats; null if it never repeats by maxGens */
   period: number | null
-  /** 一个周期内形状整体挪了多少格（飞船非零，静止体与原地振荡为 0） */
+  /** How many cells the whole shape drifts per period (nonzero for spaceships, 0 for still lifes and in-place oscillators) */
   drift: { x: number; y: number } | null
-  /** 第几代全灭；没灭就是 null */
+  /** Generation of total extinction; null if it never died */
   diedAt: number | null
 }
 
 /**
- * 从第 0 代起跑，量出这个局面的周期、每周期位移与灭绝代数。
+ * Run from generation 0 and measure this configuration's period, per-period drift, and extinction
+ * generation.
  *
- * 图形库说明书里每一个数字都由它测出来（用例 LF-015 到 LF-019 把它们钉住），不靠谁记性好。
- * 只给"这堆东西到底是什么行为"做判定用，别放进每帧热路径。
+ * Every number in the pattern library's notes comes from this (cases LF-015 through LF-019 pin
+ * them), not from anyone's good memory. It only judges "what this thing actually does" — keep it
+ * out of the per-frame hot path.
  */
 export function measure(board: Board, maxGens: number): Measurement {
   const seen = new Map<string, { gen: number; x: number; y: number }>()
@@ -278,7 +289,7 @@ export function measure(board: Board, maxGens: number): Measurement {
   return { period: null, drift: null, diedAt: null }
 }
 
-/** 逐代数活格，用例与"这堆东西到底在干什么"都用得上 */
+/** Live-cell counts generation by generation — useful both to cases and to "what is this thing doing" */
 export function liveCounts(board: Board, gens: number): number[] {
   const out: number[] = [countAlive(board)]
   let cur = board

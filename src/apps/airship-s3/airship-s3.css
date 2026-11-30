@@ -1,10 +1,12 @@
-/* S3 —— 对象存储台的版心。
-   Fluent 那一档的尺寸：控件 30–32 高、圆角走宿主的 5/8、间距按 4-8-12-16 走、
-   选中用左侧一道强调条而不是整行涂色。颜色一律取宿主给的变量，这里不另调一套
-   （主题三档由标题栏那颗键改，各应用各记各的）；按钮、输入框、图标键都复用 SDK 的 .btn / .input / .icon-btn。 */
+/* S3 — the object-storage console's page furniture.
+   Fluent-tier dimensions: controls 30–32 tall, corner radii from the host's 5/8,
+   spacing on 4-8-12-16, selection marked by a left accent bar rather than painting the
+   whole row. Colors all come from the variables the host provides — no palette of our
+   own here (the three theme modes are switched by the title-bar button, remembered per
+   app); buttons, inputs and icon buttons reuse the SDK's .btn / .input / .icon-btn. */
 
 .s3 {
-  /* 左栏那一列的宽度：源键与它的浮层都钉成这一档（2026-11-22 他点名"宽度和左栏一样"） */
+  /* The left rail's width: the source button and its popup are both pinned to it (2026-11-22, he named it: "width same as the left column") */
   --s3-rail: 208px;
   display: flex;
   flex-direction: column;
@@ -13,7 +15,7 @@
   font-size: 13px;
 }
 
-/* ---------- 顶栏（命令条） ---------- */
+/* ---------- Top bar (command strip) ---------- */
 
 .s3__bar {
   display: flex;
@@ -21,7 +23,7 @@
   gap: 6px;
   height: 44px;
   flex-shrink: 0;
-  /* 左边不留白：源键就是左栏那一列的头，它的两条竖边要正对着下面那一栏 */
+  /* No padding on the left: the source button is the head of the left rail, and its two vertical edges must line up with the column below */
   padding: 0 12px 0 0;
   border-bottom: 1px solid var(--border);
   background: var(--bg-elev);
@@ -36,7 +38,7 @@
   text-overflow: ellipsis;
 }
 
-/* ---------- 源：一颗组合框键 + 一张浮层 ---------- */
+/* ---------- Sources: one combobox button + one popup ---------- */
 
 .s3__menu {
   position: relative;
@@ -48,7 +50,7 @@
   align-items: center;
   gap: 8px;
   height: 30px;
-  /* 钉成左栏那一列的宽度：键与浮层都对齐那一栏 */
+  /* Pinned to the left rail's width: button and popup both align with that column */
   width: var(--s3-rail);
   padding: 0 8px 0 11px;
   border: 1px solid var(--border-strong);
@@ -75,7 +77,7 @@
 }
 
 .s3__menu-current {
-  /* 撑满剩余宽度，箭头才被顶到键的右沿；按钮默认居中会被继承进来，钉回左 */
+  /* Fills the remaining width so the arrow is pushed to the button's right edge; buttons default to centered — pinned back to left */
   flex: 1;
   min-width: 0;
   text-align: left;
@@ -145,7 +147,7 @@
   font-weight: 400;
 }
 
-/* ---------- 新建桶那一行 ---------- */
+/* ---------- The new-bucket row ---------- */
 
 .s3__newbucket {
   display: flex;
@@ -166,7 +168,7 @@
   font-family: var(--mono);
 }
 
-/* ---------- 连接卡（在居中模态里） ---------- */
+/* ---------- Connection card (inside the centered modal) ---------- */
 
 .s3__modal {
   position: fixed;
@@ -177,7 +179,7 @@
   padding: 16px;
 }
 
-/* 卡片外面那层：点它就等于收起 */
+/* The layer outside the card: clicking it means folding away */
 .s3__modal-backdrop {
   position: absolute;
   inset: 0;
@@ -202,15 +204,16 @@
   padding: 16px 18px;
 }
 
-/* 卡顶念的是「添加源」还是「修改源」：一眼分清新旧（判据 OS-062） */
+/* The card title reads 「Add source」 or 「Edit source」: new versus existing at a glance (criterion OS-062) */
 .s3__card-title {
   margin: 0;
   font-size: 13.5px;
   font-weight: 600;
 }
 
-/* 五格共用这一个网格：标签列按内容宽，输入列吃下剩下的空间。
-   错误条与按钮行都不进这里——它们横穿整张卡，进网格会把标签列撑宽、把输入格挤扁。 */
+/* All five fields share this one grid: the label column hugs its content, the input column swallows the rest.
+   The error strip and the button row stay out of it — they run across the whole card, and putting them in the
+   grid would stretch the label column and squash the inputs. */
 .s3__fields {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -240,12 +243,12 @@
   gap: 8px;
 }
 
-/* 删掉那颗靠左站，其余两颗（取消在前、保存在后）贴右 */
+/* The delete button stands far left; the other two (cancel first, save after) hug the right */
 .s3__card-del {
   margin-right: auto;
 }
 
-/* 改名模态第一行：把"改的是哪一个"整个键念出来，行与条离得远也不会认错对象 */
+/* Rename modal's first line: reads out the full key of "which one is being renamed", so row and field cannot be mismatched even when far apart */
 .s3__rename-from {
   margin: 0;
   color: var(--fg-dim);
@@ -254,12 +257,12 @@
   word-break: break-all;
 }
 
-/* 卡片里的错误条与五格左对齐，不再另留一圈外边距 */
+/* The error strip inside the card left-aligns with the five fields, no extra outer margin */
 .s3__card .s3__error {
   margin: 0;
 }
 
-/* ---------- 错误条 ---------- */
+/* ---------- Error strip ---------- */
 
 .s3__error {
   margin: 10px 12px 0;
@@ -271,7 +274,7 @@
   font-size: 12.5px;
 }
 
-/* ---------- 三栏 ---------- */
+/* ---------- Three columns ---------- */
 
 .s3__body {
   display: flex;
@@ -286,7 +289,7 @@
   letter-spacing: 0.06em;
 }
 
-/* 左栏：一列桶，按宿主的导航那一档走 */
+/* Left rail: a column of buckets, on the host's navigation tier */
 .s3__buckets {
   width: var(--s3-rail);
   flex-shrink: 0;
@@ -335,7 +338,7 @@
   outline-offset: -1px;
 }
 
-/* 选中不是整条涂满：一块底色加左侧一道强调条，这才是"当前在这一个桶里" */
+/* Selection is not a full-row paint: a base tint plus a left accent bar — that is "currently inside this bucket" */
 .s3__bucket--on {
   background: var(--bg-active);
   font-weight: 600;
@@ -353,13 +356,13 @@
   background: var(--accent);
 }
 
-/* 中间：面包屑 + 对象表 */
+/* Middle: breadcrumb + object table */
 .s3__objects {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  /* 整栏不滚——滚的只有 .s3__scroll 那块表，页脚那条翻页栏钉在栏底 */
+  /* The whole column does not scroll — only the table in .s3__scroll scrolls; the paging footer is pinned to the bottom of the column */
   overflow: hidden;
 }
 
@@ -408,14 +411,14 @@
   background: transparent;
 }
 
-/* 面包屑行尾的「上传」「新建目录」：管的是当前这一层，跟着这一层的头走，推到行尾贴右 */
+/* 「Upload」 and 「New directory」 at the breadcrumb row's end: they act on the current level, so they follow this level's head, pushed to the row's end right-aligned */
 .s3__crumb-acts {
   margin-left: auto;
   display: flex;
   gap: 2px;
 }
 
-/* 提交类的图标键（建/改/连上/存下）：形状就是图标键，用强调色说"这是主行动" */
+/* Commit-class icon buttons (Create/Apply/Connect/Save): same shape as any icon button, but the accent color says "this is the primary action" */
 .s3__ibtn--go {
   color: var(--accent);
 }
@@ -486,7 +489,7 @@
   font-weight: 600;
 }
 
-/* 行号那一列：按段从 1 数起，弱色等宽，别跟名字抢注意力 */
+/* The row-number column: counts from 1 per batch, dim and monospaced — must not compete with the name */
 .s3__table th.s3__idx,
 .s3__table td.s3__idx {
   width: 44px;
@@ -514,7 +517,7 @@
 }
 
 .s3__icon {
-  /* 宿主的 .icon-btn 是 grid（块级），三个并排必须收成行内，否则行高被撑开 */
+  /* The host's .icon-btn is grid (block-level); three side by side must collapse to inline, or they stretch the row height */
   display: inline-grid;
   width: 26px;
   height: 26px;
@@ -522,7 +525,7 @@
   vertical-align: middle;
 }
 
-/* 表区这一层：转圈的定位父级，页脚不在这层里、盖不着 */
+/* The table stage: the spinner's positioning parent; the footer is outside this layer, so it is never covered */
 .s3__stage {
   flex: 1;
   min-height: 0;
@@ -536,7 +539,7 @@
   overflow-y: auto;
 }
 
-/* 迟到的转圈（观感，不进册子）：列层跑过 200ms 才盖上，快网下不出现 */
+/* The late spinner (looks only, not in the book): covers only once listing runs past 200ms, so it never appears on a fast network */
 .s3__loading {
   position: absolute;
   inset: 0;
@@ -574,7 +577,7 @@
   }
 }
 
-/* 页脚：钉在栏底的一条——左边路径那句话，右边翻页那一排（上一页/下一页 + 本页行数） */
+/* Footer: a strip pinned to the bottom of the column — the path sentence on the left, the paging row on the right (Previous/Next + rows in this page) */
 .s3__foot {
   flex-shrink: 0;
   margin: 0 14px;
@@ -607,7 +610,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 右侧：选中对象的详情与预览 */
+/* Right: details and preview of the selected object */
 .s3__pane {
   width: 336px;
   flex-shrink: 0;
@@ -695,7 +698,7 @@
   user-select: text;
 }
 
-/* 细滚动条：Fluent 那侧的浮层与列表都不该被一根粗槽抢走视线 */
+/* Thin scrollbars: no popups or lists on the Fluent side should have their view stolen by a fat track */
 .s3 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -711,10 +714,10 @@
   background: transparent;
 }
 
-/* ---------- 拖进来还没松手时那一句落点 ---------- */
+/* ---------- The landing-spot sentence while a drag has not been released ---------- */
 
-/* 盖住整窗的一圈虚线：内容跟着主题走，pointer-events 关掉——
-   拖放是听在窗口上的，这一层只要别挡视线就行。 */
+/* A dashed ring over the whole window: content follows the theme, pointer-events off —
+   the drop is listened on the window, so this layer just must not block the view. */
 .s3__dropzone {
   position: fixed;
   inset: 10px;

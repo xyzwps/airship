@@ -8,12 +8,12 @@ import { loadBooks } from '../library'
 import { LIB, libraryShelf } from './helpers/fakeLibrary'
 
 /**
- * BK 册子（src/apps/airship-reader/specs/airship-reader.md）。
+ * The BK booklet (src/apps/airship-reader/specs/airship-reader.md).
  *
- * 渲染库（foliate-js）在测试里真跑不起来，所以整个换成替身：
- * 替身只记"我们的代码交出去的是什么、翻了几页、跳到哪"，
- * 排版产物、目录、字号、进度落盘、键位与滚轮这些判据都落在我们自己的代码上。
- * 真书渲染的观感归 `just shot`。
+ * The rendering library (foliate-js) can't really run in tests, so it is swapped out wholesale
+ * for a fake: the fake only records "what our code handed over, how many pages turned, where it
+ * jumped to"; the assertions on layout output, TOC, font size, progress persistence, key bindings
+ * and wheel all land on our own code. How real books render belongs to `just shot`.
  *
  */
 
@@ -28,9 +28,9 @@ interface Recorder {
 
 const foliate = vi.hoisted(() => ({
   views: [] as Recorder[],
-  /** 名字里含这段字样的书，元数据读不出来 */
+  /** Any book whose name contains this string fails to read metadata */
   fails: '',
-  /** 替身「解析」出来的目录与节数：真解析在渲染库里，这里只给我们这条链要用的形状 */
+  /** The TOC and section count the fake "parses": real parsing lives in the rendering library; this only gives our chain the shape it needs */
   toc: [{ label: '第一章 起风了', href: '0' }, { label: '第二章 河上的船', href: '1' }] as Array<{
     label: string
     href: string
@@ -69,15 +69,15 @@ vi.mock('foliate-js/view.js', () => {
 
     async open(book: unknown): Promise<void> {
       this.rec.opened.push(book)
-      // 交出去的东西原样记下来（BK-024 判的就是它）；同时替渲染库「解析」出一本书的形状，
-      // 因为节数与目录是阅读器要用的
+      // Record what was handed over verbatim (that's exactly what BK-024 judges); meanwhile the fake
+      // "parses" a book shape, because section count and TOC are what the reader consumes
       this.book = {
         ...(book as Record<string, unknown>),
         sections: Array.from({ length: foliate.sections }, (_, i) => ({ id: String(i) })),
         toc: foliate.toc,
         metadata: foliate.meta
       }
-      // 节文档到位：我们的代码要在这里把键位绑上
+      // Section documents arrive: our code must bind keys here
       for (const fn of this.loadHandlers) fn({ detail: { doc: document } })
     }
 
@@ -150,14 +150,14 @@ async function mount(fake: TestAirship, confirm?: boolean): Promise<Mount> {
   return mountUi(<BooksApp api={fake.api} />, { fake, confirm })
 }
 
-/** 书库里就一本 EPUB 的状态 */
+/** State of the shelf with one EPUB in the library */
 function bookShelf(progress: unknown = null): TestAirship {
   const fake = shelf()
   seed(fake, [record({ progress })], { 'files/b1.epub': BOOK_BODY })
   return fake
 }
 
-/** 从书架点进一本：返回界面与这一本对应的渲染库替身 */
+/** Click into a book from the shelf: returns the UI and this book's rendering-library fake */
 async function openBook(title: string, fake = bookShelf()): Promise<{ m: Mount; rec: Recorder }> {
   const m = await mount(fake)
   await m.press(title)
@@ -181,26 +181,26 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('书架列的就是那份共用索引', () => {
-  it('BK-001 顶部是「Reader」与那句说明', async () => {
+describe('What the shelf lists is that shared library index', () => {
+  it('BK-001 the top reads 「Reader」 and the tagline', async () => {
     const fake = shelf()
     seed(fake, [])
     const m = await mount(fake)
     expect(m.text()).toContain('Reader')
-    expect(m.text()).toContain('EPUB / MOBI，本机书库')
-    expect(m.text()).toContain('导入书籍')
+    expect(m.text()).toContain('EPUB / MOBI, a library on this machine')
+    expect(m.text()).toContain('Import books')
     m.unmount()
   })
 
-  it('BK-002 书架空着时读得到那句空态', async () => {
+  it('BK-002 with the shelf empty the empty-state sentence reads', async () => {
     const fake = shelf()
     seed(fake, [])
     const m = await mount(fake)
-    expect(m.text()).toContain('书架是空的。点右上角导入一本试试。')
+    expect(m.text()).toContain('The shelf is empty. Click Import books at the top right to try adding one.')
     m.unmount()
   })
 
-  it('BK-004 卡片念得出标题与作者，没作者时念格式，没封面时用标题头几个字占位', async () => {
+  it('BK-004 cards read title and author, format when author is empty, title-initial placeholder when cover is missing', async () => {
     const fake = shelf()
     seed(fake, [
       record(),
@@ -214,7 +214,7 @@ describe('书架列的就是那份共用索引', () => {
     m.unmount()
   })
 
-  it('BK-005 移除要先确认，答"否"就什么都不动', async () => {
+  it('BK-005 removal asks for confirmation first; answering "no" changes nothing', async () => {
     const fake = shelf()
     seed(fake, [record()], { 'files/b1.epub': BOOK_BODY })
     let asked = ''
@@ -223,36 +223,36 @@ describe('书架列的就是那份共用索引', () => {
       return false
     })
     const m = await mount(fake)
-    await m.press('移除')
-    expect(asked).toBe('从书架移除《起风了》？本地副本和封面会一起删掉。')
+    await m.press('Remove')
+    expect(asked).toBe('Remove "起风了" from the shelf? The local copy and its cover will be deleted too.')
     expect(m.has('起风了')).toBe(true)
     expect(fake.vol.has(`${LIB}/files/b1.epub`)).toBe(true)
     expect((await loadBooks(fake.api)).length).toBe(1)
     m.unmount()
   })
 
-  it('BK-006 确认移除后索引与文件一起没了', async () => {
+  it('BK-006 after confirming, index and files are gone together', async () => {
     const fake = shelf()
     seed(fake, [record({ cover: 'covers/b1.jpg' })], {
       'files/b1.epub': BOOK_BODY,
       'covers/b1.jpg': 'JPG'
     })
     const m = await mount(fake, true)
-    await m.press('移除')
+    await m.press('Remove')
 
     expect((await loadBooks(fake.api)).length).toBe(0)
     expect(fake.vol.has(`${LIB}/files/b1.epub`)).toBe(false)
     expect(fake.vol.has(`${LIB}/covers/b1.jpg`)).toBe(false)
-    expect(m.text()).toContain('书架是空的。点右上角导入一本试试。')
+    expect(m.text()).toContain('The shelf is empty. Click Import books at the top right to try adding one.')
     m.unmount()
   })
 })
 
-describe('导入把元数据交给书库，读不出来就退化成文件名', () => {
-  it('BK-007 导入 MOBI：格式记 mobi，本体落进书库的 files/ 下', async () => {
+describe('Import hands metadata to the library; unreadable degrades to the file name', () => {
+  it('BK-007 importing MOBI: format recorded as mobi, body lands under the library files/', async () => {
     const fake = shelf([['/fake/media/起风了.mobi']], { '/fake/media/起风了.mobi': BOOK_BODY })
     const m = await mount(fake)
-    await m.press('导入书籍')
+    await m.press('Import books')
 
     const [book] = await loadBooks(fake.api)
     expect(book!.format).toBe('mobi')
@@ -262,62 +262,63 @@ describe('导入把元数据交给书库，读不出来就退化成文件名', (
     m.unmount()
   })
 
-  it('BK-008 导入 EPUB：标题、作者与封面都取自书自己', async () => {
+  it('BK-008 importing EPUB: title, author and cover all come from the book itself', async () => {
     const fake = shelf([['/fake/media/封面书.epub']], { '/fake/media/封面书.epub': 'PK 一份电子书' })
     const m = await mount(fake)
-    await m.press('导入书籍')
+    await m.press('Import books')
 
     const [book] = await loadBooks(fake.api)
     expect(book!.title).toBe('书里的标题')
     expect(book!.author).toBe('书里的作者')
     expect(book!.cover).toBe(`covers/${book!.id}.png`)
     expect(fake.text(`${LIB}/covers/${book!.id}.png`)).toBe('封面字节')
-    // 卡片上真画出了一张封面图：地址必须是应用窗口 CSP 放行的图片来源（封面由后端读成 data: 递回来），
-    // 内容就是上面断言过的那个书库文件
+    // A cover really gets drawn on the card: the address must be an image source the app window's CSP
+    // allows (the cover is read into a data: URL by the backend), and its content is the library file
+    // asserted above
     const img = m.container.querySelector('.book-card__cover img') as HTMLImageElement
-    expect(img.src.startsWith('data:image/png;base64,'), `封面地址用的是别的来源：${img.src}`).toBe(true)
+    expect(img.src.startsWith('data:image/png;base64,'), `Cover URL uses another source: ${img.src}`).toBe(true)
     m.unmount()
   })
 
-  it('BK-009 读不出元数据的那本照样导入，用文件名当标题', async () => {
+  it('BK-009 a book whose metadata cannot be read is imported anyway, file name as title', async () => {
     foliate.fails = '坏书'
     const fake = shelf([['/fake/media/坏书.epub']], { '/fake/media/坏书.epub': '读不懂的字节' })
     const m = await mount(fake)
-    await m.press('导入书籍')
+    await m.press('Import books')
 
     const [book] = await loadBooks(fake.api)
     expect(book!.title).toBe('坏书')
     expect(book!.author).toBe('')
     expect(book!.cover).toBeNull()
     expect(m.has('坏书')).toBe(true)
-    expect(m.text()).not.toContain('导入失败')
+    expect(m.text()).not.toContain('Import failed')
     m.unmount()
   })
 
-  it('BK-010 同一本再导一次不增多', async () => {
+  it('BK-010 importing the same book twice adds nothing', async () => {
     const body = '一本很短的书\n正文'
     const fake = shelf([['/fake/media/重复.epub'], ['/fake/media/副本.epub']], {
       '/fake/media/重复.epub': body,
       '/fake/media/副本.epub': body + '——另一本，字节数不一样'
     })
     const m = await mount(fake)
-    await m.press('导入书籍')
-    await m.press('导入书籍')
+    await m.press('Import books')
+    await m.press('Import books')
 
-    // 两本内容不同 → 两本；同一个文件再导一次不增多（判重认的是大小与标题）
+    // Different content → two books; re-importing the same file adds nothing (dedup keys on size and title)
     expect((await loadBooks(fake.api)).length).toBe(2)
 
     const again = shelf([['/fake/media/重复.epub']], { '/fake/media/重复.epub': body })
     const m2 = await mount(again)
-    await m2.press('导入书籍')
-    await m2.press('导入书籍')
+    await m2.press('Import books')
+    await m2.press('Import books')
     expect((await loadBooks(again.api)).length).toBe(1)
     m.unmount()
     m2.unmount()
   })
 })
 
-describe('阅读界面那一栏与字号', () => {
+describe('The reader toolbar and font size', () => {
   function reader(progress: unknown = null): Promise<Mount> {
     const fake = shelf()
     fake.seed(`${LIB}/library.json`, `${JSON.stringify({ version: 2, books: [record({ progress })] }, null, 2)}\n`)
@@ -325,32 +326,32 @@ describe('阅读界面那一栏与字号', () => {
     return mountUi(<BooksApp api={fake.api} />, { fake })
   }
 
-  it('BK-016 顶栏那颗回书架的图标键点了就回书架', async () => {
+  it('BK-016 the back icon button in the top bar returns to the shelf when clicked', async () => {
     const m = await reader()
     await m.press('起风了')
-    const back = m.field('回书架')
-    expect(back, '顶栏该有一颗回书架的图标键').not.toBeNull()
-    // 纯图标键：悬停说明与无障碍名称都得说话
-    expect(back!.getAttribute('title')).toBe('返回书架')
-    expect(back!.getAttribute('aria-label')).toBe('返回书架')
+    const back = m.field('Back')
+    expect(back, 'the top bar should carry a back-to-shelf icon button').not.toBeNull()
+    // A pure icon button: tooltip and accessible name must both speak
+    expect(back!.getAttribute('title')).toBe('Back to shelf')
+    expect(back!.getAttribute('aria-label')).toBe('Back to shelf')
     await m.pressIn('.icon-btn')
-    expect(m.text()).toContain('导入书籍')
+    expect(m.text()).toContain('Import books')
     m.unmount()
   })
 
-  it('BK-031 顶栏没有翻页键', async () => {
+  it('BK-031 the top bar has no page-turn buttons', async () => {
     const m = await reader()
     await m.press('起风了')
-    expect(m.text()).not.toContain('上一页')
-    expect(m.text()).not.toContain('下一页')
-    // 剩下的都是必需项
-    expect(m.field('回书架')).not.toBeNull()
-    expect(m.text()).toContain('目录')
+    expect(m.text()).not.toContain('Previous page')
+    expect(m.text()).not.toContain('Next page')
+    // What remains is all essentials
+    expect(m.field('Back')).not.toBeNull()
+    expect(m.text()).toContain('Contents')
     expect(m.text()).toContain('A＋')
     m.unmount()
   })
 
-  it('BK-017 书名交给标题栏中段，底栏念得出读到哪一节与全书进度', async () => {
+  it('BK-017 the title goes to the middle of the title bar; the bottom row reads which section and overall progress', async () => {
     const fake = shelf()
     fake.seed(`${LIB}/library.json`, `${JSON.stringify({ version: 2, books: [record({ progress: null })] }, null, 2)}
 `)
@@ -359,15 +360,15 @@ describe('阅读界面那一栏与字号', () => {
     await m.press('起风了')
     await m.settle()
 
-    // 书名与作者交给标题栏中段（应用窗口里由宿主画出来，见 SH-019）
+    // Title and author go to the middle of the title bar (drawn by the host in the app window, see SH-019)
     expect(fake.windowTitles.at(-1)).toBe('起风了 · 堀辰雄')
-    // 工具条上不再重复一份书名
+    // The toolbar no longer repeats the book title
     expect(m.container.querySelector('.books-reader__title')).toBeNull()
 
-    // 底栏：第几节 / 共几节 + 全书百分比
+    // Bottom row: which section of how many + overall percentage
     const hint = m.container.querySelector('.books-reader__hint')!.textContent!.replace(/\s+/g, ' ')
-    expect(hint).toContain('第 1 / 2 节')
-    expect(hint).toMatch(/约 \d+%/)
+    expect(hint).toContain('Section 1 of 2')
+    expect(hint).toMatch(/about \d+%/)
 
     await m.pressIn('.icon-btn')
     await m.settle()
@@ -375,7 +376,7 @@ describe('阅读界面那一栏与字号', () => {
     m.unmount()
   })
 
-  it('BK-018 字号一档 10%，到 140% 与 80% 那半边就禁用', async () => {
+  it('BK-018 font size steps 10% a notch; disabled at the 140% and 80% ends', async () => {
     const m = await reader()
     await m.press('起风了')
     expect(m.text()).toContain('100%')
@@ -391,7 +392,7 @@ describe('阅读界面那一栏与字号', () => {
     m.unmount()
   })
 
-  it('BK-019 字号改动立刻进设置，重开还是那个值', async () => {
+  it('BK-019 a font-size change goes to settings immediately; reopening keeps that value', async () => {
     const fake = shelf()
     fake.seed(`${LIB}/library.json`, `${JSON.stringify({ version: 2, books: [record()] }, null, 2)}\n`)
     fake.seed(`${LIB}/files/b1.epub`, BOOK_BODY)
@@ -409,21 +410,21 @@ describe('阅读界面那一栏与字号', () => {
     again.unmount()
   })
 
-  it('BK-020 有章时目录那颗带条数，点开出得了章名，点一章跳过去', async () => {
+  it('BK-020 with chapters the Contents button carries the count; expanding shows chapter names, clicking one jumps there', async () => {
     const { m, rec } = await openBook('起风了')
-    expect(m.text()).toContain('目录 2')
-    await m.press('目录')
+    expect(m.text()).toContain('Contents 2')
+    await m.press('Contents')
     expect(m.text()).toContain('第一章 起风了')
     expect(m.text()).toContain('第二章 河上的船')
     await m.press('第二章 河上的船')
-    // 打开时先去过一次上次的位置，这一次跳的是点的那一章
+    // On open it first jumps to the saved location; this jump is the chapter that was clicked
     expect(rec.goTo[rec.goTo.length - 1]).toBe('1')
-    // 跳完就把目录收起来
+    // Contents collapses right after the jump
     expect(m.has('第一章 起风了')).toBe(false)
     m.unmount()
   })
 
-  it('BK-021 还没读出章的时候目录那颗点不动', async () => {
+  it('BK-021 before any chapter is read the Contents button is inert', async () => {
     foliate.toc = []
     const fake = shelf()
     fake.seed(
@@ -433,14 +434,14 @@ describe('阅读界面那一栏与字号', () => {
     fake.seed(`${LIB}/files/e1.epub`, 'PK 一份电子书')
     const m = await mount(fake)
     await m.press('一本EPUB')
-    expect(m.byText('目录').disabled).toBe(true)
+    expect(m.byText('Contents').disabled).toBe(true)
     foliate.toc = [{ label: '第一章 起风了', href: '0' }, { label: '第二章 河上的船', href: '1' }]
     m.unmount()
   })
 })
 
-describe('交出去的是按范围取字节的文件', () => {
-  it('BK-024 打开 EPUB 时交出去的是一个按范围取字节的文件，不是整本内容', async () => {
+describe('What goes out is a read-by-range file', () => {
+  it('BK-024 opening an EPUB hands out a read-by-range file, not the whole content', async () => {
     const fake = shelf()
     const bytes = 'PK' + 'x'.repeat(118)
     fake.seed(
@@ -455,13 +456,13 @@ describe('交出去的是按范围取字节的文件', () => {
     const file = lastRec().opened[0] as { name: string; size: number; slice(from?: number, to?: number): { arrayBuffer(): Promise<ArrayBuffer> } }
     expect(file.name).toBe('一本EPUB')
     expect(file.size).toBe(bytes.length)
-    // 只取头四个字节也拿得到，靠的是 runtime 的范围读
+    // Asking for just the first four bytes works too, thanks to the runtime's range read
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer())
     expect(new TextDecoder().decode(head)).toBe('PKxx')
     m.unmount()
   })
 
-  it('BK-025 没有封面时书架卡片用标题头几个字占位，读到封面地址时才画图', async () => {
+  it('BK-025 with no cover the card placeholders with the title head; with a cover URL it draws the image', async () => {
     const fake = shelf()
     seed(fake, [record({ cover: 'covers/b1.jpg' })], { 'covers/b1.jpg': 'JPG' })
     const m = await mount(fake)
@@ -479,8 +480,8 @@ describe('交出去的是按范围取字节的文件', () => {
   })
 })
 
-describe('续读落在上次的位置，翻页写回共用索引', () => {
-  it('BK-026 上次留有 CFI 就交那串 CFI，没有才交节号', async () => {
+describe('Resuming lands where you left off; paging writes back to the shared index', () => {
+  it('BK-026 if the last progress has a CFI, pass that CFI; only the section number otherwise', async () => {
     const withCfi = await openBook('起风了', bookShelf({ section: 4, fraction: 0.5, cfi: 'epubcfi(/6/12!)', updatedAt: '2026-11-03T00:00:00.000Z' }))
     expect(withCfi.rec.goTo).toEqual(['epubcfi(/6/12!)'])
     withCfi.m.unmount()
@@ -490,13 +491,13 @@ describe('续读落在上次的位置，翻页写回共用索引', () => {
     noCfi.m.unmount()
   })
 
-  it('BK-027 翻过一页再回书架，进度已经写进共用索引', async () => {
+  it('BK-027 turn a page, go back to the shelf, and the progress is already written into the shared index', async () => {
     const fake = shelf()
     seed(fake, [record()], { 'files/b1.epub': BOOK_BODY })
     const m = await mount(fake)
     await m.press('起风了')
     await m.key('ArrowRight')
-    await m.pressIn('.icon-btn')  // 回书架那颗是纯图标键
+    await m.pressIn('.icon-btn')  // the back-to-shelf button is a pure icon button
 
     const [book] = await loadBooks(fake.api)
     expect(book!.progress?.section).toBe(1)
@@ -505,8 +506,8 @@ describe('续读落在上次的位置，翻页写回共用索引', () => {
   })
 })
 
-describe('翻页输入', () => {
-  it('BK-028 方向键向右翻一页、向左退一页，空格也算向右', async () => {
+describe('Paging input', () => {
+  it('BK-028 arrow right pages forward, arrow left back, and space counts as forward', async () => {
     const { m, rec } = await openBook('起风了')
     await m.key('ArrowRight')
     expect(rec.nextCalls).toBe(1)
@@ -514,7 +515,7 @@ describe('翻页输入', () => {
     expect(rec.prevCalls).toBe(1)
     await m.key(' ')
     expect(rec.nextCalls).toBe(2)
-    // 按住 Ctrl 的组合键不算翻页
+    // Combos held with Ctrl do not count as paging
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true }))
     })
@@ -522,7 +523,7 @@ describe('翻页输入', () => {
     m.unmount()
   })
 
-  it('BK-029 滚轮不到一档不翻页，够一档翻一页', async () => {
+  it('BK-029 a wheel scroll under one notch does not page; a full notch pages once', async () => {
     const { m, rec } = await openBook('起风了')
     const wheel = (deltaY: number): Promise<void> =>
       act(async () => {
@@ -531,7 +532,7 @@ describe('翻页输入', () => {
     await wheel(40)
     expect(rec.nextCalls).toBe(0)
     await wheel(110)
-    // 滚轮是每 220ms 排一次额度：等真时间过去，别用 settle() 的空转（负载高时会偶发红）
+    // The wheel drains its budget every 220ms: wait real time, don't rely on settle()'s spinning (flaky red under load)
     await act(async () => {
       await new Promise((r) => setTimeout(r, 260))
     })
@@ -539,7 +540,7 @@ describe('翻页输入', () => {
     m.unmount()
   })
 
-  it('BK-030 关掉一本再开另一本，翻页只作用于当前这本', async () => {
+  it('BK-030 close one book, open another; paging only affects the current book', async () => {
     const fake = shelf()
     seed(fake, [
       record(),
@@ -553,14 +554,14 @@ describe('翻页输入', () => {
     await m.key('ArrowRight')
     expect(first.nextCalls).toBe(1)
 
-    await m.pressIn('.icon-btn')  // 回书架那颗是纯图标键
+    await m.pressIn('.icon-btn')  // the back-to-shelf button is a pure icon button
     await m.press('河上的船')
     await m.settle()
     const second = foliate.views[1]!
     await m.key('ArrowRight')
     await m.key('ArrowRight')
     expect(second.nextCalls).toBe(2)
-    // 已经关掉的那本不再吃键
+    // The closed book stops taking keys
     expect(first.nextCalls).toBe(1)
     m.unmount()
   })

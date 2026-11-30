@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react'
 import type { AppApi, ShellEvent } from '@airship/contract'
 
 /**
- * 订阅应用自带后端推回来的事件（任务分块输出与结束）。
+ * Subscribe to events the app-shipped backend pushes back (job output chunks and exits).
  *
- * 处理函数每次渲染都是新的，而订阅只在挂载时挂一次：
- * 用 ref 转手，事件永远落在最新那份闭包里，不会读到上一次渲染的状态。
+ * The handler is a new closure every render, while the subscription attaches once at mount:
+ * a ref hands it over, so events always land in the freshest closure and never read stale state.
  */
 export function useShellEvents(api: AppApi, handler: (event: ShellEvent) => void): void {
   const sink = useRef(handler)

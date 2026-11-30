@@ -1,14 +1,16 @@
 import { t, type Lang } from './i18n.ts'
 
 /**
- * Albedo 的数据模型：形状、路径命令、文档，以及**唯一的净化入口** `normalizeDoc`。
+ * Albedo's data model: shapes, path commands, the document, and **the single sanitising entry point** `normalizeDoc`.
  *
- * 净化是所有入口共用的那一道——读档、撤销栈恢复、导入回落——畸形数据在这里被
- * 修成可画的或整条丢掉，渲染层因此永远拿到合法值。数字默认值与钳制范围
- * 全部沿用单文件版（那是行为，不是随手写的）。
+ * Sanitising is the one gate every source passes — loading a document, restoring from the undo
+ * stack, import fallback — malformed data is
+ * repaired into something drawable or dropped entirely, so the render layer always receives legal values.
+ * Numeric defaults and clamping ranges
+ * all follow the single-file version (that is behaviour, not something written ad hoc).
  */
 
-/* ---------------- 路径命令 ---------------- */
+/* ---------------- path commands ---------------- */
 
 export type CommandType = 'M' | 'L' | 'Q' | 'C' | 'A' | 'Z'
 
@@ -69,8 +71,8 @@ export type PathCommand =
 export const COMMAND_TYPES: CommandType[] = ['M', 'L', 'Q', 'C', 'A', 'Z']
 
 /**
- * 还没补 id 的命令（解析 d 串、paper 转换、导入快路都产出它）；
- * normalizeCommands 是它变成 PathCommand 的唯一通道。
+ * Commands whose ids are not filled in yet (parsing a d string, paper conversion, the import fast path all produce them);
+ * normalizeCommands is the only channel through which one becomes a PathCommand.
  */
 export type LoosePathCommand =
   | { type: 'M' | 'L'; x: number; y: number }
@@ -79,23 +81,23 @@ export type LoosePathCommand =
   | { type: 'A'; rx: number; ry: number; rotation: number; largeArc: 0 | 1; sweep: 0 | 1; x: number; y: number }
   | { type: 'Z' }
 
-/* ---------------- 形状 ---------------- */
+/* ---------------- shapes ---------------- */
 
 export type ShapeType = 'rect' | 'ellipse' | 'circle' | 'polygon' | 'line' | 'text' | 'path'
 
 export interface ShapeBase {
   id: string
   name: string
-  /** 6 位 hex 或 "none"；line 恒为 "none" */
+  /** 6-digit hex or "none"; for line it is always "none" */
   fill: string
-  /** 6 位 hex 或 "none" */
+  /** 6-digit hex or "none" */
   stroke: string
   /** [0,120] */
   strokeWidth: number
   /** [0,1] */
   opacity: number
   fillRule: 'nonzero' | 'evenodd'
-  /** false = 画布上不画、点不着，只用来描图时清场；照样进文档数据、进导出、进 PNG */
+  /** false = not painted on the canvas, not clickable, only used to clear the view while tracing; still part of the document data, the export and the PNG */
   visible: boolean
 }
 
@@ -105,7 +107,7 @@ export interface RectShape extends ShapeBase {
   y: number
   w: number
   h: number
-  /** 圆角半径，钳 [0,1e4]，画的时候再钳到 min(w,h)/2 */
+  /** corner radius, clamped to [0,1e4], clamped again to min(w,h)/2 at paint time */
   rx: number
 }
 export interface EllipseShape extends ShapeBase {
@@ -123,7 +125,7 @@ export interface CircleShape extends ShapeBase {
 }
 export interface PolygonShape extends ShapeBase {
   type: 'polygon'
-  /** 3–24 个顶点 */
+  /** 3–24 vertices */
   points: Array<{ x: number; y: number }>
 }
 export interface LineShape extends ShapeBase {
@@ -138,9 +140,9 @@ export interface TextShape extends ShapeBase {
   x: number
   y: number
   text: string
-  /** 字体的 postscriptName；空串 = 还没选字体 */
+  /** the font's postscriptName; empty string = no font picked yet */
   fontFamily: string
-  /** 界面上念给人看的 "Family Style" */
+  /** the "Family Style" the interface shows people */
   fontDisplay: string
   /** [1,5000] */
   fontSize: number
@@ -159,12 +161,12 @@ export type Shape =
   | TextShape
   | PathShape
 
-/* ---------------- 文档与桌布 ---------------- */
+/* ---------------- document and underlay ---------------- */
 
 export interface Doc {
-  /** "none" 或 6 位 hex：画布视图背景，不进导出 */
+  /** "none" or a 6-digit hex: the canvas view background, never exported */
   background: string
-  /** [8,10000]，整数 */
+  /** [8,10000], integer */
   width: number
   height: number
   shapes: Shape[]
@@ -185,27 +187,27 @@ export interface Underlay {
   visible: boolean
 }
 
-/* ---------------- 常数（行为，不是审美） ---------------- */
+/* ---------------- constants (behaviour, not taste) ---------------- */
 
 export const GRID_SIZES = [1, 2, 4, 8, 16, 32] as const
 export const PALETTE = ['#f2c75c', '#f26b4f', '#7bb6a4', '#98a6e8', '#e9a4b8', '#cfd8a6'] as const
 export const ZOOM_LEVELS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 2, 2.5, 3, 4, 6, 8] as const
-/** 撤销栈上限 */
+/** Undo stack ceiling */
 export const HISTORY_LIMIT = 70
-/** 连续输入的合并窗口（ms） */
+/** Merge window for consecutive input (ms) */
 export const EDIT_MERGE_MS = 650
-/** 自动保存防抖（ms）与桌布保存防抖（ms） */
+/** Autosave debounce (ms) and underlay save debounce (ms) */
 export const SAVE_DEBOUNCE_MS = 320
 export const UNDERLAY_SAVE_DEBOUNCE_MS = 420
-/** 桌布 dataURL 落盘的两个"较大"阈值（字符数，不是字节数） */
+/** The two "rather large" thresholds for writing the underlay dataURL to disk (character count, not bytes) */
 export const UNDERLAY_SRC_MAX = 3_199_000
 export const UNDERLAY_JSON_MAX = 3_200_000
-/** 最近字体上限 */
+/** Recent fonts ceiling */
 export const RECENT_FONTS_MAX = 8
 
 export const SHAPE_TYPES: ShapeType[] = ['rect', 'ellipse', 'circle', 'polygon', 'line', 'text', 'path']
 
-/** 插入栏的快捷键（注意椭圆是 O，命令行的 E 是另一套） */
+/** The insert rail's shortcut keys (note ellipse is O; the command-line E is a different set) */
 export const SHAPE_HOTKEYS: Record<ShapeType, string> = {
   rect: 'R',
   ellipse: 'O',
@@ -219,13 +221,13 @@ export const SHAPE_HOTKEYS: Record<ShapeType, string> = {
 /* ---------------- id ---------------- */
 
 let idCounter = 0
-/** 与单文件版同形状："s_<base36 时间>_<base36 自增>"；命令用 "c" 前缀 */
+/** Same shape as the single-file version: "s_<base36 time>_<base36 counter>"; commands use the "c" prefix */
 export function makeId(prefix = 's'): string {
   idCounter += 1
   return `${prefix}_${Date.now().toString(36)}_${idCounter.toString(36)}`
 }
 
-/* ---------------- 数值与净化 ---------------- */
+/* ---------------- numbers and sanitising ---------------- */
 
 export function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v))
@@ -235,13 +237,13 @@ export function isHexColor(v: unknown): v is string {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)
 }
 
-/** 有限数才收，否则用默认值（与单文件版 Je 一致） */
+/** Only finite numbers are accepted, otherwise the default (same as the single-file version's Je) */
 function num(v: unknown, fallback = 0): number {
   const n = Number(v)
   return Number.isFinite(n) ? n : fallback
 }
 
-/** 默认名："矩形 2"；调用方负责它是"此刻语言的默认名"（切语言时由 localizeDoc 识别改写） */
+/** Default name: "矩形 2"; the caller is responsible for it being "the default name in the current language" (localizeDoc recognises and rewrites it on a language switch) */
 export function defaultShapeName(lang: Lang, type: ShapeType, index: number): string {
   return `${t(lang, `name.${type}`)} ${index}`
 }
@@ -262,7 +264,7 @@ export function regularPolygonPoints(
   })
 }
 
-/** 顶点净化：最多 24 个，滤非法，少于 3 个算没有 */
+/** Vertex sanitising: at most 24, illegal ones filtered, fewer than 3 counts as none */
 export function normalizePoints(raw: unknown): Array<{ x: number; y: number }> | null {
   if (!Array.isArray(raw)) return null
   const pts: Array<{ x: number; y: number }> = []
@@ -275,7 +277,7 @@ export function normalizePoints(raw: unknown): Array<{ x: number; y: number }> |
   return pts.length >= 3 ? pts : null
 }
 
-/** 点集的等权中心与平均半径（多边形按中心重生成时用） */
+/** Equally weighted centre and mean radius of a point set (used when a polygon is regenerated about its centre) */
 export function pointCloudFit(points: Array<{ x: number; y: number }>): {
   cx: number
   cy: number
@@ -297,7 +299,7 @@ export function pointCloudFit(points: Array<{ x: number; y: number }>): {
   }
 }
 
-/** 命令净化：类型表外的整条丢弃，字段按默认值修好 */
+/** Command sanitising: anything outside the type table is dropped whole, fields repaired to defaults */
 export function normalizeCommands(raw: unknown): PathCommand[] {
   const list = Array.isArray(raw) ? raw : []
   const out: PathCommand[] = []
@@ -353,9 +355,10 @@ export function normalizeCommands(raw: unknown): PathCommand[] {
 }
 
 /**
- * 唯一文档净化器（对应单文件版 wi）。默认位置类字段以文档宽高为参照，
- * 所以宽高先修、形状后修。画布没有名字：文档里不存在 name 这个字段，
- * 旧存档里残留的 name 读到时直接忽略，不迁移。
+ * The one and only document sanitiser (the single-file version's wi). Default position-style fields
+ * are measured against the document's width and height,
+ * so width/height get repaired first and shapes after. The canvas has no name: no name field exists
+ * in the document shape, and a leftover name in an old save is ignored when read, not migrated.
  */
 export function normalizeDoc(raw: unknown, lang: Lang): Doc {
   const input = (raw ?? {}) as Record<string, unknown>
@@ -449,12 +452,12 @@ export function normalizeDoc(raw: unknown, lang: Lang): Doc {
   return doc
 }
 
-/** 新建空白文档（"新建"按钮与首启都走这里；背景与尺寸沿用默认纸色 960×640） */
+/** A blank document (both the "new" button and first launch come here; background and size keep the default paper colour at 960×640) */
 export function makeBlankDoc(lang: Lang): Doc {
   return normalizeDoc({}, lang)
 }
 
-/** 示例文档（首启 starter）：椭圆 + 圆角矩形 + 三次贝塞尔，坐标与配色逐字沿用单文件版 di */
+/** The starter document (first launch): ellipse + rounded rect + cubic bezier, coordinates and colours character-for-character from the single-file version's di */
 export function makeStarterDoc(lang: Lang): Doc {
   const doc = normalizeDoc({}, lang)
   doc.shapes = [
@@ -509,7 +512,7 @@ export function makeStarterDoc(lang: Lang): Doc {
   return doc
 }
 
-/** 桌布净化（读档与导入共用）：src 必须是 data:image/…，宽高 ≤0 整体作废 */
+/** Underlay sanitising (shared by loading and importing): src must be data:image/…, and width/height ≤0 voids the whole thing */
 export function normalizeUnderlay(raw: unknown, lang: Lang): Underlay | null {
   if (!raw || typeof raw !== 'object') return null
   const input = raw as Record<string, unknown>
@@ -531,7 +534,8 @@ export function normalizeUnderlay(raw: unknown, lang: Lang): Underlay | null {
   }
 }
 
-/** polygon 的 points 属性串："x,y x,y …"（两位小数，Oe 的口径由 geom.fmt 提供） */
+/** polygon's points attribute string: "x,y x,y …" (2 decimals; the Oe convention is provided by geom.fmt) */
+
 export function pointsAttr(
   points: Array<{ x: number; y: number }>,
   fmtNumber: (n: number) => string

@@ -1,54 +1,54 @@
 /**
- * Reader 自己的书库：索引、导入判重、封面、进度——**后端的业务全在这里**。
+ * Reader's own library: index, import dedup, covers, progress — **all backend business lives here**.
  *
- * 盘上的事都交给一张 `LibraryIo`：`backend.ts` 用 node:fs 喂它（随包自带的后端进程，
- * 数据目录从 `AIRSHIP_DATA_DIR` 拿）；用例把同一份 `handle` 接在替身的内存卷上跑，
- * 测的就是真后端的逻辑本身，不是另抄的一份。
+ * Everything disk-facing goes through one `LibraryIo`: `backend.ts` feeds it node:fs (the packaged
+ * backend process; data directory from `AIRSHIP_DATA_DIR`); tests wire the same `handle` onto an
+ * in-memory volume of a fake — what gets tested is the real backend logic, not a re-typed copy.
  *
- * 对外的方法（渲染侧 library/index.ts 是唯一说话人）：
- *   load                        → BookRecord[]        索引没有就是空表；版本不对喊那句删索引重导的话
- *   save   {books}                                     整份重写 library.json（串行，不互相踩）
- *   add    {sourcePath, …}      → BookRecord           判重在前、拷贝在后；封面字节从渲染侧来（base64）
- *   remove {id}                 → null                 索引先落盘，副本删不动就算了
+ * Public methods (the renderer-side library/index.ts is the only speaker):
+ *   load                        → BookRecord[]        no index means an empty list; a wrong version gets the "delete the index and re-import" message
+ *   save   {books}                                     full rewrite of library.json (serialized, no stomping each other)
+ *   add    {sourcePath, …}      → BookRecord           dedup before copying; cover bytes come from the renderer (base64)
+ *   remove {id}                 → null                 index lands first; an undeletable copy is tolerated
  *   progress {id, progress}     → null
- *   cover  {id}                 → data URL | null      封面字节转成 <img> 直接能用的地址
- *   sizeOf {path}               → number | null        导入前拿源文件大小（判重与读不到的判据）
- *   range  {path|rel|id, start, length} → base64       foliate 的随机读：一次一截，不整本进内存
+ *   cover  {id}                 → data URL | null      cover bytes turned into a URL `<img>` can use directly
+ *   sizeOf {path}               → number | null        source file size before import (dedup and unreadable checks)
+ *   range  {path|rel|id, start, length} → base64       foliate's random reads: one slice at a time, never the whole book
  *
- * 契约带版本：公开 API 变更要升 `LIBRARY_API_VERSION`；
- * 持久结构自己也有 version（library.json 里那个）。
+ * The contract is versioned: a public API change must bump `LIBRARY_API_VERSION`;
+ * the persisted structure has its own version (the one in library.json).
  *
- * 数据落在应用数据目录的 library/ 下（`~/.airship/data/airship-reader/library/`）：
- *   library.json        书目索引
- *   files/<id><ext>     书的本体（导入时拷进来，不依赖用户原路径还活着）
- *   covers/<id>.<ext>   封面图
+ * Data lands under library/ in the app data directory (`~/.airship/data/airship-reader/library/`):
+ *   library.json        the book index
+ *   files/<id><ext>     the book body (copied in at import, not depending on the user's original path staying alive)
+ *   covers/<id>.<ext>   cover images
  *
- * 书库只负责"存"和"索引"。元数据和封面由导入方提供：
- * Reader 用 foliate-js 读 EPUB/MOBI 的 metadata 与封面，所以字节要能回到渲染侧。
- * 这样书库不绑任何渲染库。
+ * The library only stores and indexes. Metadata and covers are supplied by whoever imports:
+ * Reader reads EPUB/MOBI metadata and covers with foliate-js, which is why bytes must be able to
+ * travel back to the renderer. That way the library binds to no rendering library.
  */
 
 export const LIBRARY_API_VERSION = 1
 
-/** 格式是书库自己的领域概念（它就是个书库） */
+/** Format is the library's own domain concept (it is, well, a book library) */
 export type BookFormat = 'epub' | 'mobi'
 
 /**
- * 每本书的附加信息。
+ * Per-book extras.
  *
- * 刻意做成开放键值而不是给每个格式加一个专属字段：
- * foliate 系有 sections，别的格式还有别的。
- * 一旦在 BookRecord 上写某个格式专有的键，书库就开始替一种格式说话了。
- * 键名由调用方自己维护，本模块只保证存得下、读得出。
+ * Deliberately an open key-value map instead of one dedicated field per format: foliate has
+ * sections, other formats have other things. The moment a format-specific key lands on BookRecord,
+ * the library starts speaking for one format. Key names are the caller's business; this module
+ * only guarantees they are stored and read back.
  */
 export type BookMeta = Record<string, number | string>
 
 export interface BookProgress {
-  /** 节序号（foliate 的 section index） */
+  /** Section index (foliate's section index) */
   section: number
-  /** 节内进度 0~1 */
+  /** In-section progress 0~1 */
   fraction: number
-  /** EPUB 的 CFI，续读优先用它；拿不到就退回 section+fraction */
+  /** EPUB's CFI; resuming prefers it; if missing, fall back to section+fraction */
   cfi: string | null
   updatedAt: string
 }
@@ -58,14 +58,14 @@ export interface BookRecord {
   title: string
   author: string
   format: BookFormat
-  /** 相对书库根目录：files/<id><ext> */
+  /** Relative to the library root: files/<id><ext> */
   file: string
-  /** 相对书库根目录：covers/<id>.<ext>，无封面为 null */
+  /** Relative to the library root: covers/<id>.<ext>, null when there is no cover */
   cover: string | null
   size: number
   addedAt: string
   progress: BookProgress | null
-  /** 附加信息，见 BookMeta */
+  /** Extras, see BookMeta */
   meta: BookMeta
 }
 
@@ -75,31 +75,31 @@ interface LibraryFile {
 }
 
 /**
- * 持久结构版本。
+ * Persisted-structure version.
  *
- * v1 → v2：BookRecord 的 `pages`（格式专有）换成通用 `meta`。
- * 不做静默迁移，也不写兼容字段——版本对不上就明确报错，
- * 让"删掉 library.json 重新导入"成为唯一出路。
- * 迁移代码是长期负债，自用阶段不值得背。
+ * v1 → v2: BookRecord's `pages` (format-specific) became the generic `meta`.
+ * No silent migration, no compatibility fields — a version mismatch is a loud error, and
+ * "delete library.json and re-import" is the only way out.
+ * Migration code is long-term debt; the self-use stage doesn't warrant carrying it.
  */
 const DATA_VERSION = 2
 
 const INDEX = 'library.json'
 
-/** 后端要碰盘的那几件事——真后端一份 node:fs 的，用例一份内存的 */
+/** The handful of disk things the backend does — one real node:fs set, one in-memory set for tests */
 export interface LibraryIo {
-  /** 书库根目录下的相对路径拼成绝对路径（越不出这个目录） */
+  /** Join a path under the library root (never escapes it) */
   libraryPath(...segments: string[]): string
-  /** 读不到（没有这个文件）就 null */
+  /** A miss (no such file) is null */
   readBytes(path: string): Promise<Uint8Array | null>
-  /** 只读一截：大书不该为取一节把整本读进内存 */
+  /** Read one slice only: a big book shouldn't be fully loaded into memory for a single section */
   readRange(path: string, start: number, length: number): Promise<Uint8Array | null>
-  /** 写之前把父目录带出来 */
+  /** Create parent directories before writing */
   writeBytes(path: string, data: Uint8Array): Promise<void>
-  /** 从书库外的绝对路径拷进来 */
+  /** Copy in from an absolute path outside the library */
   copyIn(source: string, target: string): Promise<void>
   removeFile(path: string): Promise<void>
-  /** 文件不存在给 null */
+  /** Nonexistent file is null */
   fileSize(path: string): Promise<number | null>
 }
 
@@ -109,7 +109,7 @@ export interface BackendAddInput {
   title: string
   author: string
   meta?: BookMeta
-  /** 封面字节的 base64；不提供则无封面 */
+  /** Cover bytes in base64; omit for no cover */
   coverB64?: string
   coverExt?: string
 }
@@ -134,12 +134,12 @@ async function load(io: LibraryIo): Promise<BookRecord[]> {
   if (text === null) return []
 
   const parsed = JSON.parse(text) as Partial<LibraryFile>
-  if (!parsed || !Array.isArray(parsed.books)) throw new Error('书库索引格式不正确')
+  if (!parsed || !Array.isArray(parsed.books)) throw new Error('Library index has an invalid format')
 
   if (parsed.version !== DATA_VERSION) {
     throw new Error(
-      `书库索引是 v${parsed.version ?? '?'}，本包只认 v${DATA_VERSION}。` +
-        '删掉 ~/.airship/data/airship-reader/library/library.json 后重新导入书籍即可（书本体和封面不用动）。'
+      `Library index is v${parsed.version ?? '?'}, but this package only accepts v${DATA_VERSION}. ` +
+        'Delete ~/.airship/data/airship-reader/library/library.json and re-import the books (the book files and covers are untouched).'
     )
   }
 
@@ -166,7 +166,7 @@ function extOf(path: string, fallback: string): string {
   return m?.[1]?.toLowerCase() ?? fallback
 }
 
-/** 书库里的位置（files/… 与 covers/…）换成绝对路径 */
+/** Library-relative locations (files/… and covers/…) turned into absolute paths */
 function absOf(io: LibraryIo, rel: string): string {
   return io.libraryPath(rel)
 }
@@ -184,17 +184,17 @@ function mimeOf(rel: string): string {
 }
 
 /**
- * 一次随机读的定位：
- *   path — 磁盘上的绝对路径（对话框选来的原文件，导入前 foliate 要读它）
- *   rel  — 书库根目录内的相对位置
- *   id   — 书目的 id，读的是书库里那份副本
- * 后端是应用自己随包带的 Node 进程，路径由它自己拼，桥面上没有文件闸。
+ * Locating one random read:
+ *   path — an absolute disk path (the original file picked in the dialog; foliate must read it before import)
+ *   rel  — a position relative to the library root
+ *   id   — a book record id; reads the copy stored in the library
+ * The backend is the app's own packaged Node process; it builds paths itself and there is no file gate on the bridge.
  */
 async function locate(io: LibraryIo, payload: { id?: string; path?: string; rel?: string }): Promise<string> {
   if (typeof payload.path === 'string' && payload.path !== '') return payload.path
   if (typeof payload.rel === 'string' && payload.rel !== '') return absOf(io, payload.rel)
   const book = (await load(io)).find((b) => b.id === payload.id)
-  if (!book) throw new Error(`书库里没有这本书：${String(payload.id)}`)
+  if (!book) throw new Error(`No such book in the library: ${String(payload.id)}`)
   return absOf(io, book.file)
 }
 
@@ -206,12 +206,12 @@ const handlers: Record<string, (payload: any, io: LibraryIo) => unknown | Promis
     return null
   },
 
-  /** 把外部文件拷进书库并登记。返回新记录；重复导入返回已有记录。 */
+  /** Copy an external file into the library and register it. Returns the new record; a duplicate import returns the existing one. */
   add: async (input, io) => {
     const books = await load(io)
 
-    // 判重放在拷贝之前：先拷再删的话，Windows 偶尔会短暂锁住刚建的文件，
-    // 删不掉就留下一个谁也不认的孤儿副本。不拷就不必删。
+    // Dedup before copying: copy-then-delete can bite when Windows briefly locks a freshly created
+    // file — an undeletable orphan nobody recognizes stays behind. If we never copy, we never delete.
     const size = (await io.fileSize(input.sourcePath)) ?? 0
     const dup = books.find((b) => b.size === size && b.title === input.title)
     if (dup) return dup
@@ -265,7 +265,7 @@ const handlers: Record<string, (payload: any, io: LibraryIo) => unknown | Promis
     return null
   },
 
-  /** 封面转成能直接给 `<img>` 用的地址；书库里没有这本书或没有封面就 null */
+  /** Turn the cover into a URL `<img>` can use directly; null if the library has no such book or no cover */
   cover: async ({ id }, io) => {
     const book = (await load(io)).find((b) => b.id === id)
     if (!book?.cover) return null
@@ -286,18 +286,19 @@ const handlers: Record<string, (payload: any, io: LibraryIo) => unknown | Promis
   }
 }
 
-/** 一次调用。回给人听的永远是人话——方法不认或盘上的事炸了，都让异常消息原样上界面 */
+/** One call. What goes back to a human is always plain words — an unknown method or a disk blow-up, both surface their exception message straight to the UI */
 export async function handle(method: string, payload: unknown, io: LibraryIo): Promise<unknown> {
   const handler = handlers[method]
-  if (!handler) throw new Error(`后端不认的方法：${method}`)
+  if (!handler) throw new Error(`Method the backend does not know: ${method}`)
   return handler(payload ?? {}, io)
 }
 
-/* ---------------- base64：字节过消息面的唯一编码 ----------------
+/* ---------------- base64: the only encoding for bytes over the message plane ----------------
  *
- * 后端与渲染侧之间只走结构化克隆的字符串，不赌 TypedArray 能不能跨进程：
- * 一截书是 64KB 量级，多出来的三分之一在本地进程间不算代价。
- * Buffer 在真后端（node）与用例（vitest 的 node 环境）里都有。
+ * Between the backend and the renderer only structured-clone strings travel; we don't bet on
+ * TypedArray surviving the process hop: a book slice is 64KB-scale, and the extra third is
+ * negligible across local processes.
+ * Buffer exists in both the real backend (node) and the tests (vitest's node environment).
  */
 function toB64(bytes: Uint8Array): string {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')

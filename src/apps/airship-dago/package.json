@@ -2,7 +2,7 @@
   "name": "@airship/airship-dago",
   "version": "0.3.1",
   "private": true,
-  "description": "Dago：每日清单与托盘徽标",
+  "description": "Dago: daily checklist with a tray badge",
   "type": "module",
   "devDependencies": {
     "@airship/contract": "*",

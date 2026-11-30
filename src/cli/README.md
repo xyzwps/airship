@@ -1,31 +1,31 @@
 # @airship/cli
 
-airship 应用作者的命令行：产包、开发模式起窗、直跑产物、每用户安装器。
+The command line for airship app authors: pack, dev-mode window, run the built artifact, per-user installer.
 
-四个动词，对应一个应用从源码到别人桌面的四步。**都不带 id 参数**——一个项目一个应用，id 就是项目根 `package.json` 的 `name`，命令行再传一遍等于给它第二个真源。
+Four verbs, the four steps one app takes from source code to somebody else's desktop. **None of them takes an id argument** — one project, one app; the id is the project root `package.json`'s `name`, and passing it on the command line again would give it a second source of truth.
 
-## 用法
+## Usage
 
-四个动词都在**应用项目根目录**跑。`npx create-airship-app` 建出来的项目已把它们包进 `package.json` 的 `scripts`，日常就是：
-
-```
-npm run pack        构建并装成 dist-apps/<id>.airship
-npm run dev         开发模式起窗：源码走 dev server 热更，Ctrl-C 收摊
-npm run start       直跑构建好的产物——与双击快捷方式同一条路
-npm run installer   把包裹成每用户安装器 exe（这台机器要先有 NSIS）
-```
-
-直调 `npx airship <动词>` 也完全同形——scripts 只是同一批命令的别名。
-
-选项：
+All four verbs run from the **app project root**. Projects created with `npx create-airship-app` already wrap them into `package.json`'s `scripts`, so day to day it is:
 
 ```
---packages <目录>  包的落点/取处，默认 dist-apps
---out <目录>       安装器落点，默认 release/apps
---port <端口>      dev server 端口，默认 5177
---version <版本>   安装器版本；不写就读项目根 package.json 的 version
---publisher <名>   卸载项里的发布者，默认 airship
---makensis <路径>  指到 makensis.exe；也可用环境变量 AIRSHIP_MAKENSIS 或让它进 PATH
+npm run pack        build and pack it into dist-apps/<id>.airship
+npm run dev         dev-mode window: sources hot-reload via the dev server, Ctrl-C to tear down
+npm run start       run the built artifact directly — the same road as double-clicking the shortcut
+npm run installer   wrap the package into a per-user installer exe (this machine needs NSIS first)
 ```
 
-runtime 不用你操心从哪来：命令自己按 `AIRSHIP_PATH` > `~\.airship\runtime` 去找，找不到会把话说到脸上。
+Calling `npx airship <verb>` directly is exactly the same shape — the scripts are only aliases for the same commands.
+
+Options:
+
+```
+--packages <dir>    where packages are written / read from, default dist-apps
+--out <dir>         where the installer lands, default release/apps
+--port <port>       dev server port, default 5177
+--version <ver>     installer version; without it, the project root package.json's version is read
+--publisher <name>  publisher shown in the uninstall entry, default airship
+--makensis <path>   point at makensis.exe; alternatively use the AIRSHIP_MAKENSIS environment variable or put it on PATH
+```
+
+You never have to tell the commands where the runtime is: each one looks it up in the order `AIRSHIP_PATH` > `~\.airship\runtime`, and if it finds nothing it says so to your face.

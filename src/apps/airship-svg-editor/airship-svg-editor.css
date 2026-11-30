@@ -1,7 +1,8 @@
 /* ============================================================================
-   Albedo · Photoshop 式深色工作台
-   外壳固定深灰（不跟主题三档走，用户拍板）；画布纸色不受影响。
-   色阶：bg0 画布面 → bg1 面板 → bg2 控件底 → bg3 悬停；acc 是图标同款橙。
+   Albedo · a Photoshop-style dark workbench
+   The shell is fixed dark grey (it does not follow the three theme steps — the user decided that);
+   the canvas paper colour is unaffected. Ramps: bg0 canvas surface → bg1 panels → bg2 control
+   backgrounds → bg3 hover; acc is the same orange as the icon.
    ============================================================================ */
 
 :root {
@@ -43,12 +44,16 @@ input[type="number"], .coord-readout { font-variant-numeric: tabular-nums; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; }
 ::selection { background: rgba(227, 91, 63, 0.45); }
 
-/* Albedo 外壳固定深色，开局把主题落 dark（AlbedoApp.tsx）；主题键会把标题栏切回亮色、与外壳分家，
-   所以藏掉。那颗键由 SDK 标题栏统一画，本应用用这条把它藏掉（display:none 一并移出无障碍树）。
-   选择器带属性，比 SDK 的 .titlebar__btn 更具体，不靠 !important 也不靠引入顺序。 */
-.titlebar__btn[aria-label^="主题"] { display: none; }
+/* Albedo's shell is fixed dark and the theme lands on dark at start-up (AlbedoApp.tsx); the theme
+   button would switch the title bar back to light and split it off from the shell, so it is hidden.
+   That button is drawn by the SDK's title bar uniformly, and this app hides it with this rule
+   (display:none also moves it out of the accessibility tree).
+   The selector carries an attribute, so it is more specific than the SDK's .titlebar__btn: no
+   !important and no reliance on import order. Match the leading "Theme" of the SDK's aria-label
+   (src/sdk/ui/Titlebar.tsx) — the full value names the current and the next mode. */
+.titlebar__btn[aria-label^="Theme"] { display: none; }
 
-/* ---------- 骨架 ---------- */
+/* ---------- skeleton ---------- */
 .app { height: 100%; display: flex; flex-direction: column; min-width: 900px; }
 
 .topbar {
@@ -97,7 +102,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   font-size: 12px;
 }
 
-/* ---------- 工作区三栏 ---------- */
+/* ---------- the three workspace columns ---------- */
 .workspace { flex: 1; display: flex; min-height: 0; }
 
 .tool-rail {
@@ -127,7 +132,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .tool-btn-v:active { background: var(--bg2); }
 .rail-sep { width: 26px; height: 1px; background: var(--line); margin: 5px 0; flex: 0 0 auto; }
 
-/* ---------- 画布区 ---------- */
+/* ---------- canvas area ---------- */
 .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg0); }
 
 .stage-head {
@@ -359,7 +364,7 @@ body.is-drop .stage-drop { display: flex; }
   padding: 2px 6px;
 }
 
-/* ---------- 右侧停靠 ---------- */
+/* ---------- right dock ---------- */
 .dock { width: 300px; flex: 0 0 300px; display: flex; flex-direction: column; background: var(--bg1); border-left: 1px solid var(--line); min-height: 0; }
 .dock-inspector { flex: 1; display: flex; min-height: 0; }
 .inspector-scroll { flex: 1; overflow-y: auto; padding: 12px 12px 40px; min-width: 0; }
@@ -431,11 +436,11 @@ body.is-drop .stage-drop { display: flex; }
 .layer-btn { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; color: var(--tx3); font-size: 11px; }
 .layer-btn:hover { background: var(--bg1); color: var(--tx); }
 .layer-btn.danger:hover { color: var(--acc-hi); }
-/* 隐藏的图层：行整体退到"看不清"那一档，眼睛键念的是"显示图层"——状态与措辞同一件事 */
+/* A hidden layer: the whole row drops to the "barely visible" step and the eye button reads 「显示图层」 — the state and the wording are the same thing */
 .layer-row.is-hidden .layer-name, .layer-row.is-hidden .layer-grip { color: var(--tx3); }
 .layer-row.is-hidden .layer-type { opacity: 0.55; }
 
-/* ---------- 检查器 ---------- */
+/* ---------- inspector ---------- */
 .inspector-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
 .inspector-icon {
   width: 34px;
@@ -474,10 +479,11 @@ body.is-drop .stage-drop { display: flex; }
 .ins-section-head .rule { flex: 1; height: 1px; background: var(--line); }
 .ins-section-head .tiny { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; color: var(--tx3); white-space: nowrap; }
 
-/* ---------- 字段：标签在左、控件在右同一行 ----------
-   单个 .field 自己就是一行两列（auto 让标签占它该占的，控件吃掉剩下的）。
-   放进 .field-grid 时 .field 不再是盒子（display: contents），标签和控件直接落进
-   那四列 auto 1fr auto 1fr——于是一行能放两组，且两组的控件上下对齐，标签宽度不写死。 */
+/* ---------- fields: label left, control right, same row ----------
+   A single .field is itself a two-column row (auto lets the label take what it needs, the control
+   eats the rest). Inside .field-grid the .field stops being a box (display: contents) and label
+   and control land directly in those four auto 1fr auto 1fr columns — so one row holds two pairs,
+   the controls of both pairs line up vertically, and the label width is not hard-coded. */
 .field-grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
@@ -503,7 +509,7 @@ body.is-drop .stage-drop { display: flex; }
   color: var(--tx);
   font-size: 12px;
 }
-/* 只有框内真写了前缀的那几个（多边形顶点）才留那条内缩的左肩 */
+/* Only the inputs that really carry a prefix inside the box (the polygon vertices) keep that inset left shoulder */
 .input-shell:has(.prefix) input { padding-left: 20px; }
 .input-shell input:hover { border-color: var(--line2); }
 .input-shell input:focus { border-color: var(--blue); outline: none; }
@@ -631,7 +637,7 @@ body.is-drop .stage-drop { display: flex; }
 .cmd-del { width: 20px; height: 20px; border-radius: 4px; color: var(--tx3); font-size: 11px; }
 .cmd-del:hover:not(:disabled) { background: var(--bg1); color: var(--acc-hi); }
 .cmd-del:disabled { opacity: 0.3; cursor: default; }
-/* 命令卡的字段行复用 .field-grid 那套四列（标签在左、控件在右，一行两组），这里只补卡内的留白 */
+/* The command card's field rows reuse .field-grid's four columns (label left, control right, two pairs per row); only the in-card padding is added here */
 .cmd-body { padding: 0 8px 8px; }
 .group-label { grid-column: 1 / -1; font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tx3); margin-top: 2px; }
 .cmd-arc-flags { grid-column: 1 / -1; display: flex; gap: 12px; }
@@ -701,12 +707,13 @@ kbd {
   color: var(--tx);
 }
 
-/* ---------- 舞台 SVG 覆盖层 ---------- */
+/* ---------- stage SVG overlay ---------- */
 .shape { cursor: pointer; }
 .shape-hit { pointer-events: stroke; }
-/* 覆盖层整块 g#overlay 是 pointer-events:none（不然虚线框会挡住图形点击），
-   所以每一处"要能抓住"的命中区必须自己声明 all——漏一条就是那个手柄按不动。
-   画在命中区之上的形状（手柄方块、锚点、控制点、标签）声明 none，让事件落到命中区上。 */
+/* The whole overlay g#overlay is pointer-events:none (otherwise the dashed frame would block shape
+   clicks), so every "grabbable" hit area must declare all itself — miss one and that handle does
+   nothing. Shapes painted above a hit area (handle squares, anchors, control points, labels) declare
+   none so the event lands on the hit area. */
 #overlay .handle-hit, #overlay .node-hit, #overlay .underlay-hit { pointer-events: all; }
 .selection-box { fill: none; stroke: var(--blue); stroke-width: 1.2; pointer-events: none; }
 .sel-handle-g .handle-hit { fill: transparent; }
@@ -737,7 +744,7 @@ kbd {
 .underlay-label rect.underlay-label-bg { fill: rgba(27, 28, 32, 0.9); rx: 4; pointer-events: none; }
 .underlay-label text.underlay-label { fill: var(--tx); font-size: 11px; pointer-events: none; }
 
-/* ---------- 模态 ---------- */
+/* ---------- modal ---------- */
 .modal-root { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; }
 .modal-root[hidden] { display: none; }
 .modal-backdrop { position: absolute; inset: 0; background: rgba(10, 11, 13, 0.62); }
@@ -841,11 +848,12 @@ kbd {
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* ---------- 光标态 ---------- */
+/* ---------- cursor states ---------- */
 body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
 body.is-selecting, body.is-selecting * { cursor: crosshair !important; user-select: none; }
 
-/* ---------- 窄窗兜底 ---------- */
+/* ---------- narrow-window fallback ---------- */
+
 @media (max-width: 1180px) {
   .dock { width: 264px; flex-basis: 264px; }
 }

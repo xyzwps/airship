@@ -3,16 +3,16 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 
 /**
- * 本地预览官网：`node code/serve-site.mjs [端口]`（入口配方 `just site [端口]`）
+ * Local preview of the official site: `node code/serve-site.mjs [port]` (entry recipe `just site [port]`)
  *
- * src/websites 是纯静态的，没有构建步骤——这个脚本只干一件事：把那几份文件当 http 站点端出来，
- * 好让相对链接、CSP 无关的字体与主题切换在浏览器里跟真部署一个样子（file:// 下 localStorage 与
- * 跨页行为有时不一样）。
+ * src/websites is purely static with no build step — this script does one thing only: serve those files
+ * as an http site, so relative links, CSP-independent fonts and theme switching behave in the browser
+ * exactly as in a real deployment (under file://, localStorage and cross-page behavior can differ).
  *
- * 三条硬规矩：
- *   只绑 127.0.0.1——预览是本机的事，不该把仓库目录暴露到局域网上；
- *   路径必须落在 src/websites 里面——`..` 与越界请求直接 404，不做任何"聪明的"回退；
- *   响应一律 no-store——改完刷新就见效，不留一份旧页面冒充新改动。
+ * Three hard rules:
+ *   bind to 127.0.0.1 only — the preview is a local matter, the repo directory must not be exposed to the LAN;
+ *   the path must stay inside src/websites — `..` and escapes get a plain 404, no "clever" fallback of any kind;
+ *   every response is no-store — edit, refresh, see it; no stale page passing itself off as the new change.
  */
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -20,12 +20,12 @@ const SITE = join(ROOT, 'src', 'websites')
 
 const PORT = Number(process.argv[2] ?? process.env.AIRSHIP_SITE_PORT ?? 4321)
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
-  console.error(`端口 "${process.argv[2]}" 不是 1-65535 的整数`)
+  console.error(`port "${process.argv[2]}" is not an integer in 1-65535`)
   process.exit(1)
 }
 
 if (!existsSync(join(SITE, 'index.html'))) {
-  console.error(`没找到 ${SITE}\\index.html——预览的是 src/websites 这个目录，别的位置不在这一条里`)
+  console.error(`cannot find ${SITE}\\index.html — this previews the src/websites directory, no other location is covered here`)
   process.exit(1)
 }
 
@@ -44,13 +44,13 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8'
 }
 
-/** 把 URL 路径换成站点目录内的真文件路径；越界或目录返回 null */
+/** Map a URL path to a real file inside the site directory; out-of-bounds or directories return null */
 function fileFor(urlPath) {
   const clean = decodeURIComponent(urlPath.split('?')[0].split('#')[0])
   let rel = normalize(clean.replace(/^\/+/, '')).replace(/^(\.\.[\\/])+/, '')
   if (rel === '' || rel === '.') rel = 'index.html'
   const abs = resolve(SITE, rel)
-  // 越界判据：必须仍在 SITE 之下（带分隔符，免得 src/websites-evil 这种同前缀目录混过去）
+  // The escape judgment: the result must still be under SITE (separator included, so a same-prefix directory like src/websites-evil cannot sneak through)
   if (abs !== SITE && !abs.startsWith(SITE + sep)) return null
   if (!existsSync(abs) || !statSync(abs).isFile()) return null
   return abs
@@ -61,10 +61,10 @@ const server = createServer((req, res) => {
   if (!abs) {
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
     res.end(
-      '<!doctype html><meta charset="utf-8"><title>没有这个页面</title>' +
-        '<p style="font:16px/1.7 system-ui;padding:40px">预览里没有这个页面：<code>' +
+      '<!doctype html><meta charset="utf-8"><title>Page not found</title>' +
+        '<p style="font:16px/1.7 system-ui;padding:40px">No such page in the preview: <code>' +
         String(req.url ?? '/').replace(/[<>&]/g, '') +
-        '</code><br><a href="/">回首页</a> · <a href="/docs.html">文档</a> · <a href="/develop.html">开发教程</a></p>'
+        '</code><br><a href="/">Home</a> · <a href="/docs.html">Docs</a> · <a href="/develop.html">Developer guide</a></p>'
     )
     console.log(`404  ${req.url}`)
     return
@@ -81,17 +81,17 @@ const server = createServer((req, res) => {
 
 server.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') {
-    console.error(`端口 ${PORT} 已经被占了：换一个，跑 just site 5173 这样带个参数`)
+    console.error(`port ${PORT} is already taken: use another one, pass it as an argument like: just site 5173`)
     process.exit(1)
   }
   throw err
 })
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`官网预览：http://127.0.0.1:${PORT}/`)
-  console.log(`  首页    http://127.0.0.1:${PORT}/`)
-  console.log(`  文档    http://127.0.0.1:${PORT}/docs.html`)
-  console.log(`  教程    http://127.0.0.1:${PORT}/develop.html`)
-  console.log(`目录      ${SITE}`)
-  console.log('Ctrl+C 停')
+  console.log(`site preview: http://127.0.0.1:${PORT}/`)
+  console.log(`  home    http://127.0.0.1:${PORT}/`)
+  console.log(`  docs    http://127.0.0.1:${PORT}/docs.html`)
+  console.log(`  develop http://127.0.0.1:${PORT}/develop.html`)
+  console.log(`  root    ${SITE}`)
+  console.log('Ctrl+C to stop')
 })

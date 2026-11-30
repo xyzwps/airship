@@ -2,7 +2,7 @@
   "name": "@airship/airship-svg-editor",
   "version": "0.3.0",
   "private": true,
-  "description": "SVG Editor：SVG 编辑工作台，形状/路径命令栈/布尔运算/对齐吸附，导入导出 SVG",
+  "description": "SVG Editor: an SVG editing workbench — shapes, path command stack, boolean ops, snapping, SVG import/export",
   "type": "module",
   "devDependencies": {
     "@airship/contract": "*",

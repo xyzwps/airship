@@ -2,7 +2,7 @@ import type { AppMeta } from '@airship/contract'
 
 export const app: AppMeta = {
   name: 'Dago',
-  description: '每天要做的事，勾掉就行',
+  description: 'Daily to-dos — just check them off',
   flush: true,
   defaultWidth: 600,
   defaultHeight: 800,

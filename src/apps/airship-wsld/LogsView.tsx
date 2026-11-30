@@ -16,29 +16,29 @@ import { clockOfDay } from './model'
 import { useShellEvents } from './hooks'
 
 /**
- * 容器详情的「日志」页签：两种读法各发各的命令，各有一份文本。
+ * The "Logs" tab of the container detail: two reading modes, each with its own command and its own text.
  *
- * 「查看日志」= 一次性读，可带尾部行数；
- * 「实时日志」= 从点下去这一刻起只收新行，**不倒历史**
- * （实测不带 `--since` 的 `logs -f` 会把全部历史先冲出来，那就不是实时）。
+ * "View logs" = a one-shot read, optionally the trailing N lines;
+ * "Live logs" = from the moment of the press only new lines arrive, **no history rewind**
+ * (observed: `logs -f` without `--since` first dumps the entire history — that is not live).
  */
 
-/** 界面上最多留这么多行：实时挂着一夜不至于吃满内存，丢掉的行数在状态栏说得出 */
+/** At most this many lines stay on screen: live following overnight must not eat all the memory; the dropped count is spoken in the status bar */
 export const MAX_DISPLAYED_LINES = 2000
 
-export const NOTICE_EMPTY_LOG = '这个容器目前没有任何输出。'
-export const NOTICE_LIVE_STOPPED = '已停止实时日志。'
-export const NOTICE_LIVE_ENDED = '实时日志已结束（容器多半已停止）。'
-export const NOTICE_LIVE_ENDED_EMPTY = '实时日志已结束，期间没有新日志。'
-export const LIVE_DISABLED_HINT = '容器没在运行，看不了实时日志；要翻旧日志请用「查看日志」。'
-export const LIVE_ENABLED_HINT = '只收点下去之后的新行，不加载历史'
+export const NOTICE_EMPTY_LOG = 'This container has no output so far.'
+export const NOTICE_LIVE_STOPPED = 'Live logs stopped.'
+export const NOTICE_LIVE_ENDED = 'Live logs ended (the container has probably stopped).'
+export const NOTICE_LIVE_ENDED_EMPTY = 'Live logs ended; no new lines arrived.'
+export const LIVE_DISABLED_HINT = 'The container is not running, so live logs are unavailable; use "View logs" for the history.'
+export const LIVE_ENABLED_HINT = 'Only new lines from this moment on; history is not loaded'
 
 interface Props {
   runner: WslcRunner
-  /** 当前看的是哪个容器：名称或 ID 都行 */
+  /** Which container is being looked at: a name or an ID both work */
   containerRef: string
   running: boolean
-  /** 页签是否正对着日志这一侧 */
+  /** Whether the tab currently faces the logs side */
   active: boolean
 }
 
@@ -56,12 +56,12 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
   const [following, setFollowing] = useState(false)
 
   const box = useRef<HTMLPreElement | null>(null)
-  /** 一次只挂一个日志进程：闩放在 ref 里，点击处理与事件回调看的是同一份 */
+  /** Only one log process attaches at a time: the latch lives in a ref so the click handler and the event callback read the same one */
   const busyRef = useRef(false)
   const job = useRef<string | null>(null)
   const stoppedByUser = useRef(false)
   const received = useRef(0)
-  /** chunk 的尾巴常常是半行，先留着，等下一块拼完再上屏 */
+  /** Chunk tails are often half a line — hold them back until the next piece completes the line */
   const partial = useRef('')
   const stampOption = useRef(timestamps)
   const lines = useRef<string[]>([])
@@ -81,7 +81,7 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     setLoadedAt(null)
   }
 
-  /** 追加行 + 裁到上限：丢掉的行数在状态栏说出口，不闷声吃屏 */
+  /** Append lines + trim to the cap: the dropped count is spoken in the status bar instead of silently eating the screen */
   const appendLines = (incoming: string[]): void => {
     if (incoming.length === 0) return
     lines.current = lines.current.concat(incoming)
@@ -93,7 +93,7 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     paint()
   }
 
-  /* ---------------- 两种读法 ---------------- */
+  /* ---------------- the two reading modes ---------------- */
 
   const readOnce = async (): Promise<void> => {
     if (busyRef.current) return
@@ -114,10 +114,10 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
         const prepared = prepareLogLines(result.stdout, timestamps)
         wipeScreen()
         appendLines(prepared)
-        // 已停止或从未启动的容器是"退出码 0 + 空输出"，这是正常，不是失败
+        // A stopped or never-started container is "exit code 0 + empty output" — that is normal, not a failure
         setNotice(prepared.length === 0 ? NOTICE_EMPTY_LOG : '')
       } else {
-        // 读失败只进提示位，日志文本区保持失败前的样子
+        // A failed read only fills the notice slot; the log text area keeps its pre-failure content
         setNotice(cleanWslcError(result.stderr))
       }
     } catch (err) {
@@ -147,7 +147,7 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     partial.current = ''
     stampOption.current = timestamps
     job.current = jobId
-    // 新一轮实时从空白开始：上一趟读到的历史不该混进来
+    // A new live round starts from blank: the history read last time must not mix in
     wipeScreen()
     setNotice('')
 
@@ -167,11 +167,11 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     if (!jobId) return
     stoppedByUser.current = true
     const killed = await runner.kill(jobId).catch(() => false)
-    // 进程刚好自己结束了：那句话由收尾那一路说，这里不抢
+    // The process just ended on its own: that sentence belongs to the exit path, this one does not steal it
     if (!killed) stoppedByUser.current = false
   }
 
-  /* ---------------- 事件回流 ---------------- */
+  /* ---------------- events flowing back ---------------- */
 
   const onExit = (result: WslcExit): void => {
     job.current = null
@@ -195,7 +195,7 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
       setNotice(cleanWslcError(result.stderr))
       return
     }
-    // 容器被停掉时 wslc 自己安静退场、不留一句"容器已结束"，这句得界面替它说
+    // When the container gets stopped, wslc exits quietly without a "container ended" line — the UI has to say it on its behalf
     setNotice(received.current === 0 ? NOTICE_LIVE_ENDED_EMPTY : NOTICE_LIVE_ENDED)
   }
 
@@ -217,9 +217,9 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     if (exit && exit.jobId === job.current) onExit(exit)
   })
 
-  /* ---------------- 会话收尾 ---------------- */
+  /* ---------------- session wrap-up ---------------- */
 
-  // 换容器 = 旧会话立刻收摊：它的行、状态与丢弃计数都不该跟着用户跑到别的容器上
+  // Switching containers packs up the old session at once: its lines, state, and drop count must not follow the user onto another container
   useEffect(() => {
     if (job.current) {
       stoppedByUser.current = true
@@ -236,13 +236,13 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [containerRef, api])
 
-  // 切走页签：只停实时，已显示的行留着，切回来还在原位
+  // Leaving the tab: only stop live; already-displayed lines stay, and coming back lands in the same place
   useEffect(() => {
     if (!active) void stopFollow()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active])
 
-  // 容器停下来了，这一趟实时就地收尾
+  // The container has come to a stop, so this live round wraps up in place
   useEffect(() => {
     if (!running && job.current) void stopFollow()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -253,15 +253,15 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     if (el && autoScroll) el.scrollTop = el.scrollHeight
   }, [shown, autoScroll])
 
-  /* ---------------- 呈现 ---------------- */
+  /* ---------------- rendering ---------------- */
 
   return (
     <div className="wsld__logs-pane">
       <div className="wsld__logbar row--wrap">
-        <span className="wsld__field">行数</span>
+        <span className="wsld__field">Lines</span>
         <select
           className="select"
-          aria-label="行数"
+          aria-label="Lines"
           value={String(tail)}
           disabled={busy}
           onChange={(e) => setTail(Number(e.target.value))}
@@ -276,39 +276,39 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
         <label className="wsld__check">
           <input
             type="checkbox"
-            aria-label="显示时间戳"
+            aria-label="Show timestamps"
             checked={timestamps}
             disabled={busy}
             onChange={(e) => setTimestamps(e.target.checked)}
           />
-          <span>显示时间戳</span>
+          <span>Show timestamps</span>
         </label>
 
         <label className="wsld__check">
           <input
             type="checkbox"
-            aria-label="自动滚到底"
+            aria-label="Auto-scroll to bottom"
             checked={autoScroll}
             onChange={(e) => setAutoScroll(e.target.checked)}
           />
-          <span>自动滚到底</span>
+          <span>Auto-scroll to bottom</span>
         </label>
 
-        <button type="button" className="btn" data-test="日志-查看" disabled={busy} onClick={() => void readOnce()}>
-          查看日志
+        <button type="button" className="btn" data-test="logs-view" disabled={busy} onClick={() => void readOnce()}>
+          View logs
         </button>
         <button
           type="button"
           className={`btn${following ? ' btn--primary' : ''}`}
-          data-test="日志-实时"
+          data-test="logs-live"
           disabled={busy || !running}
           title={running ? LIVE_ENABLED_HINT : LIVE_DISABLED_HINT}
           onClick={() => void startFollow()}
         >
-          实时日志
+          Live logs
         </button>
-        <button type="button" className="btn" data-test="日志-停止实时" disabled={!following} onClick={() => void stopFollow()}>
-          停止实时
+        <button type="button" className="btn" data-test="logs-stop-live" disabled={!following} onClick={() => void stopFollow()}>
+          Stop live
         </button>
         {busy && <span className="spinner" />}
       </div>
@@ -317,9 +317,9 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
 
       <div className="wsld__logfoot">
         <span className="hint">
-          {`共 ${shown.length} 行`}
-          {loadedAt !== null && ` · 最近加载 ${clockOfDay(loadedAt)}`}
-          {dropped > 0 && ` · 已丢弃最早的 ${dropped} 行`}
+          {`${shown.length} lines`}
+          {loadedAt !== null && ` · last loaded ${clockOfDay(loadedAt)}`}
+          {dropped > 0 && ` · dropped the oldest ${dropped} lines`}
         </span>
         {notice.length > 0 && <span className="wsld__notice">{notice}</span>}
       </div>

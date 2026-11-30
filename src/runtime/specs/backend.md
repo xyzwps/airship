@@ -33,8 +33,8 @@ channel asymmetry, the ready handshake) are recorded from measurement in
 - **THEN** what the app awaits is that value itself; the method and payload the backend received match what the frontend sent, verbatim
 
 #### Scenario: BE-005 A failure from the backend reads through verbatim, wrapped in no second layer of wording
-- **WHEN** the backend answers a call with failure, the reason written 「没有这条待办」
-- **THEN** what the app catches is exactly 「没有这条待办」 — no internal wording such as "Error invoking remote method"
+- **WHEN** the backend answers a call with failure, the reason written 「No such todo」
+- **THEN** what the app catches is exactly 「No such todo」 — no internal wording such as "Error invoking remote method"
 
 ### Requirement: The backend is its own process; the directories it gets are only its app's family
 #### Scenario: BE-007 Starting the backend hands it the three locations verbatim

@@ -1,13 +1,13 @@
 /**
- * 出包自检（对应 wslc-desktop 的 `just verify-installer`）。
+ * Post-build self-check (the counterpart of wslc-desktop's `just verify-installer`).
  *
- * 看六件事，都是"能自己验就不留给你踩"：
- *   1. release/ 里有没有对应 src/runtime/package.json 版本号的安装包；
- *   2. 它像不像一个 Windows 安装程序（PE 的 MZ 头 + NSIS 的 NullsoftInst 签名）；
- *   3. 旁边那份 .sha256 写好了没（发给客户防传输被改）；
- *   4. 免安装的 win-unpacked 里主 exe 在不在（打包链路完整性的旁证）；
- *   5. 安装包是不是纯 runtime——resources/ 里不该有任何 airship 包；
- *   6. runtime 自己的产物里不该有渲染目标，也不该再留着启动器通道（合回去了就是走回头路）。
+ * It looks at six things, all of the "verifiable here, so don't leave it for you to trip on" kind:
+ *   1. whether release/ holds an installer whose name matches src/runtime/package.json's version;
+ *   2. whether it looks like a Windows installer (PE's MZ header + NSIS's NullsoftInst signature);
+ *   3. whether the .sha256 next to it is written (for shipping to customers against transfer tampering);
+ *   4. whether the main exe is inside the portable win-unpacked (a side witness to packaging-chain integrity);
+ *   5. whether the installer is pure runtime — resources/ must not carry any airship package;
+ *   6. whether runtime's own output has no renderer target, and no launcher channel left in it (if it came back, that is going backwards).
  */
 import { createHash } from 'node:crypto'
 import { unzipSync } from 'fflate'
@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)))
-// 版本号的真源是 runtime 那个包：安装包文件名与 exe 的文件版本都从它的 package.json 来
+// The version's source of truth is the runtime package: both the installer file name and the exe's file version come from its package.json
 const pkg = JSON.parse(readFileSync(join(repo, 'src', 'runtime', 'package.json'), 'utf8'))
 const release = join(repo, 'release')
 
@@ -25,25 +25,25 @@ const fail = (message) => {
   process.exit(1)
 }
 
-if (!existsSync(release)) fail('还没有 release/ 目录，先跑 just build-runtime')
+if (!existsSync(release)) fail('no release/ directory yet, run just build-runtime first')
 
 const exes = readdirSync(release).filter((n) => /^airship-runtime-Setup-.*-x64\.exe$/.test(n))
-if (exes.length === 0) fail('release/ 里没有安装包，先跑 just build-runtime')
+if (exes.length === 0) fail('no installer package in release/, run just build-runtime first')
 
 const expected = `airship-runtime-Setup-${pkg.version}-x64.exe`
-if (!exes.includes(expected)) fail(`没有版本 ${pkg.version} 的安装包，release/ 里是：${exes.join(', ')}`)
+if (!exes.includes(expected)) fail(`no installer for version ${pkg.version}; release/ contains: ${exes.join(', ')}`)
 
 const file = join(release, expected)
 const bytes = readFileSync(file)
-if (bytes.subarray(0, 2).toString('latin1') !== 'MZ') fail(`${expected} 不是 PE 可执行文件（缺 MZ 头）`)
-// NSIS 的签名不在文件头：实测在这台产物里落在 10 万字节的偏移上，所以整块找
-if (!bytes.includes('NullsoftInst')) fail(`${expected} 里没有 NSIS 签名，可能不是安装向导`)
+if (bytes.subarray(0, 2).toString('latin1') !== 'MZ') fail(`${expected} is not a PE executable (missing MZ header)`)
+// The NSIS signature is not at the file head: measured in this artifact it sits at a ~100,000-byte offset, so scan the whole blob
+if (!bytes.includes('NullsoftInst')) fail(`${expected} carries no NSIS signature — it may not be an installer wizard at all`)
 
 const sha256 = createHash('sha256').update(bytes).digest('hex')
 const sidecar = `${file}.sha256`
 writeFileSync(sidecar, `${sha256}  ${expected}\n`, 'utf8')
 
-// 主 exe 的名字来自 productName（airship）——应用快捷方式的目标就是它，按名字钉死
+// The main exe's name comes from productName (airship) — the app shortcuts target exactly it, so pin it by name
 const unpacked = join(release, 'win-unpacked', 'airship.exe')
 const unpackedDir = join(release, 'win-unpacked')
 const unpackedExe = existsSync(unpacked)
@@ -53,38 +53,40 @@ const unpackedExe = existsSync(unpacked)
     : null
 
 const sizeMb = (statSync(file).size / 1024 / 1024).toFixed(1)
-console.log(`✓ 安装包   release/${expected}  ${sizeMb} MB`)
-console.log(`✓ SHA256   ${sha256}`)
-console.log(`✓ 校验文件 ${expected}.sha256`)
-console.log(`✓ 免安装   ${unpackedExe ? 'win-unpacked 里有主 exe' : 'win-unpacked 缺主 exe（不影响 setup.exe）'}`)
+console.log(`✓ installer   release/${expected}  ${sizeMb} MB`)
+console.log(`✓ SHA256      ${sha256}`)
+console.log(`✓ sidecar     ${expected}.sha256`)
+console.log(`✓ portable    ${unpackedExe ? 'main exe present in win-unpacked' : 'win-unpacked lacks the main exe (does not affect setup.exe)'}`)
 
-/* ---------------- 5. 安装包必须是纯 runtime ----------------
+/* ---------------- 5. The installer must be pure runtime ----------------
  *
- * 2026-11-07 定的分发模型：安装包只装 runtime，一个应用都不带；应用是 airship 包，
- * 由应用自己的安装器落到每用户目录。所以这条要反过来钉——只要 resources/airship-apps 又出现了
- * （比如有人把 extraResources 那一档加回去），就是走回头路。
+ * The distribution model fixed on 2026-11-07: the installer installs only runtime, no apps at all;
+ * apps are airship packages that their own installers place into per-user directories. So this check
+ * pins the reverse — the moment resources/airship-apps reappears
+ * (say someone adds the extraResources tier back), that is going backwards.
  */
 const appsDir = existsSync(unpackedDir) ? join(unpackedDir, 'resources', 'airship-apps') : null
 if (appsDir && existsSync(appsDir)) {
   const carried = readdirSync(appsDir).filter((n) => n.endsWith('.airship'))
-  fail(`安装包里不该带应用：resources/airship-apps 里有 ${carried.length} 个归档（${carried.join(', ')}）——runtime 必须是纯的`)
+  fail(`the installer must not carry apps: ${carried.length} archive(s) in resources/airship-apps (${carried.join(', ')}) — runtime must be pure`)
 }
 
-// resources/ 里除了 runtime 的 asar 与 NSIS 提权辅助件，不该再有别的东西
+// resources/ holds nothing beyond runtime's asar and NSIS's elevation helper
 if (existsSync(unpackedDir)) {
   const extra = readdirSync(join(unpackedDir, 'resources')).filter((n) => n !== 'app.asar' && n !== 'elevate.exe')
-  if (extra.length > 0) fail(`resources/ 里多了不该有的东西：${extra.join(', ')}`)
+  if (extra.length > 0) fail(`resources/ contains things it must not: ${extra.join(', ')}`)
 }
-console.log('✓ 纯 runtime resources/ 里只有 app.asar 与 elevate.exe，没带任何应用')
+console.log('✓ pure runtime  resources/ holds only app.asar and elevate.exe, no app carried')
 
-/* ---------------- 6. 旁证：runtime 的产物里没有渲染目标与启动器通道 ----------------
+/* ---------------- 6. Side witness: no renderer target and no launcher channel in runtime's output ----------------
  *
- * 反向检查两条：out/renderer 整个目录不该存在（runtime 不画自己的界面，应用文档走包协议）；
- * out/main 与 out/preload 的产物里不该再出现 launcher: 通道或 airshipShell 字样——
- * 启动器那一族退场之后，它们留在产物里就是有人把旧面合回去了。
+ * Two reverse checks: the out/renderer directory must not exist at all (runtime draws no UI of its own,
+ * app documents load through the package protocol); out/main and out/preload output must no longer
+ * contain a launcher: channel or the airshipShell string — after the launcher family retired, either one
+ * left in the output means someone merged the old face back in.
  */
 const outDir = join(repo, 'src', 'runtime', 'out')
-if (existsSync(join(outDir, 'renderer'))) fail('runtime 的产物里还有 out/renderer：runtime 不该有自己的渲染目标')
+if (existsSync(join(outDir, 'renderer'))) fail("runtime's output still has out/renderer: runtime must not have its own render target")
 const leaked = []
 for (const side of ['main', 'preload']) {
   const dir = join(outDir, side)
@@ -94,6 +96,6 @@ for (const side of ['main', 'preload']) {
     if (text.includes('launcher:') || text.includes('airshipShell')) leaked.push(`${side}/${name}`)
   }
 }
-if (leaked.length > 0) fail(`runtime 的产物里还留着启动器面：${leaked.join(', ')}`)
-console.log('✓ 产物     out/ 里没有 renderer，主进程与 preload 里没有启动器通道')
+if (leaked.length > 0) fail(`runtime's output still carries the launcher face: ${leaked.join(', ')}`)
+console.log('✓ output      no renderer in out/, no launcher channel in main or preload')
 

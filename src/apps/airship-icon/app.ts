@@ -1,15 +1,16 @@
 import type { AppMeta } from '@airship/contract'
 
 /**
- * 应用清单：这个应用对外形状的全部。
+ * App manifest: everything about this app's outward shape.
  *
- * 只写"这个应用自己的事实"。`iconPath`、`order` 与"记住上次尺寸"这类字段都被驳回过——
- * 图标是包根那一张文件，顺序由 runtime 按名字典序定（判据见 src/apps/specs/app-model.md）。
+ * Only "facts about this app itself". Fields like `iconPath`, `order`, or "remember the last size"
+ * were all rejected — the icon is the one file at the package root, and ordering is the runtime's
+ * lexicographic business (criteria: src/apps/specs/app-model.md).
  */
 export const app: AppMeta = {
   name: 'Icon Helper',
-  description: '给一份 SVG，出符合 docs/apps/icons.md 的 icon.png 与 7 帧 icon.ico',
-  // dialog 问落点与选文件，读写那份 SVG 与这两张产物归随包自带的后端（落点由 saveFile 给）
+  description: 'One SVG in, an icons-standard icon.png and a 7-frame icon.ico out',
+  // dialog asks for targets and picks files; reading the SVG and writing both outputs go to the bundled backend (the target comes from saveFile)
   defaultWidth: 720,
   defaultHeight: 780
 }

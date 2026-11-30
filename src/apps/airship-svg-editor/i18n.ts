@@ -1,10 +1,15 @@
 /**
- * 双语词典：330 键沿用 Albedo 单文件版原文案（含界面错误话术），三处有意的本地化差异：
- *   1. 撤销/重做/复制那四句里的 ⌘ 换成 Ctrl——包只在 Windows 上跑，措辞得念真能按的键；
- *   2. 「选择本机字体」模态整族退场（font.title/desc/search/searchAria/listAria/empty/loading/denied/retry/recent
- *      与 toast.fontUnsupported/toast.fontDenied），换 font.pickTitle：字体从系统对话框选文件；
- *   3. 新增 toast.exportFailed：导出走 dialog + 随包后端落盘，写失败要有原话可念。
- * zh/en 键集相等由用例钉住；取词回落与复数规则在文件尾部，与单文件版一致。
+ * Bilingual dictionary: the 330 keys reuse the wording of the original single-file Albedo
+ * build (including the on-screen error phrasing), with three deliberate localisation deltas:
+ *   1. In the four undo / redo / duplicate strings ⌘ became Ctrl — the package only runs on
+ *      Windows, so the wording must name a key the user can actually press;
+ *   2. The whole "choose a local font" modal family retired (font.title/desc/search/searchAria/
+ *      listAria/empty/loading/denied/retry/recent plus toast.fontUnsupported/toast.fontDenied),
+ *      replaced by font.pickTitle: fonts now come from a file picked in a system dialog;
+ *   3. toast.exportFailed was added: export goes through dialog + the package's own backend to
+ *      write the file, and a failed write needs a sentence of its own to read out.
+ * The equality of the zh/en key sets is nailed down by tests; lookup fallback and plural rules
+ * live at the end of this file, same as in the single-file build.
  */
 
 export type Lang = 'zh' | 'en'
@@ -671,7 +676,7 @@ export const DICT_EN: Record<string, string> = {
 
 const ZH_TAGS = new Set(['zh', 'zh-hans', 'zh-cn', 'zh-sg'])
 
-/** locale 串 → 语言档；命中 zh 族或 en 族才说话，其余 null */
+/** locale tag -> language profile; only the zh or en families speak, anything else is null */
 export function langFromLocale(tag: string): Lang | null {
   const t = String(tag || '')
     .trim()
@@ -683,7 +688,7 @@ export function langFromLocale(tag: string): Lang | null {
   return null
 }
 
-/** locale 列表 → 语言档，都不命中默认 en */
+/** list of locale tags -> language profile; when none matches, default to en */
 export function pickLang(tags: string[] | string): Lang {
   const list = Array.isArray(tags) ? tags : [tags]
   for (const tag of list) {
@@ -699,14 +704,14 @@ function interpolate(text: string, vars: Record<string, unknown>): string {
   )
 }
 
-/** 取词：本语言缺 → 回落 en → 还缺就念键名本身 */
+/** lookup: missing in this language -> fall back to en -> still missing, read the key itself */
 export function t(lang: Lang, key: string, vars: Record<string, unknown> = {}): string {
   const dict = lang === 'zh' ? DICT_ZH : DICT_EN
   const text = dict[key] ?? DICT_EN[key] ?? key
   return interpolate(text, vars)
 }
 
-/** 带数量的取词：先试 key.one / key.other，再回落 key 本身；count 自动注入 */
+/** lookup with a count: try key.one / key.other first, then the bare key; count is injected automatically */
 export function tn(lang: Lang, key: string, count: number, vars: Record<string, unknown> = {}): string {
   const suffix = count === 1 ? '.one' : '.other'
   const dict = lang === 'zh' ? DICT_ZH : DICT_EN

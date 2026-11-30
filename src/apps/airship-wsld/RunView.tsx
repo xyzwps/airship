@@ -29,37 +29,38 @@ import {
 } from './run'
 
 /**
- * 「命令编排」页（RB 册子的影子）。
+ * The "Compose" page (the shadow of the RB book).
  *
- * 表单是唯一真源：命令、校验、可点性全从同一份 RunSpec 现算（RB-003/008）。
- * 这一页在没有 wslc 的机器上照常可用——填表、拼命令、复制、读回都不碰进程；
- * 只有「就地执行」按下时说那句"这台机器上没有 wslc"。
+ * The form is the single source of truth: the command, the validation, and the clickability are
+ * all computed on the spot from the same RunSpec (RB-003/008). This page stays usable on machines
+ * without wslc — filling the form, assembling the command, copying, and read-back never touch a
+ * process; only pressing "Run here" ever speaks the missing-wslc sentence.
  */
 
-const COPY_OK = '命令已复制到剪贴板。'
-const COPY_FAIL = '复制到剪贴板失败，请手动选中命令文本。'
-const CLIP_EMPTY = '剪贴板里没有文本，先复制一条 wslc run 命令再来。'
-const NOT_RUN = '这不是 wslc run 命令，没法读回来。'
-const IMPORTED = '已从剪贴板读回命令，可以继续在表单里改。'
-const FROM_HISTORY = '已从执行历史读回命令，可以继续在表单里改。'
-const RESTORE_BUSY = '正在执行，先取消或等它跑完再恢复历史。'
-const RUNNING = '正在执行…'
-const KILLED = '已终止 wslc 进程；前台跑的容器可能已随之退出，请到容器页确认。'
-const OUT_EMPTY = '执行后，wslc 的输出显示在这里。'
-const HISTORY_EMPTY = '还没有就地执行过命令。执行过的命令按最新在前留在这里，最多 100 条。'
-const ISSUES_HEAD = '还差这些就能执行：'
-const RAN_NO_ID = '容器已启动（没拿到 ID，可到「容器」页查看）。'
+const COPY_OK = 'Command copied to the clipboard.'
+const COPY_FAIL = 'Copying to the clipboard failed; select the command text by hand.'
+const CLIP_EMPTY = 'No text on the clipboard — copy a wslc run command first.'
+const NOT_RUN = 'This is not a wslc run command, so it cannot be read back.'
+const IMPORTED = 'Command read back from the clipboard; keep editing it in the form.'
+const FROM_HISTORY = 'Command read back from the run history; keep editing it in the form.'
+const RESTORE_BUSY = 'Still executing; cancel or wait for it to finish before restoring from history.'
+const RUNNING = 'Executing…'
+const KILLED = 'The wslc process was killed; a container running in the foreground may have exited with it — check the Containers page.'
+const OUT_EMPTY = 'After a run, the wslc output shows up here.'
+const HISTORY_EMPTY = 'No command has been run here yet. Executed commands stay here, newest first, up to 100.'
+const ISSUES_HEAD = 'Still missing before this can run:'
+const RAN_NO_ID = 'Container started (no ID captured; check the Containers page).'
 
-const TIP_KILL = '终止 wslc 进程（已在后台跑起来的容器不会因此停下，去容器页管理）'
-const TIP_RESTORE = '把这条命令填回表单，继续编辑'
-const TIP_CLEAR = '一键清空整张表单，回到初始状态'
-const TIP_IMPORT = '把剪贴板里的 wslc run 命令读回来，继续在表单里改'
-const TIP_COPY = '把这条命令复制到剪贴板，可直接粘进终端跑'
+const TIP_KILL = 'Kill the wslc process (containers already running in the background are not stopped by this; manage them on the Containers page)'
+const TIP_RESTORE = 'Fill this command back into the form and keep editing'
+const TIP_CLEAR = 'Clear the whole form in one click, back to its initial state'
+const TIP_IMPORT = 'Read the wslc run command from the clipboard back into the form and keep editing'
+const TIP_COPY = 'Copy this command to the clipboard, ready to paste into a terminal'
 
-const PH_IMAGE = '从本机镜像里选，或直接输入引用，例如 redis:7'
-const PH_PORT = '例如 8080 或 8000-8010'
-const PH_ARGS = '按空格分词；片段带空格时用引号包住'
-const PH_EXTRA = '例如 --gpus all --dns 8.8.8.8'
+const PH_IMAGE = 'Pick from this machine\'s images, or type a reference, e.g. redis:7'
+const PH_PORT = 'e.g. 8080 or 8000-8010'
+const PH_ARGS = 'Split on spaces; quote fragments that contain spaces'
+const PH_EXTRA = 'e.g. --gpus all --dns 8.8.8.8'
 
 interface RowMap {
   ports: PortRow
@@ -81,13 +82,13 @@ const NEW_ROW: Record<ListKey, () => RowMap[ListKey]> = {
 
 interface ExecJob {
   jobId: string
-  /** 按下执行那一刻勾的是后台还是前台：收尾那句话由它决定 */
+  /** Whether background or foreground was checked at the moment Run was pressed: it decides the closing sentence */
   detach: boolean
 }
 
 interface Props {
   api: AppApi
-  /** 没有 wslc 也照常渲染：只有「就地执行」会说到它 */
+  /** Renders fine without wslc: only "Run here" ever mentions it */
   runner: WslcRunner | null
 }
 
@@ -130,7 +131,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
     setSpec((s) => ({ ...s, [key]: s[key].map((row, i) => (i === index ? { ...row, ...part } : row)) }))
   }, [])
 
-  /* ---------------- 镜像候选：搭手，不是拦路（RB-038/039） ---------------- */
+  /* ---------------- image candidates: a helping hand, not a roadblock (RB-038/039) ---------------- */
 
   useEffect(() => {
     if (!runner || candidatesFetched.current) return
@@ -138,13 +139,13 @@ export function RunView({ api, runner }: Props): JSX.Element {
     void loadImages(runner)
       .then((list) => setCandidates(list.filter(imageIsTagged).map(imageReference)))
       .catch(() => {
-        // 取不到就空着：手打永远不受影响，也不弹错
+        // Leave it empty when the read fails: manual typing is never affected, and no error pops
       })
   }, [runner])
 
-  /* ---------------- 复制与读回（RB-025~033） ---------------- */
+  /* ---------------- copy and read-back (RB-025~033) ---------------- */
 
-  /** 剪贴板走浏览器原生面（不归桥管）；拿不到就按失败说一句 */
+  /** The clipboard goes through the native browser surface (not the bridge); if it is unavailable, say so once as a failure */
   const clipboardFace = (): Clipboard => {
     const clip = globalThis.navigator?.clipboard
     if (!clip) throw new Error('no clipboard surface')
@@ -178,7 +179,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
     }
     const parsed = tryParseRun(text)
     if (parsed === null) {
-      // 读不懂的一律不动表单（RB-029）
+      // Anything unintelligible leaves the form untouched (RB-029)
       setNotice('')
       setError(NOT_RUN)
       return
@@ -188,17 +189,17 @@ export function RunView({ api, runner }: Props): JSX.Element {
     setError('')
   }
 
-  /* ---------------- 就地执行（RB-020~024、042） ---------------- */
+  /* ---------------- in-place execution (RB-020~024, 042) ---------------- */
 
   const execute = (): void => {
     if (busyRef.current || !canRun) return
     if (runner === null) {
-      // 表单照常能用，只有这一步要说这句话；没跑起来的不算执行过，不进历史
+      // The form stays usable; only this step says this sentence; a run that never started does not count and does not enter history
       setNotice('')
       setError(WSLC_MISSING)
       return
     }
-    // 按下即记、不问成败（RB-042）
+    // Recorded at the press, regardless of outcome (RB-042)
     setHistory((prev) => recordRunHistory(prev, runCommand(spec), Date.now()))
 
     const jobId = nextJobId('run')
@@ -255,14 +256,14 @@ export function RunView({ api, runner }: Props): JSX.Element {
     setError('')
   }
 
-  /* ---------------- 事件回流 ---------------- */
+  /* ---------------- events flowing back ---------------- */
 
   const appendLines = (incoming: string[]): void => {
     if (incoming.length === 0) return
     setOutput((prev) => prev.concat(incoming))
   }
 
-  /** chunk 的尾巴常常是半行：先攒着，凑完整再上屏 */
+  /** Chunk tails are often half a line: buffer first, show once the line completes */
   const ingest = (text: string, sink: (line: string) => void): void => {
     partial.current += text
     const pieces = partial.current.split('\n')
@@ -281,7 +282,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
         stdoutRaw.current += chunk.text
         ingest(chunk.text, (line) => appendLines([line]))
       } else {
-        // stderr 不进输出框：那句话清洗后由错误条说，别让样板话留在屏上（RB-024）
+        // stderr never enters the output box: its sentence is spoken, cleaned, by the error bar — the boilerplate must not stay on screen (RB-024)
         stderrRaw.current += chunk.text
       }
       return
@@ -312,30 +313,30 @@ export function RunView({ api, runner }: Props): JSX.Element {
         .split('\n')
         .map((line) => line.trim())
         .find((line) => line.length > 0)
-      setNotice(id ? `已运行容器 ${id}，可到「容器」页查看。` : RAN_NO_ID)
+      setNotice(id ? `Container ${id} is running; check the Containers page.` : RAN_NO_ID)
     }
   })
 
-  // 输出框停在最新写入的那一行（RB-051）
+  // The output box stays pinned to the most recently written line (RB-051)
   useEffect(() => {
     const el = box.current
     if (el) el.scrollTop = el.scrollHeight
   }, [output])
 
-  /* ---------------- 呈现 ---------------- */
+  /* ---------------- rendering ---------------- */
 
   return (
     <div className="wsld__page wsld__run">
       <div className="wsld__run-cols">
         <div className="wsld__run-form">
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">基本信息</h3>
+            <h3 className="wsld__run-h">Basic info</h3>
             <label className="wsld__run-field">
-              <span className="wsld__field">镜像</span>
+              <span className="wsld__field">Image</span>
               <input
                 className="input"
-                data-test="编排-镜像"
-                aria-label="镜像"
+                data-test="compose-image"
+                aria-label="Image"
                 placeholder={PH_IMAGE}
                 list="wsld-run-images"
                 value={spec.image}
@@ -348,11 +349,11 @@ export function RunView({ api, runner }: Props): JSX.Element {
               </datalist>
             </label>
             <label className="wsld__run-field">
-              <span className="wsld__field">容器名称 (--name)</span>
+              <span className="wsld__field">Container name (--name)</span>
               <input
                 className="input"
-                data-test="编排-名称"
-                aria-label="容器名称 (--name)"
+                data-test="compose-name"
+                aria-label="Container name (--name)"
                 value={spec.name}
                 onChange={(e) => patch({ name: e.target.value })}
               />
@@ -361,64 +362,64 @@ export function RunView({ api, runner }: Props): JSX.Element {
               <label className="wsld__check">
                 <input
                   type="checkbox"
-                  data-test="编排-后台"
-                  aria-label="后台运行 (-d)"
+                  data-test="compose-detach"
+                  aria-label="Run in background (-d)"
                   checked={spec.detach}
                   onChange={(e) => patch({ detach: e.target.checked })}
                 />
-                <span>后台运行 (-d)</span>
+                <span>Run in background (-d)</span>
               </label>
               <label className="wsld__check">
                 <input
                   type="checkbox"
-                  data-test="编排-自动删除"
-                  aria-label="停止后自动删除 (--rm)"
+                  data-test="compose-rm"
+                  aria-label="Auto-remove after stop (--rm)"
                   checked={spec.rm}
                   onChange={(e) => patch({ rm: e.target.checked })}
                 />
-                <span>停止后自动删除 (--rm)</span>
+                <span>Auto-remove after stop (--rm)</span>
               </label>
               <label className="wsld__check">
                 <input
                   type="checkbox"
-                  data-test="编排-标准输入"
-                  aria-label="保持标准输入 (-i)"
+                  data-test="compose-interactive"
+                  aria-label="Keep stdin open (-i)"
                   checked={spec.interactive}
                   onChange={(e) => patch({ interactive: e.target.checked })}
                 />
-                <span>保持标准输入 (-i)</span>
+                <span>Keep stdin open (-i)</span>
               </label>
               <label className="wsld__check">
                 <input
                   type="checkbox"
-                  data-test="编排-伪终端"
-                  aria-label="分配伪终端 (-t)"
+                  data-test="compose-tty"
+                  aria-label="Allocate a pseudo-TTY (-t)"
                   checked={spec.tty}
                   onChange={(e) => patch({ tty: e.target.checked })}
                 />
-                <span>分配伪终端 (-t)</span>
+                <span>Allocate a pseudo-TTY (-t)</span>
               </label>
               <label className="wsld__check">
                 <input
                   type="checkbox"
-                  data-test="编排-全部端口"
-                  aria-label="发布镜像暴露的全部端口 (-P)"
+                  data-test="compose-publish-all"
+                  aria-label="Publish all ports the image exposes (-P)"
                   checked={spec.publishAll}
                   onChange={(e) => patch({ publishAll: e.target.checked })}
                 />
-                <span>发布全部端口 (-P)</span>
+                <span>Publish all ports (-P)</span>
               </label>
             </div>
             <label className="wsld__run-field">
-              <span className="wsld__field">拉取策略 (--pull)</span>
+              <span className="wsld__field">Pull policy (--pull)</span>
               <select
                 className="select"
-                data-test="编排-拉取"
-                aria-label="拉取策略 (--pull)"
+                data-test="compose-pull-policy"
+                aria-label="Pull policy (--pull)"
                 value={spec.pullPolicy}
                 onChange={(e) => patch({ pullPolicy: e.target.value })}
               >
-                <option value="">默认（缺了才拉）</option>
+                <option value="">Default (pull only if missing)</option>
                 {PULL_POLICIES.map((policy) => (
                   <option key={policy} value={policy}>
                     {policy}
@@ -429,31 +430,31 @@ export function RunView({ api, runner }: Props): JSX.Element {
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">初始化命令</h3>
+            <h3 className="wsld__run-h">Startup command</h3>
             <label className="wsld__run-field">
-              <span className="wsld__field">入口程序 (--entrypoint)</span>
+              <span className="wsld__field">Entrypoint (--entrypoint)</span>
               <input
                 className="input"
-                data-test="编排-入口"
-                aria-label="入口程序 (--entrypoint)"
+                data-test="compose-entrypoint"
+                aria-label="Entrypoint (--entrypoint)"
                 value={spec.entrypoint}
                 onChange={(e) => patch({ entrypoint: e.target.value })}
               />
             </label>
             <label className="wsld__run-field">
-              <span className="wsld__field">命令</span>
+              <span className="wsld__field">Command</span>
               <input
                 className="input"
-                data-test="编排-容器命令"
-                aria-label="命令"
+                data-test="compose-command"
+                aria-label="Command"
                 value={spec.command}
                 onChange={(e) => patch({ command: e.target.value })}
               />
             </label>
             <textarea
               className="input wsld__run-area"
-              data-test="编排-参数"
-              aria-label="参数"
+              data-test="compose-args"
+              aria-label="Arguments"
               rows={2}
               placeholder={PH_ARGS}
               value={spec.arguments}
@@ -462,21 +463,21 @@ export function RunView({ api, runner }: Props): JSX.Element {
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">端口映射</h3>
+            <h3 className="wsld__run-h">Port mapping</h3>
             {spec.ports.map((port, index) => (
               <div className="wsld__run-row" key={index}>
                 <input
                   className="input"
-                  data-test={`编排-绑定IP-${index + 1}`}
-                  aria-label="绑定 IP"
+                  data-test={`compose-host-ip-${index + 1}`}
+                  aria-label="Bind IP"
                   placeholder="127.0.0.1"
                   value={port.hostIp}
                   onChange={(e) => setList('ports', index, { hostIp: e.target.value })}
                 />
                 <input
                   className="input"
-                  data-test={`编排-主机端口-${index + 1}`}
-                  aria-label="主机端口"
+                  data-test={`compose-host-port-${index + 1}`}
+                  aria-label="Host port"
                   placeholder={PH_PORT}
                   value={port.hostPort}
                   onChange={(e) => setList('ports', index, { hostPort: e.target.value })}
@@ -484,16 +485,16 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <span className="wsld__field">→</span>
                 <input
                   className="input"
-                  data-test={`编排-容器端口-${index + 1}`}
-                  aria-label="容器端口"
+                  data-test={`compose-container-port-${index + 1}`}
+                  aria-label="Container port"
                   placeholder="80"
                   value={port.containerPort}
                   onChange={(e) => setList('ports', index, { containerPort: e.target.value })}
                 />
                 <select
                   className="select"
-                  data-test={`编排-协议-${index + 1}`}
-                  aria-label="协议"
+                  data-test={`compose-protocol-${index + 1}`}
+                  aria-label="Protocol"
                   value={port.protocol}
                   onChange={(e) => setList('ports', index, { protocol: e.target.value })}
                 >
@@ -502,34 +503,34 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 </select>
                 <IconButton
                   icon="remove"
-                  label="删除这一行"
-                  testId={`编排-删端口-${index + 1}`}
+                  label="Remove this row"
+                  testId={`compose-drop-port-${index + 1}`}
                   onClick={() => dropList('ports', index)}
                 />
               </div>
             ))}
-            <button type="button" className="btn" data-test="编排-加端口" onClick={() => addList('ports')}>
-              添加端口
+            <button type="button" className="btn" data-test="compose-add-port" onClick={() => addList('ports')}>
+              Add port
             </button>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">文件系统</h3>
+            <h3 className="wsld__run-h">Filesystem</h3>
             {spec.volumes.map((volume, index) => (
               <div className="wsld__run-row" key={index}>
                 <input
                   className="input"
-                  data-test={`编排-挂载来源-${index + 1}`}
-                  aria-label="来源（主机路径或卷名）"
-                  placeholder="来源：主机路径或卷名"
+                  data-test={`compose-vol-source-${index + 1}`}
+                  aria-label="Source (host path or volume name)"
+                  placeholder="Source: host path or volume name"
                   value={volume.source}
                   onChange={(e) => setList('volumes', index, { source: e.target.value })}
                 />
                 <span className="wsld__field">→</span>
                 <input
                   className="input"
-                  data-test={`编排-挂载目标-${index + 1}`}
-                  aria-label="容器内路径"
+                  data-test={`compose-vol-target-${index + 1}`}
+                  aria-label="Container path"
                   placeholder="/app"
                   value={volume.target}
                   onChange={(e) => setList('volumes', index, { target: e.target.value })}
@@ -537,85 +538,85 @@ export function RunView({ api, runner }: Props): JSX.Element {
                 <label className="wsld__check">
                   <input
                     type="checkbox"
-                    data-test={`编排-只读-${index + 1}`}
-                    aria-label="只读"
+                    data-test={`compose-read-only-${index + 1}`}
+                    aria-label="Read-only"
                     checked={volume.readOnly}
                     onChange={(e) => setList('volumes', index, { readOnly: e.target.checked })}
                   />
-                  <span>只读</span>
+                  <span>Read-only</span>
                 </label>
                 <IconButton
                   icon="remove"
-                  label="删除这一行"
-                  testId={`编排-删挂载-${index + 1}`}
+                  label="Remove this row"
+                  testId={`compose-drop-vol-${index + 1}`}
                   onClick={() => dropList('volumes', index)}
                 />
               </div>
             ))}
-            <button type="button" className="btn" data-test="编排-加挂载" onClick={() => addList('volumes')}>
-              添加挂载
+            <button type="button" className="btn" data-test="compose-add-vol" onClick={() => addList('volumes')}>
+              Add mount
             </button>
             {spec.tmpfsPaths.map((tmpfs, index) => (
               <div className="wsld__run-row" key={`t${index}`}>
                 <input
                   className="input"
-                  data-test={`编排-tmpfs-${index + 1}`}
-                  aria-label="tmpfs 路径"
-                  placeholder="tmpfs 路径，例如 /tmp"
+                  data-test={`compose-tmpfs-${index + 1}`}
+                  aria-label="tmpfs path"
+                  placeholder="tmpfs path, e.g. /tmp"
                   value={tmpfs.path}
                   onChange={(e) => setList('tmpfsPaths', index, { path: e.target.value })}
                 />
                 <IconButton
                   icon="remove"
-                  label="删除这一行"
-                  testId={`编排-删tmpfs-${index + 1}`}
+                  label="Remove this row"
+                  testId={`compose-drop-tmpfs-${index + 1}`}
                   onClick={() => dropList('tmpfsPaths', index)}
                 />
               </div>
             ))}
-            <button type="button" className="btn" data-test="编排-加tmpfs" onClick={() => addList('tmpfsPaths')}>
-              添加 tmpfs
+            <button type="button" className="btn" data-test="compose-add-tmpfs" onClick={() => addList('tmpfsPaths')}>
+              Add tmpfs
             </button>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">环境与标签</h3>
+            <h3 className="wsld__run-h">Environment & labels</h3>
             {spec.envVars.map((env, index) => (
               <div className="wsld__run-row" key={index}>
                 <input
                   className="input"
-                  data-test={`编排-变量名-${index + 1}`}
-                  aria-label="变量名"
-                  placeholder="变量名"
+                  data-test={`compose-env-key-${index + 1}`}
+                  aria-label="Variable name"
+                  placeholder="Variable name"
                   value={env.key}
                   onChange={(e) => setList('envVars', index, { key: e.target.value })}
                 />
                 <span className="wsld__field">=</span>
                 <input
                   className="input"
-                  data-test={`编排-变量值-${index + 1}`}
-                  aria-label="变量值"
-                  placeholder="值"
+                  data-test={`compose-env-value-${index + 1}`}
+                  aria-label="Variable value"
+                  placeholder="Value"
                   value={env.value}
                   onChange={(e) => setList('envVars', index, { value: e.target.value })}
                 />
                 <IconButton
                   icon="remove"
-                  label="删除这一行"
-                  testId={`编排-删变量-${index + 1}`}
+                  label="Remove this row"
+                  testId={`compose-drop-env-${index + 1}`}
                   onClick={() => dropList('envVars', index)}
                 />
               </div>
             ))}
-            <button type="button" className="btn" data-test="编排-加变量" onClick={() => addList('envVars')}>
-              添加环境变量
+            <button type="button" className="btn" data-test="compose-add-env" onClick={() => addList('envVars')}>
+              Add environment variable
             </button>
             <label className="wsld__run-field">
-              <span className="wsld__field">变量文件 (--env-file)</span>
+              <span className="wsld__field">Env file (--env-file)</span>
               <input
                 className="input"
-                data-test="编排-变量文件"
-                aria-label="变量文件 (--env-file)"
+                data-test="compose-env-file"
+                aria-label="Env file (--env-file)"
                 value={spec.envFile}
                 onChange={(e) => patch({ envFile: e.target.value })}
               />
@@ -624,76 +625,76 @@ export function RunView({ api, runner }: Props): JSX.Element {
               <div className="wsld__run-row" key={index}>
                 <input
                   className="input"
-                  data-test={`编排-标签键-${index + 1}`}
-                  aria-label="标签键"
-                  placeholder="标签键"
+                  data-test={`compose-label-key-${index + 1}`}
+                  aria-label="Label key"
+                  placeholder="Label key"
                   value={label.key}
                   onChange={(e) => setList('labels', index, { key: e.target.value })}
                 />
                 <span className="wsld__field">=</span>
                 <input
                   className="input"
-                  data-test={`编排-标签值-${index + 1}`}
-                  aria-label="标签值"
-                  placeholder="值"
+                  data-test={`compose-label-value-${index + 1}`}
+                  aria-label="Label value"
+                  placeholder="Value"
                   value={label.value}
                   onChange={(e) => setList('labels', index, { value: e.target.value })}
                 />
                 <IconButton
                   icon="remove"
-                  label="删除这一行"
-                  testId={`编排-删标签-${index + 1}`}
+                  label="Remove this row"
+                  testId={`compose-drop-label-${index + 1}`}
                   onClick={() => dropList('labels', index)}
                 />
               </div>
             ))}
-            <button type="button" className="btn" data-test="编排-加标签" onClick={() => addList('labels')}>
-              添加标签
+            <button type="button" className="btn" data-test="compose-add-label" onClick={() => addList('labels')}>
+              Add label
             </button>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">资源与网络</h3>
+            <h3 className="wsld__run-h">Resources & network</h3>
             <div className="wsld__run-grid">
               <label className="wsld__run-field">
-                <span className="wsld__field">CPU 数 (--cpus)</span>
-                <input className="input" data-test="编排-CPU数" aria-label="CPU 数 (--cpus)" value={spec.cpus} onChange={(e) => patch({ cpus: e.target.value })} />
+                <span className="wsld__field">CPU count (--cpus)</span>
+                <input className="input" data-test="compose-cpus" aria-label="CPU count (--cpus)" value={spec.cpus} onChange={(e) => patch({ cpus: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">内存上限 (-m)</span>
-                <input className="input" data-test="编排-内存" aria-label="内存上限 (-m)" placeholder="512m" value={spec.memory} onChange={(e) => patch({ memory: e.target.value })} />
+                <span className="wsld__field">Memory limit (-m)</span>
+                <input className="input" data-test="compose-memory" aria-label="Memory limit (-m)" placeholder="512m" value={spec.memory} onChange={(e) => patch({ memory: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">共享内存 (--shm-size)</span>
-                <input className="input" data-test="编排-共享内存" aria-label="共享内存 (--shm-size)" placeholder="64m" value={spec.shmSize} onChange={(e) => patch({ shmSize: e.target.value })} />
+                <span className="wsld__field">Shared memory (--shm-size)</span>
+                <input className="input" data-test="compose-shm-size" aria-label="Shared memory (--shm-size)" placeholder="64m" value={spec.shmSize} onChange={(e) => patch({ shmSize: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">主机名 (-h)</span>
-                <input className="input" data-test="编排-主机名" aria-label="主机名 (-h)" value={spec.hostname} onChange={(e) => patch({ hostname: e.target.value })} />
+                <span className="wsld__field">Hostname (-h)</span>
+                <input className="input" data-test="compose-hostname" aria-label="Hostname (-h)" value={spec.hostname} onChange={(e) => patch({ hostname: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">网络 (--network)</span>
-                <input className="input" data-test="编排-网络" aria-label="网络 (--network)" placeholder="host" value={spec.network} onChange={(e) => patch({ network: e.target.value })} />
+                <span className="wsld__field">Network (--network)</span>
+                <input className="input" data-test="compose-network" aria-label="Network (--network)" placeholder="host" value={spec.network} onChange={(e) => patch({ network: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">用户 (-u)</span>
-                <input className="input" data-test="编排-用户" aria-label="用户 (-u)" placeholder="1000:1000" value={spec.user} onChange={(e) => patch({ user: e.target.value })} />
+                <span className="wsld__field">User (-u)</span>
+                <input className="input" data-test="compose-user" aria-label="User (-u)" placeholder="1000:1000" value={spec.user} onChange={(e) => patch({ user: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">工作目录 (-w)</span>
-                <input className="input" data-test="编排-工作目录" aria-label="工作目录 (-w)" placeholder="/app" value={spec.workdir} onChange={(e) => patch({ workdir: e.target.value })} />
+                <span className="wsld__field">Workdir (-w)</span>
+                <input className="input" data-test="compose-workdir" aria-label="Workdir (-w)" placeholder="/app" value={spec.workdir} onChange={(e) => patch({ workdir: e.target.value })} />
               </label>
             </div>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">健康检查</h3>
+            <h3 className="wsld__run-h">Health check</h3>
             <label className="wsld__run-field">
-              <span className="wsld__field">检查命令 (--health-cmd)</span>
+              <span className="wsld__field">Check command (--health-cmd)</span>
               <input
                 className="input"
-                data-test="编排-健康命令"
-                aria-label="检查命令 (--health-cmd)"
+                data-test="compose-health-cmd"
+                aria-label="Check command (--health-cmd)"
                 placeholder="curl -f localhost"
                 value={spec.healthCmd}
                 onChange={(e) => patch({ healthCmd: e.target.value })}
@@ -701,40 +702,40 @@ export function RunView({ api, runner }: Props): JSX.Element {
             </label>
             <div className="wsld__run-grid">
               <label className="wsld__run-field">
-                <span className="wsld__field">间隔</span>
-                <input className="input" data-test="编排-健康间隔" aria-label="健康检查间隔" placeholder="30s" value={spec.healthInterval} onChange={(e) => patch({ healthInterval: e.target.value })} />
+                <span className="wsld__field">Interval</span>
+                <input className="input" data-test="compose-health-interval" aria-label="Health check interval" placeholder="30s" value={spec.healthInterval} onChange={(e) => patch({ healthInterval: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">超时</span>
-                <input className="input" data-test="编排-健康超时" aria-label="健康检查超时" placeholder="5s" value={spec.healthTimeout} onChange={(e) => patch({ healthTimeout: e.target.value })} />
+                <span className="wsld__field">Timeout</span>
+                <input className="input" data-test="compose-health-timeout" aria-label="Health check timeout" placeholder="5s" value={spec.healthTimeout} onChange={(e) => patch({ healthTimeout: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">重试次数</span>
-                <input className="input" data-test="编排-健康重试" aria-label="健康检查重试次数" placeholder="3" value={spec.healthRetries} onChange={(e) => patch({ healthRetries: e.target.value })} />
+                <span className="wsld__field">Retries</span>
+                <input className="input" data-test="compose-health-retries" aria-label="Health check retries" placeholder="3" value={spec.healthRetries} onChange={(e) => patch({ healthRetries: e.target.value })} />
               </label>
               <label className="wsld__run-field">
-                <span className="wsld__field">启动宽限</span>
-                <input className="input" data-test="编排-健康宽限" aria-label="健康检查启动宽限" placeholder="10s" value={spec.healthStartPeriod} onChange={(e) => patch({ healthStartPeriod: e.target.value })} />
+                <span className="wsld__field">Start period</span>
+                <input className="input" data-test="compose-health-start" aria-label="Health check start period" placeholder="10s" value={spec.healthStartPeriod} onChange={(e) => patch({ healthStartPeriod: e.target.value })} />
               </label>
             </div>
             <label className="wsld__check">
               <input
                 type="checkbox"
-                data-test="编排-禁用健康检查"
-                aria-label="禁用镜像自带的健康检查"
+                data-test="compose-no-health"
+                aria-label="Disable the image's built-in health check"
                 checked={spec.noHealthcheck}
                 onChange={(e) => patch({ noHealthcheck: e.target.checked })}
               />
-              <span>禁用镜像自带的健康检查</span>
+              <span>Disable the image's built-in health check</span>
             </label>
           </section>
 
           <section className="wsld__run-sec">
-            <h3 className="wsld__run-h">其他参数（原样追加）</h3>
+            <h3 className="wsld__run-h">Extra arguments (appended verbatim)</h3>
             <textarea
               className="input wsld__run-area"
-              data-test="编排-其他参数"
-              aria-label="其他参数（原样追加）"
+              data-test="compose-extra"
+              aria-label="Extra arguments (appended verbatim)"
               rows={2}
               placeholder={PH_EXTRA}
               value={spec.extraArgs}
@@ -745,27 +746,27 @@ export function RunView({ api, runner }: Props): JSX.Element {
 
         <div className="wsld__run-side">
           <div className="wsld__run-cmd card">
-            <h3 className="wsld__run-h">生成命令</h3>
-            <pre className="wsld__run-text mono selectable" data-test="编排-命令">
+            <h3 className="wsld__run-h">Generated command</h3>
+            <pre className="wsld__run-text mono selectable" data-test="compose-cmd">
               {command}
             </pre>
             <div className="wsld__run-btns row--wrap">
-              <button type="button" className="btn" data-test="编排-复制" title={TIP_COPY} disabled={!canRun} onClick={() => void copy()}>
-                复制
+              <button type="button" className="btn" data-test="compose-copy" title={TIP_COPY} disabled={!canRun} onClick={() => void copy()}>
+                Copy
               </button>
-              <button type="button" className="btn" data-test="编排-粘贴读回" title={TIP_IMPORT} disabled={busy} onClick={() => void importFromClipboard()}>
-                粘贴并编辑
+              <button type="button" className="btn" data-test="compose-import" title={TIP_IMPORT} disabled={busy} onClick={() => void importFromClipboard()}>
+                Paste & edit
               </button>
-              <button type="button" className="btn btn--primary" data-test="编排-执行" disabled={busy || !canRun} onClick={execute}>
-                就地执行
+              <button type="button" className="btn btn--primary" data-test="compose-run" disabled={busy || !canRun} onClick={execute}>
+                Run here
               </button>
               {busy && (
-                <button type="button" className="btn btn--danger" data-test="编排-终止" title={TIP_KILL} onClick={kill}>
-                  终止
+                <button type="button" className="btn btn--danger" data-test="compose-kill" title={TIP_KILL} onClick={kill}>
+                  Kill
                 </button>
               )}
-              <button type="button" className="btn" data-test="编排-清空" title={TIP_CLEAR} disabled={busy} onClick={clearAll}>
-                清空
+              <button type="button" className="btn" data-test="compose-clear" title={TIP_CLEAR} disabled={busy} onClick={clearAll}>
+                Clear
               </button>
               {busy && (
                 <span className="hint">
@@ -777,7 +778,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
           </div>
 
           {issues.length > 0 && (
-            <div className="wsld__run-issues" data-test="编排-问题">
+            <div className="wsld__run-issues" data-test="compose-issues">
               <div className="wsld__run-issues-head">{ISSUES_HEAD}</div>
               {issues.map((issue, index) => (
                 <div className="wsld__run-issue" key={index}>
@@ -787,19 +788,19 @@ export function RunView({ api, runner }: Props): JSX.Element {
             </div>
           )}
 
-          {error.length > 0 && <div className="wsld__bar wsld__bar--error error" data-test="编排-错误">{error}</div>}
-          {notice.length > 0 && <div className="wsld__bar wsld__bar--ok" data-test="编排-提示">{notice}</div>}
+          {error.length > 0 && <div className="wsld__bar wsld__bar--error error" data-test="compose-error">{error}</div>}
+          {notice.length > 0 && <div className="wsld__bar wsld__bar--ok" data-test="compose-notice">{notice}</div>}
 
           <div className="wsld__run-out">
-            <h3 className="wsld__run-h">执行输出</h3>
-            <pre ref={box} className="wsld__logs wsld__run-pre mono selectable" data-test="编排-输出">
+            <h3 className="wsld__run-h">Run output</h3>
+            <pre ref={box} className="wsld__logs wsld__run-pre mono selectable" data-test="compose-output">
               {executed ? output.join('\n') : OUT_EMPTY}
             </pre>
           </div>
 
           <div className="wsld__run-history">
-            <h3 className="wsld__run-h">执行历史</h3>
-            {history.length === 0 && <div className="hint wsld__empty" data-test="编排-历史空">{HISTORY_EMPTY}</div>}
+            <h3 className="wsld__run-h">Run history</h3>
+            {history.length === 0 && <div className="hint wsld__empty" data-test="compose-history-empty">{HISTORY_EMPTY}</div>}
             <div className="wsld__run-hlist">
               {history.map((entry, index) => (
                 <div className="wsld__run-hrow" key={`${entry.timeText}-${index}`}>
@@ -808,7 +809,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
                   <IconButton
                     icon="restart"
                     label={TIP_RESTORE}
-                    testId={`编排-恢复-${index + 1}`}
+                    testId={`compose-restore-${index + 1}`}
                     onClick={() => restore(entry)}
                   />
                 </div>
