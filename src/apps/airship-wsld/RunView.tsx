@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { IconButton } from '@airship/sdk'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@airship/components'
 import type { AppApi } from '@airship/contract'
 import { jobEvent, loadImages, nextJobId, type WslcChunk, type WslcExit, type WslcRunner } from './cli'
 import { cleanWslcError, errorMessage } from './parse'
@@ -69,6 +70,52 @@ interface Props {
   api: AppApi
   /** Renders fine without wslc: only "Run here" ever mentions it */
   runner: WslcRunner | null
+}
+
+/**
+ * The shared picker built from the library's raw parts.
+ *
+ * The thin `SelectField` covers a pick that only reports back what was chosen; these two also have
+ * to answer "which tier does this picker currently read" (RB-032/035/037), and the harness reads
+ * that off the control's own `data-value` — a hook SelectField puts on its options but not on its
+ * trigger. The wording is unchanged: every label comes from lang.ts or is the wslc value itself.
+ */
+function Picker({
+  label,
+  testId,
+  value,
+  placeholder,
+  options,
+  onChange
+}: {
+  label: string
+  testId?: string
+  value: string
+  placeholder?: string
+  options: { value: string; label: string }[]
+  onChange: (value: string) => void
+}): JSX.Element {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label={label}
+        title={label}
+        data-test={testId}
+        data-field="select"
+        data-value={value}
+        className="w-full"
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent position="popper">
+        {options.map((option) => (
+          <SelectItem key={option.value || '__none__'} value={option.value} data-value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
 }
 
 export function RunView({ api, runner }: Props): JSX.Element {
@@ -392,20 +439,19 @@ export function RunView({ api, runner }: Props): JSX.Element {
             </div>
             <label className="wsld__run-field">
               <span className="wsld__field">{t('lbl.pullPolicy')}</span>
-              <select
-                className="select"
-                data-test="compose-pull-policy"
-                aria-label={t('lbl.pullPolicy')}
+              {/* "No policy picked" is the empty value: the picker reads its own placeholder line,
+                  which is exactly the sentence RB-035 pins (RB-003 leaves --pull off the command). */}
+              <Picker
+                label={t('lbl.pullPolicy')}
+                testId="compose-pull-policy"
                 value={spec.pullPolicy}
-                onChange={(e) => patch({ pullPolicy: e.target.value })}
-              >
-                <option value="">{t('opt.pullDefault')}</option>
-                {PULL_POLICIES.map((policy) => (
-                  <option key={policy} value={policy}>
-                    {policy}
-                  </option>
-                ))}
-              </select>
+                placeholder={t('opt.pullDefault')}
+                options={[
+                  { value: '', label: t('opt.pullDefault') },
+                  ...PULL_POLICIES.map((policy) => ({ value: policy, label: policy }))
+                ]}
+                onChange={(next) => patch({ pullPolicy: next })}
+              />
             </label>
           </section>
 
@@ -471,16 +517,17 @@ export function RunView({ api, runner }: Props): JSX.Element {
                   value={port.containerPort}
                   onChange={(e) => setList('ports', index, { containerPort: e.target.value })}
                 />
-                <select
-                  className="select"
-                  data-test={`compose-protocol-${index + 1}`}
-                  aria-label={t('aria.protocol')}
+                {/* The two words are the values wslc takes, so they stay as they are under either language */}
+                <Picker
+                  label={t('aria.protocol')}
+                  testId={`compose-protocol-${index + 1}`}
                   value={port.protocol}
-                  onChange={(e) => setList('ports', index, { protocol: e.target.value })}
-                >
-                  <option value="tcp">tcp</option>
-                  <option value="udp">udp</option>
-                </select>
+                  options={[
+                    { value: 'tcp', label: 'tcp' },
+                    { value: 'udp', label: 'udp' }
+                  ]}
+                  onChange={(next) => setList('ports', index, { protocol: next })}
+                />
                 <IconButton
                   icon="remove"
                   label={t('aria.removeRow')}

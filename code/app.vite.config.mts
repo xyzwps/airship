@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { airshipCspPlugin } from '@airship/sdk/vite'
@@ -31,6 +33,16 @@ const APP_OUT = process.env.AIRSHIP_APP_OUT ?? ''
 if (APP_ID === '') throw new Error('app.vite.config.ts must be called by code/build-apps.mjs: AIRSHIP_APP_ID is missing')
 if (APP_OUT === '') throw new Error('app.vite.config.ts must be called by code/build-apps.mjs: AIRSHIP_APP_OUT is missing')
 
+/**
+ * Tailwind runs only for an app that declared @airship/components: the plugin would otherwise scan
+ * and rewrite the CSS of an app still drawing its own controls, and its output would not be the
+ * bytes that app was reviewed with. The declaration in that app's package.json is the opt-in.
+ */
+const appManifest = JSON.parse(
+  readFileSync(resolve(SRC, 'apps', APP_ID, 'package.json'), 'utf8')
+) as { devDependencies?: Record<string, string> }
+const usesComponents = '@airship/components' in (appManifest.devDependencies ?? {})
+
 export default defineConfig({
   root: resolve(SRC, 'apps', APP_ID),
   base: './',
@@ -40,7 +52,7 @@ export default defineConfig({
     // Same rule as the runtime side: two copies of react inside one package blow up the hooks immediately
     dedupe: ['react', 'react-dom', 'react/jsx-runtime']
   },
-  plugins: [react(), airshipCspPlugin()],
+  plugins: [react(), ...(usesComponents ? [tailwindcss()] : []), airshipCspPlugin()],
   build: {
     outDir: APP_OUT,
     emptyOutDir: true,

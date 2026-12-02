@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@airship/components'
 import {
   ALL_LINES,
   DEFAULT_TAIL_LINES,
@@ -257,19 +258,26 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     <div className="wsld__logs-pane">
       <div className="wsld__logbar row--wrap">
         <span className="wsld__field">{t('logs.lines')}</span>
-        <select
-          className="select"
-          aria-label={t('logs.lines')}
-          value={String(tail)}
-          disabled={busy}
-          onChange={(e) => setTail(Number(e.target.value))}
-        >
-          {TAIL_CHOICES.map((choice) => (
-            <option key={choice} value={String(choice)}>
-              {choice === ALL_LINES ? t('tail.all') : t('tail.lines', { n: choice })}
-            </option>
-          ))}
-        </select>
+        {/* The shared picker from its raw parts: while a read runs the whole bar freezes (WL-017), and
+            the current tier has to be readable off the control (WL-007) — the thin SelectField carries
+            neither the disabled flag nor a data-value on its trigger. */}
+        <Select value={String(tail)} onValueChange={(next) => setTail(Number(next))} disabled={busy}>
+          <SelectTrigger
+            aria-label={t('logs.lines')}
+            title={t('logs.lines')}
+            data-field="select"
+            data-value={String(tail)}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {TAIL_CHOICES.map((choice) => (
+              <SelectItem key={choice} value={String(choice)} data-value={String(choice)}>
+                {choice === ALL_LINES ? t('tail.all') : t('tail.lines', { n: choice })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         <label className="wsld__check">
           <input

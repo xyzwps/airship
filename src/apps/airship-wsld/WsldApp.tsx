@@ -12,6 +12,7 @@ import {
   type ThemeMode
 } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
+import { SelectField } from '@airship/components'
 import { version as appVersion } from './package.json'
 import { locateWslc, makeRunner, type WslcRunner } from './cli'
 import { useUi } from './lang'
@@ -35,22 +36,15 @@ import './airship-wsld.css'
 type Page = 'containers' | 'images' | 'run'
 
 /** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch({ className = 'select' }: { className?: string }) {
+function LangSwitch() {
   const { mode, lang, setMode } = useLang()
   return (
-    <select
-      className={className}
-      aria-label={LANG_LABEL[lang]}
-      title={LANG_LABEL[lang]}
+    <SelectField
+      label={LANG_LABEL[lang]}
       value={mode}
-      onChange={(e) => setMode(e.target.value as LangMode)}
-    >
-      {LANG_MODES.map((m) => (
-        <option key={m} value={m}>
-          {LANG_MODE_LABEL[lang][m]}
-        </option>
-      ))}
-    </select>
+      onChange={(next) => setMode(next as LangMode)}
+      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
+    />
   )
 }
 
@@ -68,19 +62,12 @@ function SettingsView({ onBack }: { onBack: () => void }): JSX.Element {
       <div className="wsld__set-row">
         <span className="wsld__field">{themeName}</span>
         {/* The theme words are the SDK's (same as the host titlebar); they stay English under either language */}
-        <select
-          className="select"
-          aria-label={themeName}
-          title={themeName}
+        <SelectField
+          label={themeName}
           value={theme.mode}
-          onChange={(e) => theme.setMode(e.target.value as ThemeMode)}
-        >
-          {THEME_ORDER.map((m) => (
-            <option key={m} value={m}>
-              {THEME_LABEL[m]}
-            </option>
-          ))}
-        </select>
+          onChange={(next) => theme.setMode(next as ThemeMode)}
+          options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
+        />
       </div>
       <div className="wsld__set-row">
         <span className="wsld__notice">{t('settings.version', { version: appVersion })}</span>

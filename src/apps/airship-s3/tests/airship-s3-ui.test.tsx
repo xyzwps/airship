@@ -1292,10 +1292,9 @@ describe('Settings view: language, theme, version', () => {
     // the switcher moved behind this entry: exactly one language select lives on screen
     expect(m.container.querySelectorAll('[aria-label="Language"]').length).toBe(1)
 
-    // the theme select speaks the SDK's words in either language (same as the host titlebar)
-    expect(m.has('Follow system')).toBe(true)
-    expect(m.has('Dark')).toBe(true)
-    expect(m.has('Light')).toBe(true)
+    // the theme picker speaks the SDK's words in either language (same as the host titlebar);
+    // the shared picker only mounts its list while open, so the harness reads it the way a user does
+    expect(await m.options('Theme')).toEqual(['Follow system', 'Dark', 'Light'])
 
     await m.select('Language', 'zh')
     expect(m.has('语言')).toBe(true)
@@ -1329,6 +1328,6 @@ describe('Settings view: language, theme, version', () => {
     await quiet(again)
     expect(document.documentElement.dataset.theme).toBe('dark')
     await tapText(again, 'Settings')
-    expect((again.field('Theme') as HTMLSelectElement).value).toBe('dark')
+    expect(again.selected('Theme').value).toBe('dark')
   })
 })

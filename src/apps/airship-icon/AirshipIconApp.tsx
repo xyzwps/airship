@@ -12,6 +12,7 @@ import {
   type ThemeMode
 } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
+import { SelectField } from '@airship/components'
 import { buildIco, describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from './ico.ts'
 import { readSvg, writeIcon } from './fileBridge.ts'
 import { svgToFrames } from './rasterize.ts'
@@ -48,36 +49,28 @@ const PASTED = '__pasted__'
 type Msg = { key: string; vars?: Record<string, unknown> } | { raw: string }
 
 /** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch({ className = 'select' }: { className?: string }) {
+function LangSwitch() {
   const { mode, lang, setMode } = useLang()
   return (
-    <select
-      className={className}
-      aria-label={LANG_LABEL[lang]}
-      title={LANG_LABEL[lang]}
+    <SelectField
+      label={LANG_LABEL[lang]}
       value={mode}
-      onChange={(e) => setMode(e.target.value as LangMode)}
-    >
-      {LANG_MODES.map((m) => (
-        <option key={m} value={m}>
-          {LANG_MODE_LABEL[lang][m]}
-        </option>
-      ))}
-    </select>
+      onChange={(next) => setMode(next as LangMode)}
+      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
+    />
   )
 }
 
 /** Theme picker: the three mode names are the SDK's title-bar vocabulary and stay English (TH book) */
-function ThemeSwitch({ label, className = 'select' }: { label: string; className?: string }) {
+function ThemeSwitch({ label }: { label: string }) {
   const { mode, setMode } = useTheme()
   return (
-    <select className={className} aria-label={label} title={label} value={mode} onChange={(e) => setMode(e.target.value as ThemeMode)}>
-      {THEME_ORDER.map((m) => (
-        <option key={m} value={m}>
-          {THEME_LABEL[m]}
-        </option>
-      ))}
-    </select>
+    <SelectField
+      label={label}
+      value={mode}
+      onChange={(next) => setMode(next as ThemeMode)}
+      options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
+    />
   )
 }
 

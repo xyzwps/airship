@@ -5,6 +5,7 @@
   "description": "An application for interacting with AWS S3.",
   "type": "module",
   "devDependencies": {
+    "@airship/components": "*",
     "@airship/contract": "*",
     "@airship/sdk": "*",
     "@airship/textdecode": "*",

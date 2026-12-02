@@ -5,6 +5,7 @@
   "description": "FFmpeg: video subtitle and transcoding orchestration",
   "type": "module",
   "devDependencies": {
+    "@airship/components": "*",
     "@airship/contract": "*",
     "@airship/sdk": "*",
     "@airship/textdecode": "*",

@@ -330,10 +330,10 @@ describe('Reading back an existing command', () => {
     await tap(m, 'compose-import')
     expect(value(m, 'compose-name')).toBe('web')
     expect(rowsOf(m, 'Host port')).toBe(2)
-    expect(value(m, 'compose-protocol-1')).toBe('udp')
+    expect(m.selected('compose-protocol-1').value).toBe('udp')
     expect(valueAt(m, 'Bind IP', 1)).toBe('127.0.0.1')
     expect((m.field('compose-read-only-1') as HTMLInputElement).checked).toBe(true)
-    expect(value(m, 'compose-pull-policy')).toBe('never')
+    expect(m.selected('compose-pull-policy').value).toBe('never')
     expect(cmdLine(m)).toContain('-p 127.0.0.1:53:53')
     expect(cmdLine(m)).toContain('sleep')
   })
@@ -379,9 +379,9 @@ describe('Reading back an existing command', () => {
   it('RB-035 when nothing is picked it shows "Default (pull only if missing)" and the command carries no --pull', async () => {
     const { fake } = stage()
     const m = await openRun(fake)
-    const select = m.field('compose-pull-policy') as HTMLSelectElement
-    expect(select.value).toBe('')
-    expect(select.selectedOptions[0]?.textContent).toBe('Default (pull only if missing)')
+    const policy = m.selected('compose-pull-policy')
+    expect(policy.value).toBe('')
+    expect(policy.label).toBe('Default (pull only if missing)')
     expect(cmdLine(m)).not.toContain('--pull')
   })
 
@@ -398,7 +398,7 @@ describe('Reading back an existing command', () => {
     const m = await openRun(fake)
     m.clipboard.text = 'wslc run --pull missing nginx'
     await tap(m, 'compose-import')
-    expect(value(m, 'compose-pull-policy')).toBe('missing')
+    expect(m.selected('compose-pull-policy').value).toBe('missing')
     expect(cmdLine(m)).toContain('--pull missing')
   })
 })

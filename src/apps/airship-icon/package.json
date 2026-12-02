@@ -5,6 +5,7 @@
   "description": "Icon Helper: one SVG in, an icon.png and a 7-frame icon.ico out per docs/apps/icons.md",
   "type": "module",
   "devDependencies": {
+    "@airship/components": "*",
     "@airship/contract": "*",
     "@airship/sdk": "*",
     "@vitejs/plugin-react": "^6.2.1",

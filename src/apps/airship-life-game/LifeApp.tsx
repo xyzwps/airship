@@ -12,6 +12,14 @@ import {
   type ThemeMode
 } from '@airship/sdk'
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  SelectField
+} from '@airship/components'
+import {
   GRID_LINE_MIN_PX,
   GRID_SIZES,
   MAJOR_EVERY,
@@ -75,22 +83,15 @@ function startBoard(n: number, edge: Edge): Board {
 }
 
 /** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch({ className = 'select' }: { className?: string }) {
+function LangSwitch() {
   const { mode, lang, setMode } = useLang()
   return (
-    <select
-      className={className}
-      aria-label={LANG_LABEL[lang]}
-      title={LANG_LABEL[lang]}
+    <SelectField
+      label={LANG_LABEL[lang]}
       value={mode}
-      onChange={(e) => setMode(e.target.value as LangMode)}
-    >
-      {LANG_MODES.map((m) => (
-        <option key={m} value={m}>
-          {LANG_MODE_LABEL[lang][m]}
-        </option>
-      ))}
-    </select>
+      onChange={(next) => setMode(next as LangMode)}
+      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
+    />
   )
 }
 
@@ -547,30 +548,25 @@ export default function LifeApp(): JSX.Element {
         </aside>
       </div>
 
-      {settingsOpen && (
-        <div className="life__settings" data-test="settings-view">
-          <div className="life__settings-title">{t('settings.title')}</div>
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent data-test="settings-view">
+          <DialogHeader>
+            <DialogTitle>{t('settings.title')}</DialogTitle>
+          </DialogHeader>
           <div className="life__settings-row">
             <span className="life__settings-label">{t('settings.language')}</span>
-            <LangSwitch className="select life__lang" />
+            <LangSwitch />
           </div>
           <div className="life__settings-row">
             <span className="life__settings-label">{t('settings.theme')}</span>
             {/* The three mode names are the SDK's shared vocabulary (same words as the host titlebar): they stay English */}
-            <select
-              className="select life__lang"
-              data-test="theme-mode"
-              aria-label={t('settings.theme')}
-              title={t('settings.theme')}
+            <SelectField
+              label={t('settings.theme')}
+              testId="theme-mode"
               value={themeMode}
-              onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
-            >
-              {THEME_ORDER.map((mode) => (
-                <option key={mode} value={mode}>
-                  {THEME_LABEL[mode]}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => setThemeMode(next as ThemeMode)}
+              options={THEME_ORDER.map((mode) => ({ value: mode, label: THEME_LABEL[mode] }))}
+            />
           </div>
           <div className="life__settings-row">
             <span className="life__settings-label">{t('settings.appVersion')}</span>
@@ -578,16 +574,18 @@ export default function LifeApp(): JSX.Element {
               {t('settings.version', { version: appVersion })}
             </span>
           </div>
-          <button
-            type="button"
-            className="btn life__settings-close"
-            data-test="settings-close"
-            onClick={() => setSettingsOpen(false)}
-          >
-            {t('settings.back')}
-          </button>
-        </div>
-      )}
+          <DialogFooter>
+            <button
+              type="button"
+              className="btn"
+              data-test="settings-close"
+              onClick={() => setSettingsOpen(false)}
+            >
+              {t('settings.back')}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {notice && (
         <div className="life__notice" data-test="notice">

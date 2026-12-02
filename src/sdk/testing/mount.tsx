@@ -85,7 +85,7 @@ export interface Mount {
   fake: TestAirship | null
   /** Stand-in for the browser-native clipboard (the app neither reads nor writes it through the bridge) */
   clipboard: ClipboardRecorder
-  /** Visible text of the whole tree */
+  /** What the user sees: the app subtree plus whatever a portal put on body (picker list, modal panel) */
   text(): string
   /** Find an element by visible text (exact match after trimming, innermost hit first) */
   byText(label: string): HTMLElement
@@ -102,6 +102,19 @@ export interface Mount {
   type(where: string, value: string): Promise<void>
   /** Pick one option of a select */
   select(where: string, value: string): Promise<void>
+  /**
+   * The labels a picker offers, in the order it lists them. A native `select` answers from its
+   * `option` children; a shared picker only mounts its listbox while open, so the harness opens it,
+   * reads the list and closes it again - the same words the user sees when they pull it down.
+   */
+  options(where: string): Promise<string[]>
+  /**
+   * What a picker currently answers with: the internal value and the label shown on screen. Both
+   * shapes are read the way the user sees them - a native `select` from its selected `option`,
+   * a shared picker from the trigger, which carries the label as its text and the value as
+   * `data-value`.
+   */
+  selected(where: string): { value: string; label: string }
   /** Find a control by name */
   field(name: string): HTMLElement | null
   key(keyName: string, target?: HTMLElement): Promise<void>
@@ -112,6 +125,7 @@ export interface Mount {
 }
 
 export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise<Mount> {
+  installDomGaps()
   const clip = installClipboard()
   if (opts.fake) w.airship = opts.fake
   if (opts.confirm !== undefined) {
@@ -122,23 +136,46 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
   const container = document.createElement('div')
   document.body.appendChild(container)
   let root: Root | null = createRoot(container)
+  // Radix parts (picker list, modal panel) render into portals appended to document.body, outside
+  // `container` — removing the container alone would leave them mounted for the next case.
+  const bodyBefore = new Set(Array.from(document.body.children))
+  /**
+   * The nodes the app appended to body since this mount: the portals. What the user sees is the
+   * container plus those, so every reader below searches (and reads) the union - a modal's sentence
+   * is on screen even though it lives outside the app's own subtree.
+   */
+  const surfaces = (): HTMLElement[] => [
+    container,
+    ...Array.from(document.body.children).filter((node): node is HTMLElement => !bodyBefore.has(node))
+  ]
+  /** Query the union the way a user sees it: the app subtree first, then whatever a portal added */
+  function query<T extends Element>(selector: string): T | null {
+    for (const surface of surfaces()) {
+      const hit = surface.querySelector<T>(selector)
+      if (hit) return hit
+    }
+    return null
+  }
+  function queryAll<T extends Element>(selector: string): T[] {
+    return surfaces().flatMap((surface) => Array.from(surface.querySelectorAll<T>(selector)))
+  }
 
   const mount: Mount = {
     container,
     fake: opts.fake ?? null,
     clipboard: clip,
-    text: () => container.textContent ?? '',
+    text: () => surfaces().map((surface) => surface.textContent ?? '').join(' '),
     html: () => container.innerHTML,
     has: (label) => matches(label).length > 0,
     byText: (label) => {
       const hit = matches(label)
-      if (hit.length === 0) throw new Error(`the UI does not show "${label}". visible text:\n${trim(container.textContent ?? '')}`)
+      if (hit.length === 0) throw new Error(`the UI does not show "${label}". visible text:\n${trim(mount.text())}`)
       return hit[0]!
     },
     allByText: (label) => matches(label),
     /** Click by CSS selector: a pure icon button has no visible text, so this is the only way */
     pressIn: async (selector: string) => {
-      const el = container.querySelector(selector)
+      const el = query(selector)
       if (!el) throw new Error(`no ${selector} in the UI. current HTML:\n${trim(container.innerHTML)}`)
       await act(async () => {
         el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
@@ -152,7 +189,7 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
      * "what the UI says after receiving a drop", not how a browser delivers the event.
      */
     dragOver: async (selector: string) => {
-      const el = container.querySelector(selector)
+      const el = query(selector)
       if (!el) throw new Error(`no ${selector} in the UI. current HTML:\n${trim(container.innerHTML)}`)
       await act(async () => {
         el.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
@@ -160,7 +197,7 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
       await mount.settle()
     },
     dropFiles: async (selector: string, files: File[]) => {
-      const el = container.querySelector(selector)
+      const el = query(selector)
       if (!el) throw new Error(`no ${selector} in the UI. current HTML:\n${trim(container.innerHTML)}`)
       await act(async () => {
         const ev = new Event('drop', { bubbles: true, cancelable: true })
@@ -185,22 +222,87 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
         el.dispatchEvent(new Event('input', { bubbles: true }))
       })
     },
+    /**
+     * Pick one option of a picker.
+     *
+     * Two shapes coexist while the apps migrate: a native `select` still gets the value setter plus a
+     * change event; the shared `SelectField` (Radix) opens its listbox in a portal on document.body,
+     * so the harness does what a pointer does — press the trigger, release on the option carrying
+     * `data-value`. A trigger that opens on keyboard only is covered by the Enter retry.
+     */
     select: async (where, value) => {
       const el = findField(where)
+      if (el instanceof HTMLSelectElement) {
+        await act(async () => {
+          const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
+          setter?.call(el, value)
+          el.dispatchEvent(new Event('change', { bubbles: true }))
+        })
+        await mount.settle()
+        return
+      }
+      const option = () =>
+        Array.from(document.querySelectorAll<HTMLElement>(`[role="option"][data-value="${value}"]`)).pop() ?? null
       await act(async () => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
-        setter?.call(el, value)
-        el.dispatchEvent(new Event('change', { bubbles: true }))
+        firePointer(el, 'pointerdown')
+      })
+      await mount.settle()
+      if (!option()) {
+        await act(async () => {
+          el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))
+        })
+        await mount.settle()
+      }
+      const item = option()
+      if (!item) {
+        throw new Error(
+          `select("${where}", "${value}"): no option with data-value="${value}" is reachable. ` +
+            `picker html:\n${trim(el.outerHTML)}\nportal html:\n${trim(document.body.innerHTML, 900)}`
+        )
+      }
+      await act(async () => {
+        // The item is clicked rather than pressed-and-released: Radix routes a release on an option
+        // through its own pointer bookkeeping, which a synthetic sequence does not fill the way a
+        // real drag does. The click path is the one the keyboard takes too.
+        item.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
       })
       await mount.settle()
     },
-    field: (name) => {
-      const byId = container.querySelector(`[data-test="${name}"]`)
-      if (byId) return byId as HTMLElement
-      return container.querySelector(`[aria-label="${name}"]`) as HTMLElement | null
+    options: async (where) => {
+      const el = findField(where)
+      if (el instanceof HTMLSelectElement) {
+        return Array.from(el.options).map((o) => (o.textContent ?? '').trim())
+      }
+      await act(async () => {
+        firePointer(el, 'pointerdown')
+      })
+      await mount.settle()
+      const read = () =>
+        Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).map((o) => (o.textContent ?? '').trim())
+      const labels = read()
+      // Close it again: an open listbox would leave its option words in the text the next assertion reads
+      await act(async () => {
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+      })
+      await mount.settle()
+      if (read().length > 0) {
+        await act(async () => {
+          firePointer(el, 'pointerdown')
+        })
+        await mount.settle()
+      }
+      return labels
     },
+    selected: (where) => {
+      const el = findField(where)
+      if (el instanceof HTMLSelectElement) {
+        return { value: el.value, label: (el.selectedOptions[0]?.textContent ?? '').trim() }
+      }
+      return { value: el.dataset.value ?? '', label: (el.textContent ?? '').trim() }
+    },
+    field: (name) => query<HTMLElement>(`[data-test="${name}"]`) ?? query<HTMLElement>(`[aria-label="${name}"]`),
     key: async (keyName, target) => {
-      const el = target ?? (container.querySelector('input') ?? container)
+      const el = target ?? (query('input') ?? container)
       await act(async () => {
         el.dispatchEvent(
           new KeyboardEvent('keydown', { key: keyName, code: keyName, bubbles: true, cancelable: true })
@@ -219,13 +321,16 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
       root?.unmount()
       root = null
       container.remove()
+      for (const node of Array.from(document.body.children)) {
+        if (!bodyBefore.has(node) && node.parentNode === document.body) node.remove()
+      }
     }
   }
 
   /** Find elements: exact match first, then containment; when one sentence hits several places, innermost first */
   function matches(label: string): HTMLElement[] {
     const wanted = label.trim()
-    const all = Array.from(container.querySelectorAll<HTMLElement>('*'))
+    const all = queryAll<HTMLElement>('*')
     const exact = all.filter((el) => visibleText(el) === wanted)
     if (exact.length > 0) return deepestFirst(exact)
     const partial = all.filter((el) => visibleText(el).includes(wanted))
@@ -249,9 +354,10 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
 
   function findField(where: string): HTMLElement {
     const el =
-      container.querySelector<HTMLElement>(`[placeholder="${where}"]`) ??
-      container.querySelector<HTMLElement>(`[aria-label="${where}"]`) ??
-      container.querySelector<HTMLElement>(`#${where}`)
+      query<HTMLElement>(`[data-test="${where}"]`) ??
+      query<HTMLElement>(`[placeholder="${where}"]`) ??
+      query<HTMLElement>(`[aria-label="${where}"]`) ??
+      query<HTMLElement>(`#${where}`)
     if (!el) throw new Error(`no input control found for "${where}". current HTML:\n${trim(container.innerHTML)}`)
     return el
   }
@@ -270,6 +376,38 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
   }
 
   return mount
+}
+
+/**
+ * jsdom gaps Radix needs: pointer capture and scrollIntoView are called by the listbox, and their
+ * absence (or jsdom's "not implemented" throw) would look like a broken component in every suite.
+ */
+function installDomGaps(): void {
+  const proto = Element.prototype as Element & {
+    hasPointerCapture?: (id: number) => boolean
+    setPointerCapture?: (id: number) => void
+    releasePointerCapture?: (id: number) => void
+  }
+  proto.hasPointerCapture = () => false
+  proto.setPointerCapture = () => {}
+  proto.releasePointerCapture = () => {}
+  proto.scrollIntoView = () => {}
+}
+
+/** One pointer press or release: jsdom may not carry PointerEvent, and React only needs the event name */
+function firePointer(el: EventTarget, type: 'pointerdown' | 'pointerup'): void {
+  const Ctor = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent
+  const ev = new Ctor(type, {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    buttons: type === 'pointerdown' ? 1 : 0
+  }) as Event & { pointerType?: string; pointerId?: number }
+  // Set unconditionally: a PointerEvent built without the option reports pointerType as an empty
+  // string, and Radix's picker only selects on release when it reads "mouse".
+  Object.defineProperty(ev, 'pointerType', { value: 'mouse', configurable: true })
+  Object.defineProperty(ev, 'pointerId', { value: 1, configurable: true })
+  el.dispatchEvent(ev)
 }
 
 function trim(s: string, max = 600): string {

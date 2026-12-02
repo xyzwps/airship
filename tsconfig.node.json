@@ -32,6 +32,7 @@
   "exclude": [
     "src/**/tests/**",
     "src/**/specs/**",
-    "src/**/__tests__/**"
+    "src/**/__tests__/**",
+    "src/shared/components/**"
   ]
 }

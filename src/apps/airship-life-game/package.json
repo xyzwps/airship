@@ -5,6 +5,7 @@
   "description": "Life Game: Conway's Game of Life on 100 / 200 / 300 grids",
   "type": "module",
   "devDependencies": {
+    "@airship/components": "*",
     "@airship/contract": "*",
     "@airship/sdk": "*",
     "@vitejs/plugin-react": "^6.2.1",

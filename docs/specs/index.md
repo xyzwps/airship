@@ -104,6 +104,7 @@ Verification tiers: **automated** = run by default under `just test`; **gated** 
 | prefix | covers | book | who touches it | verification |
 |---|---|---|---|---|
 | TD | Chinese text decoding (BOM → strict UTF-8 → GBK) | `textdecode.md` | Reader body text and FFmpeg subtitle decoding | automated |
+| CM | the shared base UI parts (picker and modal behaviour; the library owns no wording) | `components.md` | any app replacing a hand-drawn control | automated |
 
 ### SDK (`src/sdk/`)
 

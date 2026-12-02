@@ -100,12 +100,6 @@
   border-color: var(--dg-line);
 }
 
-.dagogo__settings .select {
-  background: var(--dg-surface);
-  border-color: var(--dg-line);
-  color: var(--dg-muted);
-}
-
 .dagogo__settings-row {
   display: flex;
   align-items: center;
@@ -262,24 +256,4 @@
 
 .dagogo__del:hover {
   color: #b3564e;
-}
-
-.dagogo__modal {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.4);
-  z-index: 40;
-}
-
-.dagogo__modal-card {
-  width: 420px;
-  max-width: calc(100vw - 60px);
-  padding: 18px 20px;
-  border-radius: 10px;
-  background: var(--dg-surface);
-  border: 1px solid var(--dg-line);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
-  color: var(--dg-ink);
 }

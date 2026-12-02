@@ -158,9 +158,7 @@ describe('Each reading mode builds its own command', () => {
   it('WL-007 the line count can only be picked from fixed tiers', async () => {
     const { fake } = stage()
     const m = await openLogs(fake)
-    const sel = m.field('Lines') as HTMLSelectElement
-
-    expect(Array.from(sel.options).map((o) => o.textContent)).toEqual([
+    expect(await m.options('Lines')).toEqual([
       'Last 100 lines',
       'Last 200 lines',
       'Last 500 lines',
@@ -168,7 +166,7 @@ describe('Each reading mode builds its own command', () => {
       'Last 2000 lines',
       'All'
     ])
-    expect(sel.value).toBe('200')
+    expect(m.selected('Lines').value).toBe('200')
     // the box offers nowhere to type a number: on the whole bar only the checkboxes are inputs
     const freeText = Array.from(m.container.querySelectorAll<HTMLInputElement>('.wsld__logbar input')).filter(
       (input) => input.type !== 'checkbox'

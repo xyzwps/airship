@@ -194,21 +194,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The settings panel overlays the current screen (shelf or reader) without unmounting it */
-.books-settings {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 24px 28px;
-  background: var(--bg);
-  color: var(--fg);
-}
-
+/* The settings view is a shared Dialog now (@airship/components draws the panel and the
+   backdrop); only the row layout inside it belongs to this sheet */
 .books-settings__row {
   display: flex;
   align-items: center;
@@ -221,7 +208,8 @@
   font-size: 12.5px;
 }
 
-.books-settings .select {
+/* The shared picker stretches to its row; the settings line keeps the width the native select had */
+.books-settings__row [data-field='select'] {
   max-width: 160px;
 }
 

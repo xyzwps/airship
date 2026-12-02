@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import { airshipCspPlugin } from '@airship/sdk/vite'
@@ -29,7 +30,9 @@ export default defineConfig({
     root: SRC,
     server: { host: '127.0.0.1', port: 5173, strictPort: true },
     resolve: { dedupe: DEDUPE },
-    plugins: [react(), airshipCspPlugin()],
+    // tailwindcss is inert for an app whose CSS never imports it, so one line covers the whole dev
+    // server: apps that use @airship/components get their utilities compiled from the shared entry.
+    plugins: [react(), tailwindcss(), airshipCspPlugin()],
     build: {
       rollupOptions: { input: appEntries }
     }

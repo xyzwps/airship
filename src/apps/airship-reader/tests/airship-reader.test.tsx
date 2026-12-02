@@ -619,8 +619,7 @@ describe('Reader speaks Chinese (the SDK language machinery, book lang.md)', () 
     expect(document.documentElement.lang).toBe('zh-CN')
     // And the settings view's language line shows 简体中文
     await m2.press('设置')
-    const sel = m2.field('语言') as HTMLSelectElement
-    expect(sel.selectedOptions[0]?.textContent).toBe('简体中文')
+    expect(m2.selected('语言').label).toBe('简体中文')
     m2.unmount()
   })
 })
@@ -685,7 +684,7 @@ describe('The settings view lives inside the app', () => {
     await m2.settle()
     expect(document.documentElement.dataset.theme).toBe('dark')
     await m2.press('Settings')
-    expect((m2.field('Theme') as HTMLSelectElement).value).toBe('dark')
+    expect(m2.selected('Theme').value).toBe('dark')
     m2.unmount()
   })
 })

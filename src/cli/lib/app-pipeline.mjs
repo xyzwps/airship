@@ -14,7 +14,7 @@
  * icon.ico fails loudly; a package "wearing the runtime's taskbar icon" is never let through.
  */
 
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import { build, createServer } from 'vite'
@@ -40,6 +40,25 @@ export function locateApp(projectRoot) {
   )
 }
 
+/**
+ * Tailwind runs only for an app that declared @airship/components in its own package.json: without
+ * the declaration a project's CSS is passed through untouched, so the bytes an author already
+ * reviewed stay the bytes they get. Read lazily — a project that never uses the component library
+ * never needs @tailwindcss/vite installed.
+ */
+async function tailwindPlugins(...pkgDirs) {
+  for (const dir of pkgDirs) {
+    const file = join(dir, 'package.json')
+    if (!existsSync(file)) continue
+    const manifest = JSON.parse(readFileSync(file, 'utf8'))
+    if ('@airship/components' in (manifest.devDependencies ?? {})) {
+      const { default: tailwindcss } = await import('@tailwindcss/vite')
+      return [tailwindcss()]
+    }
+  }
+  return []
+}
+
 /** One build: vite runs with an inline config; projects are not required to carry a vite.config. The id is injected via define to the SDK host (the package's window identity) */
 async function buildApp(appDir, outDir, id) {
   const { default: react } = await import('@vitejs/plugin-react')
@@ -54,7 +73,7 @@ async function buildApp(appDir, outDir, id) {
       // two copies of react inside one package blow up the hooks immediately
       dedupe: ['react', 'react-dom', 'react/jsx-runtime']
     },
-    plugins: [react(), airshipCspPlugin()],
+    plugins: [react(), ...(await tailwindPlugins(appDir)), airshipCspPlugin()],
     build: {
       outDir,
       emptyOutDir: true,
@@ -158,6 +177,7 @@ export async function runDev({ projectRoot, id, port = 5177, packagesOut = 'dist
     configFile: false,
     root: projectRoot,
     logLevel: 'warn',
+    plugins: [...(await tailwindPlugins(projectRoot, appDir))],
     server: { host: '127.0.0.1', port, strictPort: true }
   })
   await server.listen()

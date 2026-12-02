@@ -4,6 +4,15 @@ import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useD
 import { IconButton } from '@airship/sdk'
 import { useAppAutotest } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  SelectField
+} from '@airship/components'
 import { version as appVersion } from './package.json'
 import type { AppApi } from '@airship/contract'
 import {
@@ -92,28 +101,23 @@ async function readMeta(api: AppApi, path: string, size: number, fallbackTitle: 
   }
 }
 
-/** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch({ className = 'select' }: { className?: string }) {
+/** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002). */
+function LangSwitch() {
   const { mode, lang, setMode } = useLang()
   return (
-    <select
-      className={className}
-      aria-label={LANG_LABEL[lang]}
-      title={LANG_LABEL[lang]}
+    <SelectField
+      label={LANG_LABEL[lang]}
       value={mode}
-      onChange={(e) => setMode(e.target.value as LangMode)}
-    >
-      {LANG_MODES.map((m) => (
-        <option key={m} value={m}>
-          {LANG_MODE_LABEL[lang][m]}
-        </option>
-      ))}
-    </select>
+      onChange={(next) => setMode(next as LangMode)}
+      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
+    />
   )
 }
 
-/** The in-app settings view: an overlay inside the current screen (no window, no route), so the
- * reader underneath keeps its position. Language lives here now — the two headers only carry the entry. */
+/** The in-app settings view: a modal panel over the current screen (shelf or reader), so the
+ * reader underneath keeps its position — `@airship/components` Dialog, its own close control
+ * never drawn (BK-036 leaves through 「Back」 only). Language lives here now — the two headers
+ * only carry the entry. */
 function SettingsPanel({
   t,
   onClose
@@ -123,35 +127,37 @@ function SettingsPanel({
 }): JSX.Element {
   const { mode, setMode } = useTheme()
   return (
-    <div className="books-settings">
-      <div className="books-settings__row">
-        <span className="books-settings__label">{t('settings.language')}</span>
-        <LangSwitch />
-      </div>
-      <div className="books-settings__row">
-        <span className="books-settings__label">{t('settings.theme')}</span>
-        {/* The options are the SDK's shared theme words, kept as the host titlebar speaks them */}
-        <select
-          className="select"
-          aria-label={t('settings.theme')}
-          title={t('settings.theme')}
-          value={mode}
-          onChange={(e) => setMode(e.target.value as ThemeMode)}
-        >
-          {THEME_ORDER.map((m) => (
-            <option key={m} value={m}>
-              {THEME_LABEL[m]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="books-settings__row">
-        <span className="books-settings__label">{t('settings.version', { version: appVersion })}</span>
-      </div>
-      <button type="button" className="btn btn--ghost" onClick={onClose}>
-        {t('settings.back')}
-      </button>
-    </div>
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('btn.settings')}</DialogTitle>
+        </DialogHeader>
+        <div className="books-settings__row">
+          <span className="books-settings__label">{t('settings.language')}</span>
+          <LangSwitch />
+        </div>
+        <div className="books-settings__row">
+          <span className="books-settings__label">{t('settings.theme')}</span>
+          {/* The options are the SDK's shared theme words, kept as the host titlebar speaks them */}
+          <SelectField
+            label={t('settings.theme')}
+            value={mode}
+            onChange={(next) => setMode(next as ThemeMode)}
+            options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
+          />
+        </div>
+        <div className="books-settings__row">
+          <span className="books-settings__label">{t('settings.version', { version: appVersion })}</span>
+        </div>
+        <DialogFooter>
+          <DialogClose asChild>
+            <button type="button" className="btn btn--ghost">
+              {t('settings.back')}
+            </button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

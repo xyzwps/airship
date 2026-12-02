@@ -423,7 +423,7 @@ describe('While pulling there is a visible card, and its clock really runs', () 
 
   const cardStatus = (m: Mount): string => m.field('images-card-status')?.textContent ?? ''
   const cardLines = (m: Mount): string[] =>
-    Array.from(m.container.querySelectorAll('[data-test="images-card-output"] p')).map((p) => p.textContent ?? '')
+    Array.from(m.field('images-card-output')?.querySelectorAll('p') ?? []).map((p) => p.textContent ?? '')
 
   /** Parked at the "pull in progress" beat: reference typed, process started, card open */
   async function pulling(): Promise<{ fake: TestAirship; m: Mount; ctl: JobCtl }> {
@@ -588,10 +588,7 @@ describe('While pulling there is a visible card, and its clock really runs', () 
     const refreshed = imagesCalls(fake).length
     expect(okBar(m)).toBe(`${BUSY} is already up to date`)
 
-    const panel = m.container.querySelector('.wsld__modal-panel')
-    await act(async () => {
-      panel?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    })
+    await m.key('Escape')
     expect(m.field('images-card-status')).toBeNull()
     expect(imagesCalls(fake)).toHaveLength(refreshed)
     expect(okBar(m)).toBe(`${BUSY} is already up to date`)

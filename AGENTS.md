@@ -54,6 +54,10 @@ src/scaffold           create-airship-app    npm 手脚架（npx create-airship-
                                              模板里 `__APP_ID__` 与 `__APP_NAME__` 是渲染位；不参与 casecov
 src/shared/contract    @airship/contract     契约、清单类型、拒绝措辞、注册与包形状的规矩
 src/shared/textdecode  @airship/textdecode   中文解码
+src/shared/components  @airship/components   八个应用共用的基础 UI 件（shadcn/ui 源件 + Radix 行为 + Tailwind 样式）：
+                                             样式只借 SDK 那份 CSS 变量，不另发调色板；**库内零文案**——可见与无障碍措辞
+                                             一律由应用从自家 `lang.ts` 传 props，故它不 import `@airship/sdk`
+                                             私有包（不在 npm 发布线上），册子见 `src/shared/components/specs/components.md`
 ```
 
 根 `package.json` 只声明 `workspaces`，**没有 scripts**；每个包的 `package.json` 里 SDK 与 react 记在
@@ -165,6 +169,12 @@ Node 脚本走软链读的就是那份 JS；这两区**源码里**的相对 impo
 教训有两条：替身窗口写过 `setAppUserModelId`（BrowserWindow 上根本没有这个方法），用例绿着而真机没生效（TD-001）；
 `window.x?.()` 这种可选链会把"方法不存在"吞成静默空操作——缺什么要喊出来，别默默跳过。
 jsdom 没有 2D canvas：画布类判据只断言文字、状态与几何数字，"真画出来了"归 `just shot`。
+工装把 Radix 的 portal 当屏上内容读：`text()` / `has()` / `press()` / `field()` 找的是应用子树**加上**挂到 `document.body` 的
+弹层（选择列表、模态面板），所以换成 `@airship/components` 的模态不需要改用例判据；`unmount()` 把这些弹层一并清掉，
+漏清会让下一个用例读到上一个模态的文本。
+读下拉有两把公共手法（原生 `select` 与共享 picker 都答得出）：`m.options(where)` 列出它给的全部措辞（打开列表读完再关上），
+`m.selected(where)` 给当前那档的 `{ value, label }`。判据里出现 `sel.options` / `selectedOptions` / `.value` 就是把控件形状写进了用例，
+迁移时换成这两把手法即可——**字面量与所断言的可观察事实一字不动**。
 整面 `vi.mock('@airship/sdk', ...)` 会把 SDK 的其他导出一起抹掉（踩过：`useTheme` 凭空不见），
 要部分替换就用 `vi.mock('@airship/sdk', async (importOriginal) => ({ ...(await importOriginal()), ... }))`。
 

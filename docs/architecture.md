@@ -52,6 +52,7 @@ The code splits into five areas, and the direction must never flip (see §4):
 | `src/apps/<id>` | `@airship/<id>` | the eight apps, each self-owning its `index.html` + `main.tsx` |
 | `src/shared/contract` | `@airship/contract` | contracts, manifest types, refusal wording, registration and package-shape rules |
 | `src/shared/textdecode` | `@airship/textdecode` | Chinese text decoding |
+| `src/shared/components` | `@airship/components` | the base UI parts the apps share (vendored shadcn/ui sources over Radix, Tailwind utilities whose colors point at the SDK's CSS variables); private, and it owns no wording |
 
 ## 2. Seven invariants
 
@@ -200,6 +201,7 @@ Apps (src/apps/<id>)  ──depends──▶  SDK (src/sdk)  ──depends──
        │                            │                            ▲
        └──────depends───────────────┴────────────────────────────┘
                                     │
+        Apps also depend on ─▶ Shared pkg (components) ──styling only──▶ SDK's CSS variables
                   Shared pkg (textdecode) ──depends──▶ Contract
 runtime (src/runtime) ──depends──▶ Contract + SDK (the one host DOM)
 ```

@@ -5,6 +5,7 @@
   "description": "WSLD: container and image views over wslc",
   "type": "module",
   "devDependencies": {
+    "@airship/components": "*",
     "@airship/contract": "*",
     "@airship/sdk": "*",
     "@vitejs/plugin-react": "^6.2.1",

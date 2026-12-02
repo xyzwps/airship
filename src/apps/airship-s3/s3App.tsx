@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
 import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useAppAutotest, useDict, useLang, useTheme, type LangMode, type ThemeMode } from '@airship/sdk'
+import { SelectField } from '@airship/components'
 import { Icon } from '@iconify/react'
 import { version as appVersion } from './package.json'
 import './icons.ts'
@@ -75,23 +76,15 @@ import './airship-s3.css'
  * shown verbatim), never as finished text.
  */
 /** This app draws its own language switcher (shown inside the settings view); the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch({ className = 'select', id }: { className?: string; id?: string }) {
+function LangSwitch() {
   const { mode, lang, setMode } = useLang()
   return (
-    <select
-      className={className}
-      id={id}
-      aria-label={LANG_LABEL[lang]}
-      title={LANG_LABEL[lang]}
+    <SelectField
+      label={LANG_LABEL[lang]}
       value={mode}
-      onChange={(e) => setMode(e.target.value as LangMode)}
-    >
-      {LANG_MODES.map((m) => (
-        <option key={m} value={m}>
-          {LANG_MODE_LABEL[lang][m]}
-        </option>
-      ))}
-    </select>
+      onChange={(next) => setMode(next as LangMode)}
+      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
+    />
   )
 }
 
@@ -907,32 +900,26 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
             aria-modal="true"
             aria-label={t('btn.settings')}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setSettingsOpen(false)
+              // 当下拉开着的语言/主题列表会先吃掉 Escape（原生事件已被 preventDefault），
+              // 那时只关列表、不关设置视图
+              if (e.key === 'Escape' && !e.nativeEvent.defaultPrevented) setSettingsOpen(false)
             }}
           >
             <div className="s3__card s3__settings">
               <p className="s3__card-title">{t('btn.settings')}</p>
               <div className="s3__fields">
                 <div className="s3__field">
-                  <label htmlFor="s3-set-language">{t('set.language')}</label>
-                  <LangSwitch id="s3-set-language" />
+                  <label>{t('set.language')}</label>
+                  <LangSwitch />
                 </div>
                 <div className="s3__field">
-                  <label htmlFor="s3-set-theme">{t('set.theme')}</label>
-                  <select
-                    className="select"
-                    id="s3-set-theme"
-                    aria-label={t('set.theme')}
-                    title={t('set.theme')}
+                  <label>{t('set.theme')}</label>
+                  <SelectField
+                    label={t('set.theme')}
                     value={themeMode}
-                    onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
-                  >
-                    {THEME_ORDER.map((m) => (
-                      <option key={m} value={m}>
-                        {THEME_LABEL[m]}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(next) => setThemeMode(next as ThemeMode)}
+                    options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
+                  />
                 </div>
               </div>
               {/* The number is read from this app's own package.json at build time — never hand-copied (OS-071) */}

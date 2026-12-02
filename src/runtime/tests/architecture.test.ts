@@ -126,7 +126,7 @@ function appTarget(file: string, spec: string): string | null {
 function areaTarget(file: string, spec: string): string | null {
   if (spec.startsWith('@airship/runtime')) return 'runtime'
   if (spec.startsWith('@airship/sdk')) return 'sdk'
-  if (spec.startsWith('@airship/contract') || spec.startsWith('@airship/textdecode'))
+  if (spec.startsWith('@airship/contract') || spec.startsWith('@airship/textdecode') || spec.startsWith('@airship/components'))
     return 'shared'
   const resolved = resolveSpec(file, spec)
   if (!resolved) return null
@@ -210,6 +210,7 @@ describe('apps import only the SDK and the contract layer (§4 / I-6)', () => {
       join(SRC, 'cli', 'package.json'),
       join(SRC, 'shared', 'contract', 'package.json'),
       join(SRC, 'shared', 'textdecode', 'package.json'),
+      join(SRC, 'shared', 'components', 'package.json'),
       ...discoveredAppIds().map((id) => join(APPS_DIR, id, 'package.json'))
     ]
     for (const file of expected) {
@@ -300,7 +301,7 @@ describe('dependency direction (§4 / I-1)', () => {
         const resolved = resolveSpec(file, spec)
         const ownPkgDir = `${SHARED_P}/${ownPkg}`
         const relativeEscape = resolved !== null && !resolved.startsWith(ownPkgDir + '/') && !resolved.startsWith(SHARED_P + '/contract')
-        const namedIntoSharedDeep = /^@airship\/(contract|textdecode)\//.test(spec)
+        const namedIntoSharedDeep = /^@airship\/(contract|textdecode|components)\//.test(spec)
         if (intoApp || intoRuntime || relativeEscape || namedIntoSharedDeep) violations.push(`${srcPosix(file)} → ${spec}`)
       }
     }

@@ -5,6 +5,7 @@
   "description": "Reader: a local EPUB and MOBI reader",
   "type": "module",
   "devDependencies": {
+    "@airship/components": "*",
     "@airship/contract": "*",
     "@airship/sdk": "*",
     "@airship/textdecode": "*",

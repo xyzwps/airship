@@ -206,20 +206,6 @@ async function pastGrace(m: Mount): Promise<void> {
 
 const command = (m: Mount): string => (m.container.querySelector('.vcp__cmd') as HTMLElement).textContent ?? ''
 
-/** Find a select by "which option this field contains" and pick one: pass either the visible text or the option value */
-async function chooseBy(m: Mount, oneOf: string, value: string): Promise<void> {
-  const select = [...m.container.querySelectorAll('select')].find((el) =>
-    [...el.querySelectorAll('option')].some((o) => o.value === oneOf || o.textContent === oneOf)
-  ) as HTMLSelectElement | undefined
-  if (!select) throw new Error(`No select containing "${oneOf}" on the UI`)
-  await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
-    setter?.call(select, value)
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await m.settle()
-}
-
 describe('Opening a file: the UI reads out what ffmpeg says', () => {
   it('VC-001 Probing asks ffmpeg one question: -hide_banner -i <file>', async () => {
     const { fake, api, calls } = rig()
@@ -286,14 +272,14 @@ describe('Opening a file: the UI reads out what ffmpeg says', () => {
     expect(field()).toBe(OUT)
 
     // Switch container → the extension follows
-    await chooseBy(m, 'mp4', 'mkv')
+    await m.select('Container', 'mkv')
     expect(field()).toBe('T:/media/4k_demo.mkv')
 
     // After a hand-typed name the stem is never overwritten again, but a container swap still swaps the extension
     await setPath(m, 'T:/media/我起的名字.mkv')
     await pressToggle(m, 0)
     expect(field()).toBe('T:/media/我起的名字.mkv')
-    await chooseBy(m, 'mkv', 'mp4')
+    await m.select('Container', 'mp4')
     expect(field()).toBe('T:/media/我起的名字.mp4')
     m.unmount()
   })
@@ -371,7 +357,7 @@ describe('Command, checks and fixes all on one screen', () => {
     const m = await mount(api, fake)
     await openVideo(m)
     await pressToggle(m, 0)
-    await chooseBy(m, 'libsvtav1', 'copy')
+    await m.select('Video codec', 'copy')
 
     expect(command(m)).toContain('-c:v copy')
     expect(m.text()).toContain('video codec cannot be "copy"')
@@ -754,16 +740,9 @@ describe('Processing chain: an off row shows no trailing controls; scale has onl
 })
 
 describe('Codec options each carry their own "how to choose"', () => {
-  const selectWith = (m: Mount, oneValue: string): HTMLSelectElement =>
-    [...m.container.querySelectorAll('select')].find((el) =>
-      [...el.querySelectorAll('option')].some((o) => o.value === oneValue)
-    ) as HTMLSelectElement
-
   /** Read one option table against the UI: every option is "codec name · trade-off", none missing, nothing changed */
-  function checkNotes(m: Mount, oneValue: string, list: Array<{ v: string; note: string }>): void {
-    expect([...selectWith(m, oneValue).options].map((o) => o.textContent ?? '')).toEqual(
-      list.map((c) => `${c.v} · ${c.note}`)
-    )
+  async function checkNotes(m: Mount, field: string, list: Array<{ v: string; note: string }>): Promise<void> {
+    expect(await m.options(field)).toEqual(list.map((c) => `${c.v} · ${c.note}`))
   }
 
   it('VC-085 Every video and audio codec option is followed by its trade-off, and the chosen one reads it inside the box too', async () => {
@@ -771,19 +750,17 @@ describe('Codec options each carry their own "how to choose"', () => {
     const m = await mount(api, fake)
     await openVideo(m)
 
-    checkNotes(m, 'hevc_nvenc', VCODECS)
-    checkNotes(m, 'libopus', ACODECS)
+    await checkNotes(m, 'Video codec', VCODECS)
+    await checkNotes(m, 'Audio', ACODECS)
 
     // The selected option also carries that segment inside the box
-    await chooseBy(m, 'copy', 'copy')
-    const v = selectWith(m, 'hevc_nvenc')
-    expect(v.value).toBe('copy')
-    expect(v.selectedOptions[0]?.textContent).toContain('without re-encoding')
+    await m.select('Video codec', 'copy')
+    expect(m.selected('Video codec').value).toBe('copy')
+    expect(m.selected('Video codec').label).toContain('without re-encoding')
 
-    await chooseBy(m, 'libopus', 'libopus')
-    const a = selectWith(m, 'libopus')
-    expect(a.value).toBe('libopus')
-    expect(a.selectedOptions[0]?.textContent).toContain('older devices and mp4')
+    await m.select('Audio', 'libopus')
+    expect(m.selected('Audio').value).toBe('libopus')
+    expect(m.selected('Audio').label).toContain('older devices and mp4')
     m.unmount()
   })
 })
@@ -835,10 +812,8 @@ describe('Language switcher: the UI speaks English or Simplified Chinese', () =>
     expect(card?.textContent).toContain('它做什么')
     expect(card?.textContent).toContain('1080p 或 2160p')
 
-    const option = [...m.container.querySelectorAll('option')].find(
-      (o) => (o.textContent ?? '').startsWith('libx264 ·')
-    )
-    expect(option?.textContent).toBe('libx264 · CPU 编码，兼容性最好')
+    const zhOption = (await m.options('视频编码')).find((label) => label.startsWith('libx264 ·'))
+    expect(zhOption).toBe('libx264 · CPU 编码，兼容性最好')
     m.unmount()
   })
 
@@ -868,8 +843,7 @@ describe('Settings view: language, theme and the app version', () => {
 
     expect(m.has('Language')).toBe(true)
     expect(m.has('Theme')).toBe(true)
-    const themeSelect = m.field('Theme') as HTMLSelectElement
-    expect([...themeSelect.options].map((o) => o.textContent)).toEqual(['Follow system', 'Dark', 'Light'])
+    expect(await m.options('Theme')).toEqual(['Follow system', 'Dark', 'Light'])
     expect(m.text()).toContain(`Version ${pkgVersion}`)
 
     await m.select('Language', 'zh')
@@ -878,11 +852,7 @@ describe('Settings view: language, theme and the app version', () => {
     expect(m.has('返回')).toBe(true)
     expect(m.text()).toContain(`版本 ${pkgVersion}`)
     // The three theme names are the host's own words: they stay English in a Chinese UI
-    expect([...(m.field('主题') as HTMLSelectElement).options].map((o) => o.textContent)).toEqual([
-      'Follow system',
-      'Dark',
-      'Light'
-    ])
+    expect(await m.options('主题')).toEqual(['Follow system', 'Dark', 'Light'])
 
     // One button returns to the main screen
     await m.press('返回')

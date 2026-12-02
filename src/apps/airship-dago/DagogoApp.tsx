@@ -13,6 +13,15 @@ import {
 } from '@airship/sdk'
 import { useAppAutotest } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  SelectField
+} from '@airship/components'
 import type { AppApi } from '@airship/contract'
 import type { Lang } from '@airship/sdk'
 import { renderTrayIcon } from '@airship/sdk'
@@ -52,22 +61,15 @@ import './airship-dago.css'
 type Msg = { key: string; vars?: Record<string, unknown>; count?: number } | { raw: string }
 
 /** This app draws its own language switcher (lives in the settings view); the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch({ className = 'select' }: { className?: string }) {
+function LangSwitch() {
   const { mode, lang, setMode } = useLang()
   return (
-    <select
-      className={className}
-      aria-label={LANG_LABEL[lang]}
-      title={LANG_LABEL[lang]}
+    <SelectField
+      label={LANG_LABEL[lang]}
       value={mode}
-      onChange={(e) => setMode(e.target.value as LangMode)}
-    >
-      {LANG_MODES.map((m) => (
-        <option key={m} value={m}>
-          {LANG_MODE_LABEL[lang][m]}
-        </option>
-      ))}
-    </select>
+      onChange={(next) => setMode(next as LangMode)}
+      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
+    />
   )
 }
 
@@ -382,19 +384,12 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
             </div>
             <div className="dagogo__settings-row">
               <span className="dagogo__settings-label">{t('set.theme')}</span>
-              <select
-                className="select"
-                aria-label={t('set.theme')}
-                title={t('set.theme')}
+              <SelectField
+                label={t('set.theme')}
                 value={themeMode}
-                onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
-              >
-                {THEME_ORDER.map((m) => (
-                  <option key={m} value={m}>
-                    {THEME_LABEL[m]}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => setThemeMode(next as ThemeMode)}
+                options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
+              />
             </div>
             <div className="dagogo__settings-row">
               <span className="dagogo__settings-label">{t('set.version', { version: appVersion })}</span>
@@ -497,29 +492,32 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
         )}
       </div>
 
-      {editingTask && (
-        <div className="dagogo__modal" onClick={() => setEditingTask(null)}>
-          <div className="dagogo__modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="card__title">{t('btn.edit')}</div>
-            <input
-              className="input"
-              style={{ width: '100%' }}
-              value={editDraft}
-              autoFocus
-              onChange={(e) => setEditDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && saveEdit()}
-            />
-            <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn--ghost" onClick={() => setEditingTask(null)}>
+      {/* Edit dialog: outside click / Escape / Cancel all mean "drop the edit", the old overlay's semantics */}
+      <Dialog open={editingTask !== null} onOpenChange={(open) => !open && setEditingTask(null)}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{t('btn.edit')}</DialogTitle>
+          </DialogHeader>
+          <input
+            className="input"
+            style={{ width: '100%' }}
+            value={editDraft}
+            autoFocus
+            onChange={(e) => setEditDraft(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && saveEdit()}
+          />
+          <DialogFooter>
+            <DialogClose asChild>
+              <button type="button" className="btn btn--ghost">
                 {t('btn.cancel')}
               </button>
-              <button type="button" className="btn btn--primary" disabled={!editDraft.trim()} onClick={saveEdit}>
-                {t('btn.save')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </DialogClose>
+            <button type="button" className="btn btn--primary" disabled={!editDraft.trim()} onClick={saveEdit}>
+              {t('btn.save')}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

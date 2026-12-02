@@ -1,4 +1,5 @@
 import { IconButton } from '@airship/sdk'
+import { Dialog, DialogClose, DialogContent } from '@airship/components'
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { jobEvent, loadImages, nextJobId, pullArgs, rmiArgs, type WslcChunk, type WslcExit, type WslcRunner } from './cli'
 import { cleanWslcError, errorMessage, isRemovalConflict, pullIsUpToDate, type RawImage } from './parse'
@@ -374,17 +375,17 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
       <div className="wsld__footer hint">{t('images.footer')}</div>
 
       {card !== null && (
-        <div className="wsld__modal">
-          {/* Clicking the outer layer does not dismiss: this round's timer and output are being watched — a stray click must not erase them */}
-          <div className="wsld__modal-backdrop" />
-          <section
+        /* One shared modal layer over the Images page: Escape hands the close back through
+           onOpenChange (IM-048), an outside click is refused — this round's timer and output are being
+           watched, so a stray click must not erase them (IM-040~047). No corner close button is drawn:
+           the card has always closed through its own "Close" (CM-006 leaves it to the app's wording). */
+        <Dialog open onOpenChange={(next) => !next && setCard(null)}>
+          <DialogContent
             className="wsld__modal-panel"
-            role="dialog"
-            aria-modal="true"
             aria-label={t('card.aria')}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setCard(null)
-            }}
+            aria-describedby={undefined}
+            onPointerDownOutside={(e) => e.preventDefault()}
+            onInteractOutside={(e) => e.preventDefault()}
           >
             <header className="wsld__card-head row">
               <span className="wsld__card-title">{t('card.title', { reference: card.reference })}</span>
@@ -394,9 +395,11 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
                   {t('btn.cancel')}
                 </button>
               )}
-              <button type="button" className="btn" data-test="images-card-close" onClick={() => setCard(null)}>
-                {t('btn.close')}
-              </button>
+              <DialogClose asChild>
+                <button type="button" className="btn" data-test="images-card-close">
+                  {t('btn.close')}
+                </button>
+              </DialogClose>
             </header>
             <p className="wsld__card-line mono" data-test="images-card-command">
               {card.command}
@@ -414,8 +417,8 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
                 card.lines.map((line, index) => <p key={index}>{line}</p>)
               )}
             </div>
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   )

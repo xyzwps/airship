@@ -378,9 +378,8 @@ describe('The settings view (LF-034 / LF-035 / LF-036)', () => {
     const m = await mountUi(<LifeApp />, { fake })
     await m.settle()
     await openSettings(m)
-    const sel = m.field('theme-mode') as HTMLSelectElement
     // The three choices are the SDK's own words, listed in the titlebar's order, in every language
-    expect(Array.from(sel.options).map((o) => o.textContent)).toEqual(['Follow system', 'Dark', 'Light'])
+    expect(await m.options('theme-mode')).toEqual(['Follow system', 'Dark', 'Light'])
     await m.select('Theme', 'light')
     expect(document.documentElement.dataset.theme).toBe('light')
     await m.select('Theme', 'dark')

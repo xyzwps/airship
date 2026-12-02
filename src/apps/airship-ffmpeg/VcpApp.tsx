@@ -14,6 +14,14 @@ import {
   type ThemeMode
 } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  SelectField
+} from '@airship/components'
 import { version as appVersion } from './package.json'
 import { Help } from './HelpTip'
 import { speak, speakJoin, STR, type Msg } from './lang'
@@ -65,22 +73,15 @@ import './airship-ffmpeg.css'
  * translated at display time with speak()/speakJoin() — the ffmpeg command line itself is never touched.
  */
 /** Language switcher inside the settings view; the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch({ className = 'select' }: { className?: string }) {
+function LangSwitch(): JSX.Element {
   const { mode, lang, setMode } = useLang()
   return (
-    <select
-      className={className}
-      aria-label={LANG_LABEL[lang]}
-      title={LANG_LABEL[lang]}
+    <SelectField
+      label={LANG_LABEL[lang]}
       value={mode}
-      onChange={(e) => setMode(e.target.value as LangMode)}
-    >
-      {LANG_MODES.map((m) => (
-        <option key={m} value={m}>
-          {LANG_MODE_LABEL[lang][m]}
-        </option>
-      ))}
-    </select>
+      onChange={(next) => setMode(next as LangMode)}
+      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
+    />
   )
 }
 
@@ -88,35 +89,31 @@ function LangSwitch({ className = 'select' }: { className?: string }) {
 function SettingsView({ theme, onBack }: { theme: { mode: ThemeMode; setMode: (mode: ThemeMode) => void }; onBack(): void }): JSX.Element {
   const { t } = useDict(STR)
   return (
-    <div className="vcp__settings">
-      <section className="card vcp__settings-card">
-        <h2 className="card__title">{t('set.title')}</h2>
+    <Dialog open onOpenChange={(next) => !next && onBack()}>
+      <DialogContent className="vcp__settings-card" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{t('set.title')}</DialogTitle>
+        </DialogHeader>
         <div className="field-grid">
           <label>{t('set.lang')}</label>
           <LangSwitch />
           <label>{t('set.theme')}</label>
-          {/* The three mode names are the host's own words (titlebar vocabulary), never re-translated here */}
-          <select
-            className="select"
-            aria-label={t('set.theme')}
-            title={t('set.theme')}
+          {/* The three mode names are the host's own words (titlebar vocabulary), never re-translated here. */}
+          <SelectField
+            label={t('set.theme')}
             value={theme.mode}
-            onChange={(e) => theme.setMode(e.target.value as ThemeMode)}
-          >
-            {THEME_ORDER.map((mode) => (
-              <option key={mode} value={mode}>{THEME_LABEL[mode]}</option>
-            ))}
-          </select>
+            onChange={(next) => theme.setMode(next as ThemeMode)}
+            options={THEME_ORDER.map((mode) => ({ value: mode, label: THEME_LABEL[mode] }))}
+          />
           <div className="vcp__settings-version">{t('set.version', { version: appVersion })}</div>
         </div>
-        <div className="row">
-          <span className="spacer" />
+        <DialogFooter>
           <button type="button" className="btn" aria-label={t('btn.back')} onClick={onBack}>
             {t('btn.back')}
           </button>
-        </div>
-      </section>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -925,11 +922,15 @@ function ProcessPanel({ s, mut }: PanelProps): JSX.Element {
             <>
               <input className="input" value={s.text.t} onChange={(e) => mut((st) => void (st.text.t = e.target.value))} />
               <input className="input vcp__num" type="number" value={s.text.size} onChange={(e) => mut((st) => void (st.text.size = Number(e.target.value)))} />
-              <select className="select" value={s.text.pos} onChange={(e) => mut((st) => void (st.text.pos = e.target.value))}>
-                {(['Bottom right', 'Bottom left', 'Top right', 'Top left'] as const).map((p) => (
-                  <option key={p} value={p}>{t(`pos.${{ 'Bottom right': 'br', 'Bottom left': 'bl', 'Top right': 'tr', 'Top left': 'tl' }[p]}`)}</option>
-                ))}
-              </select>
+              <SelectField
+                label={t('help.text.title')}
+                value={s.text.pos}
+                onChange={(next) => mut((st) => void (st.text.pos = next))}
+                options={(['Bottom right', 'Bottom left', 'Top right', 'Top left'] as const).map((p) => ({
+                  value: p,
+                  label: t(`pos.${{ 'Bottom right': 'br', 'Bottom left': 'bl', 'Top right': 'tr', 'Top left': 'tl' }[p]}`)
+                }))}
+              />
             </>
           )}
         </div>
@@ -949,27 +950,23 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
           <label>{t('help.container.title')}</label>
           <Help k="container" />
         </div>
-        <select
-          className="select"
+        <SelectField
+          label={t('help.container.title')}
           value={o.container}
-          onChange={(e) =>
-            mut((st) => void (st.out.container = e.target.value))
-          }
-        >
-          {['mp4', 'mkv', 'mov', 'webm'].map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
+          onChange={(next) => mut((st) => void (st.out.container = next))}
+          options={['mp4', 'mkv', 'mov', 'webm'].map((c) => ({ value: c, label: c }))}
+        />
 
         <div className="field-label">
           <label>{t('help.vcodec.title')}</label>
           <Help k="vcodec" />
         </div>
-        <select className="select" value={o.vcodec} onChange={(e) => mut((st) => void (st.out.vcodec = e.target.value))}>
-          {VCODECS.map((c) => (
-            <option key={c.v} value={c.v}>{`${c.v} · ${t(`vc.${c.v}`)}`}</option>
-          ))}
-        </select>
+        <SelectField
+          label={t('help.vcodec.title')}
+          value={o.vcodec}
+          onChange={(next) => mut((st) => void (st.out.vcodec = next))}
+          options={VCODECS.map((c) => ({ value: c.v, label: `${c.v} · ${t(`vc.${c.v}`)}` }))}
+        />
 
         <div className="field-label">
           <label>{t('help.crf.title')}</label>
@@ -978,11 +975,14 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
         <div className="row">
           <span className="hint">{t('lbl.crf')}</span>
           <input className="input vcp__num" value={o.crf} onChange={(e) => mut((st) => void (st.out.crf = e.target.value))} />
-          <select className="select" value={o.preset} onChange={(e) => mut((st) => void (st.out.preset = e.target.value))}>
-            {['ultrafast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow'].map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
+          <SelectField
+            label={t('help.crf.title')}
+            value={o.preset}
+            onChange={(next) => mut((st) => void (st.out.preset = next))}
+            options={(['ultrafast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow'] as const).map(
+              (p) => ({ value: p, label: p })
+            )}
+          />
         </div>
 
         <div className="field-label">
@@ -990,11 +990,12 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
           <Help k="acodec" />
         </div>
         <div className="row">
-          <select className="select" value={o.acodec} onChange={(e) => mut((st) => void (st.out.acodec = e.target.value))}>
-            {ACODECS.map((c) => (
-              <option key={c.v} value={c.v}>{`${c.v} · ${t(`ac.${c.v}`)}`}</option>
-            ))}
-          </select>
+          <SelectField
+            label={t('grp.audio')}
+            value={o.acodec}
+            onChange={(next) => mut((st) => void (st.out.acodec = next))}
+            options={ACODECS.map((c) => ({ value: c.v, label: `${c.v} · ${t(`ac.${c.v}`)}` }))}
+          />
           <input className="input vcp__num" value={o.abitrate} onChange={(e) => mut((st) => void (st.out.abitrate = e.target.value))} />
         </div>
 

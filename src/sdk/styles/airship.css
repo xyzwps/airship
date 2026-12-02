@@ -21,6 +21,7 @@ html[data-theme='light'] {
   --border: rgba(0, 0, 0, 0.1);
   --border-strong: rgba(0, 0, 0, 0.18);
   --accent: #4a6fa5;
+  --fg-on-accent: #ffffff;
   --danger: #b3564e;
   --ok: #4d7a5e;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.06);
@@ -38,6 +39,7 @@ html[data-theme='dark'] {
   --border: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.17);
   --accent: #7fa8d8;
+  --fg-on-accent: #12141a;
   --danger: #d98a80;
   --ok: #83b395;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);

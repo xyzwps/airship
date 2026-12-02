@@ -389,27 +389,14 @@
 
 /* ---------- Pull card: a modal over the Images page; "in progress" only has the second-by-second timer ---------- */
 
-.wsld__modal {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-}
-
-.wsld__modal-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(12, 13, 15, 0.5);
-}
-
+/* The overlay, the fixed centering and the reset come from the shared dialog parts; these lines are
+   the card's own measure, kept above the utility layer so the panel stays as wide as it always was. */
 .wsld__modal-panel {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(100%, 620px);
+  width: min(calc(100vw - 32px), 620px);
+  max-width: none;
   max-height: calc(100vh - 32px);
   padding: 14px 16px;
   overflow: hidden;

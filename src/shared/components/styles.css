@@ -1,0 +1,57 @@
+/*
+ * Tailwind entry for @airship/components — the one place shadcn's token names get a value.
+
+ * The palette itself is not declared here: every mapping points at a variable the SDK already
+ * ships (src/sdk/styles/airship.css, under html[data-theme=...]), so switching the host theme
+ * restyles these components with no second source of colors. A new token that has no airship
+ * counterpart does not get invented here — it is added to the SDK stylesheet instead.
+ *
+ * `@source` is explicit because the vite plugin's automatic content detection starts at each
+ * app's root, and the vendored sources under ./ui are outside it.
+ */
+
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@source '.';
+
+/* The host's theme attribute, not a .dark class: src/sdk/ui/theme.ts owns data-theme. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --font-sans: var(--font);
+  --font-mono: var(--mono);
+
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-card: var(--bg-elev);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--bg-elev);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--fg-on-accent);
+  --color-secondary: var(--bg-sidebar);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--bg-hover);
+  --color-muted-foreground: var(--fg-dim);
+  --color-accent: var(--bg-active);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--fg-on-accent);
+  --color-success: var(--ok);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--accent);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+    outline-color: color-mix(in oklab, var(--color-ring) 50%, transparent);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+}
