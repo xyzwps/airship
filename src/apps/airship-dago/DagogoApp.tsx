@@ -14,13 +14,18 @@ import {
 import { useAppAutotest } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
 import {
+  Button,
+  Card,
+  Checkbox,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  SelectField
+  Input,
+  SelectField,
+  Spinner
 } from '@airship/components'
 import type { AppApi } from '@airship/contract'
 import type { Lang } from '@airship/sdk'
@@ -331,19 +336,19 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
             <div className="dagogo__date">{formatHeaderDate(lang)}</div>
             {editingEncouragement ? (
               <div className="row" style={{ marginTop: 6 }}>
-                <input
-                  className="input dagogo__enc-input"
+                <Input
+                  className="dagogo__enc-input"
                   value={encouragementDraft}
                   autoFocus
                   onChange={(e) => setEncouragementDraft(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && saveEncouragement()}
                 />
-                <button type="button" className="btn btn--primary" onClick={saveEncouragement}>
+                <Button type="button" onClick={saveEncouragement}>
                   {t('btn.save')}
-                </button>
-                <button type="button" className="btn btn--ghost" onClick={() => setEditingEncouragement(false)}>
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setEditingEncouragement(false)}>
                   {t('btn.cancel')}
-                </button>
+                </Button>
               </div>
             ) : (
               <button
@@ -362,22 +367,22 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
 
           <div className="row">
             <span className="dagogo__count">{t('head.count', { done: doneToday, total: tasks.length })}</span>
-            <button
+            <Button
               type="button"
-              className="btn btn--ghost"
+              variant="ghost"
               aria-label={t('btn.settings')}
               onClick={() => setSettingsOpen((v) => !v)}
             >
               {t('btn.settings')}
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={() => setPanelOpen((v) => !v)}>
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setPanelOpen((v) => !v)}>
               {panelOpen ? t('btn.hide') : t('btn.data')}
-            </button>
+            </Button>
           </div>
         </header>
 
         {settingsOpen && (
-          <div className="dagogo__settings card">
+          <Card className="dagogo__settings">
             <div className="dagogo__settings-row">
               <span className="dagogo__settings-label">{t('set.language')}</span>
               <LangSwitch />
@@ -395,41 +400,41 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
               <span className="dagogo__settings-label">{t('set.version', { version: appVersion })}</span>
             </div>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button
+              <Button
                 type="button"
-                className="btn btn--ghost"
+                variant="ghost"
                 aria-label={t('btn.back')}
                 onClick={() => setSettingsOpen(false)}
               >
                 {t('btn.back')}
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
         )}
 
         {!settingsOpen && panelOpen && (
-          <div className="dagogo__panel card">
+          <Card className="dagogo__panel">
             <div className="row row--wrap">
-              <button type="button" className="btn" disabled={busy} onClick={() => void runExport()}>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void runExport()}>
                 {t('btn.export')}
-              </button>
-              <button type="button" className="btn" disabled={busy} onClick={() => void runImport()}>
+              </Button>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void runImport()}>
                 {t('btn.import')}
-              </button>
+              </Button>
               <span className="spacer" />
-              <button type="button" className="btn" disabled={busy} onClick={() => void runPickBackground()}>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void runPickBackground()}>
                 {t('btn.bgChange')}
-              </button>
+              </Button>
               {background && (
-                <button type="button" className="btn btn--ghost" onClick={() => void runClearBackground()}>
+                <Button type="button" variant="ghost" onClick={() => void runClearBackground()}>
                   {t('btn.bgRemove')}
-                </button>
+                </Button>
               )}
             </div>
             <p className="hint" style={{ margin: '8px 0 0' }}>
               {t('panel.hint')}
             </p>
-          </div>
+          </Card>
         )}
 
         {notice && <div className="dagogo__notice">{say(notice)}</div>}
@@ -438,27 +443,22 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
         {!settingsOpen && (
           <>
             <div className="dagogo__add row">
-              <input
-                className="input dagogo__add-input"
+              <Input
+                className="dagogo__add-input"
                 placeholder={t('add.placeholder')}
                 value={draft}
                 disabled={!hydrated}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
               />
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={!hydrated || !draft.trim()}
-                onClick={handleAdd}
-              >
+              <Button type="button" disabled={!hydrated || !draft.trim()} onClick={handleAdd}>
                 {t('btn.add')}
-              </button>
+              </Button>
             </div>
 
             {!hydrated ? (
               <div className="placeholder">
-                <div className="spinner" />
+                <Spinner label={t('load.hint')} />
               </div>
             ) : tasks.length === 0 ? (
               <div className="dagogo__empty">{t('empty.hint')}</div>
@@ -498,8 +498,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
           <DialogHeader>
             <DialogTitle>{t('btn.edit')}</DialogTitle>
           </DialogHeader>
-          <input
-            className="input"
+          <Input
             style={{ width: '100%' }}
             value={editDraft}
             autoFocus
@@ -508,13 +507,13 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
           />
           <DialogFooter>
             <DialogClose asChild>
-              <button type="button" className="btn btn--ghost">
+              <Button type="button" variant="ghost">
                 {t('btn.cancel')}
-              </button>
+              </Button>
             </DialogClose>
-            <button type="button" className="btn btn--primary" disabled={!editDraft.trim()} onClick={saveEdit}>
+            <Button type="button" disabled={!editDraft.trim()} onClick={saveEdit}>
               {t('btn.save')}
-            </button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -543,25 +542,24 @@ function TaskSection({ lang, label, tasks, onToggle, onDelete, onEdit }: Section
       <div className="dagogo__card">
         {tasks.map((task, i) => (
           <div key={task.id} className={`dagogo__row${i > 0 ? ' dagogo__row--divided' : ''}`}>
-            <button
-              type="button"
-              className={`dagogo__check${task.completedAt ? ' dagogo__check--done' : ''}`}
+            <Checkbox
+              className="dagogo__check"
+              data-test={`check-${task.id}`}
+              checked={task.completedAt !== null}
               aria-label={task.completedAt ? phrase(lang, 'row.uncheck', { title: task.title }) : phrase(lang, 'row.check', { title: task.title })}
-              onClick={() => onToggle(task)}
-            >
-              {task.completedAt ? '✓' : ''}
-            </button>
+              onCheckedChange={() => onToggle(task)}
+            />
             <div className="dagogo__text">
               <div className={`dagogo__title${task.completedAt ? ' dagogo__title--done' : ''}`}>{task.title}</div>
               <div className="dagogo__meta">{formatTaskTimes(lang, task.createdAt, task.completedAt)}</div>
             </div>
             <div className="dagogo__actions">
-              <button type="button" className="btn btn--ghost" onClick={() => onEdit(task)}>
+              <Button type="button" variant="ghost" onClick={() => onEdit(task)}>
                 {phrase(lang, 'btn.edit')}
-              </button>
-              <button type="button" className="btn btn--ghost dagogo__del" onClick={() => onDelete(task)}>
+              </Button>
+              <Button type="button" variant="ghost" className="dagogo__del" onClick={() => onDelete(task)}>
                 {phrase(lang, 'btn.del')}
-              </button>
+              </Button>
             </div>
           </div>
         ))}

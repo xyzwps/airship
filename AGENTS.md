@@ -104,6 +104,25 @@ flush / defaultWidth / defaultHeight`。**不写** `id`——它的唯一真源�
 这个理由随 contract 的 `dist/` 一起退场了。contract 与 sdk 的 `exports` 因此指向各自的 `dist/`（见下面的发布形态小节），
 Node 脚本走软链读的就是那份 JS；这两区**源码里**的相对 import 仍写扩展名（`./csp.ts`），编译期 tsc 改写成 `./csp.js`。
 
+## 写界面的规矩
+
+**基础 UI 件优先用 shadcn/ui，别在应用里手搓。** 共享库落在 `@airship/components`（vendored 源件 + Radix 行为 + Tailwind 样式）：
+复选 / 开关 / 单选 / 分段键 / 下拉 / 标签页 / 折叠 / 菜单 / 模态 / 进度条 / 徽标 / 卡片 / 加载圈 / 按钮 / 输入框 / 多行框 / 分隔线 / 提示气泡
+一律从库里取。薄封装先试 `SelectField`、`CheckboxField`、`SwitchField`、`RadioGroupField`、`ToggleGroupField`，
+组合形态不对就用原始件自己拼。
+手搓只在两种情况下成立：**① 这件的行为本身是某应用的契约**（如 ffmpeg 的 `HelpTip`，VC-076~081 钉着卡片翻转与指针位置）——那就留在应用里；
+**② 库里确实没有这件**——先补进 `@airship/components`（开册子场景 + 配对用例）再给应用用，别在应用里留一份平行实现。
+"消费者≥2 才进共享库"那条只约束**应用自创**的共享件，不约束 shadcn 件：暂时只有一个应用用，也从库里取。
+**库里零文案**——可见与无障碍措辞一律由应用从自家 `lang.ts` 传 props（CM 册 Purpose 钉着）。
+迁移只换控件形状，不改屏上句子：用例的字面量与判据一字不动，只把读取手法换成工装那几把手法
+（`checked` / `check` / `disabled` / `options` / `selected` / `field` / `press` / `pressIn` / `find` / `findAll`——
+后两把按选择器读屏上内容，含模态与弹层那一层，它挂在 `document` 上而不是应用子树里）。
+**SDK 宿主样式表（`src/sdk/styles/airship.css`）里的控制类（`.btn`、`.icon-btn`、`.input`、`.select`、`.card`、`.spinner`）七个应用一律不再引**，
+但类本身暂时退不掉：`airship-svg-editor`（按使用者裁定不参与重写）、ffmpeg 的 `HelpTip`、SDK 宿主自己的加载占位（`src/sdk/ui/host.tsx`）还在用。
+布局与排印类（`.row`、`.hint`、`.error`、`.mono`、`.spacer`、`.selectable`、`.placeholder`、标题栏与窗口那一族）是宿主与应用的共用面，留下。
+`src/scaffold/templates/**` 保持原生件：模板是给外部作者的，而 `@airship/components` 是**私有包、不在 npm 发布线上**——
+写进模板等于给复制出去的项目留一个装不上的依赖。
+
 ## 规格册
 
 四档结构（Purpose → Requirement → Scenario → WHEN/THEN），每条 Scenario 带稳定编号（`BK-032` 这种），

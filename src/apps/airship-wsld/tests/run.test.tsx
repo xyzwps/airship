@@ -90,7 +90,7 @@ describe('The command grows as the form is filled', () => {
     const { fake } = stage()
     const m = await openRun(fake)
     expect(cmdLine(m)).toBe('wslc run -d')
-    expect((m.field('compose-detach') as HTMLInputElement).checked).toBe(true)
+    expect(m.checked('compose-detach')).toBe(true)
   })
 
   it('RB-002 editing a field moves exactly that segment of the command', async () => {
@@ -332,7 +332,7 @@ describe('Reading back an existing command', () => {
     expect(rowsOf(m, 'Host port')).toBe(2)
     expect(m.selected('compose-protocol-1').value).toBe('udp')
     expect(valueAt(m, 'Bind IP', 1)).toBe('127.0.0.1')
-    expect((m.field('compose-read-only-1') as HTMLInputElement).checked).toBe(true)
+    expect(m.checked('compose-read-only-1')).toBe(true)
     expect(m.selected('compose-pull-policy').value).toBe('never')
     expect(cmdLine(m)).toContain('-p 127.0.0.1:53:53')
     expect(cmdLine(m)).toContain('sleep')
@@ -354,7 +354,7 @@ describe('Reading back an existing command', () => {
     await tap(m, 'compose-import')
     expect(value(m, 'compose-vol-source-1')).toBe('C:\\data')
     expect(value(m, 'compose-vol-target-1')).toBe('/app')
-    expect((m.field('compose-read-only-1') as HTMLInputElement).checked).toBe(true)
+    expect(m.checked('compose-read-only-1')).toBe(true)
     const env = m.container.querySelectorAll<HTMLInputElement>('[aria-label="Variable value"]')[0]
     expect(env?.value).toBe('b c')
   })
@@ -445,7 +445,7 @@ describe('Clearing and history', () => {
     await m.settle()
     await tap(m, 'compose-clear')
     expect(cmdLine(m)).toBe('wslc run -d')
-    expect((m.field('compose-detach') as HTMLInputElement).checked).toBe(true)
+    expect(m.checked('compose-detach')).toBe(true)
     expect(rowsOf(m, 'Host port')).toBe(0)
     expect(m.text()).toContain('After a run, the wslc output shows up here.')
     expect(m.container.querySelector('.wsld__bar--error')).toBeNull()

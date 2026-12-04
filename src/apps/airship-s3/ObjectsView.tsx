@@ -1,5 +1,6 @@
 import { type JSX } from 'react'
 import { useDict } from '@airship/sdk'
+import { Button, Spinner } from '@airship/components'
 import { Icon } from '@iconify/react'
 import { STR } from './lang.ts'
 import { formatSize, formatTime } from './display.ts'
@@ -105,12 +106,12 @@ export function ObjectsView({
         {/* No "up one level" button: every breadcrumb segment is clickable, and going up means clicking the segment before it (2026-11-22, he named this duplicate entry for removal) */}
         {/* Upload and New directory act on "the current level", so they hang on this level's head, pushed to the row's end — not parked in the global top bar */}
         <div className="s3__crumb-acts">
-          <button type="button" className="icon-btn" data-test="upload" title={t('btn.upload')} aria-label={t('btn.upload')} disabled={busy || creating} onClick={onUpload}>
+          <Button type="button" variant="ghost" size="icon" data-test="upload" title={t('btn.upload')} aria-label={t('btn.upload')} disabled={busy || creating} onClick={onUpload}>
             <Icon icon="lucide:upload" width="16" height="16" aria-hidden="true" />
-          </button>
-          <button type="button" className="icon-btn" data-test="new-dir" title={t('btn.newDir')} aria-label={t('btn.newDir')} disabled={creating} onClick={onNewDir}>
+          </Button>
+          <Button type="button" variant="ghost" size="icon" data-test="new-dir" title={t('btn.newDir')} aria-label={t('btn.newDir')} disabled={creating} onClick={onNewDir}>
             <Icon icon="lucide:folder-plus" width="16" height="16" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -173,8 +174,9 @@ export function ObjectsView({
         </div>
 
         {loading ? (
-          <div className="s3__loading" data-test="loading" aria-hidden="true">
-            <span className="s3__spinner" />
+          <div className="s3__loading" data-test="loading">
+            {/* The accessible name arrives from the app's own words (the library owns none, CM-009): this overlay rides a listing run */}
+            <Spinner label={t('busy.listingObjects')} className="s3__spinner" />
           </div>
         ) : null}
       </div>
@@ -184,15 +186,15 @@ export function ObjectsView({
           {prefix === '' ? t('foot.root', { bucket }) : t('foot.path', { bucket, prefix })}
         </p>
         <div className="s3__pager">
-          <button type="button" className="icon-btn" data-test="prev" title={t('btn.prev')} aria-label={t('btn.prev')} disabled={pageIndex === 0 || busy} onClick={onPrev}>
+          <Button type="button" variant="ghost" size="icon" data-test="prev" title={t('btn.prev')} aria-label={t('btn.prev')} disabled={pageIndex === 0 || busy} onClick={onPrev}>
             <Icon icon="lucide:chevron-left" width="16" height="16" aria-hidden="true" />
-          </button>
+          </Button>
           <span className="s3__page" data-test="page">
             {t('foot.pageCount', { count: rows.length })}
           </span>
-          <button type="button" className="icon-btn" data-test="next" title={t('btn.next')} aria-label={t('btn.next')} disabled={!hasNext || busy} onClick={onNext}>
+          <Button type="button" variant="ghost" size="icon" data-test="next" title={t('btn.next')} aria-label={t('btn.next')} disabled={!hasNext || busy} onClick={onNext}>
             <Icon icon="lucide:chevron-right" width="16" height="16" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
     </section>
@@ -202,9 +204,11 @@ export function ObjectsView({
 /** A row-end icon button: the glyph comes from the cut lucide set, the name is spoken by title and aria-label; `test` is the handle tests click through */
 function RowIcon({ label, test, icon, onClick }: { label: string; test: string; icon: string; onClick: () => void }): JSX.Element {
   return (
-    <button
+    <Button
       type="button"
-      className="icon-btn s3__icon"
+      variant="ghost"
+      size="icon"
+      className="s3__icon"
       data-test={test}
       title={label}
       aria-label={label}
@@ -214,6 +218,6 @@ function RowIcon({ label, test, icon, onClick }: { label: string; test: string; 
       }}
     >
       <Icon icon={icon} width="15" height="15" aria-hidden="true" />
-    </button>
+    </Button>
   )
 }

@@ -127,13 +127,11 @@ async function pickTheme(m: Mount, mode: string): Promise<void> {
 }
 
 /** The row of toggles on the processing chain: the order is the on-screen order (Scale is #0) */
+const CHAIN_TOGGLES = ['toggle-scale', 'toggle-pad', 'toggle-fps', 'toggle-trim', 'toggle-eq', 'toggle-vol', 'toggle-loud', 'toggle-text']
 async function pressToggle(m: Mount, index: number): Promise<void> {
-  const el = m.container.querySelectorAll<HTMLButtonElement>('.vcp__toggle')[index]
-  if (!el) throw new Error(`No toggle #${index + 1} in the processing chain`)
-  await act(async () => {
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-  })
-  await m.settle()
+  const name = CHAIN_TOGGLES[index]
+  if (!name) throw new Error(`No toggle #${index + 1} in the processing chain`)
+  await m.pressIn(`[data-test="${name}"]`)
 }
 
 /** The two scale-level keys */
@@ -149,13 +147,13 @@ async function pickLevel(m: Mount, p: 1080 | 2160): Promise<void> {
   await m.settle()
 }
 
-/** A checkbox/radio in the stream picker: click it by what its label reads */
+/** A stream pick found by what its row reads: the click goes on the control inside that row */
 async function pickStream(m: Mount, reads: string): Promise<void> {
-  const label = [...m.container.querySelectorAll('label.vcp__pick')].find((l) => (l.textContent ?? '').includes(reads))
-  const input = label?.querySelector('input')
-  if (!input) throw new Error(`The stream area never reads "${reads}"`)
+  const row = [...m.container.querySelectorAll('label.vcp__pick')].find((l) => (l.textContent ?? '').includes(reads))
+  const control = row?.querySelector('[role="radio"], [role="checkbox"]')
+  if (!control) throw new Error(`The stream area never reads "${reads}"`)
   await act(async () => {
-    ;(input as HTMLInputElement).click()
+    control.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   })
   await m.settle()
 }
@@ -649,8 +647,8 @@ const STD_1080 = STD_480.replace('854x480', '1920x1080')
 describe('Processing chain: an off row shows no trailing controls; scale has only two levels', () => {
   /** The processing-chain card: input fields are counted only inside this card */
   function chain(m: Mount): HTMLElement {
-    const card = [...m.container.querySelectorAll('section.card')].find((c) =>
-      (c.querySelector('.card__title')?.textContent ?? '').includes('Processing chain')
+    const card = [...m.container.querySelectorAll('[data-test="vcp-chain"]')].find((c) =>
+      (c.textContent ?? '').includes('Processing chain')
     )
     if (!card) throw new Error('No processing-chain card on the UI')
     return card as HTMLElement
@@ -688,12 +686,12 @@ describe('Processing chain: an off row shows no trailing controls; scale has onl
     expect(command(m)).not.toContain('scale=')
 
     await pressToggle(m, 0)
-    expect(levelKey(m, 1080).className).toContain('vcp__level--on')
+    expect(m.checked('scale-level-1080')).toBe(true)
     expect(command(m)).toContain('-vf scale=-2:1080')
 
     await pickLevel(m, 2160)
-    expect(levelKey(m, 2160).className).toContain('vcp__level--on')
-    expect(levelKey(m, 1080).className).not.toContain('vcp__level--on')
+    expect(m.checked('scale-level-2160')).toBe(true)
+    expect(m.checked('scale-level-1080')).toBe(false)
     expect(command(m)).toContain('-vf scale=-2:2160')
 
     await pressToggle(m, 0)
@@ -707,9 +705,8 @@ describe('Processing chain: an off row shows no trailing controls; scale has onl
     const a = rig({ stderr: STD_480 })
     const m = await mount(a.api, a.fake)
     await openVideo(m)
-    const sw = m.container.querySelectorAll<HTMLButtonElement>('.vcp__toggle')[0] as HTMLButtonElement
-    expect(sw.disabled).toBe(true)
-    expect(sw.getAttribute('aria-label')).toBe('Source height 480: both 1080p and 2160p would upscale, not selectable')
+    expect(m.disabled('toggle-scale')).toBe(true)
+    expect(m.field('toggle-scale')?.getAttribute('aria-label')).toBe('Source height 480: both 1080p and 2160p would upscale, not selectable')
     expect(levelKey(m, 1080)).toBeFalsy()
     m.unmount()
 
@@ -717,7 +714,7 @@ describe('Processing chain: an off row shows no trailing controls; scale has onl
     const b = rig({ stderr: STD_1080 })
     const m2 = await mount(b.api, b.fake)
     await openVideo(m2)
-    expect((m2.container.querySelectorAll('.vcp__toggle')[0] as HTMLButtonElement).disabled).toBe(false)
+    expect(m2.disabled('toggle-scale')).toBe(false)
     await pressToggle(m2, 0)
     expect(levelKey(m2, 1080).disabled).toBe(false)
     expect(levelKey(m2, 2160).disabled).toBe(true)

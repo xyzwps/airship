@@ -6,8 +6,9 @@
  * (./styles.css). Nothing here owns wording: every visible or accessible string arrives as a prop,
  * and the package imports neither @airship/sdk nor @airship/runtime.
  *
- * The raw parts (Select*, Dialog*, Button, Input, Label) stay exported for the cases the thin
- * wrappers below do not cover.
+ * Apps reach for these before writing a control themselves — see AGENTS.md「写界面的规矩」.
+ * The raw parts (Select*, Dialog*, Tabs*, …) stay exported for the shapes the thin wrappers
+ * in ./fields.tsx do not cover.
  */
 
 // The stylesheet travels with the module, the way the SDK host loads its own (src/sdk/ui/host.tsx):
@@ -15,7 +16,20 @@
 import './styles.css'
 
 export { cn } from './cn.ts'
+export {
+  CheckboxField,
+  RadioGroupField,
+  SelectField,
+  SwitchField,
+  ToggleGroupField,
+  type ChoiceOption,
+  type SelectOption
+} from './fields.tsx'
+export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion.tsx'
+export { Badge, badgeVariants } from './ui/badge.tsx'
 export { Button, buttonVariants } from './ui/button.tsx'
+export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card.tsx'
+export { Checkbox } from './ui/checkbox.tsx'
 export {
   Dialog,
   DialogClose,
@@ -28,8 +42,24 @@ export {
   DialogTitle,
   DialogTrigger
 } from './ui/dialog.tsx'
+export {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger
+} from './ui/dropdown-menu.tsx'
 export { Input } from './ui/input.tsx'
 export { Label } from './ui/label.tsx'
+export { Progress } from './ui/progress.tsx'
+export { RadioGroup, RadioGroupItem } from './ui/radio-group.tsx'
 export {
   Select,
   SelectContent,
@@ -42,4 +72,11 @@ export {
   SelectTrigger,
   SelectValue
 } from './ui/select.tsx'
-export { SelectField, type SelectOption } from './fields.tsx'
+export { Separator } from './ui/separator.tsx'
+export { Spinner } from './ui/spinner.tsx'
+export { Switch } from './ui/switch.tsx'
+export { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs.tsx'
+export { Textarea } from './ui/textarea.tsx'
+export { Toggle } from './ui/toggle.tsx'
+export { ToggleGroup, ToggleGroupItem } from './ui/toggle-group.tsx'
+export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip.tsx'

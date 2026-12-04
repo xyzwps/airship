@@ -1,4 +1,5 @@
 import { IconButton } from '@airship/sdk'
+import { Card, CardContent, CardHeader, CardTitle, Input, Spinner } from '@airship/components'
 import { Fragment, useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import {
   containerActionArgs,
@@ -148,8 +149,8 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
   return (
     <div className="wsld__page">
       <div className="wsld__toolbar row">
-        <input
-          className="input wsld__search"
+        <Input
+          className="wsld__search"
           placeholder={t('search.containers')}
           aria-label={t('search.containers')}
           value={search}
@@ -190,7 +191,7 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
                 <span className={`wsld__dot wsld__dot--${containerTone(container)}`} />
                 <span className="wsld__row-name">{containerLabel(container)}</span>
                 <span className="wsld__row-ports mono">{hostPortsText(container)}</span>
-                {rowBusy && <span className="spinner" />}
+                {rowBusy && <Spinner className="wsld__busy" label={t('run.executing')} />}
                 <IconButton
                   icon="start"
                   label={t('aria.startContainer')}
@@ -275,22 +276,30 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
 
               <div className="wsld__pane" hidden={pane !== 'detail'}>
                 {containerSections(detailOf, lang).map((section) => (
-                  <section className="card" key={section.title}>
-                    <h4 className="card__title">{section.title}</h4>
-                    <dl className="wsld__fields">
-                      {section.fields.map((field) => (
-                        <Fragment key={field.label}>
-                          <dt>{field.label}</dt>
-                          <dd className="mono">{field.value}</dd>
-                        </Fragment>
-                      ))}
-                    </dl>
-                  </section>
+                  <Card className="wsld__detail-card" key={section.title}>
+                    <CardHeader>
+                      <CardTitle>{section.title}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <dl className="wsld__fields">
+                        {section.fields.map((field) => (
+                          <Fragment key={field.label}>
+                            <dt>{field.label}</dt>
+                            <dd className="mono">{field.value}</dd>
+                          </Fragment>
+                        ))}
+                      </dl>
+                    </CardContent>
+                  </Card>
                 ))}
-                <section className="card">
-                  <h4 className="card__title">{t('sec.labels')}</h4>
-                  <Labels raw={detailOf.labels} />
-                </section>
+                <Card className="wsld__detail-card">
+                  <CardHeader>
+                    <CardTitle>{t('sec.labels')}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Labels raw={detailOf.labels} />
+                  </CardContent>
+                </Card>
               </div>
 
               <div className="wsld__pane" hidden={pane !== 'logs'}>

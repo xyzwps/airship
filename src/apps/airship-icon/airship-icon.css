@@ -36,34 +36,10 @@
   overflow-wrap: anywhere;
 }
 
-.airship-icon button {
-  font: inherit;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-elev);
-  color: var(--fg);
-  cursor: pointer;
-}
-
-.airship-icon button:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
-.airship-icon button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .airship-icon .svg-src {
   font-family: var(--mono);
   font-size: 12px;
   line-height: 1.5;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-  color: var(--fg);
   resize: vertical;
 }
 
@@ -131,16 +107,6 @@
   gap: 6px;
   font-size: 13px;
   color: var(--fg-dim);
-}
-
-.airship-icon .edge input {
-  width: 78px;
-  font: inherit;
-  padding: 5px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-  color: var(--fg);
 }
 
 .airship-icon .edge em {

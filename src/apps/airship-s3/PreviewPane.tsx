@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
 import { useDict } from '@airship/sdk'
+import { Button } from '@airship/components'
 import { Icon } from '@iconify/react'
 import { STR, speak, type Msg } from './lang.ts'
 import { formatSize, formatTime } from './display.ts'
@@ -84,9 +85,9 @@ export function PreviewPane({
     <aside className="s3__pane">
       <div className="s3__pane-head">
         <span className="s3__pane-title">{row.label}</span>
-        <button type="button" className="icon-btn" title={t('btn.close')} aria-label={t('btn.close')} onClick={onClose}>
+        <Button type="button" variant="ghost" size="icon" title={t('btn.close')} aria-label={t('btn.close')} onClick={onClose}>
           <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <dl className="s3__meta">
         <dt>{t('meta.key')}</dt>

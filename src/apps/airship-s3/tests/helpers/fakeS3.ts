@@ -95,7 +95,13 @@ export class FakeS3 {
   /** start the server; returns an address you can type straight into the endpoint field */
   async start(): Promise<string> {
     this.server = createServer((req, res) => {
-      void this.route(req, res)
+      this.route(req, res).catch((err) => {
+        // A teardown that kills the socket while a body is still arriving rejects the read with
+        // "aborted" / ECONNRESET — that is the suite closing, not a finding. Anything else stays loud.
+        const e = err as { code?: string; message?: string }
+        if (e.code === 'ECONNRESET' || e.code === 'ERR_STREAM_PREMATURE_CLOSE' || e.message === 'aborted') return
+        throw err
+      })
     })
     await new Promise<void>((resolve) => this.server?.listen(0, '127.0.0.1', resolve))
     const port = (this.server.address() as AddressInfo).port

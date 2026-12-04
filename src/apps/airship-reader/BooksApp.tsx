@@ -5,13 +5,16 @@ import { IconButton } from '@airship/sdk'
 import { useAppAutotest } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
 import {
+  Button,
+  Card,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  SelectField
+  SelectField,
+  Spinner
 } from '@airship/components'
 import { version as appVersion } from './package.json'
 import type { AppApi } from '@airship/contract'
@@ -151,9 +154,9 @@ function SettingsPanel({
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <button type="button" className="btn btn--ghost">
+            <Button type="button" variant="ghost">
               {t('settings.back')}
-            </button>
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>
@@ -330,9 +333,9 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
   /* ---------- Render ---------- */
 
   const settingsEntry = (
-    <button type="button" className="btn btn--ghost" aria-label={t('btn.settings')} onClick={() => setShowSettings(true)}>
+    <Button type="button" variant="ghost" aria-label={t('btn.settings')} onClick={() => setShowSettings(true)}>
       {t('btn.settings')}
-    </button>
+    </Button>
   )
   const settingsPanel = showSettings ? <SettingsPanel t={t} onClose={() => setShowSettings(false)} /> : null
 
@@ -348,16 +351,16 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
           />
 
           <div className="row">
-            <button type="button" className="btn btn--ghost" onClick={() => setTocOpen((v) => !v)} disabled={toc.length === 0}>
+            <Button type="button" variant="ghost" onClick={() => setTocOpen((v) => !v)} disabled={toc.length === 0}>
               {t('reader.contents')}{toc.length ? ` ${toc.length}` : ''}
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={() => changeFont(-0.1)} disabled={fontScale <= FONT_MIN}>
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => changeFont(-0.1)} disabled={fontScale <= FONT_MIN}>
               A−
-            </button>
+            </Button>
             <span className="books-reader__scale">{Math.round(fontScale * 100)}%</span>
-            <button type="button" className="btn btn--ghost" onClick={() => changeFont(0.1)} disabled={fontScale >= FONT_MAX}>
+            <Button type="button" variant="ghost" onClick={() => changeFont(0.1)} disabled={fontScale >= FONT_MAX}>
               A＋
-            </button>
+            </Button>
             {settingsEntry}
           </div>
         </header>
@@ -413,9 +416,9 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
         </div>
         <div className="books-shelf__actions">
           {settingsEntry}
-          <button type="button" className="btn btn--primary" disabled={importing} onClick={() => void runImport()}>
+          <Button type="button" variant="default" disabled={importing} onClick={() => void runImport()}>
             {importing ? t('btn.importing') : t('btn.import')}
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -423,14 +426,15 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
 
       {!hydrated ? (
         <div className="placeholder">
-          <div className="spinner" />
+          {/* The library owns no wording: the accessible name comes from this app's dictionary */}
+          <Spinner label={t('shelf.loading')} />
         </div>
       ) : books.length === 0 ? (
         <div className="books-shelf__empty">{t('shelf.empty')}</div>
       ) : (
         <div className="books-shelf__grid">
           {books.map((book) => (
-            <div key={book.id} className="book-card">
+            <Card key={book.id} className="book-card">
               <button type="button" className="book-card__cover" onClick={() => setOpenBook(book)}>
                 {covers[book.id] ? (
                   <img src={covers[book.id]!} alt="" />
@@ -460,10 +464,10 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
                   {book.author || book.format.toUpperCase()}
                 </span>
               </div>
-              <button type="button" className="btn btn--ghost book-card__del" onClick={() => void runRemove(book)}>
+              <Button type="button" variant="ghost" className="book-card__del" onClick={() => void runRemove(book)}>
                 {t('btn.remove')}
-              </button>
-            </div>
+              </Button>
+            </Card>
           ))}
         </div>
       )}

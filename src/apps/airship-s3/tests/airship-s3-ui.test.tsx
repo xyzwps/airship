@@ -162,7 +162,9 @@ async function openFresh(options: Omit<OpenOptions, 'stored'> = {}): Promise<Ope
 }
 
 afterEach(async () => {
-  for (const m of mounts.splice(0)) m.unmount()
+  // act around the teardown: a still-open shared menu/picker holds its panel on the document (portal),
+  // and React must finish its removal work before the harness sweeps the body clean
+  for (const m of mounts.splice(0)) await act(async () => m.unmount())
   for (const stop of stoppers.splice(0)) await stop()
   vi.unstubAllGlobals()
 })
@@ -206,11 +208,11 @@ async function tap(m: Mount, selector: string): Promise<void> {
 
 /** where that sentence lives now: visible text, or some button's tooltip / accessible name (after the iconification, the latter) */
 function hasLabel(m: Mount, label: string): boolean {
-  return m.has(label) || m.container.querySelector(`[title="${label}"], [aria-label="${label}"]`) !== null
+  return m.has(label) || m.find(`[title="${label}"], [aria-label="${label}"]`) !== null
 }
 
 async function tapText(m: Mount, label: string): Promise<void> {
-  const el = m.container.querySelector<HTMLElement>(`button[title="${label}"], button[aria-label="${label}"]`)
+  const el = m.find(`button[title="${label}"], button[aria-label="${label}"]`)
   if (!el) {
     // buttons that still carry visible text (the 「Add source」 row in the source menu)
     await m.press(label)
@@ -275,7 +277,7 @@ function textOf(s3: FakeS3, bucket: string, key: string): string {
 
 /** are the five fields on screen (folding the modal means pulling them off the tree) */
 function cardIsOpen(m: Mount): boolean {
-  return m.container.querySelector('#s3-sk') !== null
+  return m.find('#s3-sk') !== null
 }
 
 /**
@@ -309,7 +311,7 @@ describe('Connection: five fields and what they remember', () => {
     const { m } = await openFresh()
     expect(m.text()).toContain('No endpoint connected yet')
     for (const id of ['s3-name', 's3-endpoint', 's3-region', 's3-ak', 's3-sk']) {
-      expect(m.container.querySelector(`#${id}`), `missing input #${id}`).not.toBeNull()
+      expect(m.find(`#${id}`), `missing input #${id}`).not.toBeNull()
     }
   })
 
@@ -365,7 +367,7 @@ describe('Connection: five fields and what they remember', () => {
       { name: '家里的', endpoint: first.endpoint, secretAccessKey: 'rustfsadmin' }
     ])
     expect(first.fake.settingsStore[CURRENT_KEY]).toBe('家里的')
-    first.m.unmount()
+    await act(async () => first.m.unmount())
 
     // reopen with the same settings: the five fields must not lie out again
     const again = await open({ name: '家里的' })
@@ -375,7 +377,7 @@ describe('Connection: five fields and what they remember', () => {
     // reopen the card — the five fields still hold those same five values
     await tapText(again.m, 'Connection settings')
     const values = ['s3-name', 's3-endpoint', 's3-region', 's3-ak', 's3-sk'].map(
-      (id) => (again.m.container.querySelector(`#${id}`) as HTMLInputElement).value
+      (id) => ((again.m.find(`#${id}`) as HTMLInputElement).value)
     )
     expect(values).toEqual(['家里的', again.endpoint, 'us-east-1', 'rustfsadmin', 'rustfsadmin'])
   })
@@ -983,7 +985,7 @@ describe('Rename: only object rows carry this button', () => {
 
     // a centered modal: it reads out which key is being changed, and the field is prefilled with the current name
     expect(m.text()).toContain('Rename demo/说明.txt to:')
-    expect((m.container.querySelector('#s3-rename') as HTMLInputElement).value).toBe('说明.txt')
+    expect((m.find('#s3-rename') as HTMLInputElement).value).toBe('说明.txt')
     await fill(m, 's3-rename', '备注.txt')
     await tapText(m, 'Apply')
 
@@ -1037,7 +1039,7 @@ describe('Rename: only object rows carry this button', () => {
 
     expect(m.text()).toContain('This object is 6.0 GB, over the 5 GB server-side single-copy limit; it cannot be renamed')
     // refused before the modal opens: no modal at all, and no write request reached the endpoint
-    expect(m.container.querySelector('#s3-rename')).toBeNull()
+    expect(m.find('#s3-rename')).toBeNull()
     expect(writeRequests(s3)).toBe(0)
   })
 
@@ -1065,15 +1067,15 @@ describe('Rename: only object rows carry this button', () => {
     await tap(m, '[data-test="ren:说明.txt"]')
     await fill(m, 's3-rename', '改成谁都不算')
     await tapText(m, 'Cancel')
-    expect(m.container.querySelector('#s3-rename')).toBeNull()
+    expect(m.find('#s3-rename')).toBeNull()
 
     await tap(m, '[data-test="ren:pic.png"]')
     await m.key('Escape')
-    expect(m.container.querySelector('#s3-rename')).toBeNull()
+    expect(m.find('#s3-rename')).toBeNull()
 
     await tap(m, '[data-test="ren:说明.txt"]')
     await tap(m, '[data-test="rename-backdrop"]')
-    expect(m.container.querySelector('#s3-rename')).toBeNull()
+    expect(m.find('#s3-rename')).toBeNull()
 
     expect(s3.object('demo', '说明.txt')).toBeDefined()
     expect(s3.object('demo', 'pic.png')).toBeDefined()
@@ -1101,9 +1103,11 @@ describe('Several sources on one machine', () => {
     return { ...opened, second, endpoint2, host2: new URL(endpoint2).host }
   }
 
-  /** the names in the source menu's column, in order of appearance */
+  /** the names in the source menu's column, in order of appearance.
+   * The column is the shared DropdownMenu: while open its rows live on the document (portal),
+   * which is exactly where the harness reads on-screen content */
   function rowNames(m: Mount): string[] {
-    return [...m.container.querySelectorAll('[data-test^="pick:"]')].map((e) => e.getAttribute('data-test')!.slice(5))
+    return m.findAll('[data-test^="pick:"]').map((e) => e.getAttribute('data-test')!.slice(5))
   }
 
   it('OS-026 After adding a source the column reads two names, with 「Add source」 last', async () => {
@@ -1112,7 +1116,7 @@ describe('Several sources on one machine', () => {
 
     expect(rowNames(m)).toEqual(['本机', '另一家'])
     // 「Add source」 follows both sources as the column's last row
-    const rows = [...m.container.querySelectorAll('.s3__menu-row')]
+    const rows = m.findAll('.s3__menu-row')
     expect(rows[rows.length - 1]?.getAttribute('data-test')).toBe('sources-add')
   })
 
@@ -1143,7 +1147,7 @@ describe('Several sources on one machine', () => {
     const { m, fake } = await openTwo()
     await tap(m, '[data-test="sources-toggle"]')
     await tap(m, '[data-test="pick:本机"]')
-    m.unmount()
+    await act(async () => m.unmount())
 
     // reopen with the same settings: the source button reads the one last clicked, and both sources are still there
     const again = await mountUi(<S3App api={fake.api} />, { fake })
@@ -1268,7 +1272,7 @@ describe('The console speaks Chinese (the SDK language machinery, book lang.md)'
     await tapText(m, 'Settings')
     await m.select('Language', 'zh')
     expect(fake.settingsStore['lang']).toBe('zh')
-    m.unmount()
+    await act(async () => m.unmount())
 
     // reopen with the same settings: the first painted left rail title is the Chinese one
     const { fake: again } = newFake()
@@ -1290,7 +1294,7 @@ describe('Settings view: language, theme, version', () => {
     expect(m.has('Theme')).toBe(true)
     expect(m.text()).toContain('Version ')
     // the switcher moved behind this entry: exactly one language select lives on screen
-    expect(m.container.querySelectorAll('[aria-label="Language"]').length).toBe(1)
+    expect(m.findAll('[aria-label="Language"]').length).toBe(1)
 
     // the theme picker speaks the SDK's words in either language (same as the host titlebar);
     // the shared picker only mounts its list while open, so the harness reads it the way a user does
@@ -1302,7 +1306,7 @@ describe('Settings view: language, theme, version', () => {
     expect(m.text()).toContain('版本 ')
 
     await tapText(m, '返回')
-    expect(m.container.querySelector('[data-test="settings-backdrop"]')).toBeNull()
+    expect(m.find('[data-test="settings-backdrop"]')).toBeNull()
   })
 
   it('OS-071 the version line reads this app\'s own package.json version', async () => {
@@ -1320,7 +1324,7 @@ describe('Settings view: language, theme, version', () => {
     expect(document.documentElement.dataset.theme).toBe('light')
     await m.select('Theme', 'dark')
     expect(document.documentElement.dataset.theme).toBe('dark')
-    m.unmount()
+    await act(async () => m.unmount())
 
     // reopen with the same settings store: the mode was remembered, and the line reads it back
     const again = await mountUi(<S3App api={fake.api} />, { fake })

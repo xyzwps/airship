@@ -34,3 +34,54 @@ a popover looks right in either theme) belongs to the screenshot review, not to 
 #### Scenario: CM-006 the modal's close control exists only when the app names it
 - **WHEN** a modal is drawn without a close label, then with one
 - **THEN** the first offers no close control, the second offers one carrying exactly that label
+
+#### Scenario: CM-017 the layer outside the panel takes the handle the app names it with
+- **WHEN** a modal is drawn with that handle, then without one
+- **THEN** the layer beside the panel answers to the handle and pressing it tells the app the modal closed; unnamed, no control answers to it
+
+### Requirement: one row is one decision, and the words on it belong to the app
+
+#### Scenario: CM-007 clicking the words of an on/off row flips the control and reports the new state
+- **WHEN** the row's own text is clicked while the control is off
+- **THEN** the control reads on and the app is told `true`
+
+#### Scenario: CM-008 a disabled row flips for nobody
+- **WHEN** the row is drawn disabled and its control or its text is clicked
+- **THEN** the control still reads off and the app is told nothing
+
+#### Scenario: CM-009 a spinner's accessible name comes only from the app
+- **WHEN** a spinner is drawn with the label 「正在处理」
+- **THEN** the status element is named 「正在处理」 and the library adds no word of its own
+
+### Requirement: a set of keys reports the one that is lit
+
+#### Scenario: CM-010 a segmented control lights exactly the key whose value was passed
+- **WHEN** the strip is drawn with value `200`
+- **THEN** the key `200` reads on and every other key reads off
+
+#### Scenario: CM-011 clicking another key reports it, clicking the lit key reports nothing
+- **WHEN** `300` is clicked while `200` is lit, then `200` is clicked again
+- **THEN** the app is told `300` first, and the second click leaves the value at `300`
+
+#### Scenario: CM-012 a radio row's own text is what its control is named by
+- **WHEN** the option labelled 「快速」 is drawn and picked
+- **THEN** the control answers to 「快速」, the app is told its value, and the row reads chosen
+
+#### Scenario: CM-013 only the chosen tab's content is on screen
+- **WHEN** the tab 「镜像」 is chosen while 「容器」 is open
+- **THEN** the panel reads 「镜像」, the other panel's words are not on screen, and choosing it puts its own words there
+
+### Requirement: a list that folds away keeps its words out of the screen until opened
+
+#### Scenario: CM-014 a closed section shows its heading only, and the heading says it is closed
+- **WHEN** a section is closed and its heading is clicked
+- **THEN** while closed its body's words are not on screen, and the heading reads expanded only after the click
+
+#### Scenario: CM-015 a menu lists exactly the items the app passed and closes on a pick
+- **WHEN** the trigger is pressed and the item 「删除」 is chosen
+- **THEN** the list held only the app's own item words, the app is told the pick, and after it no list is on screen
+
+#### Scenario: CM-016 a key carries the hook and the hover sentence the app gave that one option
+- **WHEN** an option is given its own test hook and its own hover sentence
+- **THEN** that option answers to the hook — in an open picker list, in a radio row and in a segmented key — and carries that sentence as its title
+- **AND** the library adds no word of its own

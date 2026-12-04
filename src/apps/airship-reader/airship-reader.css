@@ -53,11 +53,18 @@
   gap: 20px 16px;
 }
 
+/* The shell is a shared Card now (@airship/components); this sheet owns only the layout,
+   so the Card default chrome (border, panel bg, padding, gap, shadow) is neutralized here. */
 .book-card {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .book-card__cover {
@@ -136,11 +143,14 @@
   white-space: nowrap;
 }
 
+/* Corner chip over the cover: the shared Button brings sizing and hover, this keeps the chip shape */
 .book-card__del {
   position: absolute;
   top: 4px;
   right: 4px;
+  height: auto;
   opacity: 0;
+  font-size: 12.5px;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
   border-radius: 4px;

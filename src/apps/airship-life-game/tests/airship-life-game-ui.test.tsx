@@ -110,9 +110,9 @@ describe('The grid and how big a cell is (LF-001 / LF-026 / LF-005)', () => {
     expect(stat(m)).toContain('Gen 0 · Alive 5')
     expect(m.field('play')?.getAttribute('aria-pressed')).toBe('false')
     expect(m.text()).toContain('Switched to a 200×200 grid — starting over at generation 0')
-    expect(m.field('grid-200')?.getAttribute('aria-pressed')).toBe('true')
-    expect(m.field('grid-100')?.getAttribute('aria-pressed')).toBe('false')
-    expect(m.field('grid-300')?.getAttribute('aria-pressed')).toBe('false')
+    expect(m.checked('grid-200')).toBe(true)
+    expect(m.checked('grid-100')).toBe(false)
+    expect(m.checked('grid-300')).toBe(false)
     // After switching, px/cell is recomputed from the viewport; the canvas side still equals cell count × it
     const canvas = m.container.querySelector('canvas') as HTMLElement
     expect(canvas.style.width).toBe(`${200 * cellPx(m)}px`)
@@ -167,15 +167,15 @@ describe('Generations move forward (LF-010 / LF-011 / LF-012)', () => {
 describe('The edge stop (LF-029)', () => {
   it('LF-029 The edge has two keys, wrap lit by default, and switching clears neither the grid nor the generation', async () => {
     const m = await open()
-    expect(m.field('edge-wrap')?.getAttribute('aria-pressed')).toBe('true')
-    expect(m.field('edge-wall')?.getAttribute('aria-pressed')).toBe('false')
+    expect(m.checked('edge-wrap')).toBe(true)
+    expect(m.checked('edge-wall')).toBe(false)
     await drag(m, [1, 1], [3, 1])
     await m.pressIn('[data-test="step"]')
     await m.pressIn('[data-test="step"]')
     const before = stat(m)
     await m.pressIn('[data-test="edge-wall"]')
-    expect(m.field('edge-wall')?.getAttribute('aria-pressed')).toBe('true')
-    expect(m.field('edge-wrap')?.getAttribute('aria-pressed')).toBe('false')
+    expect(m.checked('edge-wall')).toBe(true)
+    expect(m.checked('edge-wrap')).toBe(false)
     // Switching changes how the NEXT step counts neighbors, not what's drawn now
     expect(stat(m)).toBe(before)
     m.unmount()

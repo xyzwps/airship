@@ -12,12 +12,19 @@ import {
   type ThemeMode
 } from '@airship/sdk'
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+  Button,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  SelectField
+  SelectField,
+  ToggleGroup,
+  ToggleGroupItem
 } from '@airship/components'
 import {
   GRID_LINE_MIN_PX,
@@ -415,58 +422,43 @@ export default function LifeApp(): JSX.Element {
         </Key>
 
         <span className="life__sep" />
-        <div className="life__segset" role="group" aria-label={t('bar.gridSize')}>
-          {GRID_SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              className={`life__seg${size === n ? ' life__seg--on' : ''}`}
-              data-test={`grid-${size}`}
-              title={t('grid.title', { size })}
-              aria-pressed={size === n}
-              onClick={() => changeGridSize(size)}
-            >
-              {size}×{size}
-            </button>
-          ))}
-        </div>
-        <div className="life__segset" role="group" aria-label={t('bar.edges')}>
-          <button
-            type="button"
-            className={`life__seg${edge === 'wrap' ? ' life__seg--on' : ''}`}
-            data-test="edge-wrap"
-            title={t('edge.wrap.title')}
-            aria-pressed={edge === 'wrap'}
-            onClick={() => changeEdge('wrap')}
-          >
-            {t('edge.wrap')}
-          </button>
-          <button
-            type="button"
-            className={`life__seg${edge === 'wall' ? ' life__seg--on' : ''}`}
-            data-test="edge-wall"
-            title={t('edge.wall.title')}
-            aria-pressed={edge === 'wall'}
-            onClick={() => changeEdge('wall')}
-          >
-            {t('edge.wall')}
-          </button>
-        </div>
-        <div className="life__segset" role="group" aria-label={t('bar.speed')}>
-          {SPEEDS.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              className={`life__seg${i === speedIdx ? ' life__seg--on' : ''}`}
-              data-test={`speed-${s.label}`}
-              title={t('speed.title', { label: t(`speed.${s.id}`), ms: s.ms })}
-              aria-pressed={i === speedIdx}
-              onClick={() => setSpeedIdx(i)}
-            >
-              {t(`speed.${s.id}`)}
-            </button>
-          ))}
-        </div>
+        <Segment
+          name={t('bar.gridSize')}
+          testId="grid-size"
+          value={String(n)}
+          items={GRID_SIZES.map((size) => ({
+            value: String(size),
+            testId: `grid-${size}`,
+            label: `${size}×${size}`,
+            title: t('grid.title', { size })
+          }))}
+          onPick={(next) => changeGridSize(Number(next))}
+        />
+        <Segment
+          name={t('bar.edges')}
+          testId="edge-mode"
+          value={edge}
+          items={[
+            { value: 'wrap', testId: 'edge-wrap', label: t('edge.wrap'), title: t('edge.wrap.title') },
+            { value: 'wall', testId: 'edge-wall', label: t('edge.wall'), title: t('edge.wall.title') }
+          ]}
+          onPick={(next) => changeEdge(next as Edge)}
+        />
+        <Segment
+          name={t('bar.speed')}
+          testId="speed-stop"
+          value={SPEEDS[speedIdx]!.label}
+          items={SPEEDS.map((s) => ({
+            value: s.label,
+            testId: `speed-${s.label}`,
+            label: t(`speed.${s.id}`),
+            title: t('speed.title', { label: t(`speed.${s.id}`), ms: s.ms })
+          }))}
+          onPick={(next) => {
+            const at = SPEEDS.findIndex((s) => s.label === next)
+            if (at >= 0) setSpeedIdx(at)
+          }}
+        />
 
         <div className="life__stat mono" data-test="stat">
           {t('stat.line', { gen, live, n, cellPx })}
@@ -501,43 +493,46 @@ export default function LifeApp(): JSX.Element {
             a wall of text and the rows you want get buried; a collapsed group keeps no nodes at all,
             so its patterns are simply unreadable on the UI.
           */}
-          {GROUPS.map((group) => {
-            const items = patternsOf(group.id)
-            const expanded = openGroup === group.id
-            const gname = t(`group.name.${group.id}`)
-            return (
-              <section key={group.id} className="life__group">
-                <button
-                  type="button"
-                  className="life__group-head"
-                  data-test={`group-${group.id}`}
-                  aria-expanded={expanded}
-                  title={expanded ? t('group.collapse', { name: gname }) : t('group.expand', { name: gname, count: items.length })}
-                  onClick={() => setOpenGroup(expanded ? null : group.id)}
-                >
-                  <svg className={`life__chevron${expanded ? ' life__chevron--on' : ''}`} {...glyph}>
-                    <path d="M6 3.6 10.6 8 6 12.4" {...strokeCfg} />
-                  </svg>
-                  <span className="life__group-name">{gname}</span>
-                  <span className="life__group-count mono">{items.length}</span>
-                </button>
-                {expanded &&
-                  items.map((pattern) => (
-                    <button
-                      key={pattern.id}
-                      type="button"
-                      className="life__pattern"
-                      data-test={`pattern-${pattern.id}`}
-                      title={t(`pattern.${pattern.id}.note`)}
-                      onClick={() => placePattern(pattern)}
-                    >
-                      <span className="life__pattern-name">{t(`pattern.${pattern.id}.name`)}</span>
-                      <span className="life__pattern-note">{t(`pattern.${pattern.id}.note`)}</span>
-                    </button>
-                  ))}
-              </section>
-            )
-          })}
+          <Accordion
+            type="single"
+            collapsible
+            value={openGroup ?? ''}
+            onValueChange={(next) => setOpenGroup(next === '' ? null : (next as PatternGroup))}
+          >
+            {GROUPS.map((group) => {
+              const items = patternsOf(group.id)
+              const expanded = openGroup === group.id
+              const gname = t(`group.name.${group.id}`)
+              return (
+                <AccordionItem key={group.id} value={group.id} className="life__group border-b-0">
+                  <AccordionTrigger
+                    className="life__group-head w-full items-center gap-1.5 py-1.5 font-normal text-muted-foreground hover:no-underline"
+                    data-test={`group-${group.id}`}
+                    title={expanded ? t('group.collapse', { name: gname }) : t('group.expand', { name: gname, count: items.length })}
+                  >
+                    <span className="life__group-name">{gname}</span>
+                    <span className="life__group-count mono">{items.length}</span>
+                  </AccordionTrigger>
+                  <AccordionContent className="flex flex-col gap-0.5 pb-1">
+                    {items.map((pattern) => (
+                      <Button
+                        key={pattern.id}
+                        type="button"
+                        variant="ghost"
+                        className="h-auto w-full items-start justify-start gap-0.5 whitespace-normal p-2 text-left hover:bg-muted"
+                        data-test={`pattern-${pattern.id}`}
+                        title={t(`pattern.${pattern.id}.note`)}
+                        onClick={() => placePattern(pattern)}
+                      >
+                        <span className="life__pattern-name">{t(`pattern.${pattern.id}.name`)}</span>
+                        <span className="life__pattern-note">{t(`pattern.${pattern.id}.note`)}</span>
+                      </Button>
+                    ))}
+                  </AccordionContent>
+                </AccordionItem>
+              )
+            })}
+          </Accordion>
           <div className="life__hint hint">
             {t('hint.click')}
             <br />
@@ -575,14 +570,14 @@ export default function LifeApp(): JSX.Element {
             </span>
           </div>
           <DialogFooter>
-            <button
+            <Button
               type="button"
-              className="btn"
+              variant="outline"
               data-test="settings-close"
               onClick={() => setSettingsOpen(false)}
             >
               {t('settings.back')}
-            </button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -617,9 +612,11 @@ interface KeyProps {
 
 function Key({ testId, label, on, children, onClick }: KeyProps): JSX.Element {
   return (
-    <button
+    <Button
       type="button"
-      className={`icon-btn${on ? ' icon-btn--on' : ''}`}
+      variant="ghost"
+      size="icon-sm"
+      className="life__key flex-none text-muted-foreground hover:bg-muted hover:text-foreground"
       data-test={testId}
       title={label}
       aria-label={label}
@@ -627,6 +624,60 @@ function Key({ testId, label, on, children, onClick }: KeyProps): JSX.Element {
       onClick={onClick}
     >
       {children}
-    </button>
+    </Button>
+  )
+}
+
+/* ---------- Stop keys: one lit key per strip, so the shared segmented control (CM-010/CM-011) ---------- */
+
+interface SegItem {
+  value: string
+  testId: string
+  /** Screen text, doubling as the key's accessible name */
+  label: string
+  title: string
+}
+
+function Segment({
+  name,
+  testId,
+  value,
+  items,
+  onPick
+}: {
+  name: string
+  testId: string
+  value: string
+  items: SegItem[]
+  onPick: (value: string) => void
+}): JSX.Element {
+  return (
+    <ToggleGroup
+      type="single"
+      value={value}
+      // A strip always keeps one key lit: clicking the lit one reports nothing (CM-011).
+      onValueChange={(next) => {
+        if (next !== '') onPick(next)
+      }}
+      aria-label={name}
+      data-test={testId}
+      variant="outline"
+      size="sm"
+      spacing={0}
+      className="life__segset flex-none"
+    >
+      {items.map((item) => (
+        <ToggleGroupItem
+          key={item.value}
+          value={item.value}
+          data-test={item.testId}
+          data-value={item.value}
+          title={item.title}
+          aria-label={item.label}
+        >
+          {item.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }

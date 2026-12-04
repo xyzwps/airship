@@ -10,6 +10,7 @@ export const STR: Dict = {
   en: {
     'shelf.title': 'Reader',
     'shelf.tagline': 'EPUB / MOBI, a library on this machine',
+    'shelf.loading': 'Loading',
     'btn.import': 'Import books',
     'btn.importing': 'Importing…',
     'shelf.empty': 'The shelf is empty. Click Import books at the top right to try adding one.',
@@ -34,6 +35,7 @@ export const STR: Dict = {
   zh: {
     'shelf.title': '阅读器',
     'shelf.tagline': 'EPUB / MOBI，本机上的书库',
+    'shelf.loading': '正在加载',
     'btn.import': '导入图书',
     'btn.importing': '导入中…',
     'shelf.empty': '书架还是空的。点右上角「导入图书」试着加一本。',

@@ -26,36 +26,15 @@
   margin: 0 4px;
 }
 
-.life__segset {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.life__seg {
-  border: 0;
-  background: transparent;
-  color: var(--fg-dim);
-  font: inherit;
+/* The stop strips and the tool keys get their chrome from @airship/components; only the bar's fit is ours. */
+.life__segset [data-slot='toggle-group-item'] {
   font-size: 12px;
-  padding: 3px 9px;
-  cursor: pointer;
 }
 
-.life__seg + .life__seg {
-  border-left: 1px solid var(--border);
-}
-
-.life__seg:hover {
-  background: var(--bg-hover);
+/* The lit tool key is the state the screen shows (aria-pressed is what the cases read): running play reads pressed. */
+.life__key[aria-pressed='true'] {
   color: var(--fg);
-}
-
-/* The lit stop is always "the one actually in use", never the one the mouse is hovering */
-.life__seg--on {
-  background: var(--bg-active);
-  color: var(--fg);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .life__stat {
@@ -138,28 +117,10 @@
 }
 
 .life__group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
   margin-bottom: 2px;
 }
 
-/* Accordion group header: the whole row is the hot zone; the chevron only says "expanded or collapsed" */
-.life__group-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  font: inherit;
-  color: var(--fg-dim);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  padding: 5px 8px;
-  cursor: pointer;
-  text-align: left;
-}
-
+/* Group header: @airship/components' AccordionTrigger draws the row and its chevron; only the ink is ours */
 .life__group-head:hover {
   background: var(--bg-hover);
   color: var(--fg);
@@ -175,33 +136,7 @@
   color: var(--fg-faint);
 }
 
-.life__chevron {
-  flex: none;
-  transition: transform 120ms ease;
-}
-
-.life__chevron--on {
-  transform: rotate(90deg);
-}
-
-.life__pattern {
-  display: grid;
-  gap: 1px;
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  color: var(--fg);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  padding: 5px 8px;
-  cursor: pointer;
-}
-
-.life__pattern:hover {
-  background: var(--bg-hover);
-}
-
+/* Pattern row: the Button's two lines of wording, sized by us */
 .life__pattern-name {
   font-size: 13px;
 }

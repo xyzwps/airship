@@ -1,5 +1,5 @@
 import { IconButton } from '@airship/sdk'
-import { Dialog, DialogClose, DialogContent } from '@airship/components'
+import { Button, Dialog, DialogClose, DialogContent, Input, Spinner } from '@airship/components'
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { jobEvent, loadImages, nextJobId, pullArgs, rmiArgs, type WslcChunk, type WslcExit, type WslcRunner } from './cli'
 import { cleanWslcError, errorMessage, isRemovalConflict, pullIsUpToDate, type RawImage } from './parse'
@@ -288,8 +288,8 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
   return (
     <div className="wsld__page">
       <div className="wsld__toolbar row">
-        <input
-          className="input wsld__search"
+        <Input
+          className="wsld__search"
           placeholder={t('search.images')}
           aria-label={t('search.images')}
           value={search}
@@ -311,10 +311,10 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
 
       <div className="wsld__pull row">
         <span className="wsld__field">{t('lbl.pull')}</span>
-        <input
+        <Input
           data-test="images-pull-box"
           aria-label={t('aria.pullRef')}
-          className="input wsld__pull-input"
+          className="wsld__pull-input"
           placeholder={t('images.pullPlaceholder')}
           value={pullText}
           disabled={pulling !== null}
@@ -324,18 +324,18 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
           }}
         />
         {pulling === null ? (
-          <button type="button" className="btn btn--primary" data-test="images-pull" disabled={pending !== null || pullText.trim().length === 0} onClick={pull}>
+          <Button type="button" data-test="images-pull" disabled={pending !== null || pullText.trim().length === 0} onClick={pull}>
             {t('lbl.pull')}
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="btn" data-test="images-cancel" onClick={cancelPull}>
+          <Button type="button" variant="outline" data-test="images-cancel" onClick={cancelPull}>
             {t('btn.cancel')}
-          </button>
+          </Button>
         )}
         {pulling !== null && (
           <span className="hint">
             {t('images.pulling', { reference: pulling.reference })}
-            <span className="spinner" />
+            <Spinner className="wsld__busy" label={t('images.pulling')} />
           </span>
         )}
       </div>
@@ -355,7 +355,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
                 <span className="wsld__image-size mono">{imageSizeText(image)}</span>
                 <span className="wsld__image-usage hint">{imageUsageText(image, lang)}</span>
                 <span className="spacer" />
-                {here && <span className="spinner" />}
+                here && <Spinner className="wsld__busy" label={t('run.executing')} />
                 <IconButton
                   icon="remove"
                   label={force ? t('aria.rmiForce') : t('aria.rmi')}
@@ -391,14 +391,14 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
               <span className="wsld__card-title">{t('card.title', { reference: card.reference })}</span>
               <span className="spacer" />
               {card.state === 'running' && (
-                <button type="button" className="btn" data-test="images-card-cancel" onClick={cancelPull}>
+                <Button type="button" variant="outline" data-test="images-card-cancel" onClick={cancelPull}>
                   {t('btn.cancel')}
-                </button>
+                </Button>
               )}
               <DialogClose asChild>
-                <button type="button" className="btn" data-test="images-card-close">
+                <Button type="button" variant="outline" data-test="images-card-close">
                   {t('btn.close')}
-                </button>
+                </Button>
               </DialogClose>
             </header>
             <p className="wsld__card-line mono" data-test="images-card-command">

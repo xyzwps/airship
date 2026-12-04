@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
 import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useAppAutotest, useDict, useLang, useTheme, type LangMode, type ThemeMode } from '@airship/sdk'
-import { SelectField } from '@airship/components'
+import { Button, Dialog, DialogContent, Input, SelectField } from '@airship/components'
 import { Icon } from '@iconify/react'
 import { version as appVersion } from './package.json'
 import './icons.ts'
@@ -754,7 +754,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
           sources={sources}
           currentName={current?.name ?? ''}
           open={menu}
-          onToggle={() => setMenu((v) => !v)}
+          onOpen={(next) => setMenu(next)}
           onPick={(name) => {
             setMenu(false)
             void pickSource(name)
@@ -766,9 +766,10 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
             setError(null)
           }}
         />
-        <button
+        <Button
           type="button"
-          className="icon-btn"
+          variant="ghost"
+          size="icon"
           title={t('btn.connSettings')}
           aria-label={t('btn.connSettings')}
           onClick={() => {
@@ -780,16 +781,16 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
           disabled={current === null}
         >
           <Icon icon="lucide:settings" width="16" height="16" aria-hidden="true" />
-        </button>
-        <button type="button" className="icon-btn" title={t('btn.refresh')} aria-label={t('btn.refresh')} onClick={() => void refreshBuckets(current)} disabled={current === null || busy !== null}>
+        </Button>
+        <Button type="button" variant="ghost" size="icon" title={t('btn.refresh')} aria-label={t('btn.refresh')} onClick={() => void refreshBuckets(current)} disabled={current === null || busy !== null}>
           <Icon icon="lucide:refresh-cw" width="16" height="16" aria-hidden="true" />
-        </button>
-        <button type="button" className="icon-btn" title={t('btn.newBucket')} aria-label={t('btn.newBucket')} onClick={() => openBar('bucket')} disabled={current === null || creating}>
+        </Button>
+        <Button type="button" variant="ghost" size="icon" title={t('btn.newBucket')} aria-label={t('btn.newBucket')} onClick={() => openBar('bucket')} disabled={current === null || creating}>
           <Icon icon="lucide:archive" width="16" height="16" aria-hidden="true" />
-        </button>
-        <button type="button" className="icon-btn" title={t('btn.settings')} aria-label={t('btn.settings')} onClick={() => setSettingsOpen(true)}>
+        </Button>
+        <Button type="button" variant="ghost" size="icon" title={t('btn.settings')} aria-label={t('btn.settings')} onClick={() => setSettingsOpen(true)}>
           <Icon icon="lucide:sliders-horizontal" width="16" height="16" aria-hidden="true" />
-        </button>
+        </Button>
         <span className="s3__busy">{busy !== null ? say(busy) : note !== null ? say(note) : ''}</span>
       </header>
 
@@ -798,8 +799,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
           <label htmlFor={newKind === 'bucket' ? 's3-newbucket' : 's3-newdir'}>
             {newKind === 'bucket' ? t('form.bucketName') : t('form.dirName')}
           </label>
-          <input
-            className="input"
+          <Input
             id={newKind === 'bucket' ? 's3-newbucket' : 's3-newdir'}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -807,34 +807,28 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
             placeholder={newKind === 'bucket' ? 'my-bucket' : 'pics'}
             autoFocus
           />
-          <button
+          <Button
             type="button"
-            className="icon-btn s3__ibtn--go"
+            variant="ghost"
+            size="icon"
+            className="s3__ibtn--go"
             title={t('btn.create')}
             aria-label={t('btn.create')}
             onClick={() => void (newKind === 'bucket' ? submitNewBucket() : submitNewDir())}
           >
             <Icon icon="lucide:check" width="16" height="16" aria-hidden="true" />
-          </button>
-          <button type="button" className="icon-btn" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={() => setCreating(false)}>
+          </Button>
+          <Button type="button" variant="ghost" size="icon" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={() => setCreating(false)}>
             <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       ) : null}
 
       {editing ? (
-        <div className="s3__modal">
-          {/* This outer layer is exactly "outside the card": clicking it means folding away (with no source at all, folding leaves nothing clickable — so it does not fold) */}
-          <div className="s3__modal-backdrop" data-test="modal-backdrop" onClick={closeCard} />
-          <section
-            className="s3__modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('btn.connSettings')}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') closeCard()
-            }}
-          >
+        /* The shared modal: Radix owns Escape and the layer outside the panel, and the app's own
+         * fold rule still applies (with no source at all, folding leaves nothing clickable — so it does not fold) */
+        <Dialog open onOpenChange={(next) => !next && closeCard()}>
+          <DialogContent className="s3__modal-panel p-0" overlayTestId="modal-backdrop" aria-label={t('btn.connSettings')}>
             <ConnectionCard
               key={editTarget?.name ?? 'new'}
               current={editTarget}
@@ -844,30 +838,20 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
               onRemove={editTarget ? () => void removeSource(editTarget.name) : undefined}
               onSubmit={(i) => void submitCard(i)}
             />
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       ) : null}
 
       {renaming !== null ? (
-        <div className="s3__modal">
-          {/* Folded the same way as the connection card: Esc or a click on the outer layer closes it, and this round of editing changes nothing (OS-051) */}
-          <div className="s3__modal-backdrop" data-test="rename-backdrop" onClick={closeRename} />
-          <section
-            className="s3__modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('row.rename')}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') closeRename()
-            }}
-          >
+        /* Folded the same way as the connection card: Esc or a click on the layer outside the panel closes it, and this round of editing changes nothing (OS-051) */
+        <Dialog open onOpenChange={(next) => !next && closeRename()}>
+          <DialogContent className="s3__modal-panel p-0" overlayTestId="rename-backdrop" aria-label={t('row.rename')}>
             <div className="s3__card">
               <p className="s3__rename-from">{t('rename.from', { bucket: bucket ?? '', key: renaming.key })}</p>
               <div className="s3__fields">
                 <div className="s3__field">
                   <label htmlFor="s3-rename">{t('rename.newName')}</label>
-                  <input
-                    className="input"
+                  <Input
                     id="s3-rename"
                     value={renameName}
                     onChange={(e) => setRenameName(e.target.value)}
@@ -878,31 +862,29 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
               </div>
               {error !== null ? <p className="s3__error">{errorText}</p> : null}
               <div className="s3__card-foot">
-                <button type="button" className="icon-btn s3__ibtn--go" title={t('btn.apply')} aria-label={t('btn.apply')} disabled={busy !== null} onClick={() => void submitRename()}>
+                <Button type="button" variant="ghost" size="icon" className="s3__ibtn--go" title={t('btn.apply')} aria-label={t('btn.apply')} disabled={busy !== null} onClick={() => void submitRename()}>
                   <Icon icon="lucide:check" width="16" height="16" aria-hidden="true" />
-                </button>
-                <button type="button" className="icon-btn" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={closeRename}>
+                </Button>
+                <Button type="button" variant="ghost" size="icon" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={closeRename}>
                   <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </div>
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       ) : null}
 
       {settingsOpen ? (
-        <div className="s3__modal">
-          {/* Folds like the other two modals: Esc or a backdrop click takes the view away (OS-070) */}
-          <div className="s3__modal-backdrop" data-test="settings-backdrop" onClick={() => setSettingsOpen(false)} />
-          <section
-            className="s3__modal-panel"
-            role="dialog"
-            aria-modal="true"
+        /* Folds like the other two modals: Esc or a click on the layer outside the panel takes the view away (OS-070) */
+        <Dialog open onOpenChange={(next) => !next && setSettingsOpen(false)}>
+          <DialogContent
+            className="s3__modal-panel p-0"
+            overlayTestId="settings-backdrop"
             aria-label={t('btn.settings')}
-            onKeyDown={(e) => {
+            onEscapeKeyDown={(e) => {
               // 当下拉开着的语言/主题列表会先吃掉 Escape（原生事件已被 preventDefault），
               // 那时只关列表、不关设置视图
-              if (e.key === 'Escape' && !e.nativeEvent.defaultPrevented) setSettingsOpen(false)
+              if (e.defaultPrevented) e.preventDefault()
             }}
           >
             <div className="s3__card s3__settings">
@@ -925,19 +907,20 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
               {/* The number is read from this app's own package.json at build time — never hand-copied (OS-071) */}
               <p className="s3__settings-version">{t('set.version', { version: appVersion })}</p>
               <div className="s3__card-foot">
-                <button
+                <Button
                   type="button"
-                  className="icon-btn"
+                  variant="ghost"
+                  size="icon"
                   title={t('btn.back')}
                   aria-label={t('btn.back')}
                   onClick={() => setSettingsOpen(false)}
                 >
                   <Icon icon="lucide:arrow-left" width="16" height="16" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </div>
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       ) : null}
 
       {error !== null && !editing && renaming === null ? <div className="s3__error">{errorText}</div> : null}

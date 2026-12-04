@@ -395,8 +395,8 @@ describe('Clicking a row is its detail', () => {
     const m = await mountList(ndjson([{ ...base, Labels: '' }]))
     await m.press('probe1')
 
-    const section = Array.from(m.container.querySelectorAll('section')).find(
-      (el) => el.querySelector('.card__title')?.textContent === 'Labels'
+    const section = Array.from(m.container.querySelectorAll('[data-slot="card"]')).find(
+      (el) => el.querySelector('[data-slot="card-title"]')?.textContent === 'Labels'
     )
     expect(section?.textContent).toBe('Labels—')
     m.unmount()

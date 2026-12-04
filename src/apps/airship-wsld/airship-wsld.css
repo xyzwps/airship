@@ -20,27 +20,6 @@
   flex: none;
 }
 
-.wsld__navbtn {
-  padding: 4px 14px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg-dim);
-  font-size: 12.5px;
-  cursor: default;
-}
-
-.wsld__navbtn:hover {
-  background: var(--bg-hover);
-  color: var(--fg);
-}
-
-.wsld__navbtn--on {
-  background: var(--bg-active);
-  color: var(--fg);
-  font-weight: 600;
-}
-
 /* Settings entry sits at the right end of the tab strip; the language switch lives inside the view */
 .wsld__nav-settings {
   margin-left: auto;

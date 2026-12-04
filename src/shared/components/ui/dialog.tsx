@@ -47,14 +47,17 @@ function DialogContent({
   className,
   children,
   closeLabel,
+  overlayTestId,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** The corner button renders only with this label: the library holds no wording of its own. */
   closeLabel?: string
+  /** A handle on the layer outside the card, so a suite can name "click beside the panel". */
+  overlayTestId?: string
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay data-test={overlayTestId} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

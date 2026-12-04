@@ -92,6 +92,14 @@ export interface Mount {
   allByText(label: string): HTMLElement[]
   /** Whether this sentence is present (button labels, captions, error bars all count) */
   has(label: string): boolean
+  /**
+   * One element by CSS selector, read the way the user sees the screen: the app subtree first, then
+   * whatever a portal put on body (a modal panel, its backdrop layer). `container.querySelector` misses
+   * those, so a control that lives in a popup is named through here instead.
+   */
+  find(selector: string): HTMLElement | null
+  /** Every element that selector answers with, in the same union order */
+  findAll(selector: string): HTMLElement[]
   press(label: string): Promise<void>
   pressIn(selector: string): Promise<void>
   /** Dragged over a region, not released yet */
@@ -100,12 +108,12 @@ export interface Mount {
   dropFiles(selector: string, files: File[]): Promise<void>
   /** Type into an input and fire change (found by placeholder, aria-label or id) */
   type(where: string, value: string): Promise<void>
-  /** Pick one option of a select */
+  /** Pick one option of a picker or one item of a menu */
   select(where: string, value: string): Promise<void>
   /**
-   * The labels a picker offers, in the order it lists them. A native `select` answers from its
-   * `option` children; a shared picker only mounts its listbox while open, so the harness opens it,
-   * reads the list and closes it again - the same words the user sees when they pull it down.
+   * The labels a popup lists, in the order it lists them. A native `select` answers from its
+   * `option` children; a shared picker or menu only mounts its list while open, so the harness opens
+   * it, reads the list and closes it again - the same words the user sees when they pull it down.
    */
   options(where: string): Promise<string[]>
   /**
@@ -115,6 +123,16 @@ export interface Mount {
    * `data-value`.
    */
   selected(where: string): { value: string; label: string }
+  /**
+   * Whether an on/off control is on. A native `input[type=checkbox|radio]` answers through
+   * `.checked`; the shared checkbox / switch / segmented key (Radix) answers through
+   * `aria-checked`, `aria-pressed` or `data-state` - either way it is the state the user sees.
+   */
+  checked(where: string): boolean
+  /** Put an on/off control into the wanted state by clicking it; no click when it already is there */
+  check(where: string, on?: boolean): Promise<void>
+  /** Whether a control is greyed out */
+  disabled(where: string): boolean
   /** Find a control by name */
   field(name: string): HTMLElement | null
   key(keyName: string, target?: HTMLElement): Promise<void>
@@ -148,16 +166,22 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
     container,
     ...Array.from(document.body.children).filter((node): node is HTMLElement => !bodyBefore.has(node))
   ]
-  /** Query the union the way a user sees it: the app subtree first, then whatever a portal added */
+  /** Query the union the way a user sees it: the app subtree first, then whatever a portal added.
+   * A modal's backdrop layer is appended to the body itself, so it is a surface, not a descendant of one. */
   function query<T extends Element>(selector: string): T | null {
     for (const surface of surfaces()) {
       const hit = surface.querySelector<T>(selector)
       if (hit) return hit
     }
+    for (const surface of surfaces()) {
+      if (surface.matches(selector)) return surface as unknown as T
+    }
     return null
   }
   function queryAll<T extends Element>(selector: string): T[] {
-    return surfaces().flatMap((surface) => Array.from(surface.querySelectorAll<T>(selector)))
+    const nested = surfaces().flatMap((surface) => Array.from(surface.querySelectorAll<T>(selector)))
+    const self = surfaces().filter((surface) => surface.matches(selector)) as unknown as T[]
+    return [...nested, ...self]
   }
 
   const mount: Mount = {
@@ -175,10 +199,10 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
     allByText: (label) => matches(label),
     /** Click by CSS selector: a pure icon button has no visible text, so this is the only way */
     pressIn: async (selector: string) => {
-      const el = query(selector)
+      const el = query<HTMLElement>(selector)
       if (!el) throw new Error(`no ${selector} in the UI. current HTML:\n${trim(container.innerHTML)}`)
       await act(async () => {
-        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+        tap(el)
       })
       await mount.settle()
     },
@@ -206,10 +230,12 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
       })
       await mount.settle()
     },
+    find: (selector) => query<HTMLElement>(selector),
+    findAll: (selector) => queryAll<HTMLElement>(selector),
     press: async (label) => {
       const el = mount.byText(label)
       await act(async () => {
-        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+        tap(el)
       })
       await mount.settle()
     },
@@ -242,7 +268,11 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
         return
       }
       const option = () =>
-        Array.from(document.querySelectorAll<HTMLElement>(`[role="option"][data-value="${value}"]`)).pop() ?? null
+        Array.from(
+          document.querySelectorAll<HTMLElement>(
+            `[role="option"][data-value="${value}"], [role="menuitem"][data-value="${value}"]`
+          )
+        ).pop() ?? null
       await act(async () => {
         firePointer(el, 'pointerdown')
       })
@@ -278,7 +308,9 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
       })
       await mount.settle()
       const read = () =>
-        Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).map((o) => (o.textContent ?? '').trim())
+        Array.from(
+          document.querySelectorAll<HTMLElement>('[role="option"], [role="menuitem"]')
+        ).map((o) => (o.textContent ?? '').trim())
       const labels = read()
       // Close it again: an open listbox would leave its option words in the text the next assertion reads
       await act(async () => {
@@ -300,6 +332,27 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
       }
       return { value: el.dataset.value ?? '', label: (el.textContent ?? '').trim() }
     },
+    checked: (where) => {
+      const el = findField(where)
+      if (el instanceof HTMLInputElement) return el.checked
+      const state =
+        el.getAttribute('aria-checked') ?? el.getAttribute('aria-pressed') ?? el.dataset.state ?? ''
+      return state === 'true' || state === 'checked' || state === 'on'
+    },
+    check: async (where, on) => {
+      const want = on ?? !mount.checked(where)
+      if (mount.checked(where) === want) return
+      const el = findField(where)
+      await act(async () => {
+        tap(el)
+      })
+      await mount.settle()
+    },
+    disabled: (where) => {
+      const el = findField(where)
+      if (el instanceof HTMLInputElement) return el.disabled
+      return el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true'
+    },
     field: (name) => query<HTMLElement>(`[data-test="${name}"]`) ?? query<HTMLElement>(`[aria-label="${name}"]`),
     key: async (keyName, target) => {
       const el = target ?? (query('input') ?? container)
@@ -318,7 +371,10 @@ export async function mountUi(node: ReactNode, opts: MountOptions = {}): Promise
       }
     },
     unmount: () => {
-      root?.unmount()
+      // A second sweep would strip the body nodes a *later* mount owns: tests that unmount early and
+      // mount again (the "reopen" cases) end up with the next window's container and popups removed under it.
+      if (root === null) return
+      root.unmount()
       root = null
       container.remove()
       for (const node of Array.from(document.body.children)) {
@@ -395,8 +451,23 @@ function installDomGaps(): void {
 }
 
 /** One pointer press or release: jsdom may not carry PointerEvent, and React only needs the event name */
-function firePointer(el: EventTarget, type: 'pointerdown' | 'pointerup'): void {
-  const Ctor = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent
+/**
+ * One real press, in the order a browser dispatches it.
+ *
+ * A bare `click` stopped being enough once the shared parts arrived: Radix opens a menu on
+ * pointerdown and switches a tab on mousedown plus focus, so a click-only press reads to those
+ * controls as nothing happening.
+ */
+function tap(el: HTMLElement): void {
+  firePointer(el, 'pointerdown')
+  el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
+  el.focus()
+  el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }))
+  firePointer(el, 'pointerup')
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+}
+
+function firePointer(el: EventTarget, type: 'pointerdown' | 'pointerup'): void {  const Ctor = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent
   const ev = new Ctor(type, {
     bubbles: true,
     cancelable: true,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@airship/components'
+import { Button, CheckboxField, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '@airship/components'
 import {
   ALL_LINES,
   DEFAULT_TAIL_LINES,
@@ -279,44 +279,39 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
           </SelectContent>
         </Select>
 
-        <label className="wsld__check">
-          <input
-            type="checkbox"
-            aria-label={t('logs.timestamps')}
-            checked={timestamps}
-            disabled={busy}
-            onChange={(e) => setTimestamps(e.target.checked)}
-          />
-          <span>{t('logs.timestamps')}</span>
-        </label>
+        <CheckboxField
+          className="wsld__check"
+          label={t('logs.timestamps')}
+          checked={timestamps}
+          disabled={busy}
+          onChange={setTimestamps}
+        />
 
-        <label className="wsld__check">
-          <input
-            type="checkbox"
-            aria-label={t('logs.autoScroll')}
-            checked={autoScroll}
-            onChange={(e) => setAutoScroll(e.target.checked)}
-          />
-          <span>{t('logs.autoScroll')}</span>
-        </label>
+        <CheckboxField
+          className="wsld__check"
+          label={t('logs.autoScroll')}
+          checked={autoScroll}
+          onChange={setAutoScroll}
+        />
 
-        <button type="button" className="btn" data-test="logs-view" disabled={busy} onClick={() => void readOnce()}>
+        <Button type="button" variant="outline" data-test="logs-view" disabled={busy} onClick={() => void readOnce()}>
           {t('logs.view')}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={`btn${following ? ' btn--primary' : ''}`}
+          variant={following ? 'default' : 'outline'}
+          aria-pressed={following}
           data-test="logs-live"
           disabled={busy || !running}
           title={running ? t('logs.liveEnabled') : t('logs.liveDisabled')}
           onClick={() => void startFollow()}
         >
           {t('logs.live')}
-        </button>
-        <button type="button" className="btn" data-test="logs-stop-live" disabled={!following} onClick={() => void stopFollow()}>
+        </Button>
+        <Button type="button" variant="outline" data-test="logs-stop-live" disabled={!following} onClick={() => void stopFollow()}>
           {t('logs.stopLive')}
-        </button>
-        {busy && <span className="spinner" />}
+        </Button>
+        {busy && <Spinner label={t('run.executing')} />}
       </div>
 
       <pre ref={box} className="wsld__logs mono selectable">{shown.join('\n')}</pre>

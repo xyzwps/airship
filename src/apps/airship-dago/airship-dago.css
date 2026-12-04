@@ -113,6 +113,7 @@
 }
 
 .dagogo__panel {
+  padding: 15px 17px; /* the Card part only pads vertically; the old host card padded both ways */
   background: color-mix(in srgb, var(--dg-surface) 88%, transparent);
   border-color: var(--dg-line);
 }
@@ -200,6 +201,8 @@
   background: var(--dg-row-pressed);
 }
 
+/* The shared Checkbox (Radix) keeps the paper look: the unlayered rules here beat the
+   Tailwind utilities the part carries, state comes from data-state, not a second class. */
 .dagogo__check {
   flex: none;
   width: 21px;
@@ -208,14 +211,12 @@
   border-radius: 6px;
   background: transparent;
   color: var(--dg-on-accent);
-  font-size: 13px;
-  line-height: 1;
   display: grid;
   place-items: center;
   cursor: default;
 }
 
-.dagogo__check--done {
+.dagogo__check[data-state='checked'] {
   background: var(--dg-accent);
   border-color: var(--dg-accent);
 }

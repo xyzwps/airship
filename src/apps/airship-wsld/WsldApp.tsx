@@ -12,7 +12,7 @@ import {
   type ThemeMode
 } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
-import { SelectField } from '@airship/components'
+import { Button, SelectField, Spinner, Tabs, TabsList, TabsTrigger } from '@airship/components'
 import { version as appVersion } from './package.json'
 import { locateWslc, makeRunner, type WslcRunner } from './cli'
 import { useUi } from './lang'
@@ -74,9 +74,9 @@ function SettingsView({ onBack }: { onBack: () => void }): JSX.Element {
       </div>
       <div className="wsld__set-foot">
         {/* data-test: the label itself follows the language, the tests' handle must not */}
-        <button type="button" className="btn" data-test="settings-back" onClick={onBack}>
+        <Button type="button" variant="outline" data-test="settings-back" onClick={onBack}>
           {t('settings.back')}
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -122,42 +122,32 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
   return (
     <div className="wsld">
       <div className="wsld__nav">
-        <button
+        <Tabs value={page} onValueChange={(next) => open(next as Page)}>
+          <TabsList>
+            <TabsTrigger value="containers">{t('nav.containers')}</TabsTrigger>
+            <TabsTrigger value="images">{t('nav.images')}</TabsTrigger>
+            <TabsTrigger value="run" data-test="tab-compose">
+              {t('nav.compose')}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <Button
           type="button"
-          className={`wsld__navbtn${page === 'containers' ? ' wsld__navbtn--on' : ''}`}
-          onClick={() => open('containers')}
-        >
-          {t('nav.containers')}
-        </button>
-        <button
-          type="button"
-          className={`wsld__navbtn${page === 'images' ? ' wsld__navbtn--on' : ''}`}
-          onClick={() => open('images')}
-        >
-          {t('nav.images')}
-        </button>
-        <button
-          type="button"
-          className={`wsld__navbtn${page === 'run' ? ' wsld__navbtn--on' : ''}`}
-          data-test="tab-compose"
-          onClick={() => open('run')}
-        >
-          {t('nav.compose')}
-        </button>
-        <button
-          type="button"
-          className={`wsld__navbtn wsld__nav-settings${settingsOpen ? ' wsld__navbtn--on' : ''}`}
+          variant="ghost"
+          size="sm"
+          className="wsld__nav-settings"
           aria-label={t('settings.open')}
+          aria-pressed={settingsOpen}
           title={t('settings.open')}
           onClick={() => setSettingsOpen(true)}
         >
           {t('settings.open')}
-        </button>
+        </Button>
       </div>
 
       {checking && (
         <div className="placeholder">
-          <span className="spinner" />
+          <Spinner label={t('app.locating')} />
           <span>{t('app.locating')}</span>
         </div>
       )}

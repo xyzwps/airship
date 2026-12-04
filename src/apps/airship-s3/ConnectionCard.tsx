@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
 import { useDict } from '@airship/sdk'
+import { Button, Input } from '@airship/components'
 import { Icon } from '@iconify/react'
 import { STR } from './lang.ts'
 import { DEFAULT_ENDPOINT, DEFAULT_REGION, type Source, type SourceInput } from './connection.ts'
@@ -52,8 +53,7 @@ export function ConnectionCard({
       <div className="s3__fields">
         <div className="s3__field">
           <label htmlFor="s3-name">{t('field.name')}</label>
-          <input
-            className="input"
+          <Input
             id="s3-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -63,8 +63,7 @@ export function ConnectionCard({
         </div>
         <div className="s3__field">
           <label htmlFor="s3-endpoint">{t('field.endpoint')}</label>
-          <input
-            className="input"
+          <Input
             id="s3-endpoint"
             value={endpoint}
             onChange={(e) => setEndpoint(e.target.value)}
@@ -74,8 +73,7 @@ export function ConnectionCard({
         </div>
         <div className="s3__field">
           <label htmlFor="s3-region">{t('field.region')}</label>
-          <input
-            className="input"
+          <Input
             id="s3-region"
             value={region}
             onChange={(e) => setRegion(e.target.value)}
@@ -85,8 +83,7 @@ export function ConnectionCard({
         </div>
         <div className="s3__field">
           <label htmlFor="s3-ak">{t('field.ak')}</label>
-          <input
-            className="input"
+          <Input
             id="s3-ak"
             value={accessKeyId}
             onChange={(e) => setAccessKeyId(e.target.value)}
@@ -95,8 +92,7 @@ export function ConnectionCard({
         </div>
         <div className="s3__field">
           <label htmlFor="s3-sk">{t('field.sk')}</label>
-          <input
-            className="input"
+          <Input
             id="s3-sk"
             type="password"
             value={secretAccessKey}
@@ -108,18 +104,18 @@ export function ConnectionCard({
       {error !== '' ? <p className="s3__error">{error}</p> : null}
       <div className="s3__card-foot">
         {onRemove ? (
-          <button type="button" className="icon-btn icon-btn--danger s3__card-del" data-test="source-remove" title={t('btn.removeSource')} aria-label={t('btn.removeSource')} onClick={onRemove}>
+          <Button type="button" variant="destructive" size="icon" className="s3__card-del" data-test="source-remove" title={t('btn.removeSource')} aria-label={t('btn.removeSource')} onClick={onRemove}>
             <Icon icon="lucide:trash-2" width="16" height="16" aria-hidden="true" />
-          </button>
+          </Button>
         ) : null}
         {onCancel ? (
-          <button type="button" className="icon-btn" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={onCancel}>
+          <Button type="button" variant="ghost" size="icon" title={t('btn.cancel')} aria-label={t('btn.cancel')} onClick={onCancel}>
             <Icon icon="lucide:x" width="16" height="16" aria-hidden="true" />
-          </button>
+          </Button>
         ) : null}
-        <button type="button" className="icon-btn s3__ibtn--go" title={current ? t('btn.save') : t('btn.connect')} aria-label={current ? t('btn.save') : t('btn.connect')} disabled={busy} onClick={submit}>
+        <Button type="button" variant="ghost" size="icon" className="s3__ibtn--go" title={current ? t('btn.save') : t('btn.connect')} aria-label={current ? t('btn.save') : t('btn.connect')} disabled={busy} onClick={submit}>
           <Icon icon="lucide:check" width="16" height="16" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </div>
   )

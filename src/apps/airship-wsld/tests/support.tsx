@@ -111,14 +111,12 @@ export function appApiOf(fake: TestAirship): AppApi {
   }
 }
 
-/** Tap by data-test: it separates buttons that share the same text (the row's "Start" and the detail header's "Start") */
+/** Tap by data-test: it separates buttons that share the same text (the row's "Start" and the detail header's "Start").
+ * The press goes through the harness — a shared tab switches on mousedown plus focus, so a bare click reads as nothing. */
 export async function tap(m: Mount, name: string): Promise<void> {
   const el = m.field(name)
   if (!el) throw new Error(`No control named "${name}" found on screen`)
-  await act(async () => {
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-  })
-  await m.settle()
+  await m.pressIn(`[data-test="${name}"]`)
 }
 
 /** Record the confirm dialog's question and answer it with the test's chosen verdict */

@@ -176,7 +176,7 @@ describe('Globally one action in flight at a time', () => {
       expect(isDisabled(m, name), `"${name}" should be unclickable`).toBe(true)
     }
     // the row that started the action spins a busy indicator at the same time
-    expect(m.container.querySelector('.wsld__row .spinner')).not.toBeNull()
+    expect(m.container.querySelector('.wsld__row [role="status"]')).not.toBeNull()
     m.unmount()
   })
 

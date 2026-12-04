@@ -12,7 +12,7 @@ import {
   type ThemeMode
 } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
-import { SelectField } from '@airship/components'
+import { Button, Input, SelectField, Textarea } from '@airship/components'
 import { buildIco, describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from './ico.ts'
 import { readSvg, writeIcon } from './fileBridge.ts'
 import { svgToFrames } from './rasterize.ts'
@@ -194,9 +194,9 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
       <div className="airship-icon">
         <div className="head">
           <h2>Icon Helper</h2>
-          <button type="button" aria-label={t('btn.back')} onClick={() => setView('main')}>
+          <Button type="button" variant="outline" size="sm" aria-label={t('btn.back')} onClick={() => setView('main')}>
             {t('btn.back')}
-          </button>
+          </Button>
         </div>
         <div className="settings">
           <div className="setting">
@@ -217,20 +217,20 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     <div className="airship-icon">
       <div className="head">
         <h2>Icon Helper</h2>
-        <button type="button" aria-label={t('btn.settings')} onClick={() => setView('settings')}>
+        <Button type="button" variant="outline" size="sm" aria-label={t('btn.settings')} onClick={() => setView('settings')}>
           {t('btn.settings')}
-        </button>
+        </Button>
       </div>
       <p className="hint">{t('hint.body', { mode: resolved === 'dark' ? t('mode.dark') : t('mode.light') })}</p>
 
       <div className="row">
-        <button type="button" onClick={() => void pickFile()}>
+        <Button type="button" variant="outline" onClick={() => void pickFile()}>
           {t('btn.pick')}
-        </button>
+        </Button>
         <span className="src">{t('src.line', { name: source ? sourceName() : t('src.none') })}</span>
       </div>
 
-      <textarea
+      <Textarea
         className="svg-src"
         aria-label={t('svg.aria')}
         value={svg}
@@ -245,7 +245,6 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
         }}
         onDragOver={(e) => e.preventDefault()}
       />
-
       <p className="note">{say(note)}</p>
       <p className="error" aria-live="polite">
         {error ? say(error) : ''}
@@ -265,7 +264,8 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
       <div className="row out">
         <label className="edge">
           <span>{t('png.edge')}</span>
-          <input
+          <Input
+            className="w-[78px]"
             type="number"
             aria-label={t('png.edge')}
             min={PNG_MIN}
@@ -276,12 +276,12 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
           />
           <em>{t('png.unit', { min: PNG_MIN, max: PNG_MAX })}</em>
         </label>
-        <button type="button" disabled={!usable || busy} onClick={() => void emit('png')}>
+        <Button type="button" variant="outline" disabled={!usable || busy} onClick={() => void emit('png')}>
           {t('btn.png')}
-        </button>
-        <button type="button" disabled={!usable || busy} onClick={() => void emit('ico')}>
+        </Button>
+        <Button type="button" variant="outline" disabled={!usable || busy} onClick={() => void emit('ico')}>
           {t('btn.ico', { n: ICON_FRAME_SIZES.length })}
-        </button>
+        </Button>
       </div>
       {busy && <p className="note">{t('busy.rendering')}</p>}
     </div>

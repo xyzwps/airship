@@ -69,12 +69,8 @@ const logCalls = (fake: TestAirship): string[] =>
   commands(fake).filter((line) => line.startsWith('wslc logs') || line.includes(' logs '))
 
 async function check(m: Mount, name: string): Promise<void> {
-  const box = m.field(name) as HTMLInputElement | null
-  if (!box) throw new Error(`No checkbox named "${name}" found on screen`)
-  await act(async () => {
-    box.click()
-  })
-  await m.settle()
+  if (!m.field(name)) throw new Error(`No checkbox named "${name}" found on screen`)
+  await m.check(name)
 }
 
 afterEach(() => {
@@ -167,7 +163,7 @@ describe('Each reading mode builds its own command', () => {
       'All'
     ])
     expect(m.selected('Lines').value).toBe('200')
-    // the box offers nowhere to type a number: on the whole bar only the checkboxes are inputs
+    // the box offers nowhere to type a number: no free-text field anywhere on the bar
     const freeText = Array.from(m.container.querySelectorAll<HTMLInputElement>('.wsld__logbar input')).filter(
       (input) => input.type !== 'checkbox'
     )
@@ -292,8 +288,8 @@ describe('Live output reaches the screen line by line', () => {
     expect((m.field('logs-view') as HTMLButtonElement).disabled).toBe(true)
     expect((m.field('logs-live') as HTMLButtonElement).disabled).toBe(true)
     expect((m.field('Lines') as HTMLSelectElement).disabled).toBe(true)
-    expect((m.field('Show timestamps') as HTMLInputElement).disabled).toBe(true)
-    expect(m.container.querySelector('.wsld__logbar .spinner')).not.toBeNull()
+    expect(m.disabled('Show timestamps')).toBe(true)
+    expect(m.container.querySelector('.wsld__logbar [role="status"]')).not.toBeNull()
 
     const before = commands(fake).length
     await tap(m, 'logs-view')
@@ -420,7 +416,7 @@ describe('Only a running container can go live; sessions stay in their own lanes
     await tap(m, 'logs-live')
     held[0]!.ctl.chunk('stdout', '实时收到的一行\n')
     await m.settle()
-    expect((m.field('logs-live') as HTMLButtonElement).classList.contains('btn--primary')).toBe(true)
+    expect(m.checked('logs-live')).toBe(true)
 
     // one stop action finishes and the list read back says it is stopped now
     list = ndjson(running.map((row) => ({ ...row, State: 'exited' })))
@@ -476,7 +472,7 @@ describe('Only a running container can go live; sessions stay in their own lanes
   it('WL-027 WL-028 auto-scroll is on by default; off does not block new lines', async () => {
     const { fake, held } = stage()
     const m = await openLogs(fake)
-    expect((m.field('Auto-scroll to bottom') as HTMLInputElement).checked).toBe(true)
+    expect(m.checked('Auto-scroll to bottom')).toBe(true)
 
     await check(m, 'Auto-scroll to bottom')
     await tap(m, 'logs-live')
