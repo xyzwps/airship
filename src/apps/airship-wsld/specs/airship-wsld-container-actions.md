@@ -54,6 +54,7 @@ is never transfused mid-operation.
 - **WHEN** a start / stop / restart / delete operation is in progress
 - **THEN** every row's "Start", all four detail-header buttons, and the refresh button are all disabled
 - **AND** the row that started the operation spins a busy indicator at the same time
+- **AND** no other row spins, and while nothing is in flight no row spins
 
 #### Scenario: CA-009 a second trigger is swallowed; wslc hears one command
 - **WHEN** a second button (or the same one, mashed) is pressed before the first operation ends

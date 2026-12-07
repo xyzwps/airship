@@ -356,9 +356,11 @@
   overflow-wrap: anywhere;
 }
 
-.wsld__footer {
+/* Status bar at the foot of a page: the counts and the last read, with the read itself at the end */
+.wsld__status {
   flex: none;
-  padding-top: 2px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
 }
 
 /* ---------- Pull card: a modal over the Images page; "in progress" only has the second-by-second timer ---------- */

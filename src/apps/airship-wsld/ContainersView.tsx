@@ -156,17 +156,6 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <span className="hint">{containersSummary(all, lang)}</span>
-        <span className="hint wsld__refreshed">
-          {lastRefresh === null ? t('hint.notRefreshed') : t('hint.lastRefreshed', { time: clockOfDay(lastRefresh) })}
-        </span>
-        <IconButton
-          icon="refresh"
-          label={t('aria.refreshContainers')}
-          testId="containers-refresh"
-          disabled={pending !== null}
-          onClick={() => void refresh()}
-        />
       </div>
 
       {error !== null && <div className="wsld__bar wsld__bar--error error">{say(error)}</div>}
@@ -313,6 +302,22 @@ export function ContainersView({ runner }: { runner: WslcRunner }): JSX.Element 
             </>
           )}
         </div>
+      </div>
+
+      {/* Status bar: the machine-wide counts, the moment of the last read, and the read itself. */}
+      <div className="wsld__status row">
+        <span className="spacer" />
+        <span className="hint">{containersSummary(all, lang)}</span>
+        <span className="hint wsld__refreshed">
+          {lastRefresh === null ? t('hint.notRefreshed') : t('hint.lastRefreshed', { time: clockOfDay(lastRefresh) })}
+        </span>
+        <IconButton
+          icon="refresh"
+          label={t('aria.refreshContainers')}
+          testId="containers-refresh"
+          disabled={pending !== null}
+          onClick={() => void refresh()}
+        />
       </div>
     </div>
   )

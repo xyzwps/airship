@@ -24,7 +24,7 @@ import type { Mount } from '@airship/sdk/testing'
 import type { WslcResult } from '../cli'
 
 /**
- * IM-001 ~ IM-048: the image list, plus pull / delete / force-delete.
+ * IM-001 ~ IM-049: the image list, plus pull / delete / force-delete.
  *
  * Delete and pull run as streaming jobs, so the "in progress" stretch is held by the test;
  * command lines always come from what `commands(fake)` really emitted.
@@ -80,6 +80,12 @@ const imageLines = (m: Mount): string[] =>
 
 const lineOf = (m: Mount, name: string): string =>
   imageLines(m).find((text) => text.includes(name)) ?? ''
+
+/** Image rows that spin a busy indicator right now */
+const spinningRows = (m: Mount): string[] =>
+  Array.from(m.container.querySelectorAll('.wsld__image'))
+    .filter((row) => row.querySelector('[role="status"]') !== null)
+    .map((row) => row.textContent ?? '')
 
 const removeBtn = (m: Mount, reference: string): HTMLButtonElement => {
   const el = m.field(`images-remove-${reference}`)
@@ -806,6 +812,28 @@ describe('One action at a time', () => {
     expect(errorBar(m)).toContain('未找到镜像')
     expect(errorBar(m)).not.toContain('如果此错误是意外错误')
     expect(okBar(m)).toBe('')
+    m.unmount()
+  })
+
+  it('IM-049 only the row under delete spins', async () => {
+    const { fake, held } = stage()
+    const m = await openImages(fake)
+    askConfirm(true)
+
+    expect(spinningRows(m)).toEqual([])
+
+    // a pull spins next to the pull line, never an image row
+    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', FREE)
+    await tap(m, 'images-pull')
+    expect(spinningRows(m)).toEqual([])
+    held[0]!.ctl.exit({ code: 0, stdout: pullUpToDate() })
+    await m.settle()
+
+    await tap(m, `images-remove-${BUSY}`)
+    expect(spinningRows(m)).toEqual([expect.stringContaining(BUSY)])
+    held[1]!.ctl.exit({ code: 0 })
+    await m.settle()
+    expect(spinningRows(m)).toEqual([])
     m.unmount()
   })
 })

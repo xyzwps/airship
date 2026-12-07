@@ -295,18 +295,6 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <span className="spacer" />
-        <span className="hint">{imagesSummary(all, lang)}</span>
-        <span className="hint wsld__refreshed">
-          {lastRefresh === null ? t('hint.notRefreshed') : t('hint.lastRefreshed', { time: clockOfDay(lastRefresh) })}
-        </span>
-        <IconButton
-          icon="refresh"
-          label={t('aria.refreshImages')}
-          testId="images-refresh"
-          disabled={pending !== null}
-          onClick={() => void refresh(true)}
-        />
       </div>
 
       <div className="wsld__pull row">
@@ -355,7 +343,7 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
                 <span className="wsld__image-size mono">{imageSizeText(image)}</span>
                 <span className="wsld__image-usage hint">{imageUsageText(image, lang)}</span>
                 <span className="spacer" />
-                here && <Spinner className="wsld__busy" label={t('run.executing')} />
+                {here && <Spinner className="wsld__busy" label={t('run.executing')} />}
                 <IconButton
                   icon="remove"
                   label={force ? t('aria.rmiForce') : t('aria.rmi')}
@@ -372,7 +360,22 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         {visible.length === 0 && all.length > 0 && <div className="hint wsld__empty">{t('images.emptySearch')}</div>}
       </div>
 
-      <div className="wsld__footer hint">{t('images.footer')}</div>
+      {/* Status bar: the machine-wide counts, the moment of the last read, and the read itself. */}
+      <div className="wsld__status row">
+        <span className="hint">{t('images.footer')}</span>
+        <span className="spacer" />
+        <span className="hint">{imagesSummary(all, lang)}</span>
+        <span className="hint wsld__refreshed">
+          {lastRefresh === null ? t('hint.notRefreshed') : t('hint.lastRefreshed', { time: clockOfDay(lastRefresh) })}
+        </span>
+        <IconButton
+          icon="refresh"
+          label={t('aria.refreshImages')}
+          testId="images-refresh"
+          disabled={pending !== null}
+          onClick={() => void refresh(true)}
+        />
+      </div>
 
       {card !== null && (
         /* One shared modal layer over the Images page: Escape hands the close back through

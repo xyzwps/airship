@@ -56,6 +56,12 @@ const isDisabled = (m: Mount, name: string): boolean => {
   return (el as HTMLButtonElement).disabled === true
 }
 
+/** Container rows that spin a busy indicator right now */
+const spinningRows = (m: Mount): string[] =>
+  Array.from(m.container.querySelectorAll('.wsld__row'))
+    .filter((row) => row.querySelector('[role="status"]') !== null)
+    .map((row) => row.textContent ?? '')
+
 const REFUSED = [
   `无法删除容器 '${RUNNING_ID}'：容器正在运行。`,
   '错误代码： WSLC_E_CONTAINER_IS_RUNNING',
@@ -169,14 +175,15 @@ describe('Globally one action in flight at a time', () => {
     const m = await open(fake)
     askConfirm(true)
 
+    expect(spinningRows(m)).toEqual([])
     await tap(m, 'detail-stop')
     expect(held).toHaveLength(1)
 
     for (const name of ['detail-start', 'detail-stop', 'detail-restart', 'detail-remove', 'containers-refresh', `row-start-${STOPPED_ID}`]) {
       expect(isDisabled(m, name), `"${name}" should be unclickable`).toBe(true)
     }
-    // the row that started the action spins a busy indicator at the same time
-    expect(m.container.querySelector('.wsld__row [role="status"]')).not.toBeNull()
+    // only the row that started the operation spins; the other row stays quiet
+    expect(spinningRows(m)).toEqual([expect.stringContaining('zeta')])
     m.unmount()
   })
 

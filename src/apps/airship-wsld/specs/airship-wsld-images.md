@@ -214,6 +214,11 @@ stale and fresh results side by side invite misreading — the old message alway
 - **THEN** the error bar reads the description and the error-code line, and not the boilerplate
 - **AND** the green notice stays empty and the list keeps the rows from the last success
 
+#### Scenario: IM-049 only the row under delete spins
+- **WHEN** a delete is in progress on one reference
+- **THEN** that row spins a busy indicator and no other row does
+- **AND** while nothing is in flight, while a pull is in flight, and again after the delete wraps up, no row spins
+
 ### Requirement: wslc's output shapes all parse
 With no images the output is empty; normally it is one object per line; the same data may also
 arrive as a JSON array or an indented block. An unreadable line must say which line, and name it as "image" data.
