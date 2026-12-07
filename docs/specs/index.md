@@ -126,7 +126,7 @@ Verification tiers: **automated** = run by default under `just test`; **gated** 
 | CL | airship-wsld (WSLD): container list and detail | `airship-wsld-containers.md` | automated (test double) + gated (`AIRSHIP_WSLD_INTEGRATION=1`) |
 | CA | airship-wsld: container lifecycle actions | `airship-wsld-container-actions.md` | same as above |
 | WL | airship-wsld: container logs (tail line count, timestamps, live) | `airship-wsld-logs.md` | same as above |
-| IM | airship-wsld: image list, pull (including the pull card: command, elapsed wait, raw output), delete and force delete | `airship-wsld-images.md` | same as above |
+| IM | airship-wsld: image list, pull (including the pull dialog: command, elapsed wait, raw output), delete and force delete | `airship-wsld-images.md` | same as above |
 | RB | airship-wsld: run-command orchestration (assembly, validation, read-back, in-place execution and history) | `airship-wsld-run.md` | same as above |
 | IC | Icon Helper: SVG in, `icon.png` and a 7-frame `icon.ico` out (framing, directory fields, wording for what cannot be drawn) | `airship-icon.md` | automated + screenshot walkthrough (actually painted pixels) |
 

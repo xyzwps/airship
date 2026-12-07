@@ -4,10 +4,11 @@
 wsld's "Images" page: what is read in from `wslc images --format json`, what one row reports, how
 search, sorting, and the summary speak, plus the page's two actions (pull `pull` / delete
 `rmi [-f]`) — how commands are sent, what the notices say, how cancel and mutual exclusion behave,
-and how an in-use refusal upgrades to "force delete"; while a pull runs, one card shows the waited
-time and the output received. A real percentage is impossible (the engine on this machine does not
-stream progress — see `docs/todo.md` TD-009) and is out of scope for this round; registry-mirror
-rewriting is likewise out of scope.
+and how an in-use refusal upgrades to "force delete". Pulling is not a common action, so it takes no
+row of its own: one footer button opens the dialog where the reference is typed, and while a pull
+runs that same dialog shows the waited time and the output received. A real percentage is impossible
+(the engine on this machine does not stream progress — see `docs/todo.md` TD-009) and is out of scope
+for this round; registry-mirror rewriting is likewise out of scope.
 
 ### Requirement: what is shown is what this machine has
 Data comes only from `wslc images --format json`. Field names are capitalized, numbers arrive as
@@ -54,17 +55,18 @@ the detailed output distinguishes "actually downloaded something new" from "alre
 worth two different sentences for the user.
 
 #### Scenario: IM-008 pull sends only `pull <reference>`
-- **WHEN** a reference is typed into the pull box (with stray spaces around it) and "Pull" is clicked
+- **WHEN** the pull dialog is opened and a reference is typed into its box (with stray spaces around
+  it) and "Pull" is clicked
 - **THEN** the wslc side receives `pull <reference>` with the surrounding spaces not carried into the command
 - **AND** no other command is sent
 
 #### Scenario: IM-009 an empty box sends nothing at all
-- **WHEN** the pull box is empty or whitespace-only and the user presses Enter in it
+- **WHEN** the dialog is open with an empty or whitespace-only box and the user presses Enter in it
 - **THEN** the screen reads "Enter an image reference to pull first, e.g. docker.1ms.run/library/redis:7."
 - **AND** the wslc side receives no command, and the "Pull" button is unpressable
 
 #### Scenario: IM-010 Enter is the same as clicking Pull
-- **WHEN** a reference is typed in the pull box and Enter is pressed
+- **WHEN** a reference is typed in the dialog's box and Enter is pressed
 - **THEN** it behaves exactly like clicking "Pull": `pull <reference>` goes out, and the in-progress marker and notice area start together
 
 #### Scenario: IM-011 a fresh download reports "Pulled"
@@ -87,53 +89,57 @@ worth two different sentences for the user.
 - **THEN** the notice reads "Cancelled pull of X" and no error bar appears
 - **AND** that pull process is killed and the list is not refreshed
 
-### Requirement: while a pull runs, one card is visible and its time truly moves
+### Requirement: while a pull runs, its dialog stays open and its time truly moves
 The `wslc pull` on this machine emits no output mid-run (pipes, files, pseudo-TTY — all three
 observed delivering the whole text at process exit), so only two things can be shown as they are
 while it runs: the command line sent out, and the waited time ticking second by second. Output
 lines appear on screen when they arrive; the UI invents no percentages and no layer counts.
 
-#### Scenario: IM-040 clicking Pull makes the card appear
-- **WHEN** a reference is typed and "Pull" is clicked
-- **THEN** the pull card appears on the page, reading this round's reference and the `wslc pull <reference>` line sent out
-- **AND** the card reads "waited 0s"
+#### Scenario: IM-040 clicking Pull fills the dialog with this round
+- **WHEN** the pull dialog is opened, a reference is typed and "Pull" is clicked
+- **THEN** the dialog reads the `wslc pull <reference>` line sent out, plus this round's reference
+- **AND** the dialog reads "waited 0s"
 
 #### Scenario: IM-041 the waited time advances second by second
 - **WHEN** a pull has been running 3 seconds without finishing
-- **THEN** the card's line has reached "waited 3s", and this single number is the only one of its kind on screen — old values are not stacked
+- **THEN** the dialog's line has reached "waited 3s", and this single number is the only one of its kind on screen — old values are not stacked
 
 #### Scenario: IM-042 past one minute it switches to minutes and seconds
 - **WHEN** a pull has waited 65 seconds
-- **THEN** the card reads "waited 1m 05s", the seconds zero-padded to two digits
+- **THEN** the dialog reads "waited 1m 05s", the seconds zero-padded to two digits
 
 #### Scenario: IM-043 output arrives line by line, verbatim
 - **WHEN** the pull's output arrives in several chunks, whole lines inside
-- **THEN** the card reads those raw lines in arrival order — no rewriting, no filtering, no deduplication
-- **AND** before a single line has arrived the card says "The wslc on this machine only reports detailed output once it finishes."
+- **THEN** the dialog reads those raw lines in arrival order — no rewriting, no filtering, no deduplication
+- **AND** before a single line has arrived the dialog says "The wslc on this machine only reports detailed output once it finishes."
 
 #### Scenario: IM-044 a line split across two chunks shows as one line
 - **WHEN** one line arrives split into two chunks, the first ending without a newline
-- **THEN** the card holds exactly one entry for it — the front half never flashes up as its own row first
+- **THEN** the dialog holds exactly one entry for it — the front half never flashes up as its own row first
 
-#### Scenario: IM-045 the card's Cancel button exists only while running
-- **WHEN** the card is inspected during a pull and its "Cancel" is clicked
-- **THEN** the running card reads a "Cancel" button, while a closed-out card only has "Close"
-- **AND** the outcome matches IM-014; the card rests at "Cancelled" and stays on the page
+#### Scenario: IM-045 the dialog's Cancel exists only while running
+- **WHEN** the open dialog is inspected during a pull and its "Cancel" is clicked
+- **THEN** the running dialog reads a "Cancel" button, while a closed-out one only has "Close"
+- **AND** the outcome matches IM-014; the dialog rests at "Cancelled" and stays open
+- **AND** while the pull runs, Escaping or clicking beside the dialog does not dismiss it — that is
+  where this round's Cancel is
 
-#### Scenario: IM-046 after wrap-up the card does not close itself
+#### Scenario: IM-046 after wrap-up the dialog does not close itself
 - **WHEN** a pull wraps up successfully
-- **THEN** the card is still on the page, its line now "Done · took Ns", and the timer no longer advances
-- **AND** the notice area speaks per IM-011 / IM-012, and the card and the notice describe the same round
+- **THEN** the dialog is still open, its line now "Done · took Ns", and the timer no longer advances
+- **AND** the notice area speaks per IM-011 / IM-012, and the dialog and the notice describe the same round
 
-#### Scenario: IM-047 a failed card stays and says which step failed
+#### Scenario: IM-047 a failed pull stays in the dialog and says which step failed
 - **WHEN** a pull wraps up with a non-zero exit code
-- **THEN** the card rests at "Failed", inside it reads IM-029's cleaned-up error sentence, and the card does not disappear
-- **AND** the error bar hangs alongside; after closing the card the error bar is still there
+- **THEN** the dialog rests at "Failed", inside it reads IM-029's cleaned-up error sentence, and the dialog does not disappear
+- **AND** the error bar hangs alongside; after closing the dialog the error bar is still there
 
-#### Scenario: IM-048 closing the card starts the next round from zero
-- **WHEN** the user closes a wrapped-up card (either "Close" or Esc counts) and starts another pull
-- **THEN** the new card's timer restarts at "waited 0s" and its output area carries no lines from the previous round
-- **AND** closing the card does not disturb the results already reported: list, notice, and button states are as if it were never closed
+#### Scenario: IM-048 the next round counts from zero, in this dialog or a reopened one
+- **WHEN** another pull starts — in the open dialog, or after a wrapped-up one was closed ("Close" or
+  Esc counts) and the dialog opened again
+- **THEN** the new round's timer restarts at "waited 0s" and its output area carries no lines from the previous round
+- **AND** closing the dialog does not disturb the results already reported: list, notice, and button
+  states are as if it were never closed
 
 ### Requirement: one delete hands over exactly one reference
 Observed: `wslc rmi A B C` stops at the first failure and never processes the rest — hence one

@@ -58,7 +58,6 @@
 }
 
 .wsld__toolbar,
-.wsld__pull,
 .wsld__logbar {
   flex: none;
 }
@@ -67,12 +66,6 @@
   /* The only stretching thing on the toolbar: it gets all the leftover width */
   flex: 1;
   min-width: 0;
-}
-
-.wsld__pull-input {
-  flex: 1;
-  min-width: 0;
-  max-width: 460px;
 }
 
 /* Label sits left of the control on the same line */
@@ -120,7 +113,10 @@
   flex-direction: column;
   gap: 3px;
   overflow-y: auto;
-  padding-right: 2px;
+  /* The hairline down the right edge is what makes 330px read as a column: without it the action
+     key at the end of a row floats over the empty detail pane. */
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
 }
 
 .wsld__empty {
@@ -363,10 +359,11 @@
   padding-top: 8px;
 }
 
-/* ---------- Pull card: a modal over the Images page; "in progress" only has the second-by-second timer ---------- */
+/* ---------- Pull dialog: one modal over the Images page holding the box and, while it runs, the
+   second-by-second timer and the output; "in progress" has nothing else truly moving ---------- */
 
 /* The overlay, the fixed centering and the reset come from the shared dialog parts; these lines are
-   the card's own measure, kept above the utility layer so the panel stays as wide as it always was. */
+   the panel's own measure, kept above the utility layer so it stays as wide as it always was. */
 .wsld__modal-panel {
   display: flex;
   flex-direction: column;
@@ -382,16 +379,17 @@
   box-shadow: var(--shadow);
 }
 
-.wsld__card-head {
-  flex: none;
-  align-items: center;
-  gap: 8px;
-}
-
 .wsld__card-title {
   font-size: 13px;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* The busy sentence and its spinner stay on one line; the action sits at the right end */
+.wsld__pull-foot .hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .wsld__card-line {
@@ -419,7 +417,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ---------- Compose page: form on the left, generated command / output / history on the right ---------- */
+/* ---------- wslc run page: form on the left, generated command / output / history on the right ---------- */
 
 .wsld__run-cols {
   display: flex;
@@ -434,7 +432,7 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   padding-right: 2px;
 }
 
@@ -443,96 +441,175 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 12px;
 }
 
 .wsld__run-h {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
   font-size: 12.5px;
   font-weight: 600;
 }
 
-/* One grid per field group: labels share one column width, following the longest label in the group */
+/* One field per row: the name takes the section's left column, so every control starts at the same
+   edge and the option it writes gets a faint line of its own under the control. */
 .wsld__run-sec {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 5px 12px;
-  align-items: center;
+  gap: 7px 12px;
+  align-items: start;
+}
+
+/* The two dense sections fit two fields per row; each half keeps its own name column. */
+.wsld__run-sec--2 {
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  column-gap: 22px;
 }
 
 .wsld__run-sec > .wsld__run-h,
 .wsld__run-sec > .wsld__run-area,
-.wsld__run-sec > .wsld__run-checks,
-.wsld__run-sec > .wsld__run-row,
-.wsld__run-sec > .wsld__run-grid,
-.wsld__run-sec > .btn {
+.wsld__run-sec > .wsld__run-rowblock,
+.wsld__run-sec > .wsld__run-adds {
   grid-column: 1 / -1;
 }
 
-.wsld__run-sec > .wsld__run-field {
-  display: contents;
-}
-
-.wsld__run-checks {
+/* The line that grows a list: buttons keep their own width and sit together on one line */
+.wsld__run-adds {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 8px;
 }
 
-.wsld__run-row {
+/* The name is one control-line tall (h-9 = 36px), so its words sit centred against whatever it labels. */
+.wsld__fld-name {
+  color: var(--fg-dim);
+  font-size: 12.5px;
+  line-height: 36px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wsld__fld-ctl {
   display: flex;
-  gap: 6px;
-  align-items: center;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.wsld__run-row .input {
+/* A tick box carries its option on the same line: the band is one control tall, so it still
+   centres against the name in the left column. */
+.wsld__fld-ctl--row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.wsld__fld-flag {
+  color: var(--fg-faint);
+  font-size: 11px;
+  line-height: 1.3;
+  padding-left: 1px;
+}
+
+/* One cell inside a row: the same two parts, boxed so neighbours can share the line. */
+.wsld__cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1 1 165px;
+  min-width: 0;
+}
+
+.wsld__cell .wsld__fld-ctl {
   flex: 1;
   min-width: 0;
+}
+
+/* One row of a list: its cells on top, then the option the whole row writes and its remove key
+   underneath — the content is what gets read, the bookkeeping sits at the foot. */
+.wsld__run-rowblock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+
+.wsld__row-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.wsld__row-cells {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 14px;
+}
+
+.wsld__row-sep {
+  color: var(--fg-faint);
+  font-size: 13px;
+  line-height: 36px;
 }
 
 .wsld__run-area {
   resize: vertical;
 }
 
-.wsld__run-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 5px 12px;
-}
-
-.wsld__run-grid .wsld__run-field {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-}
-
+/* The generated command: the line itself, a hairline, then the actions — secondary left, run right. */
 .wsld__run-cmd {
-  padding: 10px 12px;
+  padding: 12px 14px 14px;
+  gap: 10px;
+  flex: none;
+}
+
+.wsld__run-cmd-head {
+  padding: 0;
+}
+
+.wsld__run-cmd-body {
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  flex: none;
+  gap: 10px;
 }
 
 .wsld__run-text {
   margin: 0;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-elev);
+  background: var(--bg);
   font-size: 12.5px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  min-height: 54px;
   max-height: 110px;
   overflow: auto;
 }
 
+.wsld__run-rule {
+  margin: 2px 0;
+}
+
 .wsld__run-btns {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
+}
+
+.wsld__run-btns .spacer {
+  flex: 1;
+  min-width: 4px;
 }
 
 .wsld__run-issues {

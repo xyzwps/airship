@@ -18,7 +18,7 @@ import { parseImages } from '../parse'
 import { tokenize } from '../run'
 
 /**
- * The UI half of the RB booklet: the Compose page's form, copy/read-back, in-place execution and history.
+ * The UI half of the RB booklet: the wslc run page's form, copy/read-back, in-place execution and history.
  *
  * The command line is read from `commands(fake)`, the words from the UI text; the pure assembly/parsing
  * checks live on the other leg, in run-args.test.tsx.
@@ -46,7 +46,7 @@ function stage(setup: { wslc?: string | null } = {}) {
   return { fake, held }
 }
 
-/** Open the app and land on the "Compose" page */
+/** Open the app and land on the `wslc run` page */
 async function openRun(fake: TestAirship): Promise<Mount> {
   const m = await mountWsld(fake)
   await m.settle()
@@ -553,7 +553,7 @@ describe('Clearing and history', () => {
     const { fake } = stage()
     const m = await openRun(fake)
     const text = m.text().toLowerCase()
-    // The page tab itself is labeled "Compose" — the contract is that no compose subcommand entry exists
+    // The tab is named after the command it drives — the contract is that no compose subcommand entry exists
     expect(text).not.toMatch(/compose (up|down|config|ps)/)
     expect(text).not.toContain('build')
   })

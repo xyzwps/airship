@@ -25,9 +25,9 @@ import './airship-wsld.css'
  * wsld — a graphical shell over wslc.
  *
  * Three pages: Containers (list + detail + lifecycle actions + logs), Images (list + pull +
- * delete), Compose (a `wslc run` form + in-place execution + history).
+ * delete), wslc run (a `wslc run` form + in-place execution + history).
  * Both Containers and Images depend entirely on `wslc.exe`, located by the backend that ships with
- * the app: no hit and the UI says "wslc is not available on this machine"; the Compose page works
+ * the app: no hit and the UI says "wslc is not available on this machine"; the wslc run page works
  * regardless of the lookup result, and only the "Run here" button ever speaks that missing-wslc
  * sentence (RB-039). Settings is an in-app view (not a fourth page): its entry button sits at the
  * right end of the tab strip; pages stay mounted behind it.
@@ -124,8 +124,9 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
           <TabsList>
             <TabsTrigger value="containers">{t('nav.containers')}</TabsTrigger>
             <TabsTrigger value="images">{t('nav.images')}</TabsTrigger>
+            {/* The third tab names the command it drives, so it stays literal under both languages. */}
             <TabsTrigger value="run" data-test="tab-compose">
-              {t('nav.compose')}
+              wslc run
             </TabsTrigger>
           </TabsList>
         </Tabs>

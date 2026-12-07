@@ -300,7 +300,7 @@ export function clockOfDay(at: number): string {
 }
 
 /**
- * Duration wording on the pull card.
+ * Duration wording in the pull dialog.
  * On this machine the engine does not stream output mid-run (all three routes — pipe, file,
  * pseudo-TTY — were observed delivering the whole text at exit), so during "in progress" this
  * ticking number is the only thing genuinely moving.

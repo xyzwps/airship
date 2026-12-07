@@ -126,6 +126,44 @@ export const newPathRow = (): PathRow => ({ path: '' })
 /** The three explicit `--pull` values; the UI's "Default" = none of these */
 export const PULL_POLICIES = ['always', 'missing', 'never'] as const
 
+/**
+ * Every option this screen can write, spelled once.
+ *
+ * `runArgs` emits these and the form prints the same strings under each control, so a hint line can
+ * never quote a flag the command does not actually carry. The read-back side keeps its own wider
+ * table (`VALUE_FLAGS`): it must also accept the long and short spellings this form never emits.
+ */
+export const RUN_FLAGS = {
+  detach: '-d',
+  interactive: '-i',
+  tty: '-t',
+  rm: '--rm',
+  publishAll: '-P',
+  pullPolicy: '--pull',
+  name: '--name',
+  hostname: '-h',
+  network: '--network',
+  cpus: '--cpus',
+  memory: '-m',
+  shmSize: '--shm-size',
+  workdir: '-w',
+  user: '-u',
+  env: '-e',
+  envFile: '--env-file',
+  label: '-l',
+  port: '-p',
+  entrypoint: '--entrypoint',
+  tmpfs: '--tmpfs',
+  volume: '-v',
+  readOnly: ':ro',
+  healthCmd: '--health-cmd',
+  healthInterval: '--health-interval',
+  healthTimeout: '--health-timeout',
+  healthRetries: '--health-retries',
+  healthStartPeriod: '--health-start-period',
+  noHealthcheck: '--no-healthcheck'
+} as const
+
 /* ---------------- all-blank rows ---------------- */
 
 export const portIsEmpty = (row: PortRow): boolean =>
@@ -164,7 +202,7 @@ function buildPortSpec(port: PortRow): string {
 }
 
 const buildVolumeSpec = (volume: VolumeRow): string =>
-  `${volume.source.trim()}:${volume.target.trim()}${volume.readOnly ? ':ro' : ''}`
+  `${volume.source.trim()}:${volume.target.trim()}${volume.readOnly ? RUN_FLAGS.readOnly : ''}`
 
 /**
  * Produce the argument array handed to `wslc` (first element is the verb run).
@@ -174,57 +212,57 @@ const buildVolumeSpec = (volume: VolumeRow): string =>
 export function runArgs(spec: RunSpec): string[] {
   const args: string[] = ['run']
 
-  if (spec.detach) args.push('-d')
-  if (spec.interactive) args.push('-i')
-  if (spec.tty) args.push('-t')
-  if (spec.rm) args.push('--rm')
-  if (spec.publishAll) args.push('-P')
+  if (spec.detach) args.push(RUN_FLAGS.detach)
+  if (spec.interactive) args.push(RUN_FLAGS.interactive)
+  if (spec.tty) args.push(RUN_FLAGS.tty)
+  if (spec.rm) args.push(RUN_FLAGS.rm)
+  if (spec.publishAll) args.push(RUN_FLAGS.publishAll)
 
-  addValue(args, '--pull', spec.pullPolicy)
-  addValue(args, '--name', spec.name)
-  addValue(args, '-h', spec.hostname)
-  addValue(args, '--network', spec.network)
-  addValue(args, '--cpus', spec.cpus)
-  addValue(args, '-m', spec.memory)
-  addValue(args, '--shm-size', spec.shmSize)
-  addValue(args, '-w', spec.workdir)
-  addValue(args, '-u', spec.user)
+  addValue(args, RUN_FLAGS.pullPolicy, spec.pullPolicy)
+  addValue(args, RUN_FLAGS.name, spec.name)
+  addValue(args, RUN_FLAGS.hostname, spec.hostname)
+  addValue(args, RUN_FLAGS.network, spec.network)
+  addValue(args, RUN_FLAGS.cpus, spec.cpus)
+  addValue(args, RUN_FLAGS.memory, spec.memory)
+  addValue(args, RUN_FLAGS.shmSize, spec.shmSize)
+  addValue(args, RUN_FLAGS.workdir, spec.workdir)
+  addValue(args, RUN_FLAGS.user, spec.user)
 
   for (const env of spec.envVars) {
     if (envIsEmpty(env)) continue
     const key = env.key.trim()
-    args.push('-e', env.value.length === 0 ? `${key}=` : `${key}=${env.value}`)
+    args.push(RUN_FLAGS.env, env.value.length === 0 ? `${key}=` : `${key}=${env.value}`)
   }
-  addValue(args, '--env-file', spec.envFile)
+  addValue(args, RUN_FLAGS.envFile, spec.envFile)
 
   for (const label of spec.labels) {
     if (labelIsEmpty(label)) continue
-    args.push('-l', `${label.key.trim()}=${label.value}`)
+    args.push(RUN_FLAGS.label, `${label.key.trim()}=${label.value}`)
   }
 
   for (const port of spec.ports) {
     if (portIsEmpty(port)) continue
-    args.push('-p', buildPortSpec(port))
+    args.push(RUN_FLAGS.port, buildPortSpec(port))
   }
 
-  addValue(args, '--entrypoint', spec.entrypoint)
+  addValue(args, RUN_FLAGS.entrypoint, spec.entrypoint)
 
   for (const tmpfs of spec.tmpfsPaths) {
     if (pathIsEmpty(tmpfs)) continue
-    args.push('--tmpfs', tmpfs.path.trim())
+    args.push(RUN_FLAGS.tmpfs, tmpfs.path.trim())
   }
 
   for (const volume of spec.volumes) {
     if (volumeIsEmpty(volume)) continue
-    args.push('-v', buildVolumeSpec(volume))
+    args.push(RUN_FLAGS.volume, buildVolumeSpec(volume))
   }
 
-  addValue(args, '--health-cmd', spec.healthCmd)
-  addValue(args, '--health-interval', spec.healthInterval)
-  addValue(args, '--health-timeout', spec.healthTimeout)
-  addValue(args, '--health-retries', spec.healthRetries)
-  addValue(args, '--health-start-period', spec.healthStartPeriod)
-  if (spec.noHealthcheck) args.push('--no-healthcheck')
+  addValue(args, RUN_FLAGS.healthCmd, spec.healthCmd)
+  addValue(args, RUN_FLAGS.healthInterval, spec.healthInterval)
+  addValue(args, RUN_FLAGS.healthTimeout, spec.healthTimeout)
+  addValue(args, RUN_FLAGS.healthRetries, spec.healthRetries)
+  addValue(args, RUN_FLAGS.healthStartPeriod, spec.healthStartPeriod)
+  if (spec.noHealthcheck) args.push(RUN_FLAGS.noHealthcheck)
 
   for (const extra of tokenize(spec.extraArgs)) args.push(extra)
 

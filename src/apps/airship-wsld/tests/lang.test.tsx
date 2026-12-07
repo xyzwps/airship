@@ -42,7 +42,8 @@ describe('WSLD speaks Chinese (CL-030 ~ CL-033)', () => {
     expect(m.text()).toContain('0 个容器 · 0 个运行中')
     expect(m.text()).toContain('上次刷新')
     expect(m.has('镜像')).toBe(true)
-    expect(m.has('编排')).toBe(true)
+    // The third tab names the command, so it reads the same under either language
+    expect(m.has('wslc run')).toBe(true)
     expect(document.documentElement.lang).toBe('zh-CN')
   })
 

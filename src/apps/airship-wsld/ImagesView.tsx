@@ -1,5 +1,5 @@
 import { IconButton } from '@airship/sdk'
-import { Button, Dialog, DialogClose, DialogContent, Input, Spinner } from '@airship/components'
+import { Button, Dialog, DialogContent, Input, Spinner } from '@airship/components'
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { jobEvent, loadImages, nextJobId, pullArgs, rmiArgs, type WslcChunk, type WslcExit, type WslcRunner } from './cli'
 import { cleanWslcError, errorMessage, isRemovalConflict, pullIsUpToDate, type RawImage } from './parse'
@@ -28,9 +28,11 @@ import { useShellEvents } from './hooks'
  * the engine with "in use" — that one really takes the image off the disk and leaves its
  * containers unable to start again, so it is not offered ordinarily.
  *
- * Pulling opens one card: the wslc on this machine does not stream output mid-run (all three
+ * Pulling is not a common action, so it is not a row on the page: one footer button opens the
+ * dialog that holds both halves of it — the reference box and, once it runs, the command line, the
+ * waited time and the output. The wslc on this machine does not stream output mid-run (all three
  * routes — pipe, file, pseudo-TTY — observed identical), so during "in progress" the waited time
- * is the only thing truly moving; output lines, once they arrive, sit in the card verbatim.
+ * is the only thing truly moving; output lines, once they arrive, sit in the dialog verbatim.
  *
  * All display wording lives in lang.ts; outcome sentences held in state are {key,vars}/{raw},
  * so a language switch re-paints them without another wslc call.
@@ -77,6 +79,9 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
   const [forceFor, setForceFor] = useState<Record<string, boolean>>({})
   const [lastRefresh, setLastRefresh] = useState<number | null>(null)
   const [card, setCard] = useState<PullCard | null>(null)
+  const [pullOpen, setPullOpen] = useState(false)
+  /** The "nothing typed yet" prompt belongs where the box is, so it speaks inside the dialog */
+  const [needRef, setNeedRef] = useState(false)
 
   const busy = useRef(false)
   const refreshing = useRef(false)
@@ -176,11 +181,11 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
     if (busy.current) return
     const reference = pullText.trim()
     if (reference.length === 0) {
-      // An empty reference never starts a process; it only gets one human sentence
-      setNotice(null)
-      setError({ key: 'images.needRef' })
+      // An empty reference never starts a process; it only gets one human sentence, right by the box
+      setNeedRef(true)
       return
     }
+    setNeedRef(false)
     try {
       begin('pull', pullArgs(reference), reference, false)
     } catch (err) {
@@ -297,37 +302,6 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         />
       </div>
 
-      <div className="wsld__pull row">
-        <span className="wsld__field">{t('lbl.pull')}</span>
-        <Input
-          data-test="images-pull-box"
-          aria-label={t('aria.pullRef')}
-          className="wsld__pull-input"
-          placeholder={t('images.pullPlaceholder')}
-          value={pullText}
-          disabled={pulling !== null}
-          onChange={(e) => setPullText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') pull()
-          }}
-        />
-        {pulling === null ? (
-          <Button type="button" data-test="images-pull" disabled={pending !== null || pullText.trim().length === 0} onClick={pull}>
-            {t('lbl.pull')}
-          </Button>
-        ) : (
-          <Button type="button" variant="outline" data-test="images-cancel" onClick={cancelPull}>
-            {t('btn.cancel')}
-          </Button>
-        )}
-        {pulling !== null && (
-          <span className="hint">
-            {t('images.pulling', { reference: pulling.reference })}
-            <Spinner className="wsld__busy" label={t('images.pulling')} />
-          </span>
-        )}
-      </div>
-
       {error !== null && <div className="wsld__bar wsld__bar--error error">{say(error)}</div>}
       {notice !== null && <div className="wsld__bar wsld__bar--ok">{say(notice)}</div>}
 
@@ -360,7 +334,8 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         {visible.length === 0 && all.length > 0 && <div className="hint wsld__empty">{t('images.emptySearch')}</div>}
       </div>
 
-      {/* Status bar: the machine-wide counts, the moment of the last read, and the read itself. */}
+      {/* Status bar: the machine-wide counts, the moment of the last read, the pull (one button, one
+          dialog — it is not a common action, so it takes no row of its own), and the read itself. */}
       <div className="wsld__status row">
         <span className="hint">{t('images.footer')}</span>
         <span className="spacer" />
@@ -368,6 +343,16 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         <span className="hint wsld__refreshed">
           {lastRefresh === null ? t('hint.notRefreshed') : t('hint.lastRefreshed', { time: clockOfDay(lastRefresh) })}
         </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-test="images-pull-open"
+          disabled={pending !== null}
+          onClick={() => setPullOpen(true)}
+        >
+          {t('pull.title')}
+        </Button>
         <IconButton
           icon="refresh"
           label={t('aria.refreshImages')}
@@ -377,52 +362,93 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
         />
       </div>
 
-      {card !== null && (
-        /* One shared modal layer over the Images page: Escape hands the close back through
-           onOpenChange (IM-048), an outside click is refused — this round's timer and output are being
-           watched, so a stray click must not erase them (IM-040~047). No corner close button is drawn:
-           the card has always closed through its own "Close" (CM-006 leaves it to the app's wording). */
-        <Dialog open onOpenChange={(next) => !next && setCard(null)}>
-          <DialogContent
-            className="wsld__modal-panel"
-            aria-label={t('card.aria')}
-            aria-describedby={undefined}
-            onPointerDownOutside={(e) => e.preventDefault()}
-            onInteractOutside={(e) => e.preventDefault()}
-          >
-            <header className="wsld__card-head row">
-              <span className="wsld__card-title">{t('card.title', { reference: card.reference })}</span>
-              <span className="spacer" />
-              {card.state === 'running' && (
-                <Button type="button" variant="outline" data-test="images-card-cancel" onClick={cancelPull}>
-                  {t('btn.cancel')}
-                </Button>
-              )}
-              <DialogClose asChild>
-                <Button type="button" variant="outline" data-test="images-card-close">
-                  {t('btn.close')}
-                </Button>
-              </DialogClose>
-            </header>
-            <p className="wsld__card-line mono" data-test="images-card-command">
-              {card.command}
-            </p>
-            <p className="wsld__card-line" data-test="images-card-status">
-              {card.state === 'running'
-                ? t('card.running', { time: elapsedText(card.seconds) })
-                : t('card.took', { state: t(CARD_STATE_KEY[card.state]), time: elapsedText(card.seconds) })}
-            </p>
-            {card.outcome !== null && <p className="wsld__card-line">{say(card.outcome)}</p>}
-            <div className="wsld__card-log mono" data-test="images-card-output">
-              {card.lines.length === 0 ? (
-                <p className="hint">{t('images.noOutputYet')}</p>
-              ) : (
-                card.lines.map((line, index) => <p key={index}>{line}</p>)
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      {/* One dialog holds both halves of a pull: the reference box, and once it runs the command
+          line, the waited time, the output and the closing sentence. It never closes itself
+          (IM-046), so the next reference goes in right here (IM-048); while a pull is in flight
+          Escape and the outside click are refused — the round being watched must not vanish under
+          a stray click (IM-040~047). */}
+      <Dialog
+        open={pullOpen}
+        onOpenChange={(next) => {
+          if (next) {
+            setPullOpen(true)
+            return
+          }
+          if (pulling !== null) return
+          setPullOpen(false)
+          setCard(null)
+          setNeedRef(false)
+        }}
+      >
+        <DialogContent
+          className="wsld__modal-panel"
+          closeLabel={t('btn.close')}
+          aria-label={t('pull.title')}
+          aria-describedby={undefined}
+          onPointerDownOutside={(e) => {
+            if (pulling !== null) e.preventDefault()
+          }}
+          onInteractOutside={(e) => {
+            if (pulling !== null) e.preventDefault()
+          }}
+        >
+          <span className="wsld__card-title">{t('pull.title')}</span>
+
+          <Input
+            data-test="images-pull-box"
+            aria-label={t('aria.pullRef')}
+            placeholder={t('images.pullPlaceholder')}
+            value={pullText}
+            disabled={pulling !== null}
+            onChange={(e) => setPullText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') pull()
+            }}
+          />
+          {needRef && <p className="wsld__card-line error">{t('images.needRef')}</p>}
+
+          {card !== null && (
+            <>
+              <p className="wsld__card-line mono" data-test="images-card-command">
+                {card.command}
+              </p>
+              <p className="wsld__card-line" data-test="images-card-status">
+                {card.state === 'running'
+                  ? t('card.running', { time: elapsedText(card.seconds) })
+                  : t('card.took', { state: t(CARD_STATE_KEY[card.state]), time: elapsedText(card.seconds) })}
+              </p>
+              {card.outcome !== null && <p className="wsld__card-line">{say(card.outcome)}</p>}
+              <div className="wsld__card-log mono" data-test="images-card-output">
+                {card.lines.length === 0 ? (
+                  <p className="hint">{t('images.noOutputYet')}</p>
+                ) : (
+                  card.lines.map((line, index) => <p key={index}>{line}</p>)
+                )}
+              </div>
+            </>
+          )}
+
+          {/* The action goes to the bottom-right corner, after everything the eye just read */}
+          <div className="wsld__pull-foot row">
+            {pulling !== null && (
+              <span className="hint">
+                {t('images.pulling', { reference: pulling.reference })}
+                <Spinner className="wsld__busy" label={t('images.pulling')} />
+              </span>
+            )}
+            <span className="spacer" />
+            {pulling === null ? (
+              <Button type="button" data-test="images-pull" disabled={pending !== null || pullText.trim().length === 0} onClick={pull}>
+                {t('lbl.pull')}
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" data-test="images-cancel" onClick={cancelPull}>
+                {t('btn.cancel')}
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

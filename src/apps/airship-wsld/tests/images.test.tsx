@@ -99,6 +99,18 @@ const pullBox = (m: Mount): HTMLElement => {
   return el
 }
 
+/** Pulling is not a common action: one footer button opens the dialog that holds box, timer and output */
+async function openPull(m: Mount): Promise<void> {
+  await tap(m, 'images-pull-open')
+  await m.settle()
+}
+
+/** Open that dialog and put the reference in its box */
+async function typeRef(m: Mount, reference: string): Promise<void> {
+  await openPull(m)
+  await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', reference)
+}
+
 const errorBar = (m: Mount): string => m.container.querySelector('.wsld__bar--error')?.textContent ?? ''
 const okBar = (m: Mount): string => m.container.querySelector('.wsld__bar--ok')?.textContent ?? ''
 const imagesCalls = (fake: TestAirship): string[] =>
@@ -326,7 +338,7 @@ describe('Pull', () => {
     const { fake } = stage()
     const m = await openImages(fake)
 
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', `  ${BUSY}  `)
+    await typeRef(m, `  ${BUSY}  `)
     await act(async () => {
       pullBox(m).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     })
@@ -346,6 +358,7 @@ describe('Pull', () => {
     const m = await openImages(fake)
 
     expect(removeBtn(m, BUSY)).toBeTruthy()
+    await openPull(m)
     const box = pullBox(m)
     await act(async () => {
       box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -361,7 +374,7 @@ describe('Pull', () => {
   it('IM-011 a fresh download reports "Pulled", and the list refreshes exactly once more', async () => {
     const { fake, held } = stage()
     const m = await openImages(fake)
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
     await tap(m, 'images-pull')
     const before = imagesCalls(fake).length
 
@@ -377,7 +390,7 @@ describe('Pull', () => {
   it('IM-012 an already-current image reports "up to date", likewise one extra refresh', async () => {
     const { fake, held } = stage()
     const m = await openImages(fake)
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
     await tap(m, 'images-pull')
     const before = imagesCalls(fake).length
 
@@ -393,7 +406,7 @@ describe('Pull', () => {
   it('IM-013 with no Status line it still wraps up', async () => {
     const { fake, held } = stage()
     const m = await openImages(fake)
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
     await tap(m, 'images-pull')
 
     held[0]!.ctl.exit({ code: 0, stdout: 'latest: Pulling from library/busybox\n' })
@@ -407,7 +420,7 @@ describe('Pull', () => {
   it('IM-014 a wrong pull can be cancelled, and cancelled means it never happened', async () => {
     const { fake, held } = stage()
     const m = await openImages(fake)
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
     await tap(m, 'images-pull')
     const before = imagesCalls(fake).length
 
@@ -422,7 +435,7 @@ describe('Pull', () => {
   })
 })
 
-describe('While pulling there is a visible card, and its clock really runs', () => {
+describe('While pulling, the dialog shows it and its clock really runs', () => {
   /** The real pull output split into lines: this machine only dumps it at the end, so the test feeds it in chunks */
   const pullLines = (): string[] => pullNew().split(/\r?\n/).map((line) => line.replace(/\r$/, '')).filter((line) => line.length > 0)
   const NO_OUTPUT_NOTE = 'The wslc on this machine only reports detailed output once it finishes.'
@@ -431,11 +444,11 @@ describe('While pulling there is a visible card, and its clock really runs', () 
   const cardLines = (m: Mount): string[] =>
     Array.from(m.field('images-card-output')?.querySelectorAll('p') ?? []).map((p) => p.textContent ?? '')
 
-  /** Parked at the "pull in progress" beat: reference typed, process started, card open */
+  /** Parked at the "pull in progress" beat: dialog open, reference typed, process started */
   async function pulling(): Promise<{ fake: TestAirship; m: Mount; ctl: JobCtl }> {
     const { fake, held } = stage()
     const m = await openImages(fake)
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
     await tap(m, 'images-pull')
     return { fake, m, ctl: held[0]!.ctl }
   }
@@ -448,7 +461,7 @@ describe('While pulling there is a visible card, and its clock really runs', () 
   async function pullingOnFakeClock(): Promise<{ fake: TestAirship; m: Mount; ctl: JobCtl }> {
     const { fake, held } = stage()
     const m = await openImages(fake)
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
     vi.useFakeTimers()
     const pullBtn = m.field('images-pull')
     await act(async () => {
@@ -465,7 +478,7 @@ describe('While pulling there is a visible card, and its clock really runs', () 
     })
   }
 
-  it('IM-040 pressing Pull brings up the card, reading the command and the waited time', async () => {
+  it('IM-040 pressing Pull fills the dialog with the command line and the waited time', async () => {
     const { m } = await pulling()
 
     expect(m.field('images-card-command')?.textContent).toBe(`wslc pull ${BUSY}`)
@@ -533,12 +546,16 @@ describe('While pulling there is a visible card, and its clock really runs', () 
     m.unmount()
   })
 
-  it('IM-045 the card\'s Cancel only shows while running, and pressing it cancels this round', async () => {
+  it('IM-045 the dialog\'s Cancel only shows while running, and pressing it cancels this round', async () => {
     const { fake, m } = await pulling()
-    expect(m.field('images-card-cancel')).not.toBeNull()
+    expect(m.field('images-cancel')).not.toBeNull()
 
-    await tap(m, 'images-card-cancel')
-    expect(m.field('images-card-cancel')).toBeNull()
+    // the round being watched cannot be dismissed by accident: Esc leaves it in flight
+    await m.key('Escape')
+    expect(cardStatus(m)).toContain('In progress')
+
+    await tap(m, 'images-cancel')
+    expect(m.field('images-cancel')).toBeNull()
     expect(cardStatus(m)).toContain('Cancelled')
     expect(okBar(m)).toBe(`Cancelled pull of ${BUSY}`)
     expect(fake.backendCalls.some((call) => call.method === 'kill')).toBe(true)
@@ -546,7 +563,7 @@ describe('While pulling there is a visible card, and its clock really runs', () 
     m.unmount()
   })
 
-  it('IM-046 after wrap-up the card does not close itself and the clock stops at that beat', async () => {
+  it('IM-046 after wrap-up the dialog does not close itself and the clock stops at that beat', async () => {
     const { m, ctl } = await pullingOnFakeClock()
     try {
       await tick(2000)
@@ -563,7 +580,7 @@ describe('While pulling there is a visible card, and its clock really runs', () 
     m.unmount()
   })
 
-  it('IM-047 a failed card stays and says which step; after closing it the error bar persists', async () => {
+  it('IM-047 a failed pull stays in the dialog and says which step; after closing it the error bar persists', async () => {
     const { m, ctl } = await pulling()
     await act(async () => {
       ctl.chunk('stderr', 'latest: Pulling from library/busybox\r\n')
@@ -573,18 +590,19 @@ describe('While pulling there is a visible card, and its clock really runs', () 
     expect(cardStatus(m)).toContain('Failed')
     expect(m.text()).toContain('拉不下来')
     expect(errorBar(m)).toContain('拉不下来')
-    expect(m.field('images-card-close')).not.toBeNull()
+    // the corner × is the way out, named by the app's own word for closing
+    expect(m.has('Close')).toBe(true)
 
-    await tap(m, 'images-card-close')
+    await m.press('Close')
     expect(m.field('images-card-status')).toBeNull()
     expect(errorBar(m)).toContain('拉不下来')
     m.unmount()
   })
 
-  it('IM-048 after closing the card the next round counts from zero, and already-reported outcomes stand', async () => {
+  it('IM-048 the next round counts from zero, in this dialog or a reopened one, and reported outcomes stand', async () => {
     const { fake, held } = stage()
     const m = await openImages(fake)
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
 
     await tap(m, 'images-pull')
     await act(async () => {
@@ -594,15 +612,28 @@ describe('While pulling there is a visible card, and its clock really runs', () 
     const refreshed = imagesCalls(fake).length
     expect(okBar(m)).toBe(`${BUSY} is already up to date`)
 
-    await m.key('Escape')
-    expect(m.field('images-card-status')).toBeNull()
-    expect(imagesCalls(fake)).toHaveLength(refreshed)
-    expect(okBar(m)).toBe(`${BUSY} is already up to date`)
-
+    // the same dialog takes the next reference: the clock starts over, and no line is carried across
+    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', FREE)
     await tap(m, 'images-pull')
     expect(cardStatus(m)).toBe('In progress · waited 0s')
     expect(cardLines(m)).toEqual([NO_OUTPUT_NOTE])
+    await tap(m, 'images-cancel')
+    await m.settle()
     expect(commands(fake).filter((line) => line.includes('pull'))).toHaveLength(2)
+    expect(okBar(m)).toBe(`Cancelled pull of ${FREE}`)
+
+    // closing it disturbs nothing already reported
+    await m.key('Escape')
+    expect(m.field('images-card-status')).toBeNull()
+    expect(imagesCalls(fake)).toHaveLength(refreshed)
+    expect(okBar(m)).toBe(`Cancelled pull of ${FREE}`)
+
+    // reopened, the progress block starts empty and the third round counts from zero too
+    await openPull(m)
+    expect(m.field('images-card-status')).toBeNull()
+    await tap(m, 'images-pull')
+    expect(cardStatus(m)).toBe('In progress · waited 0s')
+    expect(cardLines(m)).toEqual([NO_OUTPUT_NOTE])
     m.unmount()
   })
 })
@@ -763,7 +794,7 @@ describe('One action at a time', () => {
   it('IM-025 IM-026 IM-027 while one action flies the whole page freezes, and normal service resumes after wrap-up', async () => {
     const { fake, held } = stage()
     const m = await openImages(fake)
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
     await tap(m, 'images-pull')
 
     // pull in progress: that button became "Cancel" and every other action is locked
@@ -796,7 +827,7 @@ describe('One action at a time', () => {
     askConfirm(true)
 
     // leave an old green notice behind first
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', BUSY)
+    await typeRef(m, BUSY)
     await tap(m, 'images-pull')
     held[0]!.ctl.exit({ code: 0, stdout: pullUpToDate() })
     await m.settle()
@@ -823,7 +854,7 @@ describe('One action at a time', () => {
     expect(spinningRows(m)).toEqual([])
 
     // a pull spins next to the pull line, never an image row
-    await m.type('Image reference, e.g. docker.1ms.run/library/redis:7', FREE)
+    await typeRef(m, FREE)
     await tap(m, 'images-pull')
     expect(spinningRows(m)).toEqual([])
     held[0]!.ctl.exit({ code: 0, stdout: pullUpToDate() })

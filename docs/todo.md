@@ -127,7 +127,7 @@ opened during the port" note in `docs/specs/index.md`.
 
 ### TD-009 Byte-level live pull progress (`pull-progress`) — this is a capability gap, not a shortcut
 
-The pull card on the images page (IM-040~048) reports elapsed wait plus the raw output received —
+The pull dialog on the images page (IM-040~048) reports elapsed wait plus the raw output received —
 no percentage. Why none can be given: the local `wslc 3.0.5.0` emits not a single byte until the
 pull finishes — all three channels were measured: piped, everything arrives after 120 s in one
 chunk (1635 bytes); redirected to a file, 0 bytes at the 80 s mark; opening a ConPTY pseudo-terminal
@@ -151,7 +151,7 @@ A real percentage has two routes; neither was taken:
    `wslc load` into the engine. Progress is naturally your own then.
 
 Where touching it would reach: `src/apps/airship-wsld/backend.ts` (the side that launches `wslc`)
-and the pull card in `ImagesView.tsx`. Source: `docs/architecture.md` §14; three channels +
+and the pull dialog in `ImagesView.tsx`. Source: `docs/architecture.md` §14; three channels +
 pseudo-terminal measured on 2026-11-28.
 
 ### TD-010 airship-wsld's own settings page (`settings`)

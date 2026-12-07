@@ -1,7 +1,7 @@
 # airship-wsld-run
 
 ## Purpose
-The "Compose" page of wsld: the common `wslc run` options spread out into fillable boxes and tickable checks, with a command on the right that grows as you type;
+The `wslc run` page of wsld: the common `wslc run` options spread out into fillable boxes and tickable checks, with a command on the right that grows as you type;
 "Copy" takes it to a terminal, "Run here" starts the container directly, and "Paste & edit" reads an existing command back for further editing.
 This booklet locks this screen: one command from one source, the validation gate, read-back, and the run history. Tab presentation and what the other pages do without wslc
 belong to `airship-wsld-containers.md` (CL); what happens after a container is up belongs to `airship-wsld-containers.md` and `airship-wsld-container-actions.md` (CA).

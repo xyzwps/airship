@@ -179,7 +179,7 @@ language.
 #### Scenario: CL-030 switching to Chinese turns the main interface Chinese
 - **WHEN** on the Containers page of a machine with no containers the user opens "Settings" and picks Chinese in the "Language" selector
 - **THEN** the empty list reads "这台机器上还没有容器", the summary reads "0 个容器 · 0 个运行中", and the refresh hint reads "上次刷新 …" (before any successful read: "尚未刷新")
-- **AND** the tabs read 容器 / 镜像 / 编排
+- **AND** the tabs read 容器 / 镜像 / wslc run — the third names the command, so it stays literal under either language
 
 #### Scenario: CL-031 a sentence already on screen re-paints after the switch
 - **WHEN** "No matching containers" is on screen and the user switches to Chinese without any other action

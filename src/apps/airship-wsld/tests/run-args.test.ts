@@ -15,7 +15,7 @@ import {
 } from '../run'
 
 /**
- * Pure logic of the Compose page (node environment, no UI): assembly, validation, tokenizing/quoting, and read-back.
+ * Pure logic of the wslc run page (node environment, no UI): assembly, validation, tokenizing/quoting, and read-back.
  *
  * Every judgment here comes from the original wslc-desktop project's measurements against wslc 3.0.x
  * (docs/notes/run-command.md); these tests re-pin that measurement table in another form:
