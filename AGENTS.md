@@ -42,7 +42,7 @@ just e2e / just wsld-real           要真环境的那两档（ffmpeg / wslc）
 
 ```
 src/runtime            @airship/runtime      主进程、preload、窗口、系统面实现、包协议、单实例转发；不认识任何具体应用
-src/sdk                @airship/sdk          宿主（标题栏 / 主题落地 / 留白 / 占位）、双语机制（useDict / useLang + 共享词表，LA 册；语言开关由各应用自绘）、图标键、CSP、工装钩子
+src/sdk                @airship/sdk          宿主（标题栏 / 主题落地 / 留白 / 占位）、双语机制（useDict / useLang + 共享词表——语言三档与主题三档都按界面语言取，LA 册；语言开关由各应用自绘）、图标键、CSP、工装钩子
                                              子入口：./testing（假 runtime 与挂载器）、./styles.css、./vite（CSP 注入插件）
 src/apps/<id>          @airship/<id>         八个应用，各自自持 index.html + main.tsx
 src/cli                @airship/cli          作者命令行：产包流水、dev 起窗、直跑、每用户安装器（bin/airship.mjs）
@@ -109,7 +109,8 @@ Node 脚本走软链读的就是那份 JS；这两区**源码里**的相对 impo
 **基础 UI 件优先用 shadcn/ui，别在应用里手搓。** 共享库落在 `@airship/components`（vendored 源件 + Radix 行为 + Tailwind 样式）：
 复选 / 开关 / 单选 / 分段键 / 下拉 / 标签页 / 折叠 / 菜单 / 模态 / 进度条 / 徽标 / 卡片 / 加载圈 / 按钮 / 输入框 / 多行框 / 分隔线 / 提示气泡
 一律从库里取。薄封装先试 `SelectField`、`CheckboxField`、`SwitchField`、`RadioGroupField`、`ToggleGroupField`，
-组合形态不对就用原始件自己拼。
+组合形态不对就用原始件自己拼。设置页的排布也不许再手搓：`SettingsGroup`（分组卡）+ `SettingsItem`（标题 / 说明句 / 右侧控件）
++ `SettingsMeta`（只读行，版本号走这条）三件从库里取，哪几行、叫什么、说明句写什么仍由各应用 `lang.ts` 决定——设置视图本身（模态、就地视图、整页分支）还是应用自己选。
 手搓只在两种情况下成立：**① 这件的行为本身是某应用的契约**（如 ffmpeg 的 `HelpTip`，VC-076~081 钉着卡片翻转与指针位置）——那就留在应用里；
 **② 库里确实没有这件**——先补进 `@airship/components`（开册子场景 + 配对用例）再给应用用，别在应用里留一份平行实现。
 "消费者≥2 才进共享库"那条只约束**应用自创**的共享件，不约束 shadcn 件：暂时只有一个应用用，也从库里取。

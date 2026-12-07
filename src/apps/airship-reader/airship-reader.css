@@ -204,25 +204,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The settings view is a shared Dialog now (@airship/components draws the panel and the
-   backdrop); only the row layout inside it belongs to this sheet */
-.books-settings__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.books-settings__label {
-  min-width: 96px;
-  color: var(--fg-dim);
-  font-size: 12.5px;
-}
-
-/* The shared picker stretches to its row; the settings line keeps the width the native select had */
-.books-settings__row [data-field='select'] {
-  max-width: 160px;
-}
-
 .books-reader__body {
   flex: 1;
   min-height: 0;

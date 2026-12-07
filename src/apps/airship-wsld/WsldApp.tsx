@@ -12,7 +12,7 @@ import {
   type ThemeMode
 } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
-import { Button, SelectField, Spinner, Tabs, TabsList, TabsTrigger } from '@airship/components'
+import { Button, SelectField, SettingsGroup, SettingsItem, SettingsMeta, Spinner, Tabs, TabsList, TabsTrigger } from '@airship/components'
 import { version as appVersion } from './package.json'
 import { locateWslc, makeRunner, type WslcRunner } from './cli'
 import { useUi } from './lang'
@@ -50,28 +50,26 @@ function LangSwitch() {
 
 /** In-app settings view (CL-034~036): language, theme, version, back — no new window or route */
 function SettingsView({ onBack }: { onBack: () => void }): JSX.Element {
-  const { t } = useUi()
+  const { lang, t } = useUi()
   const theme = useTheme()
   const themeName = t('settings.theme')
   return (
     <div className="wsld__settings">
-      <div className="wsld__set-row">
-        <span className="wsld__field">{t('settings.language')}</span>
-        <LangSwitch />
-      </div>
-      <div className="wsld__set-row">
-        <span className="wsld__field">{themeName}</span>
-        {/* The theme words are the SDK's (same as the host titlebar); they stay English under either language */}
-        <SelectField
-          label={themeName}
-          value={theme.mode}
-          onChange={(next) => theme.setMode(next as ThemeMode)}
-          options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
-        />
-      </div>
-      <div className="wsld__set-row">
-        <span className="wsld__notice">{t('settings.version', { version: appVersion })}</span>
-      </div>
+      <SettingsGroup>
+        <SettingsItem title={t('settings.language')} description={t('settings.languageHint')}>
+          <LangSwitch />
+        </SettingsItem>
+        <SettingsItem title={themeName} description={t('settings.themeHint')}>
+          {/* The theme words are the SDK's shared vocabulary, in the tier of the language on screen */}
+          <SelectField
+            label={themeName}
+            value={theme.mode}
+            onChange={(next) => theme.setMode(next as ThemeMode)}
+            options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
+          />
+        </SettingsItem>
+        <SettingsMeta>{t('settings.version', { version: appVersion })}</SettingsMeta>
+      </SettingsGroup>
       <div className="wsld__set-foot">
         {/* data-test: the label itself follows the language, the tests' handle must not */}
         <Button type="button" variant="outline" data-test="settings-back" onClick={onBack}>

@@ -198,7 +198,8 @@ language.
 
 ### Requirement: settings is one in-app view, not a second window
 The tab strip's right end carries the "Settings" entry; the view holds the language switcher, the
-theme choice (with the host's own words), this app's version, and one button back. Opening and
+theme choice (its three names come from the SDK's shared vocabulary and follow the language on screen,
+LA-009), this app's version, and one button back. Opening and
 closing it never disturbs the page underneath.
 
 #### Scenario: CL-034 the settings button opens a view with language, theme and version lines

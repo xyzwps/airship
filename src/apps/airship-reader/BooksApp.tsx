@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { makeBook } from 'foliate-js/view.js'
-import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useDict, useLang, useTheme, type LangMode, type ThemeMode } from '@airship/sdk'
+import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useDict, useLang, useTheme, type Lang, type LangMode, type ThemeMode } from '@airship/sdk'
 import { IconButton } from '@airship/sdk'
 import { useAppAutotest } from '@airship/sdk'
 import { markPerf } from '@airship/sdk'
@@ -14,6 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
   SelectField,
+  SettingsGroup,
+  SettingsItem,
+  SettingsMeta,
   Spinner
 } from '@airship/components'
 import { version as appVersion } from './package.json'
@@ -122,9 +125,11 @@ function LangSwitch() {
  * never drawn (BK-036 leaves through 「Back」 only). Language lives here now — the two headers
  * only carry the entry. */
 function SettingsPanel({
+  lang,
   t,
   onClose
 }: {
+  lang: Lang
   t: (key: string, vars?: Record<string, unknown>) => string
   onClose: () => void
 }): JSX.Element {
@@ -135,23 +140,21 @@ function SettingsPanel({
         <DialogHeader>
           <DialogTitle>{t('btn.settings')}</DialogTitle>
         </DialogHeader>
-        <div className="books-settings__row">
-          <span className="books-settings__label">{t('settings.language')}</span>
-          <LangSwitch />
-        </div>
-        <div className="books-settings__row">
-          <span className="books-settings__label">{t('settings.theme')}</span>
-          {/* The options are the SDK's shared theme words, kept as the host titlebar speaks them */}
-          <SelectField
-            label={t('settings.theme')}
-            value={mode}
-            onChange={(next) => setMode(next as ThemeMode)}
-            options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
-          />
-        </div>
-        <div className="books-settings__row">
-          <span className="books-settings__label">{t('settings.version', { version: appVersion })}</span>
-        </div>
+        <SettingsGroup>
+          <SettingsItem title={t('settings.language')} description={t('settings.languageHint')}>
+            <LangSwitch />
+          </SettingsItem>
+          <SettingsItem title={t('settings.theme')} description={t('settings.themeHint')}>
+            {/* The options are the SDK's shared theme words, in the tier of the language on screen */}
+            <SelectField
+              label={t('settings.theme')}
+              value={mode}
+              onChange={(next) => setMode(next as ThemeMode)}
+              options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
+            />
+          </SettingsItem>
+          <SettingsMeta>{t('settings.version', { version: appVersion })}</SettingsMeta>
+        </SettingsGroup>
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button" variant="ghost">
@@ -337,7 +340,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
       {t('btn.settings')}
     </Button>
   )
-  const settingsPanel = showSettings ? <SettingsPanel t={t} onClose={() => setShowSettings(false)} /> : null
+  const settingsPanel = showSettings ? <SettingsPanel lang={lang} t={t} onClose={() => setShowSettings(false)} /> : null
 
   if (openBook) {
     return (

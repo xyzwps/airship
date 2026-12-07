@@ -90,26 +90,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Settings lines wear the paper palette, like the header row used to */
-.dagogo__settings {
+/* Settings lines wear the paper palette; the row layout itself is @airship/components' */
+.dagogo__settings-view {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
+  gap: 10px;
+}
+
+.dagogo__settings {
   background: color-mix(in srgb, var(--dg-surface) 88%, transparent);
   border-color: var(--dg-line);
-}
-
-.dagogo__settings-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.dagogo__settings-label {
-  font-size: 12.5px;
-  color: var(--dg-muted);
 }
 
 .dagogo__panel {

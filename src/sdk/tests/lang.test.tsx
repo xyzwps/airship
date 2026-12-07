@@ -7,6 +7,8 @@ import {
   LANG_LABEL,
   LANG_MODE_LABEL,
   LANG_MODES,
+  THEME_LABEL,
+  THEME_ORDER,
   pickLang,
   t as lookup,
   tn as lookupCount,
@@ -17,7 +19,8 @@ import {
 } from '@airship/sdk'
 
 /**
- * LA-001 ~ LA-008: the shared bilingual machinery (src/sdk/ui/lang.tsx).
+ * LA-001 ~ LA-009: the shared bilingual machinery (src/sdk/ui/lang.tsx) and the shared vocabularies
+ * it ships (the theme mode names live in src/sdk/ui/theme.ts).
  *
  * The dictionaries here are fixture data: this suite pins the machinery, each app's own wording
  * is pinned in that app's book. The switcher below is the same fixture every app draws for itself:
@@ -196,5 +199,12 @@ describe('the choice survives a restart, and words never go blank', () => {
     await m.select('语言', 'en')
     expect(document.documentElement.lang).toBe('en')
     m.unmount()
+  })
+})
+
+describe("the theme vocabulary is the SDK's, one tier per language", () => {
+  it('LA-009 the three theme mode names read in the language the interface speaks', () => {
+    expect(THEME_ORDER.map((m) => THEME_LABEL.en[m])).toEqual(['Follow system', 'Dark', 'Light'])
+    expect(THEME_ORDER.map((m) => THEME_LABEL.zh[m])).toEqual(['跟随系统', '深色', '浅色'])
   })
 })

@@ -848,8 +848,8 @@ describe('Settings view: language, theme and the app version', () => {
     expect(m.has('主题')).toBe(true)
     expect(m.has('返回')).toBe(true)
     expect(m.text()).toContain(`版本 ${pkgVersion}`)
-    // The three theme names are the host's own words: they stay English in a Chinese UI
-    expect(await m.options('主题')).toEqual(['Follow system', 'Dark', 'Light'])
+    // The three theme names are the SDK's shared vocabulary, in the tier of the language on screen
+    expect(await m.options('主题')).toEqual(['跟随系统', '深色', '浅色'])
 
     // One button returns to the main screen
     await m.press('返回')

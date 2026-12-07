@@ -48,7 +48,7 @@ The code splits into five areas, and the direction must never flip (see §4):
 | Area | Package | What it owns |
 |---|---|---|
 | `src/runtime` | `@airship/runtime` | main process, preload, windows, system-face implementations, package protocol, single-instance forwarding |
-| `src/sdk` | `@airship/sdk` | the host (title bar / theme application / insets / placeholder), the shared bilingual machinery (`useDict` / `useLang` + the shared switcher vocabulary, book `lang.md`; each app draws its own language switcher), the icon key, CSP, test fixtures; the part destined for standalone release |
+| `src/sdk` | `@airship/sdk` | the host (title bar / theme application / insets / placeholder), the shared bilingual machinery (`useDict` / `useLang` + the shared language and theme vocabularies, book `lang.md`; each app draws its own language switcher), the icon key, CSP, test fixtures; the part destined for standalone release |
 | `src/apps/<id>` | `@airship/<id>` | the eight apps, each self-owning its `index.html` + `main.tsx` |
 | `src/shared/contract` | `@airship/contract` | contracts, manifest types, refusal wording, registration and package-shape rules |
 | `src/shared/textdecode` | `@airship/textdecode` | Chinese text decoding |
@@ -507,7 +507,10 @@ application, window insets, placeholder. App authors write only their own body; 
 title bar reads out "what is being looked at" (a book title is app content, not a window name).
 
 **Theme per app (decision A).** The three tiers (light / dark / follow system) are changed by the
-theme key in the SDK's title bar, with wording carried over from the old launcher's key. Each app
+theme key in the SDK's title bar, with wording carried over from the old launcher's key. That key keeps
+the English tier as a whole sentence (`Theme: …, click to switch to …`, next to Minimize / Restore / Close,
+all host wording); an app's own theme picker reads the same table under the language the interface speaks
+(LA-009). Each app
 remembers its own, landing in its own `settings.json`, written through the `theme:set` window-face
 channel, not through the app's settings face. The light/dark decision for "follow system" is computed
 in the SDK via `matchMedia` (the main process has no matchMedia and should not guess), and

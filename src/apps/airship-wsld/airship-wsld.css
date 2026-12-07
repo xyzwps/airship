@@ -27,23 +27,18 @@
   padding-bottom: 4px;
 }
 
-/* In-app settings view: labeled lines, same field-label idiom as the toolbars */
+/* In-app settings view: the group and its rows come from @airship/components; only the spacing is ours */
 .wsld__settings {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 6px 2px;
-}
-
-.wsld__set-row {
-  display: flex;
-  align-items: center;
   gap: 12px;
+  padding: 6px 2px;
 }
 
 .wsld__set-foot {
   display: flex;
+  justify-content: flex-end;
 }
 
 .wsld__pages,

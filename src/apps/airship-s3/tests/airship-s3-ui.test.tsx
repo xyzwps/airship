@@ -1296,7 +1296,7 @@ describe('Settings view: language, theme, version', () => {
     // the switcher moved behind this entry: exactly one language select lives on screen
     expect(m.findAll('[aria-label="Language"]').length).toBe(1)
 
-    // the theme picker speaks the SDK's words in either language (same as the host titlebar);
+    // the theme picker speaks the SDK's shared vocabulary, here in its English tier (Chinese tier: LA-009);
     // the shared picker only mounts its list while open, so the harness reads it the way a user does
     expect(await m.options('Theme')).toEqual(['Follow system', 'Dark', 'Light'])
 

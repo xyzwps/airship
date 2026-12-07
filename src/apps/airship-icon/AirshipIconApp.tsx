@@ -8,11 +8,12 @@ import {
   useDict,
   useLang,
   useTheme,
+  type Lang,
   type LangMode,
   type ThemeMode
 } from '@airship/sdk'
 import type { AppApi } from '@airship/contract'
-import { Button, Input, SelectField, Textarea } from '@airship/components'
+import { Button, Input, SelectField, SettingsGroup, SettingsItem, SettingsMeta, Textarea } from '@airship/components'
 import { buildIco, describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from './ico.ts'
 import { readSvg, writeIcon } from './fileBridge.ts'
 import { svgToFrames } from './rasterize.ts'
@@ -61,15 +62,15 @@ function LangSwitch() {
   )
 }
 
-/** Theme picker: the three mode names are the SDK's title-bar vocabulary and stay English (TH book) */
-function ThemeSwitch({ label }: { label: string }) {
+/** Theme picker: the three mode names are the SDK's shared vocabulary, in the tier of the language on screen */
+function ThemeSwitch({ lang, label }: { lang: Lang; label: string }) {
   const { mode, setMode } = useTheme()
   return (
     <SelectField
       label={label}
       value={mode}
       onChange={(next) => setMode(next as ThemeMode)}
-      options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
+      options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
     />
   )
 }
@@ -198,17 +199,15 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
             {t('btn.back')}
           </Button>
         </div>
-        <div className="settings">
-          <div className="setting">
-            <span className="setting-name">{LANG_LABEL[lang]}</span>
+        <SettingsGroup>
+          <SettingsItem title={LANG_LABEL[lang]} description={t('set.languageHint')}>
             <LangSwitch />
-          </div>
-          <div className="setting">
-            <span className="setting-name">{t('set.theme')}</span>
-            <ThemeSwitch label={t('set.theme')} />
-          </div>
-          <p className="version">{t('set.version', { version: appVersion })}</p>
-        </div>
+          </SettingsItem>
+          <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
+            <ThemeSwitch lang={lang} label={t('set.theme')} />
+          </SettingsItem>
+          <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
+        </SettingsGroup>
       </div>
     )
   }

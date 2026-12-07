@@ -73,6 +73,7 @@ export {
   SelectValue
 } from './ui/select.tsx'
 export { Separator } from './ui/separator.tsx'
+export { SettingsGroup, SettingsItem, SettingsMeta } from './settings.tsx'
 export { Spinner } from './ui/spinner.tsx'
 export { Switch } from './ui/switch.tsx'
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs.tsx'

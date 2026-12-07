@@ -2,9 +2,9 @@
 
 ## Purpose
 The shared bilingual mechanism the SDK hands every app: the interface speaks Simplified Chinese and English.
-This book pins the machinery only - detection, switching, persistence, fallback, and the shared vocabulary a
-language switcher shows; the switcher widget itself is drawn by each app in its own style, and each app's own
-wording is pinned in its own book.
+This book pins the machinery only - detection, switching, persistence, fallback, and the shared vocabularies
+the SDK ships (a language switcher's names and the theme mode names); the switcher widget itself is drawn by
+each app in its own style, and each app's own wording is pinned in its own book.
 
 ### Requirement: the interface language follows the system until the app says otherwise
 #### Scenario: LA-001 a fresh launch picks its language from the system locale list
@@ -41,3 +41,13 @@ wording is pinned in its own book.
 #### Scenario: LA-008 the document language attribute follows the resolved language
 - **WHEN** the interface speaks Chinese, then English
 - **THEN** `<html lang>` reads `zh-CN`, then `en`
+
+### Requirement: the theme vocabulary is the SDK's, one tier per language
+Rationale: the theme picker is drawn by each app, while its three mode names come from one table the SDK ships,
+so they answer in the language on screen - a translated row with an English option inside it reads as a hole.
+The title bar's own key keeps the English tier: the sentence around the mode name is host wording, pinned in the
+runtime's book (TH).
+
+#### Scenario: LA-009 the three theme mode names read in the language the interface speaks
+- **WHEN** they are read while the interface speaks English, then Chinese
+- **THEN** they read 「Follow system」「Dark」「Light」, then 「跟随系统」「深色」「浅色」

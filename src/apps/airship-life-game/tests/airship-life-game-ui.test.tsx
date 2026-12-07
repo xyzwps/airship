@@ -349,18 +349,18 @@ describe('The settings view (LF-034 / LF-035 / LF-036)', () => {
     const m = await open()
     // The switcher moved: while the view is closed no language line is readable on screen
     expect(m.field('Language')).toBeNull()
-    expect(m.text()).not.toContain('App version')
+    expect(m.text()).not.toContain('Version')
     await openSettings(m)
     expect(m.text()).toContain('Language')
     expect(m.text()).toContain('Theme')
-    expect(m.text()).toContain('App version')
+    expect(m.text()).toContain('Version')
     await m.select('Language', 'zh')
     expect(m.text()).toContain('语言')
     expect(m.text()).toContain('主题')
-    expect(m.text()).toContain('应用版本')
+    expect(m.text()).toContain('版本')
     await m.pressIn('[data-test="settings-close"]')
     expect(m.field('settings-view')).toBeNull()
-    expect(m.text()).not.toContain('应用版本')
+    expect(m.text()).not.toContain('版本')
     m.unmount()
   })
 
@@ -378,7 +378,7 @@ describe('The settings view (LF-034 / LF-035 / LF-036)', () => {
     const m = await mountUi(<LifeApp />, { fake })
     await m.settle()
     await openSettings(m)
-    // The three choices are the SDK's own words, listed in the titlebar's order, in every language
+    // The three choices are the SDK's own words, in the English tier, listed in the titlebar's order
     expect(await m.options('theme-mode')).toEqual(['Follow system', 'Dark', 'Light'])
     await m.select('Theme', 'light')
     expect(document.documentElement.dataset.theme).toBe('light')

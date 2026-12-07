@@ -32,6 +32,9 @@ import {
   Progress,
   RadioGroupField,
   SelectField,
+  SettingsGroup,
+  SettingsItem,
+  SettingsMeta,
   Switch,
   Toggle
 } from '@airship/components'
@@ -100,26 +103,28 @@ function LangSwitch(): JSX.Element {
 
 /** In-window settings panel (VC-090~092): language, theme, app version; no new window, no route */
 function SettingsView({ theme, onBack }: { theme: { mode: ThemeMode; setMode: (mode: ThemeMode) => void }; onBack(): void }): JSX.Element {
-  const { t } = useDict(STR)
+  const { lang, t } = useDict(STR)
   return (
     <Dialog open onOpenChange={(next) => !next && onBack()}>
-      <DialogContent className="vcp__settings-card" aria-describedby={undefined}>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('set.title')}</DialogTitle>
         </DialogHeader>
-        <div className="field-grid">
-          <label>{t('set.lang')}</label>
-          <LangSwitch />
-          <label>{t('set.theme')}</label>
-          {/* The three mode names are the host's own words (titlebar vocabulary), never re-translated here. */}
-          <SelectField
-            label={t('set.theme')}
-            value={theme.mode}
-            onChange={(next) => theme.setMode(next as ThemeMode)}
-            options={THEME_ORDER.map((mode) => ({ value: mode, label: THEME_LABEL[mode] }))}
-          />
-          <div className="vcp__settings-version">{t('set.version', { version: appVersion })}</div>
-        </div>
+        <SettingsGroup>
+          <SettingsItem title={t('set.lang')} description={t('set.langHint')}>
+            <LangSwitch />
+          </SettingsItem>
+          <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
+            {/* The three mode names are the SDK's shared vocabulary, in the tier of the language on screen. */}
+            <SelectField
+              label={t('set.theme')}
+              value={theme.mode}
+              onChange={(next) => theme.setMode(next as ThemeMode)}
+              options={THEME_ORDER.map((mode) => ({ value: mode, label: THEME_LABEL[lang][mode] }))}
+            />
+          </SettingsItem>
+          <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
+        </SettingsGroup>
         <DialogFooter>
           <Button type="button" variant="outline" aria-label={t('btn.back')} onClick={onBack}>
             {t('btn.back')}

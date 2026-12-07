@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/contract'
 import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useAppAutotest, useDict, useLang, useTheme, type LangMode, type ThemeMode } from '@airship/sdk'
-import { Button, Dialog, DialogContent, Input, SelectField } from '@airship/components'
+import { Button, Dialog, DialogContent, Input, SelectField, SettingsGroup, SettingsItem, SettingsMeta } from '@airship/components'
 import { Icon } from '@iconify/react'
 import { version as appVersion } from './package.json'
 import './icons.ts'
@@ -887,25 +887,23 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
               if (e.defaultPrevented) e.preventDefault()
             }}
           >
-            <div className="s3__card s3__settings">
+            <div className="s3__card">
               <p className="s3__card-title">{t('btn.settings')}</p>
-              <div className="s3__fields">
-                <div className="s3__field">
-                  <label>{t('set.language')}</label>
+              <SettingsGroup>
+                <SettingsItem title={t('set.language')} description={t('set.languageHint')}>
                   <LangSwitch />
-                </div>
-                <div className="s3__field">
-                  <label>{t('set.theme')}</label>
+                </SettingsItem>
+                <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
                   <SelectField
                     label={t('set.theme')}
                     value={themeMode}
                     onChange={(next) => setThemeMode(next as ThemeMode)}
-                    options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
+                    options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
                   />
-                </div>
-              </div>
-              {/* The number is read from this app's own package.json at build time — never hand-copied (OS-071) */}
-              <p className="s3__settings-version">{t('set.version', { version: appVersion })}</p>
+                </SettingsItem>
+                {/* The number is read from this app's own package.json at build time — never hand-copied (OS-071) */}
+                <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
+              </SettingsGroup>
               <div className="s3__card-foot">
                 <Button
                   type="button"

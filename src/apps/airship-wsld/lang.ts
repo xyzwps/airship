@@ -21,7 +21,9 @@ export const STR: Dict = {
     'wslc.missing': WSLC_MISSING,
     'settings.open': 'Settings',
     'settings.language': 'Language',
+    'settings.languageHint': 'Which language the interface speaks',
     'settings.theme': 'Theme',
+    'settings.themeHint': 'Light, dark, or follow the system',
     'settings.version': 'Version {version}',
     'settings.back': 'Back',
 
@@ -252,7 +254,9 @@ export const STR: Dict = {
       '本机没有可用的 wslc：请安装并启用 WSL 3（它自带 wslc.exe），或把 AIRSHIP_WSLC_PATH 环境变量设为 wslc.exe 的完整路径。',
     'settings.open': '设置',
     'settings.language': '语言',
+    'settings.languageHint': '界面文字用哪一种语言',
     'settings.theme': '主题',
+    'settings.themeHint': '浅色、深色或跟随系统',
     'settings.version': '版本 {version}',
     'settings.back': '返回',
 

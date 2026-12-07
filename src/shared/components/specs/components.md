@@ -85,3 +85,17 @@ a popover looks right in either theme) belongs to the screenshot review, not to 
 - **WHEN** an option is given its own test hook and its own hover sentence
 - **THEN** that option answers to the hook — in an open picker list, in a radio row and in a segmented key — and carries that sentence as its title
 - **AND** the library adds no word of its own
+
+### Requirement: a settings pane is composed by the app and the parts only hold the shape
+
+#### Scenario: CM-018 a group shows exactly the lines the app passed, in the app's order, and adds no word of its own
+- **WHEN** a group is drawn with the app's lines and one of them is handed no second sentence
+- **THEN** the screen reads the app's words in that order, and the line without a second sentence shows none
+
+#### Scenario: CM-019 the control on a line stays reachable by the name the app gave it
+- **WHEN** a line carries a picker named 「Language」 and a sentence under its title
+- **THEN** 「Language」 still answers with the picker, picking in it reports the value to the app, and the sentence under the title is not itself a control
+
+#### Scenario: CM-020 a read-only line reads exactly the string the app passed
+- **WHEN** a line is given 「Version 1.2.3」 and a handle of its own
+- **THEN** that line reads 「Version 1.2.3」 and nothing else, and the handle finds it

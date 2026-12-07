@@ -382,12 +382,14 @@ Every renderer sentence lives under both languages in the app's dictionary; sent
 - **THEN** the settings entry `lang` reads `zh` and the first painted screen already reads「打开视频」
 
 ### Requirement: Settings live in the main window: the header「Settings」button opens a view holding language, theme and this app's version
-The view needs no second window and no route; the row captions speak the language currently on screen, while the three theme mode names stay the host's own words. One button returns to the main screen.
+The view needs no second window and no route; the row captions speak the language currently on screen, and so
+do the three theme mode names, which come from the SDK's shared vocabulary (LA-009). One button returns to the
+main screen.
 
 #### Scenario: VC-090 The Settings button opens the view: language, theme and version lines, in both languages
 - **WHEN** the header「Settings」is clicked, then the language is switched to「简体中文」
 - **THEN** before the switch the view reads「Language」and「Theme」, its theme dropdown lists「Follow system」「Dark」「Light」, and a version line begins「Version」
-- **AND** after the switch the same view reads「设置」「主题」「返回」and the version line begins「版本」, the three theme names unchanged
+- **AND** after the switch the same view reads「设置」「主题」「返回」and the version line begins「版本」, its theme dropdown listing「跟随系统」「深色」「浅色」
 
 #### Scenario: VC-091 The version line reads this app's package manifest
 - **WHEN** the settings view opens

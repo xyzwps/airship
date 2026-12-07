@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ThemeSnapshot } from '@airship/contract'
+import type { Lang } from './lang.tsx'
 
 /**
  * The theme.
@@ -26,11 +27,12 @@ export type ThemeMode = ThemeSnapshot['mode']
  */
 export const THEME_ORDER: ThemeMode[] = ['system', 'dark', 'light']
 
-/** User-visible copy, not code naming: the specs pin these three words verbatim */
-export const THEME_LABEL: Record<ThemeMode, string> = {
-  system: 'Follow system',
-  dark: 'Dark',
-  light: 'Light'
+/** User-visible copy, not code naming: the specs pin these words verbatim, one tier per language, so a
+ * Chinese interface never paints an English option inside a translated row. The title bar keys on the
+ * English tier: the sentence around the mode name is host wording and stays together (TH book). */
+export const THEME_LABEL: Record<Lang, Record<ThemeMode, string>> = {
+  zh: { system: '跟随系统', dark: '深色', light: '浅色' },
+  en: { system: 'Follow system', dark: 'Dark', light: 'Light' }
 }
 
 /** Which mode a click lands on */

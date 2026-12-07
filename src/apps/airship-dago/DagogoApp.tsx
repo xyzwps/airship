@@ -25,6 +25,9 @@ import {
   DialogTitle,
   Input,
   SelectField,
+  SettingsGroup,
+  SettingsItem,
+  SettingsMeta,
   Spinner
 } from '@airship/components'
 import type { AppApi } from '@airship/contract'
@@ -382,23 +385,21 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
         </header>
 
         {settingsOpen && (
-          <Card className="dagogo__settings">
-            <div className="dagogo__settings-row">
-              <span className="dagogo__settings-label">{t('set.language')}</span>
-              <LangSwitch />
-            </div>
-            <div className="dagogo__settings-row">
-              <span className="dagogo__settings-label">{t('set.theme')}</span>
-              <SelectField
-                label={t('set.theme')}
-                value={themeMode}
-                onChange={(next) => setThemeMode(next as ThemeMode)}
-                options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[m] }))}
-              />
-            </div>
-            <div className="dagogo__settings-row">
-              <span className="dagogo__settings-label">{t('set.version', { version: appVersion })}</span>
-            </div>
+          <div className="dagogo__settings-view">
+            <SettingsGroup className="dagogo__settings">
+              <SettingsItem title={t('set.language')} description={t('set.languageHint')}>
+                <LangSwitch />
+              </SettingsItem>
+              <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
+                <SelectField
+                  label={t('set.theme')}
+                  value={themeMode}
+                  onChange={(next) => setThemeMode(next as ThemeMode)}
+                  options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
+                />
+              </SettingsItem>
+              <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
+            </SettingsGroup>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <Button
                 type="button"
@@ -409,7 +410,7 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
                 {t('btn.back')}
               </Button>
             </div>
-          </Card>
+          </div>
         )}
 
         {!settingsOpen && panelOpen && (

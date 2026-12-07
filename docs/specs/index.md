@@ -104,13 +104,13 @@ Verification tiers: **automated** = run by default under `just test`; **gated** 
 | prefix | covers | book | who touches it | verification |
 |---|---|---|---|---|
 | TD | Chinese text decoding (BOM → strict UTF-8 → GBK) | `textdecode.md` | Reader body text and FFmpeg subtitle decoding | automated |
-| CM | the shared base UI parts (picker and modal behaviour; the library owns no wording) | `components.md` | any app replacing a hand-drawn control | automated |
+| CM | the shared base UI parts (picker, modal and settings-row behaviour; the library owns no wording) | `components.md` | any app replacing a hand-drawn control | automated |
 
 ### SDK (`src/sdk/`)
 
 | prefix | covers | book | who touches it | verification |
 |---|---|---|---|---|
-| LA | the shared bilingual machinery (system detection, in-app switcher, per-app persistence, fallback wording) | `lang.md` | anyone touching the language mechanism | automated |
+| LA | the shared bilingual machinery (system detection, in-app switcher, per-app persistence, fallback wording, the shared language and theme vocabularies) | `lang.md` | anyone touching the language mechanism | automated |
 
 ### apps (`src/apps/<id>/`)
 

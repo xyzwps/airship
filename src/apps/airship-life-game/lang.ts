@@ -79,8 +79,9 @@ export const STR: Dict = {
     'notice.random': 'Scattered a random field — starting over at generation 0',
     'settings.title': 'Settings',
     'settings.language': 'Language',
+    'settings.languageHint': 'Which language the interface speaks',
     'settings.theme': 'Theme',
-    'settings.appVersion': 'App version',
+    'settings.themeHint': 'Light, dark, or follow the system',
     'settings.version': 'Version {version}',
     'settings.back': 'Back'
   },
@@ -152,8 +153,9 @@ export const STR: Dict = {
     'notice.random': '随机撒了一片——从第 0 代重新开始',
     'settings.title': '设置',
     'settings.language': '语言',
+    'settings.languageHint': '界面文字用哪一种语言',
     'settings.theme': '主题',
-    'settings.appVersion': '应用版本',
+    'settings.themeHint': '浅色、深色或跟随系统',
     'settings.version': '版本 {version}',
     'settings.back': '返回'
   }

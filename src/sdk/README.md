@@ -19,6 +19,8 @@ The `api` your component receives is the entire set of channels to the runtime, 
 
 Interface language is Simplified Chinese and English, and the machinery is shared: `useDict(yourDictionaries)` gives you `t` / `tn` bound to the language the user picked (system detection until they override it in-app). The language switcher is drawn by your app in your own style: the SDK supplies the vocabulary (`LANG_MODES` / `LANG_MODE_LABEL` / `LANG_LABEL`) and `useLang().setMode` does the storing. Your app supplies one `{ en: {...}, zh: {...} }` dictionary; detection, per-app persistence and `<html lang>` are handled for you.
 
+The theme picker is drawn the same way, from one shared table: `THEME_ORDER` lists the three modes and `THEME_LABEL[lang]` names them in the language on screen, so a translated settings row never carries an English option inside it. The host title bar is the one place that keeps the English tier: its whole sentence (`Theme: …, click to switch to …`) sits with Minimize / Restore / Close, which are host wording.
+
 Common exports: `createAirshipApp`, `useTheme`, `useDict` / `useLang`, `Titlebar` / `IconButton` / `Glyph`, `AIRSHIP_CSP`.
 
 ## Subpath entries

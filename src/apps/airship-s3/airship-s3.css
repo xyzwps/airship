@@ -239,16 +239,6 @@
   margin: 0;
 }
 
-/* ---------- Settings view (language / theme / version, inside the centered modal) ---------- */
-
-/* The version line stands on its own under the grid: dim text, the number itself is monospaced */
-.s3__settings-version {
-  margin: 0;
-  color: var(--fg-dim);
-  font-size: 12.5px;
-  font-family: var(--mono);
-}
-
 /* ---------- Error strip ---------- */
 
 .s3__error {

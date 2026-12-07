@@ -46,12 +46,14 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
       <div className="titlebar__center">{center ?? ''}</div>
 
       <div className="titlebar__controls">
+        {/* The `.en` tier on purpose: this sentence is host wording and stays whole (TH book), while the
+         * app's own settings picker reads the tier of the language the interface speaks. */}
         <button
           type="button"
           className="titlebar__btn"
           onClick={() => setMode(next)}
-          aria-label={`Theme: ${THEME_LABEL[mode]}, click to switch to ${THEME_LABEL[next]}`}
-          title={`Theme: ${THEME_LABEL[mode]} (click to switch to ${THEME_LABEL[next]})`}
+          aria-label={`Theme: ${THEME_LABEL.en[mode]}, click to switch to ${THEME_LABEL.en[next]}`}
+          title={`Theme: ${THEME_LABEL.en[mode]} (click to switch to ${THEME_LABEL.en[next]})`}
         >
           <ThemeGlyph mode={mode} />
         </button>

@@ -55,7 +55,9 @@ export const STR: Dict = {
     'btn.settings': 'Settings',
     'btn.back': 'Back',
     'set.language': 'Language',
+    'set.languageHint': 'Which language the interface speaks',
     'set.theme': 'Theme',
+    'set.themeHint': 'Light, dark, or follow the system',
     'set.version': 'Version {version}'
   },
   zh: {
@@ -102,7 +104,9 @@ export const STR: Dict = {
     'btn.settings': '设置',
     'btn.back': '返回',
     'set.language': '语言',
+    'set.languageHint': '界面文字用哪一种语言',
     'set.theme': '主题',
+    'set.themeHint': '浅色、深色或跟随系统',
     'set.version': '版本 {version}'
   }
 }

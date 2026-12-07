@@ -18,6 +18,9 @@ import {
   DropdownMenuTrigger,
   RadioGroupField,
   SelectField,
+  SettingsGroup,
+  SettingsItem,
+  SettingsMeta,
   Spinner,
   SwitchField,
   Tabs,
@@ -373,5 +376,60 @@ function Hooked() {
       <RadioGroupField label="带钩的单选" value={radio} options={hooked('radio-b')} onChange={setRadio} />
       <ToggleGroupField label="带钩的分段" value={seg} options={hooked('seg-b')} onChange={setSeg} />
     </>
+  )
+}
+
+describe('components - the settings parts (CM-018~CM-020)', () => {
+  it('CM-018 a group shows exactly the lines the app passed in the app order and adds no word of its own', async () => {
+    const m = await mountUi(<Pane onPick={() => {}} />)
+    expect(m.text()).toContain('语言')
+    expect(m.text()).toContain('这个窗口说什么话')
+    expect(m.text()).toContain('主题')
+    // the option text on show is the app's own, and no default word of the library's appears
+    expect(m.text()).toContain('跟随系统')
+    expect(m.text()).not.toContain('Settings')
+    expect(m.text()).not.toContain('General')
+    // the line handed no second sentence shows none
+    expect(m.field('theme-row')?.textContent?.trim()).toBe('主题')
+    m.unmount()
+  })
+
+  it('CM-019 the control on a line stays reachable by the name the app gave it', async () => {
+    const picks: string[] = []
+    const m = await mountUi(<Pane onPick={(v) => picks.push(v)} />)
+    expect(m.field('Language')).not.toBeNull()
+    await m.select('Language', 'zh')
+    expect(picks).toEqual(['zh'])
+    // the sentence under the title is not a control: pressing it reports nothing
+    await m.press('这个窗口说什么话')
+    expect(picks).toEqual(['zh'])
+    m.unmount()
+  })
+
+  it('CM-020 a read-only line reads exactly the string the app passed', async () => {
+    const m = await mountUi(<Pane onPick={() => {}} />)
+    expect(m.field('app-version')?.textContent?.trim()).toBe('版本 1.2.3')
+    m.unmount()
+  })
+})
+
+function Pane({ onPick }: { onPick: (value: string) => void }) {
+  const [lang, setLang] = useState('auto')
+  return (
+    <SettingsGroup>
+      <SettingsItem title="语言" description="这个窗口说什么话">
+        <SelectField
+          label="Language"
+          value={lang}
+          options={OPTIONS}
+          onChange={(next) => {
+            setLang(next)
+            onPick(next)
+          }}
+        />
+      </SettingsItem>
+      <SettingsItem title="主题" testId="theme-row" />
+      <SettingsMeta testId="app-version">版本 1.2.3</SettingsMeta>
+    </SettingsGroup>
   )
 }

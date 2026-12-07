@@ -23,6 +23,9 @@ import {
   DialogHeader,
   DialogTitle,
   SelectField,
+  SettingsGroup,
+  SettingsItem,
+  SettingsMeta,
   ToggleGroup,
   ToggleGroupItem
 } from '@airship/components'
@@ -104,7 +107,7 @@ function LangSwitch() {
 
 export default function LifeApp(): JSX.Element {
   const { mode: themeMode, resolved, setMode: setThemeMode } = useTheme()
-  const { t } = useDict(STR)
+  const { lang, t } = useDict(STR)
 
   const [n, setN] = useState<number>(GRID_SIZES[0]!)
   const [edge, setEdge] = useState<Edge>('wrap')
@@ -548,27 +551,22 @@ export default function LifeApp(): JSX.Element {
           <DialogHeader>
             <DialogTitle>{t('settings.title')}</DialogTitle>
           </DialogHeader>
-          <div className="life__settings-row">
-            <span className="life__settings-label">{t('settings.language')}</span>
-            <LangSwitch />
-          </div>
-          <div className="life__settings-row">
-            <span className="life__settings-label">{t('settings.theme')}</span>
-            {/* The three mode names are the SDK's shared vocabulary (same words as the host titlebar): they stay English */}
-            <SelectField
-              label={t('settings.theme')}
-              testId="theme-mode"
-              value={themeMode}
-              onChange={(next) => setThemeMode(next as ThemeMode)}
-              options={THEME_ORDER.map((mode) => ({ value: mode, label: THEME_LABEL[mode] }))}
-            />
-          </div>
-          <div className="life__settings-row">
-            <span className="life__settings-label">{t('settings.appVersion')}</span>
-            <span className="life__settings-value mono" data-test="app-version">
-              {t('settings.version', { version: appVersion })}
-            </span>
-          </div>
+          <SettingsGroup>
+            <SettingsItem title={t('settings.language')} description={t('settings.languageHint')}>
+              <LangSwitch />
+            </SettingsItem>
+            <SettingsItem title={t('settings.theme')} description={t('settings.themeHint')}>
+              {/* The three mode names are the SDK's shared vocabulary, in the tier of the language on screen */}
+              <SelectField
+                label={t('settings.theme')}
+                testId="theme-mode"
+                value={themeMode}
+                onChange={(next) => setThemeMode(next as ThemeMode)}
+                options={THEME_ORDER.map((mode) => ({ value: mode, label: THEME_LABEL[lang][mode] }))}
+              />
+            </SettingsItem>
+            <SettingsMeta testId="app-version">{t('settings.version', { version: appVersion })}</SettingsMeta>
+          </SettingsGroup>
           <DialogFooter>
             <Button
               type="button"
