@@ -1,9 +1,11 @@
 import { useEffect, useState, type JSX } from 'react'
+import { useTitlebarSlotAttach } from './titlebarSlot.tsx'
 import { THEME_LABEL, nextThemeMode, useTheme, type ThemeMode } from './theme.ts'
 
 /**
  * The hand-drawn title bar. Windows are frame:false, so minimize / maximize / close have to be drawn here.
- * The whole strip is draggable (-webkit-app-region: drag in the CSS), with the button group explicitly excluded.
+ * The whole strip is draggable (-webkit-app-region: drag in the CSS), with the button group and the
+ * app-injected slot band (SH-036, once it holds nodes) explicitly excluded.
  *
  * The theme key lives on this strip too: each app changes its own mode (the wording and the three-mode
  * cycle were taken over from the old launcher's key), and a change affects only this app - the runtime
@@ -12,6 +14,7 @@ import { THEME_LABEL, nextThemeMode, useTheme, type ThemeMode } from './theme.ts
 export function Titlebar({ here, center, icon }: { here?: string | null; center?: string | null; icon?: React.ReactNode }): JSX.Element {
   const [maximized, setMaximized] = useState(false)
   const { mode, setMode } = useTheme()
+  const attachSlot = useTitlebarSlotAttach()
   const next = nextThemeMode(mode)
 
   useEffect(() => {
@@ -42,6 +45,10 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
         {/* an app window reads only the app name: this window is that app, an "airship / " prefix would be redundant self-introduction */}
         <span>{here ?? 'airship'}</span>
       </div>
+
+      {/* the app-injected band (SH-036): empty means drag surface, so a window that uses no slot
+          keeps the strip exactly as SH-011 describes it */}
+      <div className="titlebar__slot" ref={attachSlot} />
 
       <div className="titlebar__center">{center ?? ''}</div>
 

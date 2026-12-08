@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act } from 'react'
-import WsldApp from '../WsldApp'
+import { AirshipRoot } from '@airship/sdk'
 import { TestAirship, type BackendCtl } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
-import type { AppApi } from '@airship/contract'
+import WsldApp from '../WsldApp'
+import { app as wsldMeta } from '../app'
 import type { WslcResult } from '../cli'
 
 /**
@@ -86,7 +87,9 @@ export function makeFake(setup: FakeSetup = {}): TestAirship {
 const mounted: Mount[] = []
 
 export async function mountWsld(fake: TestAirship, confirm = true): Promise<Mount> {
-  const m = await mountUi(<WsldApp api={appApiOf(fake)} />, { fake, confirm })
+  // mount the real host: the tab band the app injects into the title bar (SDK TitlebarSlot, SH-036)
+  // only exists there, and the suites must read the same render path as the product (host.tsx's note)
+  const m = await mountUi(<AirshipRoot id="airship-wsld" meta={wsldMeta} component={WsldApp} />, { fake, confirm })
   mounted.push(m)
   return m
 }
@@ -94,21 +97,6 @@ export async function mountWsld(fake: TestAirship, confirm = true): Promise<Moun
 /** Unmount every opened window: leftover DOM from the previous test makes this test's UI queries bind to the wrong node */
 export function unmountAll(): void {
   while (mounted.length > 0) mounted.pop()?.unmount()
-}
-
-/**
- * Assemble the AppApi the application really receives.
- *
- * The stand-in's `.api` spreads the instance into a plain object, so prototype methods (on / paths / theme) get lost,
- * while wsld subscribes to events pushed by the backend — hence these three are wired back here, semantics still decided by the stand-in itself.
- */
-export function appApiOf(fake: TestAirship): AppApi {
-  return {
-    ...fake.api,
-    on: (listener) => fake.on(listener),
-    paths: () => fake.paths(),
-    theme: () => fake.theme()
-  }
 }
 
 /** Tap by data-test: it separates buttons that share the same text (the row's "Start" and the detail header's "Start").

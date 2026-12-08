@@ -11,7 +11,7 @@ src/runtime/tests/*.test.*    the runtime's cases; helpers/ holds the package to
 src/apps/specs/*.md           app registration, manifests and the rules of the airship package
 src/apps/<id>/specs/*.md      one book (or several) per app
 src/apps/<id>/tests/*.test.*  each app's cases
-src/sdk/tests/*.test.*        the SDK host's cases (SH-011 / SH-012 / SH-013 / SH-019 pin what the runtime provides;
+src/sdk/tests/*.test.*        the SDK host's cases (SH-011 / SH-012 / SH-013 / SH-019 / SH-036 pin what the runtime provides;
                               the implementation lives in the SDK and the cases follow the implementation; ids unchanged)
 src/sdk/specs/*.md            the SDK's own book (LA: the shared bilingual machinery)
 src/shared/<pkg>/specs/*.md   one book per shared package; its cases go in tests/

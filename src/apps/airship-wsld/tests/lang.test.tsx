@@ -5,12 +5,12 @@ import { version as appVersion } from '../package.json'
 import type { Mount } from '@airship/sdk/testing'
 
 /**
- * CL-030 ~ CL-036: the en/zh switch and the settings view (lang.ts + the SDK language machinery).
+ * CL-030 ~ CL-037: the en/zh switch and the settings view (lang.ts + the SDK language machinery).
  *
- * The language switch lives in this app's settings view, opened from the tab strip's right end;
- * every wsld-authored sentence repaints with it, while wslc's own raw words stand untouched on
- * screen. jsdom reports an English system locale, so the default paint stays exactly what the
- * other books' cases pin.
+ * The language switch lives in this app's settings view, opened from the right end of the title
+ * bar's tab band; every wsld-authored sentence repaints with it, while wslc's own raw words stand
+ * untouched on screen. jsdom reports an English system locale, so the default paint stays exactly
+ * what the other books' cases pin.
  */
 
 async function mountList(stdout: string, extra: { code?: number; stderr?: string } = {}): Promise<[Mount, ReturnType<typeof makeFake>]> {
@@ -92,9 +92,12 @@ describe('WSLD speaks Chinese (CL-030 ~ CL-033)', () => {
   })
 })
 
-describe('WSLD settings view (CL-034 ~ CL-036)', () => {
+describe('WSLD settings view (CL-034 ~ CL-037)', () => {
   it('CL-034 the settings button opens a view with language, theme and version lines', async () => {
     const [m] = await mountList(listEmpty())
+    // the band that carries the tabs and the settings entry lives in the title bar
+    expect(m.container.querySelector('.titlebar__slot [role="tablist"]')).not.toBeNull()
+    expect(m.container.querySelector('.titlebar__slot .wsld__nav-settings')).not.toBeNull()
     expect(m.field('Settings')).not.toBeNull()
     await m.press('Settings')
     expect(m.has('Language')).toBe(true)
@@ -140,5 +143,30 @@ describe('WSLD settings view (CL-034 ~ CL-036)', () => {
     const m2 = await mountWsld(fake2)
     await m2.settle()
     expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('CL-037 the tabs work from the settings view too', async () => {
+    const [m] = await mountList(listEmpty())
+    await m.press('Settings')
+    expect(m.has('Language')).toBe(true)
+
+    // The already-open tab leaves the view as well — no "Back" step is required first
+    await m.press('Containers')
+    expect(m.container.querySelector('.wsld__settings')).toBeNull()
+    expect(m.text()).toContain('No containers on this machine yet')
+
+    // Clicking the entry again closes the view back to the page that was open
+    await m.press('Settings')
+    expect(m.has('Language')).toBe(true)
+    await m.press('Settings')
+    expect(m.container.querySelector('.wsld__settings')).toBeNull()
+    expect(m.text()).toContain('No containers on this machine yet')
+
+    // A different tab jumps straight from the view to that page
+    await m.press('Settings')
+    await m.press('Images')
+    expect(m.container.querySelector('.wsld__settings')).toBeNull()
+    expect(m.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Images')
+    expect(m.field('Search repo / tag / ID')).not.toBeNull()
   })
 })

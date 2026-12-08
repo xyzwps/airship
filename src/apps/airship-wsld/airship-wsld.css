@@ -11,20 +11,52 @@
   padding: 10px 14px 12px;
 }
 
-/* Tab strip: two buttons switch between two panes */
+/* Tab strip: it now lives in the title bar's injected band (SDK TitlebarSlot, SH-036). The strip's
+   own border and padding are gone - the title bar already ends the window chrome there. */
 .wsld__nav {
   display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 6px;
-  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
 }
 
-/* Settings entry sits at the right end of the tab strip; the language switch lives inside the view */
+/* Menu-bar look inside the band: plain text items, the selected one carries a light fill. The
+   library's default variant is a pill container with a raised white card - not this shape - so the
+   two data-slot hooks the library exposes are re-skinned here, colors through the host's variables
+   so both themes follow. The fill runs the full height of the title bar, square like the host's
+   own title-bar buttons (.titlebar__btn) — one style across the strip. */
+.wsld__nav [data-slot='tabs-list'] {
+  height: auto;
+  gap: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.wsld__nav [data-slot='tabs-trigger'] {
+  height: var(--titlebar-h);
+  padding: 0 10px;
+  border-radius: 0;
+  color: var(--fg-dim);
+  box-shadow: none;
+}
+
+.wsld__nav [data-slot='tabs-trigger']:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
+.wsld__nav [data-slot='tabs-trigger'][data-state='active'] {
+  color: var(--fg);
+  background: var(--bg-active);
+  box-shadow: none;
+}
+
+/* Settings entry rides the same rhythm as the tabs: full-height, square, same 10px inset */
 .wsld__nav-settings {
-  margin-left: auto;
-  align-self: center;
-  padding-bottom: 4px;
+  height: var(--titlebar-h);
+  padding-inline: 10px;
+  border-radius: 0;
 }
 
 /* In-app settings view: the group and its rows come from @airship/components; only the spacing is ours */

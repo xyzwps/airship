@@ -123,6 +123,22 @@ button {
   color: var(--fg-dim);
 }
 
+/* App-injected controls (SDK export TitlebarSlot, SH-036). The band sits right of the app name;
+   empty means flex:none and it inherits the strip's drag region, so windows that use no slot keep
+   the whole strip draggable. Once it holds nodes the band turns interactive, same no-drag shape as
+   __controls. */
+.titlebar__slot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.titlebar__slot:not(:empty) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
 .titlebar__spacer {
   flex: 1;
 }

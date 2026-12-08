@@ -1,6 +1,6 @@
 {
   "name": "@airship/airship-wsld",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "WSLD: container and image views over wslc",
   "type": "module",

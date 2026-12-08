@@ -1,6 +1,6 @@
 {
   "name": "@airship/sdk",
-  "version": "0.4.13",
+  "version": "0.4.14",
   "description": "The side an airship app faces: host chrome, look-and-feel, CSP, tooling hooks and the test double",
   "license": "MIT",
   "type": "module",
@@ -30,7 +30,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@airship/contract": "^0.4.13"
+    "@airship/contract": "^0.4.14"
   },
   "peerDependencies": {
     "react": "^19.3.1",

@@ -171,8 +171,9 @@ at the end. Every shape must parse, and the boilerplate must be filtered out.
 - **AND** no button on the page is icon-only with nothing on hover; the delete button uses the danger tone, and the selected tab draws its underline
 
 ### Requirement: the interface speaks Simplified Chinese when asked
-All of wsld's own words live in one en/zh dictionary; the tab strip's right end carries a settings
-entry, and the language switcher lives inside that settings view, its choice remembered in this
+All of wsld's own words live in one en/zh dictionary; the title bar's tab band carries a settings
+entry at its right end, and the language switcher lives inside that settings view, its choice
+remembered in this
 app's settings. wslc's own words are not wsld's copy: they stand on screen verbatim under either
 language.
 
@@ -197,13 +198,13 @@ language.
 - **AND** the choice lives in this app's own settings, not in any shared global
 
 ### Requirement: settings is one in-app view, not a second window
-The tab strip's right end carries the "Settings" entry; the view holds the language switcher, the
+The title bar's tab band carries the "Settings" entry at its right end; the view holds the language switcher, the
 theme choice (its three names come from the SDK's shared vocabulary and follow the language on screen,
 LA-009), this app's version, and one button back. Opening and
 closing it never disturbs the page underneath.
 
 #### Scenario: CL-034 the settings button opens a view with language, theme and version lines
-- **WHEN** the "Settings" button at the right end of the tab strip is clicked
+- **WHEN** the "Settings" button at the right end of the title bar's tab band is clicked
 - **THEN** the view reads a "Language" line, a "Theme" line and a version line; under Chinese the same lines read 语言, 主题 and a line starting with 版本
 - **AND** clicking "Back" returns to the page that was open, its selection and content untouched
 
@@ -215,3 +216,8 @@ closing it never disturbs the page underneath.
 - **WHEN** the user picks "Dark" in the settings view's "Theme" selector and later opens a fresh window
 - **THEN** the window paints dark at once and a relaunch opens dark without another click
 - **AND** the choice lives in this app's own settings, not in any shared global
+
+#### Scenario: CL-037 the tabs work from the settings view too
+- **WHEN** the settings view is open and the user clicks a tab — the page already open included
+- **THEN** the settings view is gone and that page reads on screen, its selection and running actions untouched
+- **AND** clicking the "Settings" entry again closes the view back to the page that was open

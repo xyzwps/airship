@@ -486,7 +486,8 @@ runtime (src/runtime) ──depends──▶  contract + SDK (the host's DOM)</c
           <p>
             The runtime itself has no interface. The app window's DOM is the SDK's single host: title bar, theme landing, window margins,
             placeholder art. App authors write only their own body content; the title bar's middle section reads "what is being looked at" (the
-            book title is app content, not the window's name).
+            book title is app content, not the window's name), and an app that wants its own controls in the title bar renders them through
+            <code>&lt;TitlebarSlot&gt;</code> (SH-036).
           </p>
           <p>
             <strong>The theme is per app</strong>: three levels (light / dark / follow system) are switched by the SDK title bar's theme key, each
@@ -692,6 +693,11 @@ just app-installer hello   <span class="c"># produces release/apps/hello-Setup-&
             <li>
               <strong>If you need "what is being looked at", call <code>api.window.setTitle(bookTitle|null)</code></strong>: the title bar's middle
               reads the book title itself, and the taskbar side composes "app name · book title".
+            </li>
+            <li>
+              <strong>Controls that belong in the title bar go through the SDK's <code>&lt;TitlebarSlot&gt;</code></strong> (SH-036): render it
+              inside your own tree and its children are painted into the band between the app name and the middle text — your state stays
+              where it was declared, and the <code>setTitle</code> middle keeps its own lane.
             </li>
             <li><strong>References inside the package may not escape it</strong>: every <code>src</code>/<code>href</code> in the entry html must be a relative path; an external resource is either packed in or inlined (<code>data:</code> / <code>blob:</code>).</li>
             <li><strong>Add no new hand-written aliases</strong>: specifiers are always package names <code>@airship/...</code>; the boundary is enforced by node's resolver.</li>

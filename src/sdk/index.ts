@@ -7,7 +7,7 @@
  *   createAirshipApp({ meta, component, icon })   mount into its own document (title bar, theme, spacing, placeholder)
  *   useTheme() · useLang() · useDict()   the host's look - an app never picks its own palette or language machinery;
  *                                        language switchers are drawn by each app from the exported vocabulary constants
- *   IconButton · Titlebar
+ *   IconButton · Titlebar · TitlebarSlot        the slot is the app's own band in the title bar (SH-036)
  *   markPerf() · useAppAutotest()                 verification tooling: timing marks and auto-import
  *   renderTrayIcon()                              how the tray badge bitmap is produced
  *   AIRSHIP_CSP                                   that one CSP line in the entry html
@@ -25,6 +25,7 @@
 export { createAirshipApp, AirshipRoot, type AirshipAppOptions } from './ui/host.tsx'
 export { createAirshipApi } from './api.ts'
 export { Titlebar } from './ui/Titlebar.tsx'
+export { TitlebarSlot } from './ui/titlebarSlot.tsx'
 export { IconButton, Glyph, type IconName } from './ui/IconButton.tsx'
 export { useTheme, THEME_ORDER, THEME_LABEL, nextThemeMode, type ThemeMode } from './ui/theme.ts'
 export {

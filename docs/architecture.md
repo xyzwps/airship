@@ -506,6 +506,17 @@ The runtime has no UI of its own. The app windows' DOM is the SDK's one host cop
 application, window insets, placeholder. App authors write only their own body; the middle of the
 title bar reads out "what is being looked at" (a book title is app content, not a window name).
 
+**Title-bar slot band (SH-036, public-surface addition).** Page navigation is interaction, not a
+caption, and some apps want it in the chrome next to the app name (wsld's tab band). The SDK exports
+`TitlebarSlot`: an app renders it inside its own tree and the children are portaled into the band
+between the app name and the setTitle middle — state stays where it was declared, so the seam is a
+placement mechanism, not a second copy of the controls. The target element travels through a React
+context owned by the host tree — one host is one title bar, and suites mount several hosts into one
+jsdom document, so a document-level singleton would let the last-mounted window steal the earlier
+window's band. With no host attached the slot falls back to inline rendering rather than
+dropping the controls. An empty band keeps the strip's drag region, so the seven apps that use no
+slot are untouched pixel for pixel, and the `setTitle` middle keeps its own lane (SH-019 stands).
+
 **Theme per app (decision A).** The three tiers (light / dark / follow system) are changed by the
 theme key in the SDK's title bar, with wording carried over from the old launcher's key. That key keeps
 the English tier as a whole sentence (`Theme: …, click to switch to …`, next to Minimize / Restore / Close,

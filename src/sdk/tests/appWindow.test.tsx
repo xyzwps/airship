@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { lazy, useEffect, type ComponentType, type JSX } from 'react'
+import { lazy, useEffect, useState, type ComponentType, type JSX } from 'react'
 import { describe, expect, it } from 'vitest'
-import { AirshipRoot } from '@airship/sdk'
+import { AirshipRoot, TitlebarSlot } from '@airship/sdk'
 import { TestAirship } from '@airship/sdk/testing'
 import { mountUi } from '@airship/sdk/testing'
 import type { AppApi, AppMeta } from '@airship/contract'
 
 /**
- * SH-011 / SH-012 / SH-013 / SH-019: the three things the host adds inside an app window.
+ * SH-011 / SH-012 / SH-013 / SH-019 / SH-036: the three things the host adds inside an app window.
  *
  * The implementation lives in `src/sdk/ui/host.tsx` (a package owns its document; runtime injects no
  * DOM into an app window), so the suite lives here too. The contract numbers are unchanged - what the
@@ -98,6 +98,44 @@ describe('the host adds only three things inside an app window', () => {
     await m.settle()
     expect(m.container.querySelector('.titlebar__center')!.textContent).toBe('')
     m.unmount()
+  })
+
+  it('SH-036 controls injected through the title-bar slot read there and keep the app state lane, while the setTitle middle stays its own', async () => {
+    const Slotted: ComponentType<{ api: AppApi }> = ({ api }) => {
+      const [count, setCount] = useState(0)
+      useEffect(() => {
+        void api.window.setTitle('文本道仍在')
+      }, [api])
+      return (
+        <div className="app-body">
+          <TitlebarSlot>
+            <button type="button" aria-label="Slot control" onClick={() => setCount((n) => n + 1)}>
+              槽内按钮
+            </button>
+          </TitlebarSlot>
+          <span>已点 {count} 次</span>
+        </div>
+      )
+    }
+    const m = await mountSdkHost('slotted', meta('带槽的应用'), Slotted)
+    await m.settle()
+    const slot = m.container.querySelector('.titlebar__slot')
+    expect(slot, 'the title bar should carry the injection band').not.toBeNull()
+    expect(slot!.querySelector('[aria-label="Slot control"]')).not.toBeNull()
+
+    // the injected control is interactive and its state still lives in the app component
+    await m.press('槽内按钮')
+    await m.settle()
+    expect(m.text()).toContain('已点 1 次')
+
+    // both lanes coexist: the setTitle middle is not displaced by the slot
+    expect(m.container.querySelector('.titlebar__center')!.textContent).toBe('文本道仍在')
+    m.unmount()
+
+    // an app that uses no slot leaves the band holding nothing (SH-011 unchanged)
+    const plain = await mountSdkHost('plain', meta('不用槽的应用'), () => null)
+    expect(plain.container.querySelector('.titlebar__slot')!.childElementCount).toBe(0)
+    plain.unmount()
   })
 
   it('SH-011b the app name is still readable when the package gives no icon', async () => {

@@ -6,6 +6,7 @@ import {
   markPerf,
   THEME_LABEL,
   THEME_ORDER,
+  TitlebarSlot,
   useLang,
   useTheme,
   type LangMode,
@@ -30,7 +31,8 @@ import './airship-wsld.css'
  * the app: no hit and the UI says "wslc is not available on this machine"; the wslc run page works
  * regardless of the lookup result, and only the "Run here" button ever speaks that missing-wslc
  * sentence (RB-039). Settings is an in-app view (not a fourth page): its entry button sits at the
- * right end of the tab strip; pages stay mounted behind it.
+ * right end of the tab band in the title bar (injected through the SDK's `TitlebarSlot`); pages stay
+ * mounted behind it, and any tab click leaves the view — the tabs navigate as peers (CL-037).
  */
 
 type Page = 'containers' | 'images' | 'run'
@@ -48,7 +50,7 @@ function LangSwitch() {
   )
 }
 
-/** In-app settings view (CL-034~036): language, theme, version, back — no new window or route */
+/** In-app settings view (CL-034~037): language, theme, version, back — no new window or route */
 function SettingsView({ onBack }: { onBack: () => void }): JSX.Element {
   const { lang, t } = useUi()
   const theme = useTheme()
@@ -115,34 +117,40 @@ export default function WsldApp({ api }: { api: AppApi }): JSX.Element {
   const open = (target: Page): void => {
     setPage(target)
     setSeen((prev) => (prev[target] ? prev : { ...prev, [target]: true }))
+    // the tabs are peer navigation: from the settings view a click leaves it (CL-037)
+    setSettingsOpen(false)
   }
 
   return (
     <div className="wsld">
-      <div className="wsld__nav">
-        <Tabs value={page} onValueChange={(next) => open(next as Page)}>
-          <TabsList>
-            <TabsTrigger value="containers">{t('nav.containers')}</TabsTrigger>
-            <TabsTrigger value="images">{t('nav.images')}</TabsTrigger>
-            {/* The third tab names the command it drives, so it stays literal under both languages. */}
-            <TabsTrigger value="run" data-test="tab-compose">
-              wslc run
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="wsld__nav-settings"
-          aria-label={t('settings.open')}
-          aria-pressed={settingsOpen}
-          title={t('settings.open')}
-          onClick={() => setSettingsOpen(true)}
-        >
-          {t('settings.open')}
-        </Button>
-      </div>
+      <TitlebarSlot>
+        <div className="wsld__nav">
+          <Tabs value={page} onValueChange={(next) => open(next as Page)}>
+            {/* Radix stays silent when the already-open tab is clicked, so the band itself closes
+                settings on any click: every tab reads as peer navigation (CL-037) */}
+            <TabsList onClick={() => setSettingsOpen(false)}>
+              <TabsTrigger value="containers">{t('nav.containers')}</TabsTrigger>
+              <TabsTrigger value="images">{t('nav.images')}</TabsTrigger>
+              {/* The third tab names the command it drives, so it stays literal under both languages. */}
+              <TabsTrigger value="run" data-test="tab-compose">
+                wslc run
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="wsld__nav-settings"
+            aria-label={t('settings.open')}
+            aria-pressed={settingsOpen}
+            title={t('settings.open')}
+            onClick={() => setSettingsOpen((v) => !v)}
+          >
+            {t('settings.open')}
+          </Button>
+        </div>
+      </TitlebarSlot>
 
       {checking && (
         <div className="placeholder">

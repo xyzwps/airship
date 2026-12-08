@@ -2,6 +2,7 @@ import { StrictMode, Suspense, useEffect, useState, type ComponentType, type JSX
 import { createRoot } from 'react-dom/client'
 import { createAirshipApi } from '../api.ts'
 import { Titlebar } from './Titlebar.tsx'
+import { TitlebarSlotProvider } from './titlebarSlot.tsx'
 import { useTheme } from './theme.ts'
 import { useReportShotReady } from '../shot.ts'
 import '../styles/airship.css'
@@ -13,7 +14,8 @@ import type { AppMeta } from '@airship/contract'
  *
  * An airship package owns its document (`airship://<id>/index.html`), and the host
  * pieces grown inside that document come from here: the title bar (app name + the
- * middle segment set by `api.window.setTitle` + the theme key), theme application,
+ * slot band an app can fill through `TitlebarSlot` + the middle segment set by
+ * `api.window.setTitle` + the theme key), theme application,
  * the `flush` spacing, the loading placeholder. These used to live in the runtime's
  * `AppHost.tsx`, with windows loading the runtime's app.html; after the move the
  * **runtime injects no DOM into an app window at all**.
@@ -101,23 +103,25 @@ export function AirshipRoot({ meta, component: Component, icon, id }: AirshipApp
   useReportShotReady([appId])
 
   return (
-    <div className="app-window">
-      <Titlebar
-        here={meta.name}
-        center={docTitle}
-        icon={icon ? <img src={icon} alt="" className="titlebar__app-glyph" /> : undefined}
-      />
-      <div className={`app-window__body${meta.flush === true ? ' app-window__body--flush' : ''}`}>
-        <Suspense
-          fallback={
-            <div className="placeholder">
-              <div className="spinner" />
-            </div>
-          }
-        >
-          <Component api={api} />
-        </Suspense>
+    <TitlebarSlotProvider>
+      <div className="app-window">
+        <Titlebar
+          here={meta.name}
+          center={docTitle}
+          icon={icon ? <img src={icon} alt="" className="titlebar__app-glyph" /> : undefined}
+        />
+        <div className={`app-window__body${meta.flush === true ? ' app-window__body--flush' : ''}`}>
+          <Suspense
+            fallback={
+              <div className="placeholder">
+                <div className="spinner" />
+              </div>
+            }
+          >
+            <Component api={api} />
+          </Suspense>
+        </div>
       </div>
-    </div>
+    </TitlebarSlotProvider>
   )
 }

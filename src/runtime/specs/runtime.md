@@ -113,6 +113,12 @@ The title bar, the content-area padding, and the theme variables. Everything els
 - **THEN** "No such registered app: <id>" is readable, with no Electron internal wording showing
 - **AND** the main process says this sentence — the renderer no longer composes its own
 
+#### Scenario: SH-036 an app can put its own controls into the title bar's band
+- **WHEN** an app renders controls through the SDK's title-bar slot
+- **THEN** those controls are readable in the title bar between the app name and the middle text, each with its accessible name
+- **AND** the `setTitle` middle keeps its own lane: an app using both shows both (SH-019 stands unchanged)
+- **AND** an app that injects nothing leaves the title bar exactly as SH-011 describes, still draggable end to end
+
 <!--
   SH-001~005 and SH-020~029 deleted 2026-11-19: the launcher family retired
   (grid, settings screen, drop-to-install feedback, uninstall management);
