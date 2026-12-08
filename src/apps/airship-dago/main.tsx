@@ -1,5 +1,5 @@
 import { createAirshipApp } from '@airship/sdk'
-import { app } from './app'
-import DagogoApp from './DagogoApp'
+import { entry } from './entry'
 
-createAirshipApp({ meta: app, component: DagogoApp, icon: './icon.png' })
+// the title bar is Dago's own (SH-037): no icon handoff either, the bar draws the package's ./icon.png
+createAirshipApp(entry)

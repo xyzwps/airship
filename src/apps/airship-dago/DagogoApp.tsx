@@ -8,6 +8,7 @@ import {
   useDict,
   useLang,
   useTheme,
+  WindowControls,
   type LangMode,
   type ThemeMode
 } from '@airship/sdk'
@@ -33,6 +34,7 @@ import {
 import type { AppApi } from '@airship/contract'
 import type { Lang } from '@airship/sdk'
 import { renderTrayIcon } from '@airship/sdk'
+import { app } from './app'
 import {
   backgroundUrl,
   deleteBackground,
@@ -333,164 +335,175 @@ export default function DagogoApp({ api }: { api: AppApi }): JSX.Element {
     <div className="dagogo" data-mode={resolved}>
       {bgUrl && <div className="dagogo__bg" style={{ backgroundImage: `url("${bgUrl}")` }} />}
 
-      <div className="dagogo__inner">
-        <header className="dagogo__head">
-          <div>
-            <div className="dagogo__date">{formatHeaderDate(lang)}</div>
-            {editingEncouragement ? (
-              <div className="row" style={{ marginTop: 6 }}>
-                <Input
-                  className="dagogo__enc-input"
-                  value={encouragementDraft}
-                  autoFocus
-                  onChange={(e) => setEncouragementDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && saveEncouragement()}
-                />
-                <Button type="button" onClick={saveEncouragement}>
-                  {t('btn.save')}
-                </Button>
-                <Button type="button" variant="ghost" onClick={() => setEditingEncouragement(false)}>
-                  {t('btn.cancel')}
-                </Button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="dagogo__enc"
-                title={t('enc.title')}
-                onClick={() => {
-                  setEncouragementDraft(encouragement)
-                  setEditingEncouragement(true)
-                }}
-              >
-                {encouragement}
-              </button>
-            )}
-          </div>
+      {/* Dago draws the whole strip itself (SH-037): the host title bar is not mounted at all. */}
+      <header className="dagogo__bar">
+        <img src="./icon.png" alt="" className="dagogo__glyph" />
+        <span className="dagogo__brand">{app.name}</span>
+        <div className="dagogo__bar-controls">
+          <WindowControls />
+        </div>
+      </header>
 
-          <div className="row">
-            <span className="dagogo__count">{t('head.count', { done: doneToday, total: tasks.length })}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label={t('btn.settings')}
-              onClick={() => setSettingsOpen((v) => !v)}
-            >
-              {t('btn.settings')}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => setPanelOpen((v) => !v)}>
-              {panelOpen ? t('btn.hide') : t('btn.data')}
-            </Button>
-          </div>
-        </header>
+      <div className="dagogo__scroll">
+        <div className="dagogo__inner">
+          <header className="dagogo__head">
+            <div>
+              <div className="dagogo__date">{formatHeaderDate(lang)}</div>
+              {editingEncouragement ? (
+                <div className="row" style={{ marginTop: 6 }}>
+                  <Input
+                    className="dagogo__enc-input"
+                    value={encouragementDraft}
+                    autoFocus
+                    onChange={(e) => setEncouragementDraft(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && saveEncouragement()}
+                  />
+                  <Button type="button" onClick={saveEncouragement}>
+                    {t('btn.save')}
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => setEditingEncouragement(false)}>
+                    {t('btn.cancel')}
+                  </Button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="dagogo__enc"
+                  title={t('enc.title')}
+                  onClick={() => {
+                    setEncouragementDraft(encouragement)
+                    setEditingEncouragement(true)
+                  }}
+                >
+                  {encouragement}
+                </button>
+              )}
+            </div>
 
-        {settingsOpen && (
-          <div className="dagogo__settings-view">
-            <SettingsGroup className="dagogo__settings">
-              <SettingsItem title={t('set.language')} description={t('set.languageHint')}>
-                <LangSwitch />
-              </SettingsItem>
-              <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
-                <SelectField
-                  label={t('set.theme')}
-                  value={themeMode}
-                  onChange={(next) => setThemeMode(next as ThemeMode)}
-                  options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
-                />
-              </SettingsItem>
-              <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
-            </SettingsGroup>
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <div className="row">
+              <span className="dagogo__count">{t('head.count', { done: doneToday, total: tasks.length })}</span>
               <Button
                 type="button"
                 variant="ghost"
-                aria-label={t('btn.back')}
-                onClick={() => setSettingsOpen(false)}
+                aria-label={t('btn.settings')}
+                onClick={() => setSettingsOpen((v) => !v)}
               >
-                {t('btn.back')}
+                {t('btn.settings')}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setPanelOpen((v) => !v)}>
+                {panelOpen ? t('btn.hide') : t('btn.data')}
               </Button>
             </div>
-          </div>
-        )}
+          </header>
 
-        {!settingsOpen && panelOpen && (
-          <Card className="dagogo__panel">
-            <div className="row row--wrap">
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void runExport()}>
-                {t('btn.export')}
-              </Button>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void runImport()}>
-                {t('btn.import')}
-              </Button>
-              <span className="spacer" />
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void runPickBackground()}>
-                {t('btn.bgChange')}
-              </Button>
-              {background && (
-                <Button type="button" variant="ghost" onClick={() => void runClearBackground()}>
-                  {t('btn.bgRemove')}
+          {settingsOpen && (
+            <div className="dagogo__settings-view">
+              <SettingsGroup className="dagogo__settings">
+                <SettingsItem title={t('set.language')} description={t('set.languageHint')}>
+                  <LangSwitch />
+                </SettingsItem>
+                <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
+                  <SelectField
+                    label={t('set.theme')}
+                    value={themeMode}
+                    onChange={(next) => setThemeMode(next as ThemeMode)}
+                    options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
+                  />
+                </SettingsItem>
+                <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
+              </SettingsGroup>
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={t('btn.back')}
+                  onClick={() => setSettingsOpen(false)}
+                >
+                  {t('btn.back')}
                 </Button>
+              </div>
+            </div>
+          )}
+
+          {!settingsOpen && panelOpen && (
+            <Card className="dagogo__panel">
+              <div className="row row--wrap">
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void runExport()}>
+                  {t('btn.export')}
+                </Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void runImport()}>
+                  {t('btn.import')}
+                </Button>
+                <span className="spacer" />
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void runPickBackground()}>
+                  {t('btn.bgChange')}
+                </Button>
+                {background && (
+                  <Button type="button" variant="ghost" onClick={() => void runClearBackground()}>
+                    {t('btn.bgRemove')}
+                  </Button>
+                )}
+              </div>
+              <p className="hint" style={{ margin: '8px 0 0' }}>
+                {t('panel.hint')}
+              </p>
+            </Card>
+          )}
+
+          {notice && <div className="dagogo__notice">{say(notice)}</div>}
+          {loadError && <div className="dagogo__notice dagogo__notice--bad">{t('err.loadFailed', { msg: loadError })}</div>}
+
+          {!settingsOpen && (
+            <>
+              <div className="dagogo__add row">
+                <Input
+                  className="dagogo__add-input"
+                  placeholder={t('add.placeholder')}
+                  value={draft}
+                  disabled={!hydrated}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+                />
+                <Button type="button" disabled={!hydrated || !draft.trim()} onClick={handleAdd}>
+                  {t('btn.add')}
+                </Button>
+              </div>
+
+              {!hydrated ? (
+                <div className="placeholder">
+                  <Spinner label={t('load.hint')} />
+                </div>
+              ) : tasks.length === 0 ? (
+                <div className="dagogo__empty">{t('empty.hint')}</div>
+              ) : (
+                <div className="dagogo__lists">
+                  <TaskSection
+                    lang={lang}
+                    label={t('section.todo')}
+                    tasks={pending}
+                    onToggle={handleToggle}
+                    onDelete={handleDelete}
+                    onEdit={(t) => {
+                      setEditingTask(t)
+                      setEditDraft(t.title)
+                    }}
+                  />
+                  <TaskSection
+                    lang={lang}
+                    label={t('section.done')}
+                    tasks={done}
+                    onToggle={handleToggle}
+                    onDelete={handleDelete}
+                    onEdit={(t) => {
+                      setEditingTask(t)
+                      setEditDraft(t.title)
+                    }}
+                  />
+                </div>
               )}
-            </div>
-            <p className="hint" style={{ margin: '8px 0 0' }}>
-              {t('panel.hint')}
-            </p>
-          </Card>
-        )}
-
-        {notice && <div className="dagogo__notice">{say(notice)}</div>}
-        {loadError && <div className="dagogo__notice dagogo__notice--bad">{t('err.loadFailed', { msg: loadError })}</div>}
-
-        {!settingsOpen && (
-          <>
-            <div className="dagogo__add row">
-              <Input
-                className="dagogo__add-input"
-                placeholder={t('add.placeholder')}
-                value={draft}
-                disabled={!hydrated}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
-              />
-              <Button type="button" disabled={!hydrated || !draft.trim()} onClick={handleAdd}>
-                {t('btn.add')}
-              </Button>
-            </div>
-
-            {!hydrated ? (
-              <div className="placeholder">
-                <Spinner label={t('load.hint')} />
-              </div>
-            ) : tasks.length === 0 ? (
-              <div className="dagogo__empty">{t('empty.hint')}</div>
-            ) : (
-              <div className="dagogo__lists">
-                <TaskSection
-                  lang={lang}
-                  label={t('section.todo')}
-                  tasks={pending}
-                  onToggle={handleToggle}
-                  onDelete={handleDelete}
-                  onEdit={(t) => {
-                    setEditingTask(t)
-                    setEditDraft(t.title)
-                  }}
-                />
-                <TaskSection
-                  lang={lang}
-                  label={t('section.done')}
-                  tasks={done}
-                  onToggle={handleToggle}
-                  onDelete={handleDelete}
-                  onEdit={(t) => {
-                    setEditingTask(t)
-                    setEditDraft(t.title)
-                  }}
-                />
-              </div>
-            )}
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* Edit dialog: outside click / Escape / Cancel all mean "drop the edit", the old overlay's semantics */}

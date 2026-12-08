@@ -20,12 +20,16 @@ import type { AppMeta } from '@airship/contract'
  * `AppHost.tsx`, with windows loading the runtime's app.html; after the move the
  * **runtime injects no DOM into an app window at all**.
  *
+ * The title bar is the one host piece an app may take over whole - see `customTitlebar` below. There is
+ * no half-measure where the host strip keeps its structure and an app repaints it: the bar is either the
+ * host's or the app's. dago is the example of the second shape.
+ *
  * One seam left for the tooling: once the host has rendered, it sets
  * `document.documentElement.dataset.airshipMounted` to the app id - that is how
  * "this window really painted something" gets checked, with no cooperation from the app.
  *
- * The three theme modes are changed by that key in the title bar, and each app
- * remembers its own mode (in the app's own settings file).
+ * The three theme modes are changed by that key in the title bar, or by the app's own picker when it
+ * draws the bar itself, and each app remembers its own mode (in the app's own settings file).
  */
 
 export interface AirshipAppOptions {
@@ -37,6 +41,14 @@ export interface AirshipAppOptions {
   icon?: string
   /** Tooling and entries that skip the packaging pipeline pass the id explicitly; otherwise the two automatic sources below apply */
   id?: string
+  /**
+   * The app draws the whole title bar itself (SH-037): the host renders no `Titlebar` at all, so the
+   * strip, its colour, its height and its drag region are the app's own, and so is the app glyph -
+   * `icon` means nothing to the host then. Everything else stays: theme application, `flush` spacing,
+   * the loading placeholder, and `api.window.*` for the three controls (`WindowControls` is exported
+   * so a self-drawn bar does not keep a second copy of them).
+   */
+  customTitlebar?: boolean
 }
 
 /**
@@ -86,7 +98,7 @@ export function createAirshipApp(options: AirshipAppOptions): void {
  * suite to hang on (`src/sdk/tests/appWindow.test.tsx`). Same render path, so there is no
  * "the host that is green in tests is not the host in the product".
  */
-export function AirshipRoot({ meta, component: Component, icon, id }: AirshipAppOptions): JSX.Element {
+export function AirshipRoot({ meta, component: Component, icon, id, customTitlebar }: AirshipAppOptions): JSX.Element {
   const appId = resolveAppId(id)
   const [docTitle, setDocTitle] = useState<string | null>(null)
   const [api] = useState<AppApi>(() => createAirshipApi(appId, { onWindowTitle: setDocTitle }))
@@ -105,11 +117,14 @@ export function AirshipRoot({ meta, component: Component, icon, id }: AirshipApp
   return (
     <TitlebarSlotProvider>
       <div className="app-window">
-        <Titlebar
-          here={meta.name}
-          center={docTitle}
-          icon={icon ? <img src={icon} alt="" className="titlebar__app-glyph" /> : undefined}
-        />
+        {/* SH-037: an app that takes the strip over gets no host title bar - not an empty one */}
+        {!customTitlebar && (
+          <Titlebar
+            here={meta.name}
+            center={docTitle}
+            icon={icon ? <img src={icon} alt="" className="titlebar__app-glyph" /> : undefined}
+          />
+        )}
         <div className={`app-window__body${meta.flush === true ? ' app-window__body--flush' : ''}`}>
           <Suspense
             fallback={

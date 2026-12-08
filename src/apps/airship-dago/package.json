@@ -1,6 +1,6 @@
 {
   "name": "@airship/airship-dago",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Dago: daily checklist with a tray badge",
   "type": "module",

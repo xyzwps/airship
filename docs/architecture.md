@@ -503,7 +503,8 @@ does the runtime's uninstall (`deleteAppDataOnUninstall: false`).
 ## 10. UI and theme
 
 The runtime has no UI of its own. The app windows' DOM is the SDK's one host copy: title bar, theme
-application, window insets, placeholder. App authors write only their own body; the middle of the
+application, window insets, placeholder. App authors write only their own body — the title bar being the
+one host piece they may take over whole (SH-037 below); the middle of the
 title bar reads out "what is being looked at" (a book title is app content, not a window name).
 
 **Title-bar slot band (SH-036, public-surface addition).** Page navigation is interaction, not a
@@ -514,8 +515,27 @@ placement mechanism, not a second copy of the controls. The target element trave
 context owned by the host tree — one host is one title bar, and suites mount several hosts into one
 jsdom document, so a document-level singleton would let the last-mounted window steal the earlier
 window's band. With no host attached the slot falls back to inline rendering rather than
-dropping the controls. An empty band keeps the strip's drag region, so the seven apps that use no
-slot are untouched pixel for pixel, and the `setTitle` middle keeps its own lane (SH-019 stands).
+dropping the controls. An empty band keeps the strip's drag region, so the six apps that neither fill
+the slot nor take the strip over are untouched pixel for pixel, and the `setTitle` middle keeps its own
+lane (SH-019 stands).
+
+**Whole-bar takeover (SH-037, public-surface addition).** Some apps want a chrome that is theirs down to
+the colour: dago's warm paper does not meet the host's `--bg-sidebar` anywhere, and repainting a strip
+someone else laid out would only produce a seam. So `createAirshipApp` takes `customTitlebar: true` and
+the host draws **no title bar at all** — no brand, no slot band, no middle lane; the app's tree starts at
+the top of the window and the strip, its height, its fill and its `-webkit-app-region: drag` are the app's
+own. There is deliberately no middle shape where the host keeps the structure and the app overrides its
+colours: that would put the host's class names into the app's contract, and two sources for one strip.
+The two pieces an app should not rewrite are handed over instead: `WindowControls` (minimize /
+maximize-restore / close with the host's accessible names and the `window:maximized` subscription, as a
+fragment so the wrapper stays the app's) and the theme machinery (`useTheme` — such a window changes the
+mode through its own picker, as dago does from its settings view). The app glyph is the app's too: the
+package still carries `icon.png` at its root, and a self-drawn bar reads `./icon.png` itself, which is why
+`icon` means nothing to the host under this option. The seam is a code-level one, not a manifest field: a
+title-bar tier would be a presentation key in `manifest.json`, and `iconPath` / `order` were refused for
+exactly that reason — it would also widen `ALLOWED_KEYS`, the PK-005 unknown-key refusal and both sides of
+the packaging pipeline for a fact only the renderer cares about. dago is the worked example, and the only
+app using it.
 
 **Theme per app (decision A).** The three tiers (light / dark / follow system) are changed by the
 theme key in the SDK's title bar, with wording carried over from the old launcher's key. That key keeps

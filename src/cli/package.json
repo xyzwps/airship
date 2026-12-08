@@ -1,6 +1,6 @@
 {
   "name": "@airship/cli",
-  "version": "0.4.14",
+  "version": "0.4.15",
   "description": "airship app authoring CLI: pack, dev-mode window, run the built artifact, per-user installers",
   "license": "MIT",
   "type": "module",
@@ -21,8 +21,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@airship/contract": "^0.4.14",
-    "@airship/sdk": "^0.4.14",
+    "@airship/contract": "^0.4.15",
+    "@airship/sdk": "^0.4.15",
     "@vitejs/plugin-react": "^6.2.1",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.3"

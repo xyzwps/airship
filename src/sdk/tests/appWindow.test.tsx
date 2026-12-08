@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { lazy, useEffect, useState, type ComponentType, type JSX } from 'react'
 import { describe, expect, it } from 'vitest'
-import { AirshipRoot, TitlebarSlot } from '@airship/sdk'
+import { AirshipRoot, TitlebarSlot, WindowControls } from '@airship/sdk'
 import { TestAirship } from '@airship/sdk/testing'
 import { mountUi } from '@airship/sdk/testing'
 import type { AppApi, AppMeta } from '@airship/contract'
 
 /**
- * SH-011 / SH-012 / SH-013 / SH-019 / SH-036: the three things the host adds inside an app window.
+ * SH-011 / SH-012 / SH-013 / SH-019 / SH-036 / SH-037: the three things the host adds inside an app window.
  *
  * The implementation lives in `src/sdk/ui/host.tsx` (a package owns its document; runtime injects no
  * DOM into an app window), so the suite lives here too. The contract numbers are unchanged - what the
@@ -28,9 +28,9 @@ function meta(name: string, over: Partial<AppMeta> = {}): AppMeta {
 }
 
 /** The host builds its own api from `window.airship`, so all this needs is the stand-in attached; the id comes from the explicit host argument (a suite has no build-time injection) */
-function mountSdkHost(id: string, manifest: AppMeta, component: ComponentType<{ api: AppApi }>, icon: string | undefined = ICON) {
+function mountSdkHost(id: string, manifest: AppMeta, component: ComponentType<{ api: AppApi }>, icon: string | undefined = ICON, customTitlebar = false) {
   const fake = new TestAirship({ id })
-  return mountUi(<AirshipRoot id={id} meta={manifest} component={component} icon={icon} />, { fake })
+  return mountUi(<AirshipRoot id={id} meta={manifest} component={component} icon={icon} customTitlebar={customTitlebar} />, { fake })
 }
 
 describe('the host adds only three things inside an app window', () => {
@@ -136,6 +136,38 @@ describe('the host adds only three things inside an app window', () => {
     const plain = await mountSdkHost('plain', meta('不用槽的应用'), () => null)
     expect(plain.container.querySelector('.titlebar__slot')!.childElementCount).toBe(0)
     plain.unmount()
+  })
+
+  it('SH-037 an app that takes the title bar over gets no host bar, and its own window keys still reach the runtime', async () => {
+    const OwnBar: ComponentType<{ api: AppApi }> = () => (
+      <div className="app-body">
+        <header className="own-bar">
+          <span>自绘顶栏的应用</span>
+          <div className="own-bar__controls">
+            <WindowControls />
+          </div>
+        </header>
+        <span>自绘正文</span>
+      </div>
+    )
+    const m = await mountSdkHost('ownbar', meta('自绘顶栏的应用'), OwnBar, ICON, true)
+    await m.settle()
+    // the whole strip belongs to the app: no host bar, and with it no brand, slot band or middle lane
+    expect(m.container.querySelector('.titlebar'), 'a self-drawn bar means no host title bar').toBeNull()
+    expect(m.container.querySelector('.titlebar__slot')).toBeNull()
+    expect(m.text()).toContain('自绘正文')
+
+    // the three window keys are the host's own, so the takeover keeps their accessible names and calls
+    for (const name of ['Minimize', 'Maximize', 'Close']) {
+      expect(m.container.querySelector(`[aria-label="${name}"]`), `the self-drawn bar is missing the ${name} key`).not.toBeNull()
+    }
+    // these keys are pure icons: the harness presses them by the name a screen reader reads
+    await m.pressIn('[aria-label="Minimize"]')
+    await m.pressIn('[aria-label="Close"]')
+    await m.settle()
+    expect(m.fake!.windowCalls).toContain('minimize')
+    expect(m.fake!.windowCalls).toContain('close')
+    m.unmount()
   })
 
   it('SH-011b the app name is still readable when the package gives no icon', async () => {

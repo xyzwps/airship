@@ -4,7 +4,9 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   --dg-bg: #f4eee4;
   --dg-surface: #fffcf7;
   --dg-ink: #241f1a;
@@ -39,6 +41,52 @@
   background-position: center;
   opacity: 0.16;
   pointer-events: none;
+}
+
+/* The strip this app draws instead of the host's (SH-037). It carries no fill of its own, so it reads
+   exactly the paper the body sits on - and the layer above slips under it too. Height stays the host's
+   --titlebar-h: a strip 38px tall is what a window edge looks like on this machine. */
+.dagogo__bar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--titlebar-h);
+  padding-left: 12px;
+  /* frameless window: this strip is the drag region */
+  -webkit-app-region: drag;
+  app-region: drag;
+  /* the three keys come from the host, so their palette is handed over as the host's own variables */
+  --fg-dim: var(--dg-muted);
+  --fg: var(--dg-ink);
+  --bg-hover: var(--dg-row-pressed);
+}
+
+.dagogo__glyph {
+  width: 15px;
+  height: 15px;
+}
+
+.dagogo__brand {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--dg-muted);
+}
+
+.dagogo__bar-controls {
+  display: flex;
+  height: 100%;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.dagogo__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .dagogo__inner {

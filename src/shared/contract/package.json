@@ -1,6 +1,6 @@
 {
   "name": "@airship/contract",
-  "version": "0.4.14",
+  "version": "0.4.15",
   "description": "The contract between the runtime and an app: manifest types, rejection wording, registry and package-shape rules",
   "license": "MIT",
   "type": "module",

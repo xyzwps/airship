@@ -167,3 +167,11 @@ One header button opens a card holding the language switcher, the theme choice a
 - **WHEN** "Dark" is picked in the settings view's theme line
 - **THEN** the document goes dark at once, and the theme choice is written to this app's settings
 - **AND** a fresh launch reading back the same settings paints dark again
+
+### Requirement: the title bar is this app's own strip
+Dago takes the strip over from the host (SH-037): the mark, the name and the window keys are drawn in this app's tree.
+
+#### Scenario: DG-031 the strip reads this app's name and its keys answer to the window
+- **WHEN** Dago opens
+- **THEN** the strip on top reads "Dago" beside the app's own mark, and no host title bar is on screen
+- **AND** "Minimize" and "Close" are readable there; pressing one hands that action to the window

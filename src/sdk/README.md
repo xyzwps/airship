@@ -21,7 +21,9 @@ Interface language is Simplified Chinese and English, and the machinery is share
 
 The theme picker is drawn the same way, from one shared table: `THEME_ORDER` lists the three modes and `THEME_LABEL[lang]` names them in the language on screen, so a translated settings row never carries an English option inside it. The host title bar is the one place that keeps the English tier: its whole sentence (`Theme: …, click to switch to …`) sits with Minimize / Restore / Close, which are host wording.
 
-Common exports: `createAirshipApp`, `useTheme`, `useDict` / `useLang`, `Titlebar` / `IconButton` / `Glyph`, `AIRSHIP_CSP`.
+The title bar is the host's, with two ways in for your app: `TitlebarSlot` puts your own controls into the band next to the app name (SH-036), and `createAirshipApp({ …, customTitlebar: true })` leaves the whole strip to you (SH-037) - the host then draws no bar at all, so the strip, its colour and its height are yours, and so is the app glyph (read `./icon.png` yourself). `WindowControls` is exported for that shape: minimize / maximize-restore / close, with their host names and the maximized state, so a self-drawn bar does not keep a second copy of them. Everything else stays put: theme landing, `flush`, the placeholder.
+
+Common exports: `createAirshipApp`, `useTheme`, `useDict` / `useLang`, `Titlebar` / `TitlebarSlot` / `WindowControls` / `IconButton` / `Glyph`, `AIRSHIP_CSP`.
 
 ## Subpath entries
 

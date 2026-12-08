@@ -3,19 +3,15 @@ import { useTitlebarSlotAttach } from './titlebarSlot.tsx'
 import { THEME_LABEL, nextThemeMode, useTheme, type ThemeMode } from './theme.ts'
 
 /**
- * The hand-drawn title bar. Windows are frame:false, so minimize / maximize / close have to be drawn here.
- * The whole strip is draggable (-webkit-app-region: drag in the CSS), with the button group and the
- * app-injected slot band (SH-036, once it holds nodes) explicitly excluded.
+ * Minimize / maximize-restore / close, as three buttons with the host's English accessible names and
+ * the `window:maximized` subscription that picks the middle glyph.
  *
- * The theme key lives on this strip too: each app changes its own mode (the wording and the three-mode
- * cycle were taken over from the old launcher's key), and a change affects only this app - the runtime
- * holds no global theme.
+ * Exported on its own because an app may take the whole title bar over (SH-037): the actions and their
+ * names are host wording, so a self-drawn bar reads them from here rather than keeping a second copy.
+ * A fragment on purpose - the wrapper, its width and its drag exclusion belong to whoever draws the bar.
  */
-export function Titlebar({ here, center, icon }: { here?: string | null; center?: string | null; icon?: React.ReactNode }): JSX.Element {
+export function WindowControls(): JSX.Element {
   const [maximized, setMaximized] = useState(false)
-  const { mode, setMode } = useTheme()
-  const attachSlot = useTitlebarSlotAttach()
-  const next = nextThemeMode(mode)
 
   useEffect(() => {
     let alive = true
@@ -29,6 +25,67 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
       off()
     }
   }, [])
+
+  return (
+    <>
+      <button
+        type="button"
+        className="titlebar__btn"
+        onClick={() => void window.airship.window.minimize()}
+        aria-label="Minimize"
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M0 5h10" stroke="currentColor" strokeWidth="1" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        className="titlebar__btn"
+        onClick={() => void window.airship.window.toggleMaximize()}
+        aria-label={maximized ? 'Restore' : 'Maximize'}
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          {maximized ? (
+            <>
+              <rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" />
+              <path d="M2.5 2.5v-2h7v7h-2" fill="none" stroke="currentColor" />
+            </>
+          ) : (
+            <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" />
+          )}
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        className="titlebar__btn titlebar__btn--close"
+        onClick={() => void window.airship.window.close()}
+        aria-label="Close"
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M0 0l10 10M10 0L0 10" stroke="currentColor" strokeWidth="1" />
+        </svg>
+      </button>
+    </>
+  )
+}
+
+/**
+ * The host's title bar, drawn when the app does not take the strip over (SH-011; for the takeover
+ * see `AirshipAppOptions.customTitlebar` and SH-037). Windows are frame:false, so the window buttons
+ * have to live on a strip someone draws - these three come from `WindowControls` above.
+ * The whole strip is draggable (-webkit-app-region: drag in the CSS), with the button group and the
+ * app-injected slot band (SH-036, once it holds nodes) explicitly excluded.
+ *
+ * The theme key lives on this strip too: each app changes its own mode (the wording and the three-mode
+ * cycle were taken over from the old launcher's key), and a change affects only this app - the runtime
+ * holds no global theme.
+ */
+export function Titlebar({ here, center, icon }: { here?: string | null; center?: string | null; icon?: React.ReactNode }): JSX.Element {
+  const { mode, setMode } = useTheme()
+  const attachSlot = useTitlebarSlotAttach()
+  const next = nextThemeMode(mode)
 
   return (
     <header className="titlebar">
@@ -65,45 +122,7 @@ export function Titlebar({ here, center, icon }: { here?: string | null; center?
           <ThemeGlyph mode={mode} />
         </button>
 
-        <button
-          type="button"
-          className="titlebar__btn"
-          onClick={() => void window.airship.window.minimize()}
-          aria-label="Minimize"
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <path d="M0 5h10" stroke="currentColor" strokeWidth="1" />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          className="titlebar__btn"
-          onClick={() => void window.airship.window.toggleMaximize()}
-          aria-label={maximized ? 'Restore' : 'Maximize'}
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            {maximized ? (
-              <>
-                <rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" />
-                <path d="M2.5 2.5v-2h7v7h-2" fill="none" stroke="currentColor" />
-              </>
-            ) : (
-              <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" />
-            )}
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          className="titlebar__btn titlebar__btn--close"
-          onClick={() => void window.airship.window.close()}
-          aria-label="Close"
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <path d="M0 0l10 10M10 0L0 10" stroke="currentColor" strokeWidth="1" />
-          </svg>
-        </button>
+        <WindowControls />
       </div>
     </header>
   )

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { TestAirship } from '@airship/sdk/testing'
 import { mountUi, type Mount } from '@airship/sdk/testing'
-import DagogoApp from '../DagogoApp'
+import { AirshipRoot } from '@airship/sdk'
+import { entry } from '../entry'
 import { version as pkgVersion } from '../package.json'
 import { isToday } from '../time'
 import { normalizeImportedTasks } from '../types'
@@ -88,8 +89,13 @@ function storedTasks(fake: TestAirship): Task[] {
   return (JSON.parse(fake.text(DATA)) as { tasks: Task[] }).tasks
 }
 
+/**
+ * Mounted through the real host with the product's own entry object: Dago takes the title bar over, so a
+ * bare `DagogoApp` could not show that no host bar is on screen (DG-031) — and reading `entry` instead of
+ * repeating the options keeps the suite and the window on one declaration.
+ */
 async function mount(fake: TestAirship, confirm?: boolean): Promise<Mount> {
-  return mountUi(<DagogoApp api={fake.api} />, { fake, confirm })
+  return mountUi(<AirshipRoot {...entry} id="airship-dago" />, { fake, confirm })
 }
 
 /** A section's count: the number next to the section label */
@@ -578,5 +584,25 @@ describe('The interface speaks Simplified Chinese when asked', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(m2.container.querySelector('.dagogo')?.getAttribute('data-mode')).toBe('dark')
     m2.unmount()
+  })
+})
+
+describe('The title bar is Dago\'s own strip', () => {
+  it('DG-031 the strip reads this app\'s name and its keys answer to the window', async () => {
+    const fake = shell()
+    const m = await mount(fake)
+    // the whole strip belongs to this app, so the host one is never mounted (SH-037)
+    expect(m.container.querySelector('.titlebar')).toBeNull()
+    const bar = m.container.querySelector('.dagogo__bar')
+    expect(bar, 'Dago draws its own title bar').not.toBeNull()
+    expect(bar!.textContent).toContain('Dago')
+    expect(bar!.querySelector('.dagogo__glyph')).not.toBeNull()
+
+    // the two keys are pure icons: the harness presses them by the name a screen reader reads
+    await m.pressIn('[aria-label="Minimize"]')
+    await m.pressIn('[aria-label="Close"]')
+    await m.settle()
+    expect(fake.windowCalls).toEqual(['minimize', 'close'])
+    m.unmount()
   })
 })

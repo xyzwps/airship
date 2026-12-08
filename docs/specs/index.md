@@ -11,7 +11,7 @@ src/runtime/tests/*.test.*    the runtime's cases; helpers/ holds the package to
 src/apps/specs/*.md           app registration, manifests and the rules of the airship package
 src/apps/<id>/specs/*.md      one book (or several) per app
 src/apps/<id>/tests/*.test.*  each app's cases
-src/sdk/tests/*.test.*        the SDK host's cases (SH-011 / SH-012 / SH-013 / SH-019 / SH-036 pin what the runtime provides;
+src/sdk/tests/*.test.*        the SDK host's cases (SH-011 / SH-012 / SH-013 / SH-019 / SH-036 / SH-037 pin what the runtime provides;
                               the implementation lives in the SDK and the cases follow the implementation; ids unchanged)
 src/sdk/specs/*.md            the SDK's own book (LA: the shared bilingual machinery)
 src/shared/<pkg>/specs/*.md   one book per shared package; its cases go in tests/
@@ -119,7 +119,7 @@ Verification tiers: **automated** = run by default under `just test`; **gated** 
 | VC | airship-ffmpeg (FFmpeg): stream selection, processing chain, command, queue | `airship-ffmpeg.md` | automated + gated (`VCP_E2E=1` real encoding) |
 | BK | airship-reader (Reader): bookshelf and reader | `airship-reader.md` | automated + gated (real books) |
 | LB | airship-reader's own library (index version, import dedup, covers, progress; the book lives inside the package with the library) | `library.md` | automated |
-| DG | airship-dago (Dago): daily checklist and tray badge | `airship-dago.md` | automated |
+| DG | airship-dago (Dago): daily checklist, tray badge and its own title bar (the SH-037 example) | `airship-dago.md` | automated |
 | LF | airship-life-game (Life Game): the 100 / 200 / 300 grid tiers and zoom, generation stepping, classic patterns and hand-drawn ones | `airship-life-game.md` | automated |
 | AL | airship-svg-editor (SVG Editor, Albedo): the SVG workbench (shapes and path command stack, booleans, snap alignment, canvas cloth, bilingual, import/export) | `airship-svg-editor.md` | automated + screenshot walkthrough |
 | OS | airship-s3 (S3): several sources and their memory, buckets and one-level objects with paging (a fixed page of 500 keys, draw whatever rows the endpoint returns), upload and download (including drop-and-release), preview, delete, object rename, bucket creation and temp links | `airship-s3.md` | automated + screenshot walkthrough (real endpoint) |

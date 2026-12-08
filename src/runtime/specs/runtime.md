@@ -93,6 +93,8 @@ trade is not worth it: size comes from the manifest (SH-015 and
 
 ### Requirement: in an app window the runtime adds exactly three things
 The title bar, the content-area padding, and the theme variables. Everything else is the app's own business.
+The title bar is the one of the three an app may take over whole (SH-037); taking it over leaves the other
+two standing, and there is no shape where the host keeps the strip and an app repaints it.
 
 #### Scenario: SH-011 the app window's title bar reads only the app name
 - **WHEN** the vcp window is opened
@@ -118,6 +120,12 @@ The title bar, the content-area padding, and the theme variables. Everything els
 - **THEN** those controls are readable in the title bar between the app name and the middle text, each with its accessible name
 - **AND** the `setTitle` middle keeps its own lane: an app using both shows both (SH-019 stands unchanged)
 - **AND** an app that injects nothing leaves the title bar exactly as SH-011 describes, still draggable end to end
+
+#### Scenario: SH-037 an app can take the whole title bar over
+- **WHEN** an app mounts asking the host to leave the strip to it (`customTitlebar`)
+- **THEN** nothing of the host title bar is on screen: no brand, no slot band, no middle text lane, and the app's own bar holds the window's height
+- **AND** the app's bar drives the window all the same: minimize, maximize or restore and close each read with an accessible name and reach the runtime
+- **AND** the other two host pieces stand: the spacing tier follows the manifest, and the document still carries the effective light/dark
 
 <!--
   SH-001~005 and SH-020~029 deleted 2026-11-19: the launcher family retired

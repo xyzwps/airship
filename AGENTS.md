@@ -121,6 +121,10 @@ Node 脚本走软链读的就是那份 JS；这两区**源码里**的相对 impo
 **SDK 宿主样式表（`src/sdk/styles/airship.css`）里的控制类（`.btn`、`.icon-btn`、`.input`、`.select`、`.card`、`.spinner`）七个应用一律不再引**，
 但类本身暂时退不掉：`airship-svg-editor`（按使用者裁定不参与重写）、ffmpeg 的 `HelpTip`、SDK 宿主自己的加载占位（`src/sdk/ui/host.tsx`）还在用。
 布局与排印类（`.row`、`.hint`、`.error`、`.mono`、`.spacer`、`.selectable`、`.placeholder`、标题栏与窗口那一族）是宿主与应用的共用面，留下。
+**顶栏二选一**：用 SDK 宿主那一条（要就地放控件走 `TitlebarSlot`，SH-036），或者整条自绘（`createAirshipApp` 传 `customTitlebar: true`，SH-037）——
+**没有"把宿主那条顶栏改个色"的中间态**：那等于把宿主类名写成应用的契约，一条顶栏两个主人。自绘那条里，三枚窗口钮取 SDK 的 `WindowControls`
+（可访问名与 `window:maximized` 订阅都在里面，它只出按钮、不套壳），应用标记自己引包根那张 `./icon.png`（`customTitlebar` 下宿主的 `icon` 不起作用），
+主题档由应用自绘的开关切。范例只有 `airship-dago`。
 `src/scaffold/templates/**` 保持原生件：模板是给外部作者的，而 `@airship/components` 是**私有包、不在 npm 发布线上**——
 写进模板等于给复制出去的项目留一个装不上的依赖。
 

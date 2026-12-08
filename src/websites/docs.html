@@ -487,7 +487,9 @@ runtime (src/runtime) ──depends──▶  contract + SDK (the host's DOM)</c
             The runtime itself has no interface. The app window's DOM is the SDK's single host: title bar, theme landing, window margins,
             placeholder art. App authors write only their own body content; the title bar's middle section reads "what is being looked at" (the
             book title is app content, not the window's name), and an app that wants its own controls in the title bar renders them through
-            <code>&lt;TitlebarSlot&gt;</code> (SH-036).
+            <code>&lt;TitlebarSlot&gt;</code> (SH-036). The title bar is also the one host piece an app may take over whole:
+            <code>createAirshipApp({ …, customTitlebar: true })</code> leaves the host drawing no bar at all, which is how Dago gets a strip the same
+            colour as its body (SH-037).
           </p>
           <p>
             <strong>The theme is per app</strong>: three levels (light / dark / follow system) are switched by the SDK title bar's theme key, each
@@ -698,6 +700,12 @@ just app-installer hello   <span class="c"># produces release/apps/hello-Setup-&
               <strong>Controls that belong in the title bar go through the SDK's <code>&lt;TitlebarSlot&gt;</code></strong> (SH-036): render it
               inside your own tree and its children are painted into the band between the app name and the middle text — your state stays
               where it was declared, and the <code>setTitle</code> middle keeps its own lane.
+            </li>
+            <li>
+              <strong>A title bar you want to own entirely is one option away</strong> (SH-037): <code>customTitlebar: true</code> means the host draws
+              none — the strip, its colour, its height and its drag region are yours, as is the app mark (read the package's <code>./icon.png</code>
+              yourself). Take <code>WindowControls</code> from the SDK rather than redrawing minimize / maximize-restore / close, and move the theme
+              switch into your own UI with <code>useTheme</code>. Dago is the worked example.
             </li>
             <li><strong>References inside the package may not escape it</strong>: every <code>src</code>/<code>href</code> in the entry html must be a relative path; an external resource is either packed in or inlined (<code>data:</code> / <code>blob:</code>).</li>
             <li><strong>Add no new hand-written aliases</strong>: specifiers are always package names <code>@airship/...</code>; the boundary is enforced by node's resolver.</li>
