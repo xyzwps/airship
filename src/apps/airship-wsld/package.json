@@ -1,6 +1,6 @@
 {
   "name": "airship-wsld",
-  "productName": "Airship WSLD",
+  "productName": "Airship Wsld",
   "version": "0.3.1",
   "private": true,
   "description": "WSLD: container and image views over wslc",
