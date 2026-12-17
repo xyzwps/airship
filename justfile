@@ -38,8 +38,7 @@ build-libs:
 
 # 把基础包推到 npm：contract → cli（registry 按 .npmrc > 全局默认解析，不写死）
 publish: build-libs
-    cd src/shared/contract && pnpm publish --no-git-checks
-    cd src/cli && pnpm publish --no-git-checks
+    node code/publish-missing.mjs --all
 
 # 只把 npm 上还没有的版本推上去（contract → cli；发布 workflow 重复跑安全）
 publish-missing: build-libs
