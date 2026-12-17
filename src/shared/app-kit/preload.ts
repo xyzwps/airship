@@ -17,7 +17,7 @@ ipcRenderer.on('app:event', (_e, event) => {
   for (const fn of [...listeners]) fn(event)
 })
 
-contextBridge.exposeInMainWorld('airship', {
+contextBridge.exposeInMainWorld('xtron', {
   paths: () => call('app:paths'),
   settings: {
     get: <T>(key: string, fallback: T) => call<T>('app:settings:get', key, fallback),

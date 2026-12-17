@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>X-Tron SVG Editor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      No CSP here: that one is injected at build time by x-tron-sdk (src/sdk/csp.ts is the single
+      source of truth).
+      If every app copies its own permission string, the sixth version quietly loses a worker-src.
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Must stay relative: in dev this document lives under /apps/x-tron-svg-editor/, after packaging under x-tron://x-tron-svg-editor/ -->
+
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

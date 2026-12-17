@@ -7,21 +7,21 @@ import {
   manifestProblems,
   manifestRejected,
   type PackageManifest
-} from '@airship/contract'
+} from '@x-tron/contract'
 import { taskbarIconFile } from './paths'
 
 export interface LoadedApp {
   manifest: PackageManifest
 }
 
-/** Read + validate the app-directory-root `airship.json` */
+/** Read + validate the app-directory-root `x-tron.json` */
 export function readAppManifest(appDir: string): LoadedApp {
   if (!existsSync(appDir) || !statSync(appDir).isDirectory()) {
     throw new Error(`app directory not found: ${appDir}`)
   }
   const manifestPath = join(appDir, MANIFEST_NAME)
   if (!existsSync(manifestPath)) {
-    throw new Error(`no ${MANIFEST_NAME} at the app root: ${appDir} — rebuild the app with airship build`)
+    throw new Error(`no ${MANIFEST_NAME} at the app root: ${appDir} — rebuild the app with x-tron build`)
   }
   let manifest: unknown
   try {

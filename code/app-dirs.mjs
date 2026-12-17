@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
  * The app roster: a directory under src/apps is an app when it holds a package.json
- * whose name can be an airship id. Both building and installer-making read this one list
+ * whose name can be an x-tron id. Both building and installer-making read this one list
  * so the built apps and installers in one build always come from the same batch.
  *
- * Each app is an explicit Electron project: its own package.json (electron, @airship/cli,
- * app-kit and app dependencies, main, build/start scripts); `@airship/cli build` builds
+ * Each app is an explicit Electron project: its own package.json (electron, @x-tron/cli,
+ * app-kit and app dependencies, main, build/start scripts); `@x-tron/cli build` builds
  * and stages it, and this roster drives the installer batch.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { APP_ID_PATTERN } from '@airship/contract'
+import { APP_ID_PATTERN } from '@x-tron/contract'
 
 /** All apps live under this one level */
 export const SRC_APPS = join(resolve(import.meta.dirname, '..'), 'src', 'apps')

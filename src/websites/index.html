@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Airship · an Electron app runtime</title>
-    <meta name="description" content="Airship installs the Electron runtime once and installs any standard Electron app as a small per-user app." />
+    <title>X-Tron · an Electron app runtime</title>
+    <meta name="description" content="X-Tron installs the Electron runtime once and installs any standard Electron app as a small per-user app." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
@@ -21,7 +21,7 @@
             <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
             <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
           </svg>
-          <span>Airship</span>
+          <span>X-Tron</span>
         </a>
         <nav class="site-nav" aria-label="Main navigation">
           <a href="./index.html" aria-current="page">Home</a>
@@ -38,7 +38,7 @@
           <h1 class="reveal" style="--d: .06s">Install Electron once.<br /><span class="grad">Ship apps as tiny installers.</span></h1>
           <p class="lede reveal" style="--d: .12s">
             Every Electron app carries its own copy of Chromium, Node.js and V8 — a hundred megabytes of runtime repeated
-            by every little tool. Airship moves that shared layer into a runtime installed once. Your app keeps only its
+            by every little tool. X-Tron moves that shared layer into a runtime installed once. Your app keeps only its
             own code and dependencies — still a standard Electron app, with no SDK to import.
           </p>
           <div class="cta reveal" style="--d: .18s">
@@ -56,7 +56,7 @@
             <h2 class="sec">One Chromium, shared by every app</h2>
             <p class="sec-lead">
               An Electron app is your code (and its dependencies) plus a full copy of Electron itself: Chromium, Node.js,
-              V8 and Electron's own APIs. Airship moves that shared layer into one runtime installed once per user, and
+              V8 and Electron's own APIs. X-Tron moves that shared layer into one runtime installed once per user, and
               leaves each app with just its code.
             </p>
           </div>
@@ -64,7 +64,7 @@
           <div class="compare reveal" style="--d: .08s">
             <div class="panel bad">
               <div class="panel-head">
-                <span class="kicker">Without Airship</span>
+                <span class="kicker">Without X-Tron</span>
                 <b>Every app ships its own runtime</b>
               </div>
               <div class="towers">
@@ -93,7 +93,7 @@
 
             <div class="panel good">
               <div class="panel-head">
-                <span class="kicker">With Airship</span>
+                <span class="kicker">With X-Tron</span>
                 <b>One runtime, three tiny apps</b>
               </div>
               <div class="tiny-apps">
@@ -111,7 +111,7 @@
                 </div>
               </div>
               <div class="shared-runtime">
-                <span class="runtime-label">Airship Runtime · installed once</span>
+                <span class="runtime-label">X-Tron Runtime · installed once</span>
                 <span class="blk engine wide"><b>Electron</b><small>Chromium · Node.js · V8 · Electron APIs</small></span>
               </div>
               <p class="panel-foot">Three apps = one runtime + three small apps.</p>
@@ -131,9 +131,9 @@
             <span class="eyebrow">Build as-is</span>
             <h2 class="sec">Your Electron app, built as-is</h2>
             <p class="sec-lead">
-              An Airship app is a standard Electron app. Write it with electron-vite, Electron Forge, or plain
+              An X-Tron app is a standard Electron app. Write it with electron-vite, Electron Forge, or plain
               <code>main.js</code> — your main process, preload, renderer, window and build stay yours. If
-              <code>electron &lt;dir&gt;</code> launches it, Airship can build and install it. There is no SDK to import and no preload
+              <code>electron &lt;dir&gt;</code> launches it, X-Tron can build and install it. There is no SDK to import and no preload
               bridge to adopt.
             </p>
           </div>
@@ -144,10 +144,10 @@
               <span class="term-title">my-todo — terminal</span>
             </div>
             <pre><code><span class="c"># in your Electron app directory — the one `electron .` launches</span>
-npx @airship/cli build
+npx @x-tron/cli build
 <span class="c"># → dist-apps/my-todo/</span>
 
-npx @airship/cli installer dist-apps/my-todo
+npx @x-tron/cli installer dist-apps/my-todo
 <span class="c"># → release/apps/my-todo-Setup-0.1.0.exe</span></code></pre>
           </div>
 
@@ -158,7 +158,7 @@ npx @airship/cli installer dist-apps/my-todo
               </div>
               <div class="tag">App directory</div>
               <h3>No archive layer</h3>
-              <p><code>dist-apps/&lt;id&gt;/</code> is your runnable app directory copied as-is, with a small <code>airship.json</code> manifest the builder projects from your <code>package.json</code>.</p>
+              <p><code>dist-apps/&lt;id&gt;/</code> is your runnable app directory copied as-is, with a small <code>x-tron.json</code> manifest the builder projects from your <code>package.json</code>.</p>
             </div>
             <div class="card reveal" style="--d: .1s">
               <div class="icon" aria-hidden="true">
@@ -174,7 +174,7 @@ npx @airship/cli installer dist-apps/my-todo
               </div>
               <div class="tag">Identity</div>
               <h3>Per-app data and icon</h3>
-              <p>The runtime points <code>userData</code> at <code>~\.airship\data\&lt;id&gt;</code> and gives the window its own taskbar icon and identity.</p>
+              <p>The runtime points <code>userData</code> at <code>~\.x-tron\data\&lt;id&gt;</code> and gives the window its own taskbar icon and identity.</p>
             </div>
           </div>
         </div>
@@ -184,7 +184,7 @@ npx @airship/cli installer dist-apps/my-todo
         <div class="wrap">
           <div class="cta-panel reveal">
             <h2>Build your first app</h2>
-            <p>Start from a minimal standard Electron app: write your own code, hand it to <code>airship build</code> and <code>airship installer</code>, and leave the rest to the shared runtime.</p>
+            <p>Start from a minimal standard Electron app: write your own code, hand it to <code>x-tron build</code> and <code>x-tron installer</code>, and leave the rest to the shared runtime.</p>
             <div class="cta">
               <a class="btn primary" href="./develop.html">Read the tutorial →</a>
               <a class="btn ghost" href="#how">Back to how it works</a>
@@ -206,7 +206,7 @@ npx @airship/cli installer dist-apps/my-todo
                 <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
                 <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
               </svg>
-              <span>Airship</span>
+              <span>X-Tron</span>
             </a>
             <p>Installs the Electron runtime once and installs any standard Electron app as a small per-user app.</p>
           </div>
@@ -223,7 +223,7 @@ npx @airship/cli installer dist-apps/my-todo
           </div>
         </div>
         <div class="foot-bottom">
-          <span>Airship · MIT licensed</span>
+          <span>X-Tron · MIT licensed</span>
           <span>Electron runtime · Windows preview</span>
         </div>
       </div>

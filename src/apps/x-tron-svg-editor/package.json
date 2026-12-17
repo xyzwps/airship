@@ -1,0 +1,23 @@
+{
+  "name": "x-tron-svg-editor",
+  "productName": "X-Tron SVG Editor",
+  "version": "0.3.0",
+  "private": true,
+  "description": "SVG Editor: an SVG editing workbench",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "x-tron dev",
+    "build": "x-tron build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@x-tron/app-kit": "workspace:*",
+    "@x-tron/cli": "workspace:*",
+    "@types/opentype.js": "catalog:",
+    "electron": "catalog:",
+    "opentype.js": "catalog:",
+    "paper": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

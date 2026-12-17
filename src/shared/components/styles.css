@@ -1,9 +1,9 @@
 /*
- * Tailwind entry for @airship/components — the one place shadcn's token names get a value.
+ * Tailwind entry for @x-tron/components — the one place shadcn's token names get a value.
 
  * The palette itself is not declared here: every mapping points at a variable the SDK already
- * ships (src/sdk/styles/airship.css, under html[data-theme=...]), so switching the host theme
- * restyles these components with no second source of colors. A new token that has no airship
+ * ships (src/sdk/styles/x-tron.css, under html[data-theme=...]), so switching the host theme
+ * restyles these components with no second source of colors. A new token that has no x-tron
  * counterpart does not get invented here — it is added to the SDK stylesheet instead.
  *
  * `@source` is explicit because the vite plugin's automatic content detection starts at each

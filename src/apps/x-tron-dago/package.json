@@ -1,0 +1,21 @@
+{
+  "name": "x-tron-dago",
+  "productName": "X-Tron Dago",
+  "version": "0.3.2",
+  "private": true,
+  "description": "Dago: daily checklist",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "x-tron dev",
+    "build": "x-tron build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@x-tron/app-kit": "workspace:*",
+    "@x-tron/cli": "workspace:*",
+    "@x-tron/components": "workspace:*",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

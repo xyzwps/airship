@@ -1,0 +1,21 @@
+{
+  "name": "x-tron-icon",
+  "productName": "X-Tron Icon Helper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Icon Helper: one SVG in, standard Electron icons out (icon.ico, icon.icns, 512 px icon.png)",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "x-tron dev",
+    "build": "x-tron build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@x-tron/app-kit": "workspace:*",
+    "@x-tron/cli": "workspace:*",
+    "@x-tron/components": "workspace:*",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

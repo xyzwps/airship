@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>X-Tron Icon Helper</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      No CSP here: that line is injected at build time by x-tron-sdk (src/sdk/csp.ts is the single source).
+      Six apps each copying a permission string means a sixth version silently missing a worker-src.
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Must be a relative path: in dev this document lives under /apps/x-tron-icon/, after packaging under x-tron://x-tron-icon/ -->
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

@@ -1,13 +1,13 @@
 {
-  "name": "airship",
+  "name": "x-tron",
   "version": "0.5.0-rc1",
   "private": true,
-  "description": "飞船 —— Airship Runtime 与构建工具：把标准 Electron 应用装进共享运行时",
+  "description": "X-Tron —— 共享运行时与构建工具：把标准 Electron 应用装进共享运行时",
   "author": "xyzwps",
   "license": "MIT",
   "devDependencies": {
-    "@airship/cli": "workspace:*",
-    "@airship/contract": "workspace:*",
+    "@x-tron/cli": "workspace:*",
+    "@x-tron/contract": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

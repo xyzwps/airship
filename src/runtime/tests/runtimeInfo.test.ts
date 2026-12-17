@@ -6,16 +6,16 @@ import { recordRuntimeVersion } from '../main/runtimeInfo'
 
 let home: string
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'airship-home-'))
-  process.env.AIRSHIP_HOME = home
+  home = mkdtempSync(join(tmpdir(), 'x-tron-home-'))
+  process.env.XTRON_HOME = home
 })
 afterEach(() => {
-  delete process.env.AIRSHIP_HOME
+  delete process.env.XTRON_HOME
   rmSync(home, { recursive: true, force: true })
 })
 
 describe('recordRuntimeVersion', () => {
-  it('writes the version marker at the airship home root', () => {
+  it('writes the version marker at the x-tron home root', () => {
     const file = recordRuntimeVersion('0.5.0')
     expect(file).toBe(join(home, 'runtime.json'))
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: '0.5.0' })

@@ -40,7 +40,7 @@ export type ShellEvent =
 
 export type ShellEventListener = (event: ShellEvent) => void
 
-export interface AirshipBridge {
+export interface XTronBridge {
   paths(): Promise<AppPaths>
   settings: {
     get<T>(key: string, fallback: T): Promise<T>
@@ -68,32 +68,32 @@ export interface AirshipBridge {
   on(listener: ShellEventListener): () => void
 }
 
-export type AppApi = AirshipBridge & { id: string }
+export type AppApi = XTronBridge & { id: string }
 
 declare global {
   interface Window {
-    airship: AirshipBridge
+    xtron: XTronBridge
   }
 }
 
 function createApi(): AppApi {
-  const bridge = window.airship
-  if (!bridge) throw new Error('window.airship is missing: the preload script did not load')
+  const bridge = window.xtron
+  if (!bridge) throw new Error('window.xtron is missing: the preload script did not load')
   return { id: document.title, ...bridge }
 }
 
-export interface AirshipAppOptions {
+export interface XTronAppOptions {
   meta: AppMeta
   component: ComponentType<{ api: AppApi }>
   id?: string
 }
 
-export function createAirshipApp(options: AirshipAppOptions): void {
+export function createXTronApp(options: XTronAppOptions): void {
   const container = document.getElementById('root')
   if (!container) throw new Error('#root is missing')
   createRoot(container).render(
     <StrictMode>
-      <AirshipRoot {...options} />
+      <XTronRoot {...options} />
     </StrictMode>
   )
 }
@@ -110,7 +110,7 @@ export function useAppWindow(): AppWindowInfo {
   return useContext(AppWindowContext)
 }
 
-export function AirshipRoot({ meta, component: Component, id }: AirshipAppOptions): JSX.Element {
+export function XTronRoot({ meta, component: Component, id }: XTronAppOptions): JSX.Element {
   useTheme()
   const [docTitle, setDocTitle] = useState<string | null>(null)
   const [titlebarSlot, setTitlebarSlot] = useState<HTMLDivElement | null>(null)
@@ -195,8 +195,8 @@ function publishTheme(snapshot: ThemeSnapshot): void {
   for (const fn of [...themeSubscribers]) fn(snapshot)
 }
 
-function settingsBridge(): AirshipBridge | undefined {
-  return typeof window !== 'undefined' ? window.airship : undefined
+function settingsBridge(): XTronBridge | undefined {
+  return typeof window !== 'undefined' ? window.xtron : undefined
 }
 
 function persistSetting(key: string, value: unknown): void {
