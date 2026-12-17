@@ -6,6 +6,7 @@ import { join } from 'node:path'
  *
  *   ~/.airship/
  *     runtime/                       the shared runtime install (Airship Runtime.exe)
+ *     runtime.json                   the running runtime's version marker ({ "version": "..." })
  *     apps/<id>/                     the installed app directory (laid down by the app installer)
  *     data/<id>/                     the app's userData (settings, browser profile, its files)
  *     icons/<id>.ico                 the taskbar icon handed to the shell

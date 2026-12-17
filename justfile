@@ -12,6 +12,9 @@
 #   just build-runtime    打 runtime 安装包并自检
 #   just app-installer <id>  裹那一应用的每用户安装器
 #   just installers       全部应用的安装器
+#   just release-payload  runtime 包 + 全部应用 → 安装包、release/zips 与 tap payload
+#   just merge-tap <dir>  把 release/tap-payload 合并进一个 tap 仓库检出
+#   just publish-missing  只把 npm 上还没有的版本推上去
 #   just check            提交前一轮（类型 + 单测）
 
 set shell := ["C:/Program Files/Git/bin/bash.exe", "-cu"]
@@ -37,6 +40,10 @@ build-libs:
 publish: build-libs
     cd src/shared/contract && pnpm publish --no-git-checks
     cd src/cli && pnpm publish --no-git-checks
+
+# 只把 npm 上还没有的版本推上去（contract → cli；发布 workflow 重复跑安全）
+publish-missing: build-libs
+    node code/publish-missing.mjs
 
 # 构建各应用到 dist-apps/<id>/：每个 src/apps/<id> 是显式 Electron 项目，交给 @airship/cli build
 build-apps: clean-apps build-libs
@@ -103,6 +110,15 @@ build: clean build-runtime installers
 
 verify-installer:
     node code/verify-installer.mjs
+
+# 发布载荷：runtime 包 + 全部应用构建 → release/ 里的安装包、应用 zip 与 tap payload（tap-payload/）
+release-payload: build-runtime build-apps
+    node code/make-release.mjs runtime-entry
+    node code/make-release.mjs apps-payload
+
+# 把 release/tap-payload 合并进一个 tap 仓库检出（apps.json 数组按 id 合并，runtime.json 覆盖，icons 复制）
+merge-tap dir:
+    node code/make-release.mjs merge-tap --tap "{{dir}}" --payload release/tap-payload
 
 # 产一个应用的安装器：just app-installer airship-hello
 app-installer id: build-libs

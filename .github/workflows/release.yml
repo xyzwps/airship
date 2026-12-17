@@ -1,0 +1,130 @@
+name: release
+
+# Manual release: publish the npm base packages if their version is new, build the runtime
+# installer + every app, publish per-artifact GitHub Releases (skipping tags that already
+# exist), and merge the entries into the tap repository.
+#
+# Secrets:
+#   NPM_TOKEN      npmjs automation token for @airship/contract + @airship/cli
+#   TAP_PUSH_TOKEN PAT with contents:write on xyzwps/airship-tap
+#
+# Release tags (never overwritten; a re-run skips the ones that exist):
+#   runtime-v<version>        airship-runtime-Setup-<version>-x64.exe (+ .sha256)
+#   app-<id>-v<version>       <id>-<version>.zip (+ .sha256); airship-shop also ships its
+#                             NSIS bootstrap installer airship-shop-Setup-<version>.exe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Publish npm packages not yet on the registry
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "NPM_TOKEN secret is missing" >&2
+            exit 1
+          fi
+          echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" >> "$HOME/.npmrc"
+          just publish-missing
+
+      - name: Build runtime + apps and assemble the release payload
+        shell: bash
+        run: just release-payload
+
+      - name: Build the Airship Shop bootstrap installer
+        shell: bash
+        run: just app-installer airship-shop
+
+      - name: Publish GitHub Releases (skip existing tags)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          runtime_version=$(node -p "require('./src/runtime/package.json').version")
+          runtime_tag="runtime-v${runtime_version}"
+          if gh release view "$runtime_tag" >/dev/null 2>&1; then
+            echo "skip $runtime_tag: release already exists"
+          else
+            gh release create "$runtime_tag" --draft \
+              --title "Airship Runtime v${runtime_version}" \
+              --notes "Airship Runtime ${runtime_version}"
+            gh release upload "$runtime_tag" \
+              "release/airship-runtime-Setup-${runtime_version}-x64.exe" \
+              "release/airship-runtime-Setup-${runtime_version}-x64.exe.sha256"
+            gh release edit "$runtime_tag" --draft=false
+          fi
+
+          for dir in dist-apps/*/; do
+            id=$(basename "$dir")
+            version=$(node -p "require('./dist-apps/${id}/airship.json').version")
+            tag="app-${id}-v${version}"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "skip $tag: release already exists"
+              continue
+            fi
+            gh release create "$tag" --draft \
+              --title "${id} v${version}" \
+              --notes "airship app ${id} ${version}"
+            assets=("release/zips/${id}-${version}.zip" "release/zips/${id}-${version}.zip.sha256")
+            if [ "$id" = "airship-shop" ]; then
+              assets+=(
+                "release/apps/airship-shop-Setup-${version}.exe"
+                "release/apps/airship-shop-Setup-${version}.exe.sha256"
+              )
+            fi
+            gh release upload "$tag" "${assets[@]}"
+            gh release edit "$tag" --draft=false
+          done
+
+      - name: Update the tap repository
+        shell: bash
+        env:
+          TAP_PUSH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TAP_PUSH_TOKEN:-}" ]; then
+            echo "TAP_PUSH_TOKEN secret is missing" >&2
+            exit 1
+          fi
+          rm -rf ../airship-tap
+          git clone "https://x-access-token:${TAP_PUSH_TOKEN}@github.com/xyzwps/airship-tap.git" ../airship-tap
+          just merge-tap ../airship-tap
+          cd ../airship-tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "tap is already up to date"
+          else
+            git commit -m "Update tap: runtime + apps $(date -u +%Y-%m-%d)"
+            git push
+          fi

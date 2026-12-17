@@ -10,6 +10,10 @@ airship（0.5 模型）是一个**共享 Electron 运行时**加一套**构建�
 - 装一次 runtime（也是 Electron），双击应用快捷方式时由它从已安装的应用目录加载：校验清单、把 `userData`
   指到每个应用自己的数据目录、补上 Windows 任务栏身份，然后把应用自己的 main 入口 import 进来。
 - 没有 SDK、没有桥、没有宿主 DOM、没有 preload 注入、没有单实例转发；一个应用一次启动，一个应用一棵进程树。
+- **软件源是一个 git 仓库（tap）**：`apps.json`（应用数组）+ `runtime.json` + `icons/`，默认
+  `git@github.com:xyzwps/airship-tap.git`（可换成任意镜像 git 地址）。**Airship Shop**（`src/apps/airship-shop`）
+  读 tap，负责安装 / 升级 / 卸载 / 启动应用、自升级与 runtime 升级；发布工具生成 tap 条目，GitHub Actions
+  负责出包、发 npm、建 Release 并更新 tap。
 
 这里只写"不照做就会做错"的事；架构理由见 [docs/architecture.md](docs/architecture.md)。
 
@@ -40,6 +44,9 @@ just installers        全部应用的安装器
 just build             clean → build-runtime → installers
 just verify-installer  出包自检
 just publish           contract → cli 依次发 npm（先 build-libs）
+just publish-missing   只把 npm 上还没有的版本推上去（发布 workflow 用，重复跑安全）
+just release-payload   build-runtime + build-apps → release/zips 与 release/tap-payload（tap 载荷）
+just merge-tap <dir>   把 release/tap-payload 合并进一个 tap 仓库检出
 just site              本地预览官网（src/websites）
 ```
 
@@ -62,10 +69,12 @@ src/cli              @airship/cli       build（构建 React 应用并 stage 可
 src/runtime          @airship/runtime   共享运行时：启动器（读清单 → 数据目录 → 身份 → import 应用 main）
 src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @airship/cli / 依赖与 build、start 脚本）
                     纯 JS 应用（airship-hello）源码就是可运行目录；React 应用由 @airship/cli build 构建到 dist/ 再 stage
+                    airship-shop 是 tap 客户端（后端在 utilityProcess 里：git 同步 tap、下载校验、装卸/升级/启动）
 ```
 
-- **判据只有 contract 一份**：构建侧与运行侧调用同一批函数（`manifestProblems` / `sourceAppProblems` /
-  `isInsideAppPath`），不再"两侧各写一遍、用例钉相等"。
+- **判据只有 contract 一份**：构建侧与运行侧、发布脚本与 shop 调用同一批函数（`manifestProblems` /
+  `sourceAppProblems` / `isInsideAppPath` / `tapAppsProblems` / `tapRuntimeProblems` / `tapEntryMatchProblems` /
+  `compareVersions`），不再"两侧各写一遍、用例钉相等"。
 - runtime **不认识任何具体应用**，应用不依赖 runtime；runtime 不 import 应用。
 - contract 与 cli 在 npm 发布线上（`@airship/cli` 的 bin 叫 `airship`）；runtime 是私有包，不进 npm。
 - 版本号的规矩见 [docs/version.md](docs/version.md)：根 `package.json` 与 `src/runtime/package.json` 同步；
@@ -111,6 +120,28 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @ai
 （或 `import.meta.url`），不要用 `app.getAppPath()`。`--shot <png>` 会在第一个窗口加载完成后延迟 1.5s
 截一帧并退出（只给 `just shot` / 验证用）。真机启动没有单实例转发、没有确认闸门。
 
+## 软件源（tap）与 Airship Shop
+
+- tap 仓库布局：`apps.json`（数组，条目字段 `id`/`name`/`description?`/`version`/`platforms?`/`icon?`/`url`/`sha256`/`size`）、
+  `runtime.json`（`version`/`url`/`sha256`/`size`）、`icons/<id>.ico`；形状判据在 contract 的 `tapRules.ts`。
+- 应用资产是**构建目录打成的 zip**，解压后应用目录就是归档根（含 `airship.json` 与 `package.json`）；
+  runtime 资产是 NSIS 安装器。发布 URL 约定为 `https://github.com/<repo>/releases/download/<tag>/<file>`，
+  tag 为 `app-<id>-v<version>` 与 `runtime-v<version>`（已存在的 release 永不覆盖）。
+- shop 后端：`tap:load`（浅克隆/同步 tap 到 `data/airship-shop/cache/tap`，失败时保留旧副本并给 warning）、
+  `inventory:list`（扫 `apps/*/airship.json` 与 `runtime.json` 版本标记）、`app:install`（下载 → 校验
+  size/sha256 → staging 解压带 zip-slip 防护 → 校验清单与条目匹配 → 原子换入 `apps/<id>` → 快捷方式 +
+  HKCU 卸载项）、`app:uninstall`（删应用目录/快捷方式/注册表/`icons/<id>.ico`，保留 `data/<id>`）、
+  `app:launch`（detached 起 `runtime/Airship Runtime.exe "<appDir>"`）、`runtime:upgrade`（下载校验安装器，
+  写 detached PowerShell helper：等 shop 进程退出 → `/S` 静默安装 → 重新拉起 shop）。
+- **自升级**走 detached PowerShell helper：等 shop 进程退出后交换 `apps/airship-shop` 并重启；只有 shop 确实从
+  已安装目录启动时才允许。helper 日志在 `data/airship-shop/cache/*.log`；staging 在 `~\.airship\staging\`。
+- 快捷方式与 HKCU 卸载项口径与 CLI 的 NSIS 应用安装器一致：桌面 + 开始菜单 `.lnk` 指向
+  `runtime\Airship Runtime.exe` 并带 `"<appDir>"` 参数（有 `icon.ico` 时作图标），注册表键
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\airship-<id>`。PowerShell 一律把参数写成 JSON
+  spec 文件再 `-File`，不做字符串拼接。
+- 自升级与 runtime 升级的静默安装流程需要在真机验证（本机不要替使用者跑安装器；验证用临时 `AIRSHIP_HOME`
+  与临时 `USERPROFILE`/`APPDATA`）。
+
 ## 出包
 
 - `just build-runtime`：清 `release/` → 编译 → electron-builder NSIS → 自检并写 `.sha256`。安装包是**纯
@@ -121,6 +152,18 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @ai
   `Airship Runtime.exe "<安装目录>"`，有 `icon.ico` 时带上）。
   需要 machine 上有 electron-builder 缓存的 makensis（第一次先跑过 `just build-runtime`）。
 - 应用卸载只删应用目录与快捷方式，**`~\.airship\data\<id>` 保留**。
+- `just release-payload`：`build-runtime` + `build-apps` 之后，`code/make-release.mjs runtime-entry` 写
+  `release/tap-payload/runtime.json`，`code/make-release.mjs apps-payload` 为每个 `dist-apps/<id>/` 打
+  `release/zips/<id>-<version>.zip`（+ `.sha256`），并写 `release/tap-payload/apps.json` 与 `icons/`。
+  `just merge-tap <tap-checkout>` 把 payload 合并进 tap 检出（`apps.json` 按 id 合并，`runtime.json` 覆盖，
+  icons 复制）——不直接推远端。
+- `.github/workflows/release.yml`（手工 `workflow_dispatch`）：`just publish-missing`（contract → cli，版本已在
+  npm 就跳过）→ `just release-payload` → `just app-installer airship-shop` → 用 `gh` 建 GitHub Release
+  （draft → upload → publish；已存在 tag 跳过）→ 克隆 tap、`just merge-tap`、commit push。需要仓库 secrets：
+  `NPM_TOKEN`（npm 自动化 token）与 `TAP_PUSH_TOKEN`（对 airship-tap 有 contents:write 的 PAT）。
+  建议在仓库设置里开启 Immutable Releases，锁死已发布资产。
+- `just publish-missing` 与 `just publish` 都按 npm registry 发；本地 `.npmrc` 指向私服时不要指望它直接发到
+  npmjs，CI 里由 workflow 写 `~/.npmrc` 的 npmjs authToken。
 
 ## 本机事实
 
@@ -129,7 +172,7 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @ai
 - Electron / electron-builder 二进制走 npmmirror：机器本地 `.npmrc`（个人配置，不入库）里配了
   `electron_mirror` 与 `electron_builder_binaries_mirror`。registry 不在仓库里写死。
 - 图标准则是**存进仓库的文件**，仓里没有转图标脚本；改了源图要自己在外部工具里重出多尺寸 `.ico`。
-- 落点只有一棵树：`~\.airship`（`runtime\`、`apps\<id>\`、`data\<id>\`、`icons\`、`logs\`），真源是
-  `src/runtime/main/paths.ts` 的 `airshipHome()`，`AIRSHIP_HOME` 可换家。
+- 落点只有一棵树：`~\.airship`（`runtime\`、`apps\<id>\`、`data\<id>\`、`icons\`、`staging\`、`logs\`、
+  `runtime.json` 版本标记），真源是 `src/runtime/main/paths.ts` 的 `airshipHome()`，`AIRSHIP_HOME` 可换家。
 - `src/runtime/out/`、`dist-apps/`、`release/`、`shots/` 都不入库，根目录保持干净。
 - 旧官网 `src/websites/` 与 `docs/` 里未改写的旧内容属于 0.4 时代，别拿它当 0.5 的契约。

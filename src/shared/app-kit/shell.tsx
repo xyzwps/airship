@@ -160,9 +160,11 @@ export interface AppShellProps {
   onSettingsOpenChange: (open: boolean) => void
   /** The app version to print; left out, the shell asks the preload paths bridge. */
   version?: string
+  /** App-specific rows rendered under the shell's language/theme group inside the settings view. */
+  settingsExtra?: ReactNode
 }
 
-export function AppShell({ children, settingsOpen, onSettingsOpenChange, version }: AppShellProps): JSX.Element {
+export function AppShell({ children, settingsOpen, onSettingsOpenChange, version, settingsExtra }: AppShellProps): JSX.Element {
   const { lang, mode: langMode, setMode: setLangMode } = useLang()
   const { mode: themeMode, setMode: setThemeMode } = useTheme()
   const chrome = useAppWindow()
@@ -284,6 +286,7 @@ export function AppShell({ children, settingsOpen, onSettingsOpenChange, version
                 <SettingsMeta testId="app-version">{say('version', { version: shownVersion })}</SettingsMeta>
               )}
             </SettingsGroup>
+            {settingsExtra}
           </div>
         </DialogContent>
       </Dialog>

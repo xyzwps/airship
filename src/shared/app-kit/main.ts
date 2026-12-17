@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, utilityProcess, type UtilityProcess } from 'electron'
+import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppMeta, ShellEvent } from './index.tsx'
@@ -102,6 +103,48 @@ function createBackend(options: { dataDir: string; cacheDir: string; sendEvent: 
           event?: boolean
           method?: unknown
           payload?: unknown
+          detach?: { id?: unknown; script?: unknown; spec?: unknown }
+        }
+        if (msg.detach !== undefined && msg.detach !== null) {
+          const id = msg.detach.id
+          const script = msg.detach.script
+          const spec = msg.detach.spec
+          if (typeof id !== 'number' || typeof script !== 'string' || typeof spec !== 'string') return
+          let replied = false
+          const reply = (ok: boolean, error?: string): void => {
+            if (replied) return
+            replied = true
+            try {
+              proc.postMessage({ detachAck: id, ok, error })
+            } catch {
+              /* backend already gone */
+            }
+          }
+          try {
+            mkdirSync(options.cacheDir, { recursive: true })
+            // A plain detached PowerShell exits immediately on Windows (DETACHED_PROCESS) and a direct
+            // child is killed with the app, so route through `cmd /c start /b`; paths go via env vars.
+            const launcher = join(options.cacheDir, 'detach-launch.cmd')
+            writeFileSync(
+              launcher,
+              '@echo off\r\nstart "" /b powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%AIRSHIP_DETACH_SCRIPT%" "%AIRSHIP_DETACH_SPEC%"\r\n',
+              'ascii'
+            )
+            const helper = spawn('cmd.exe', ['/d', '/c', launcher], {
+              detached: false,
+              stdio: 'ignore',
+              windowsHide: true,
+              env: { ...process.env, AIRSHIP_DETACH_SCRIPT: script, AIRSHIP_DETACH_SPEC: spec }
+            })
+            helper.once('error', (err) => reply(false, err.message))
+            helper.once('spawn', () => {
+              helper.unref()
+              reply(true)
+            })
+          } catch (err) {
+            reply(false, err instanceof Error ? err.message : String(err))
+          }
+          return
         }
         if (!ready) {
           if (msg.ready === true) {
@@ -154,10 +197,11 @@ function createBackend(options: { dataDir: string; cacheDir: string; sendEvent: 
     if (!live) throw new Error('backend process is not running')
     const id = ++seq
     return new Promise<unknown>((resolve, reject) => {
+      // downloads and installs run through the backend; leave room for slow networks
       const timer = setTimeout(() => {
         pending.delete(id)
         reject(new Error(`backend call timed out: ${method}`))
-      }, 120_000)
+      }, 10 * 60_000)
       pending.set(id, {
         method,
         resolve: (value) => {

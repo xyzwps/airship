@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { platformIdOf, platformIssue } from '@airship/contract'
 import { readAppManifest, resolveMainEntry, syncTaskbarIcon } from './app'
 import { appDataDir } from './paths'
+import { recordRuntimeVersion } from './runtimeInfo'
 import { applyTaskbarIdentity } from './taskbar'
 
 /**
@@ -114,6 +115,7 @@ async function boot(): Promise<void> {
 
   // Before ready: app identity and the per-app data directory (a standard app reads app.getPath('userData'))
   app.setName(manifest.name)
+  recordRuntimeVersion(app.getVersion())
   const dataDir = appDataDir(manifest.id)
   mkdirSync(dataDir, { recursive: true })
   app.setPath('userData', dataDir)

@@ -114,14 +114,44 @@ One tree, `airshipHome()` = `AIRSHIP_HOME` or `~/.airship` (source: `src/runtime
 ```
 ~/.airship/
   runtime/            installed runtime (installer.nsh)
-  apps/<id>/          installed app directory (installer lays down the built files, including airship.json and icon.ico)
+  runtime.json        marker written by the runtime at boot: { "version": "<app.getVersion()>" }
+  apps/<id>/          installed app directory (installer/shop lays down the built files, including airship.json and icon.ico)
   data/<id>/          app userData (settings, cookies, caches, app files)
   icons/<id>.ico      flattened taskbar icon (only when the app carries icon.ico)
+  staging/            shop download/install scratch space (app zips, runtime installer, self-update ready dir)
   logs/
 ```
 
 Testing and screenshots should set `AIRSHIP_HOME` to a separate directory so verification never touches daily
 data.
+
+## Tap and Airship Shop
+
+The tap is a git repository (default `git@github.com:xyzwps/airship-tap.git`; any mirror is just a different git
+address) holding `apps.json` (JSON array of app entries: `id`, `name`, `description?`, `version`, `platforms?`,
+`icon?`, `url`, `sha256`, `size`), `runtime.json` (`version`, `url`, `sha256`, `size`) and `icons/<id>.ico`.
+`@airship/contract` owns the shapes (`tapAppsProblems`, `tapRuntimeProblems`, `tapEntryMatchProblems`,
+`compareVersions`), called by both the release tooling and the shop. App assets are zip archives of the built app
+directory at the archive root; the runtime asset is the NSIS installer.
+
+`src/apps/airship-shop` is the client. Its backend (`backend.ts` → `backendCore.ts` + `tapOps.ts` +
+`storeOps.ts` + `windowsOps.ts` + `download.ts`) shallow-clones/syncs the tap into the app's cache directory and
+provides:
+
+- **Install / upgrade**: download the entry's zip, verify size + SHA-256, extract into `staging/` with a zip-slip
+  guard, validate `airship.json` against the entry (`manifestProblems` + `tapEntryMatchProblems`) and the
+  `package.json` main entry, then swap into `apps/<id>/` (old dir renamed aside, removed after success). Desktop
+  and Start Menu shortcuts (target `runtime/Airship Runtime.exe` with the app dir argument, app `icon.ico` when
+  present) and the HKCU uninstall key `airship-<id>` mirror what the CLI NSIS app installer writes.
+- **Uninstall**: removes the app directory, shortcuts, HKCU key and cached `icons/<id>.ico`; `data/<id>` is kept.
+- **Launch**: starts `runtime/Airship Runtime.exe "<appDir>"` detached.
+- **Self-update**: the same download/validate flow stages the new shop directory, then a detached PowerShell
+  helper waits for the shop's processes to exit, swaps the directories and restarts the runtime on the new shop.
+- **Runtime upgrade**: downloads + verifies the runtime installer from `runtime.json`, then a detached PowerShell
+  helper waits for the shop to exit, runs the installer silently (`/S`) and reopens the shop via
+  `runtime/Airship Runtime.exe`. Progress and errors are logged in `data/airship-shop/cache/*.log`.
+
+The shop's own first install is the NSIS `airship-shop-Setup-<version>.exe` published next to its zip.
 
 ## Installers and distribution
 
@@ -134,6 +164,14 @@ data.
   clears the install directory first so stale files from older builds do not linger. Uninstall leaves
   `data/<id>` alone.
 - No code signing yet, so the first run is stopped once by SmartScreen.
+- Tap releases (`.github/workflows/release.yml`, manual `workflow_dispatch`): publishes `@airship/contract` and
+  `@airship/cli` to npm when their version is not on the registry yet (`just publish-missing`), builds the runtime
+  and all apps (`just release-payload`), creates GitHub Releases tagged `runtime-v<version>` and
+  `app-<id>-v<version>` (assets: the runtime installer, each app's `<id>-<version>.zip` + `.sha256`, plus the
+  shop's NSIS setup; existing tags are skipped and never overwritten), then merges `release/tap-payload/` into
+  the tap repository with `just merge-tap <checkout>` and pushes it with the `TAP_PUSH_TOKEN` PAT. Secrets:
+  `NPM_TOKEN`, `TAP_PUSH_TOKEN`. GitHub Immutable Releases should be enabled on the repository so published
+  release assets cannot be replaced.
 
 ## Screenshot mode
 
