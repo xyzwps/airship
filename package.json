@@ -1,6 +1,6 @@
 {
   "name": "airship",
-  "version": "0.5.0-snapshot",
+  "version": "0.5.0-rc1",
   "private": true,
   "description": "飞船 —— Airship Runtime 与构建工具：把标准 Electron 应用装进共享运行时",
   "author": "xyzwps",

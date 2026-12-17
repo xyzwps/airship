@@ -1,6 +1,6 @@
 {
   "name": "@airship/cli",
-  "version": "0.5.0-snapshot",
+  "version": "0.5.0-rc1",
   "description": "airship app builder: build a standard Electron app into an installable app directory and wrap it into a per-user installer",
   "license": "MIT",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@airship/contract",
-  "version": "0.5.0-snapshot",
+  "version": "0.5.0-rc1",
   "description": "The airship app contract: manifest shape and app directory rules shared by the builder and the runtime",
   "license": "MIT",
   "type": "module",
