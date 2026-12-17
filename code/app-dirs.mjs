@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * The app roster: a directory under src/apps is an app when it holds a package.json
- * whose name can be an airship id. Both packing and installer-making read this one list
- * so the packages and installers in one build always come from the same batch.
+ * whose name can be an airship id. Both building and installer-making read this one list
+ * so the built apps and installers in one build always come from the same batch.
  *
  * Each app is an explicit Electron project: its own package.json (electron, @airship/cli,
  * app-kit and app dependencies, main, build/start scripts); `@airship/cli build` builds
- * and packs it, and this roster drives the installer batch.
+ * and stages it, and this roster drives the installer batch.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'

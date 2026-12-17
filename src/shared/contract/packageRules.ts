@@ -1,22 +1,19 @@
 /**
- * Shape rules for an airship package (0.5 model).
+ * Shape rules for an airship app (0.5 model).
  *
- * An airship app is a standard Electron app: the package is a zip of a runnable app
- * directory (the thing `electron <dir>` launches) plus one small `airship.json` at the
- * archive root. The packer and the runtime both call the same functions here — there is
- * one implementation of "what a package looks like", never two copies pinned by tests.
+ * An airship app is a standard Electron app directory (the thing `electron <dir>`
+ * launches) with one small `airship.json` manifest at its root, projected at build
+ * time. The builder and the runtime both call the same functions here — there is
+ * one implementation of "what an app looks like", never two copies pinned by tests.
  */
 
-/** Archive file suffix: `<id>` + this */
-export const PACKAGE_SUFFIX = '.airship'
-
-/** Archive-root manifest projected by the packer (never written by the app itself) */
+/** App-directory-root manifest projected by the builder (never written by the source app itself) */
 export const MANIFEST_NAME = 'airship.json'
 
-/** The one package-format version the runtime recognizes */
+/** The one manifest-format version the runtime recognizes */
 export const SCHEMA_VERSION = 1
 
-/** Optional multi-size Windows shell icon at the app directory / archive root (taskbar / shortcut) */
+/** Optional multi-size Windows shell icon at the app directory root (taskbar / shortcut) */
 export const WINDOWS_ICON_NAME = 'icon.ico'
 
 /** The one and only shape of an app id; it is the app's package.json name */
@@ -47,24 +44,23 @@ export const ALLOWED_KEYS = ['schemaVersion', 'id', 'name', 'version', 'platform
 /** Shown when the app id (package.json name) fails the shape check */
 export const badAppId = (id: string): string =>
   `package.json name "${id}" cannot be the app id: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only ` +
-  `(the id doubles as the archive name, the data directory name and the taskbar identity)`
+  `(the id doubles as the installed directory name, the data directory name and the taskbar identity)`
 
-/** The package fails the shape check: every reason listed, none swallowed */
-export const packageRejected = (name: string, reasons: readonly string[]): string =>
-  `This package cannot run: ${name}\n${reasons.map((r) => '  · ' + r).join('\n')}`
+/** The app fails the shape check: every reason listed, none swallowed */
+export const manifestRejected = (name: string, reasons: readonly string[]): string =>
+  `This app cannot run: ${name}\n${reasons.map((r) => '  · ' + r).join('\n')}`
 
 /**
- * Is this a path inside the package? No leading slash, no `..` segment, none of the
- * characters that carry meaning in Windows names or URLs. The archive is extracted onto
- * disk under a per-app directory — an escaping entry must be refused, never written.
+ * Is this a path inside the app directory? No leading slash, no `..` segment, none of the
+ * characters that carry meaning in Windows names or URLs.
  */
-export function isInsidePackagePath(value: string): boolean {
+export function isInsideAppPath(value: string): boolean {
   if (value === '' || value.startsWith('/') || value.startsWith('\\')) return false
   if (/[<>:"|?*%#]/.test(value)) return false
   return !value.split(/[\\/]/).includes('..')
 }
 
-/** Normalize a package.json `main` style relative path for entry-table lookup */
+/** Normalize a package.json `main` style relative path for entry lookup */
 export function normalizeEntryPath(value: string): string {
   return value.replace(/\\/g, '/').replace(/^\.\//, '')
 }
@@ -80,7 +76,7 @@ export function platformIssue(
   return `${meta.name} cannot run on this machine: it is only available on ${wanted.join(' / ')}; this machine is ${current}`
 }
 
-/** Shape check for the archive manifest (what the runtime reads at launch) */
+/** Shape check for the app-root manifest (what the runtime reads at launch) */
 export function manifestProblems(manifest: unknown, at = ''): string[] {
   const p = at ? `${at}: ` : ''
   if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) {
@@ -96,7 +92,7 @@ export function manifestProblems(manifest: unknown, at = ''): string[] {
   if (m.schemaVersion !== SCHEMA_VERSION) {
     out.push(
       `${p}manifest schemaVersion: only ${SCHEMA_VERSION} is recognized, got ${JSON.stringify(m.schemaVersion)} ` +
-        `(repack the app with a matching packer instead of forcing the package)`
+        `(rebuild the app with a matching airship cli instead of forcing the app)`
     )
   }
   if (typeof m.id !== 'string' || m.id === '') {
@@ -130,12 +126,13 @@ export interface SourceAppResult {
 }
 
 /**
- * Shape check for the packer's input: a runnable Electron app directory.
+ * Shape check for the builder's input: a runnable Electron app directory.
  *
  * Facts come from the app's own `package.json`: id = `name`, display name = `productName`
  * (fallback `name`), version = `version`, entry = `main` (default `index.js`). The only
  * airship-specific input is an optional `airship.json` in the app directory carrying
- * `platforms`; the archive-root manifest is projected from both by the packer.
+ * `platforms`; the manifest at the built app directory root is projected from both by
+ * the builder.
  */
 export function sourceAppProblems(input: {
   packageJson: unknown
@@ -174,7 +171,7 @@ export function sourceAppProblems(input: {
 
   const rawMain = typeof p.main === 'string' && p.main.trim() !== '' ? p.main : 'index.js'
   const main = normalizeEntryPath(rawMain)
-  if (!isInsidePackagePath(main)) {
+  if (!isInsideAppPath(main)) {
     problems.push(`package.json main "${rawMain}" is not a path inside the app directory`)
   } else if (input.entries && !input.entries.includes(main)) {
     problems.push(`package.json main "${rawMain}" points at ${main}, which is not in the app directory`)

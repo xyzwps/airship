@@ -5,7 +5,7 @@ import type { AppMeta } from '@airship/app-kit'
  * S3: the UI for object storage.
  *
  * Everything network- and disk-related lives in the backend process that ships
- * inside the package (`backend.ts`, the archive convention): the window makes no
+ * in the app directory (`backend.ts`, bundled to the app root): the window makes no
  * requests and touches no disk, so since 2026-11-24 this manifest no longer
  * carries the `net` and fs bits — that whole family retired together with its
  * CSP tier and same-origin exemption (see the closing notes in app-model.md and bridge.md).

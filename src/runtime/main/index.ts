@@ -2,43 +2,46 @@ import { app, dialog } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { PACKAGE_SUFFIX, platformIdOf, platformIssue } from '@airship/contract'
-import { ensureExtracted, extractTaskbarIcon, readArchiveManifest, resolveMainEntry } from './archive'
+import { platformIdOf, platformIssue } from '@airship/contract'
+import { readAppManifest, resolveMainEntry, syncTaskbarIcon } from './app'
 import { appDataDir } from './paths'
 import { applyTaskbarIdentity } from './taskbar'
 
 /**
  * The Airship Runtime main process (0.5 model).
  *
- * The runtime is a shared Electron install plus a thin launcher. A package is a standard
- * Electron app: the runtime only
- *   1. validates the archive-root manifest and the platform gate,
+ * The runtime is a shared Electron install plus a thin launcher. An app is an installed
+ * standard Electron app directory: the runtime only
+ *   1. reads and validates the app-root `airship.json` and the platform gate,
  *   2. sets the app name and points `userData` at `~/.airship/data/<id>`,
- *   3. extracts the app directory to `~/.airship/apps/<id>/app` (reused until the archive changes),
+ *   3. flattens an optional `icon.ico` into `~/.airship/icons/<id>.ico`,
  *   4. hooks per-window taskbar identity (and an optional --shot capture),
- *   5. loads the app's own main process entry from the extracted directory.
+ *   5. loads the app's own main process entry from the app directory.
  *
- * There is no bridge, no host DOM, no preload, no theme/i18n layer — the app is a plain
- * Electron app with its own main/preload/renderer and its own window chrome. One package
- * per launch, one process tree per app.
+ * There is no archive, no extraction, no bridge, no host DOM, no preload, no theme/i18n
+ * layer — the app is a plain Electron app with its own main/preload/renderer and its own
+ * window chrome. One app per launch, one process tree per app.
  */
 
-const USAGE = `Airship Runtime: run one airship package
+const USAGE = `Airship Runtime: run one airship app
 
-  Airship Runtime.exe <app-id>.airship
+  Airship Runtime.exe <app-dir>
 
 Install the runtime once; each app is installed by its own installer and opened by its shortcut.`
 
-function parseArgv(argv: readonly string[]): {
-  archives: string[]
+function parseArgv(
+  argv: readonly string[],
+  packaged: boolean
+): {
+  appDir: string | null
   shotPath: string | null
   appArgs: string[]
 } {
-  const args = argv.slice(1)
-  const archives: string[] = []
+  // In dev (`electron src/runtime <app-dir>`), argv[1] is the runtime directory segment, not an app arg
+  const args = argv.slice(packaged ? 1 : 2)
+  let appDir: string | null = null
   const appArgs: string[] = []
   let shotPath: string | null = null
-  let seenArchive = false
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i] as string
     if (a === '--shot') {
@@ -49,16 +52,13 @@ function parseArgv(argv: readonly string[]): {
       }
       continue
     }
-    if (!a.startsWith('-') && a.toLowerCase().endsWith(PACKAGE_SUFFIX)) {
-      archives.push(a)
-      seenArchive = true
+    if (appDir === null) {
+      if (!a.startsWith('-')) appDir = a
       continue
     }
-    // `electron src/runtime <archive>` in dev: the leading runtime directory segment is not an app arg
-    if (!seenArchive && !a.startsWith('-')) continue
     appArgs.push(a)
   }
-  return { archives, shotPath, appArgs }
+  return { appDir, shotPath, appArgs }
 }
 
 function fatal(message: string): void {
@@ -95,20 +95,15 @@ function installShotHook(shotPath: string): void {
 }
 
 async function boot(): Promise<void> {
-  const { archives, shotPath, appArgs } = parseArgv(process.argv)
-  if (archives.length === 0) {
+  const { appDir: appDirArg, shotPath, appArgs } = parseArgv(process.argv, app.isPackaged)
+  if (appDirArg === null) {
     console.log(USAGE)
     app.exit(1)
     return
   }
-  if (archives.length > 1) {
-    throw new Error(
-      `one airship package per launch: got ${archives.length} (${archives.join(', ')}) — each package is its own Electron app and runs in its own process`
-    )
-  }
-  const archivePath = resolve(process.cwd(), archives[0] as string)
-  const loaded = readArchiveManifest(archivePath)
-  const manifest = loaded.manifest
+  const appDir = resolve(process.cwd(), appDirArg)
+  const runtimeDir = app.isPackaged ? null : process.argv[1] ? resolve(process.argv[1]) : null
+  const { manifest } = readAppManifest(appDir)
 
   const current = platformIdOf(process.platform)
   const issue = platformIssue(manifest, current)
@@ -123,12 +118,11 @@ async function boot(): Promise<void> {
   mkdirSync(dataDir, { recursive: true })
   app.setPath('userData', dataDir)
 
-  const unpacked = ensureExtracted(archivePath, loaded)
-  const iconPath = extractTaskbarIcon(loaded)
+  const iconPath = syncTaskbarIcon(appDir, manifest)
 
-  const appPkgFile = join(unpacked, 'package.json')
+  const appPkgFile = join(appDir, 'package.json')
   if (!existsSync(appPkgFile)) {
-    throw new Error('the extracted app has no package.json: the package root is not a runnable Electron app')
+    throw new Error('the app directory has no package.json: it is not a runnable Electron app')
   }
   let appPkg: unknown
   try {
@@ -136,14 +130,14 @@ async function boot(): Promise<void> {
   } catch (e) {
     throw new Error(`the app's package.json failed to parse: ${e instanceof Error ? e.message : String(e)}`)
   }
-  const mainPath = resolveMainEntry(unpacked, appPkg)
+  const mainPath = resolveMainEntry(appDir, appPkg)
 
   // present standard app argv: [execPath, ...args that were meant for the app]
   process.argv = [process.argv[0] as string, ...appArgs]
   if (process.platform === 'win32') app.setAppUserModelId(`dev.xyzwp.airship.${manifest.id}`)
 
   app.on('browser-window-created', (_event, window) => {
-    applyTaskbarIdentity(window, { id: manifest.id, name: manifest.name, archivePath, iconPath })
+    applyTaskbarIdentity(window, { id: manifest.id, name: manifest.name, appDir, iconPath, runtimeDir })
   })
   if (shotPath) installShotHook(shotPath)
 

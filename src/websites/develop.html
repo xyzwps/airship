@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tutorial · Pack your Electron app</title>
-    <meta name="description" content="Build a standard Electron app, pack it into an .airship package with one CLI, and wrap it in a per-user installer." />
+    <title>Tutorial · Build your Electron app</title>
+    <meta name="description" content="Build a standard Electron app, stage it as an installable directory with one CLI, and wrap it in a per-user installer." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
@@ -37,7 +37,7 @@
           <a href="#prep">Before you start</a>
           <a href="#what">What an Airship app is</a>
           <a href="#app">Step 1 · Make a runnable Electron app</a>
-          <a href="#pack">Step 2 · Pack it</a>
+          <a href="#build">Step 2 · Build it</a>
           <a href="#installer">Step 3 · Build and run the installer</a>
           <a href="#launch">Step 4 · What the runtime does at launch</a>
           <a href="#rules">Reference</a>
@@ -46,12 +46,12 @@
         <article class="doc">
           <div class="part-head" id="walk">
             <div class="part-kicker">Tutorial</div>
-            <h2>Pack your Electron app</h2>
+            <h2>Build your Electron app</h2>
           </div>
 
           <p>
-            This walkthrough builds a minimal Electron app, packs it into a <code>.airship</code> package with one CLI,
-            and wraps that package in a per-user installer. Airship does not change how you write Electron: everything
+            This walkthrough builds a minimal Electron app, stages it as an installable app directory with one CLI,
+            and wraps that directory in a per-user installer. Airship does not change how you write Electron: everything
             in the app is ordinary Electron code.
           </p>
 
@@ -81,16 +81,17 @@
             The app id is the <code>package.json</code> <code>name</code> (1–32 characters: starts with a lowercase
             letter, then lowercase letters, digits and hyphens only), so no command takes an id argument. If the app
             already puts a multi-size <code>icon.ico</code> at its directory root, Airship reuses it as-is for the
-            taskbar and shortcut icons; without one the app still packs and runs with the runtime default icon.
-            <code>airship pack</code> reads <code>package.json</code>, checks the directory, adds an archive-root
-            manifest and zips everything. It never builds your project and never edits your code.
+            taskbar and shortcut icons; without one the app still builds, installs and runs with the runtime default icon.
+            <code>airship build</code> reads <code>package.json</code>, checks the directory, copies it to
+            <code>dist-apps/&lt;id&gt;/</code> and writes the projected <code>airship.json</code> at that directory's
+            root. It never builds a plain Electron project and never edits your code.
           </p>
 
           <h2 class="sub" id="app">Step 1 · Make a runnable Electron app</h2>
           <p>
             Use whatever Electron setup you already have — electron-vite, Electron Forge, or a hand-written
             <code>main.js</code>. If your tooling builds into an output directory (such as <code>dist/</code> or
-            <code>out/</code>), run its production build first and pack that directory.
+            <code>out/</code>), run its production build first and hand that directory to <code>airship build</code>.
           </p>
           <p>For the walkthrough, here is a minimal plain-JS app:</p>
           <pre><code>my-todo/
@@ -125,23 +126,23 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })</code></pre>
           <p>
-            Before packing, check that the directory runs on its own: <code>npx electron .</code> (or your own start
+            Before building, check that the directory runs on its own: <code>npx electron .</code> (or your own start
             script) should open your window. That directory — the one <code>electron &lt;dir&gt;</code> launches — is
-            what Airship packs.
+            what Airship stages and installs.
           </p>
 
-          <h2 class="sub" id="pack">Step 2 · Pack it</h2>
-          <p>Run the packer inside the app directory:</p>
-          <pre><code>$ npx @airship/cli pack
-packed my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo.airship</code></pre>
+          <h2 class="sub" id="build">Step 2 · Build it</h2>
+          <p>Run the builder inside the app directory:</p>
+          <pre><code>$ npx @airship/cli build
+built my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo</code></pre>
           <p>
             Or pass another directory and output folder:
-            <code>npx @airship/cli pack &lt;app-dir&gt; --out dist-apps</code>. The package is written to
-            <code>&lt;out&gt;/&lt;id&gt;.airship</code>; the default output folder is <code>dist-apps</code>.
+            <code>npx @airship/cli build &lt;app-dir&gt; --out dist-apps</code>. The staged app directory is written to
+            <code>&lt;out&gt;/&lt;id&gt;</code>; the default output folder is <code>dist-apps</code>.
           </p>
           <p>
-            <code>my-todo.airship</code> is a zip archive wearing a different extension: your app directory, flattened,
-            plus one <code>airship.json</code> the packer writes at the archive root:
+            There is no archive: <code>dist-apps/my-todo/</code> is your runnable app directory copied as-is, with one
+            projected <code>airship.json</code> written at its root:
           </p>
           <pre><code>{
   "schemaVersion": 1,
@@ -151,19 +152,19 @@ packed my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo.airship</code></pre>
 }</code></pre>
           <p>
             Do not hand-write that manifest. Change <code>package.json</code> (or the optional source
-            <code>airship.json</code>) and pack again. The checks are all-or-nothing: a bad id shape, a missing
-            <code>main</code> or an unknown field in the source <code>airship.json</code> stops the pack with every
+            <code>airship.json</code>) and build again. The checks are all-or-nothing: a bad id shape, a missing
+            <code>main</code> or an unknown field in the source <code>airship.json</code> stops the build with every
             reason listed.
           </p>
 
           <h2 class="sub" id="installer">Step 3 · Build and run the installer</h2>
           <p>
-            Wrap the package in a per-user NSIS installer. The CLI looks for <code>makensis</code> on <code>PATH</code>;
+            Wrap the staged app directory in a per-user NSIS installer. The CLI looks for <code>makensis</code> on <code>PATH</code>;
             you can also point at it with <code>--makensis &lt;path&gt;</code> or the
             <code>AIRSHIP_MAKENSIS</code> environment variable.
           </p>
           <pre><code>$ winget install nsis.nsis
-$ npx @airship/cli installer dist-apps/my-todo.airship
+$ npx @airship/cli installer dist-apps/my-todo
 installer built: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
 SHA256 …
 installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre>
@@ -171,8 +172,8 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
             Default output: <code>release/apps/&lt;id&gt;-Setup-&lt;version&gt;.exe</code>, with a
             <code>.sha256</code> file beside it.
           </p>
-          <p>You can run the package directly with the runtime before making an installer:</p>
-          <pre><code>"%USERPROFILE%\.airship\runtime\Airship Runtime.exe" dist-apps\my-todo.airship</code></pre>
+          <p>You can run the staged app directory directly with the runtime before making an installer:</p>
+          <pre><code>"%USERPROFILE%\.airship\runtime\Airship Runtime.exe" dist-apps\my-todo</code></pre>
           <p>What the installer does:</p>
           <ul>
             <li>
@@ -180,13 +181,14 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
               stops loudly if it is missing — an app installer never re-ships the runtime.
             </li>
             <li>
-              Per-user, no admin: copies <code>my-todo.airship</code> into
-              <code>%USERPROFILE%\.airship\apps\my-todo\</code>. If the app carries <code>icon.ico</code> at its
-              directory root, the installer reuses it for the wizard, the shortcuts and the uninstall entry.
+              Per-user, no admin: lays the app directory directly into
+              <code>%USERPROFILE%\.airship\apps\my-todo\</code> (replacing any previous install wholesale). If the
+              app carries <code>icon.ico</code> at its directory root, the installer reuses it for the wizard, the
+              shortcuts and the uninstall entry.
             </li>
             <li>
               Leaves one shortcut on the Desktop and one in the Start Menu, targeting
-              <code>Airship Runtime.exe</code> with the archive path.
+              <code>Airship Runtime.exe</code> with that installed app directory as the argument.
             </li>
             <li>
               On uninstall removes only <code>%USERPROFILE%\.airship\apps\my-todo\</code> and the shortcuts;
@@ -200,33 +202,36 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
 
           <h2 class="sub" id="launch">Step 4 · What the runtime does at launch</h2>
           <p>
-            The runtime is a shared Electron install with a thin launcher. When a package starts, it does five things
+            The runtime is a shared Electron install with a thin launcher. When an app starts, it does five things
             before your own <code>main</code> runs:
           </p>
           <ol>
-            <li>Reads <code>airship.json</code> from the package root and validates it; refuses a package built for another platform.</li>
+            <li>Reads <code>airship.json</code> from the app directory root and validates it; refuses an app built for another platform.</li>
             <li>
               Sets the app name and points <code>app.getPath('userData')</code> at
               <code>%USERPROFILE%\.airship\data\&lt;id&gt;</code> — a standard app reading <code>userData</code> lands
               there without knowing Airship exists.
             </li>
             <li>
-              Unpacks the package into <code>%USERPROFILE%\.airship\apps\&lt;id&gt;\app</code>; that copy is reused
-              until the archive changes.
+              Flattens the optional <code>icon.ico</code> to <code>%USERPROFILE%\.airship\icons\&lt;id&gt;.ico</code>
+              and gives every window the app's own Windows taskbar identity.
             </li>
             <li>
-              Gives every window the app's own Windows taskbar identity, using its <code>icon.ico</code> when the app
-              carries one.
+              Runs your <code>package.json</code> <code>main</code> straight from
+              <code>%USERPROFILE%\.airship\apps\&lt;id&gt;</code>.
             </li>
-            <li>Runs your <code>package.json</code> <code>main</code>.</li>
+            <li>
+              Nothing is unpacked at launch: the installed app directory is the build output itself, so startup only
+              reads the manifest and the app's own files.
+            </li>
           </ol>
           <p>
             Nothing is injected: no DOM, no preload, no CSP, no theme and no menus. The window, the processes and the
-            look are yours. One package per launch, one process tree per app — apps share the installed runtime files and
+            look are yours. One app per launch, one process tree per app — apps share the installed runtime files and
             nothing else.
           </p>
           <div class="note">
-            <b>One caveat:</b> <code>app.getAppPath()</code> points at the runtime, not the unpacked app. Locate your own
+            <b>One caveat:</b> <code>app.getAppPath()</code> points at the runtime, not the installed app directory. Locate your own
             files with <code>__dirname</code> (or <code>import.meta.url</code>), as in the <code>main.js</code> above.
           </div>
 
@@ -234,19 +239,19 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
           <p>Where things live under the user's profile:</p>
           <pre><code>%USERPROFILE%\.airship\
   runtime\                     the shared runtime (Airship Runtime.exe)
-  apps\&lt;id&gt;\&lt;id&gt;.airship        installed package
-  apps\&lt;id&gt;\app\                unpacked app directory (reused until the archive changes)
+  apps\&lt;id&gt;\                   installed app directory (the staged build output)
   data\&lt;id&gt;\                    your app's userData — survives uninstall
   icons\&lt;id&gt;.ico                flattened taskbar icon (only when the app carries icon.ico)</code></pre>
           <p>
-            The CLI also has <code>airship build</code> and <code>airship dev</code> for the React app projects inside the
-            airship repository itself (they import our private <code>@airship/app-kit</code>). For a standard Electron
-            app, <code>pack</code> and <code>installer</code> are the whole workflow.
+            For the React app projects inside the airship repository itself, <code>airship build</code> also runs the
+            Vite/esbuild build (they import our private <code>@airship/app-kit</code>), and <code>airship dev</code> runs
+            them in development. For a standard Electron app, <code>build</code> and <code>installer</code> are the whole
+            workflow.
           </p>
 
           <p class="doc-foot">
-            Commands and outputs on this page were run with the current CLI on this machine on 2026-12-17; long paths
-            and the installer hash are shortened with <code>…</code>.
+            Commands and outputs follow the current CLI as of 2026-12-17; long paths and the installer hash are
+            shortened with <code>…</code>.
           </p>
         </article>
       </div>

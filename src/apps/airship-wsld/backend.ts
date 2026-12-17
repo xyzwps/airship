@@ -2,8 +2,8 @@
  * The backend that ships with the wsld app: this file finds and spawns the wslc executable on its
  * own — the runtime does not know about it.
  *
- * It is the bundled `backend.js` inside the package archive (the packaging pipeline bundles this
- * file to the package root); the runtime only starts it as a Node process and feeds calls in;
+ * It is the bundled `backend.js` in the app directory (the build bundles this
+ * file to the app root); the runtime only starts it as a Node process and feeds calls in;
  * `child_process` along this line is an ordinary capability, not a privilege.
  *
  * The wire and its rules (contract: the backend section of the airship docs):

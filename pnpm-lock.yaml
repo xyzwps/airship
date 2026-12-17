@@ -51,9 +51,6 @@ catalogs:
     esbuild:
       specifier: ^0.28.2
       version: 0.28.2
-    fflate:
-      specifier: ^0.8.3
-      version: 0.8.4
     foliate-js:
       specifier: ^1.0.1
       version: 1.0.1
@@ -113,9 +110,6 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.4)
-      fflate:
-        specifier: 'catalog:'
-        version: 0.8.4
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -341,9 +335,6 @@ importers:
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
-      fflate:
-        specifier: 'catalog:'
-        version: 0.8.4
       vite:
         specifier: 'catalog:'
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)
@@ -353,9 +344,6 @@ importers:
       '@airship/contract':
         specifier: workspace:^
         version: link:../shared/contract
-      fflate:
-        specifier: 'catalog:'
-        version: 0.8.4
     devDependencies:
       electron:
         specifier: 'catalog:'
@@ -2358,9 +2346,6 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
-
-  fflate@0.8.4:
-    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   filelist@1.0.6:
     resolution: {integrity: sha512-5giy2PkLYY1cP39p17Ech+2xlpTRL9HLspOfEgm0L6CwBXBTgsK5ou0JtzYuepxkaQ/tvhCFIJ5uXo0OrM2DxA==}
@@ -5443,8 +5428,6 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
-
-  fflate@0.8.4: {}
 
   filelist@1.0.6:
     dependencies:

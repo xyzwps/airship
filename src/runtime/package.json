@@ -2,7 +2,7 @@
   "name": "@airship/runtime",
   "version": "0.5.0-snapshot",
   "private": true,
-  "description": "Airship Runtime: a shared Electron install that launches a standard Electron app from an .airship package",
+  "description": "Airship Runtime: a shared Electron install that launches a standard Electron app from its installed app directory",
   "main": "out/main/index.js",
   "author": "xyzwps",
   "devDependencies": {
@@ -11,7 +11,6 @@
     "electron-vite": "catalog:"
   },
   "dependencies": {
-    "@airship/contract": "workspace:^",
-    "fflate": "catalog:"
+    "@airship/contract": "workspace:^"
   }
 }

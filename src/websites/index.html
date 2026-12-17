@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Airship · an Electron app runtime</title>
-    <meta name="description" content="Airship installs the Electron runtime once and packs any standard Electron app into a small .airship package." />
+    <meta name="description" content="Airship installs the Electron runtime once and installs any standard Electron app as a small per-user app." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
@@ -34,14 +34,14 @@
     <main id="main">
       <div class="wrap">
         <section class="hero" style="border: 0">
-          <h1>Install Electron once.<br />Ship apps as tiny packages.</h1>
+          <h1>Install Electron once.<br />Ship apps as tiny installers.</h1>
           <p class="lede">
             Every Electron app carries its own copy of Electron — Chromium, Node.js, V8 — so each little tool repeats a
             hundred megabytes of runtime. Airship installs that shared part once as a runtime. Your app keeps only its
             own code (and its dependencies), packed into a single small installer.
           </p>
           <div class="cta">
-            <a class="btn primary" href="./develop.html">Pack your first app →</a>
+            <a class="btn primary" href="./develop.html">Build your first app →</a>
             <a class="btn ghost" href="#how">See how it works</a>
           </div>
           <p class="platform-note">Windows today — Linux and macOS support is in development.</p>
@@ -101,7 +101,7 @@
                 <span class="runtime-label">Airship Runtime · installed once</span>
                 <span class="blk engine inline"><b>Electron</b><small>Chromium · Node.js · V8 · Electron APIs</small></span>
               </div>
-              <p class="compare-foot">Three apps = one runtime + three small packages.</p>
+              <p class="compare-foot">Three apps = one runtime + three small apps.</p>
             </div>
           </div>
 
@@ -115,24 +115,24 @@
         </section>
 
         <section id="pack">
-          <h2 class="sec">Your Electron app, packed as-is</h2>
+          <h2 class="sec">Your Electron app, built as-is</h2>
           <p class="sec-lead">
             An Airship app is a standard Electron app. Write it with electron-vite, Electron Forge, or plain
             <code>main.js</code> — your main process, preload, renderer, window and build stay yours. If
-            <code>electron &lt;dir&gt;</code> launches it, Airship can pack it. There is no SDK to import and no preload
+            <code>electron &lt;dir&gt;</code> launches it, Airship can build and install it. There is no SDK to import and no preload
             bridge to adopt.
           </p>
           <pre><code><span class="c"># in your Electron app directory — the one `electron .` launches</span>
-npx @airship/cli pack
-<span class="c"># → dist-apps/my-todo.airship</span>
+npx @airship/cli build
+<span class="c"># → dist-apps/my-todo/</span>
 
-npx @airship/cli installer dist-apps/my-todo.airship
+npx @airship/cli installer dist-apps/my-todo
 <span class="c"># → release/apps/my-todo-Setup-0.1.0.exe</span></code></pre>
           <div class="cards">
             <div class="card i1">
-              <div class="tag">Package</div>
-              <h3>One small file</h3>
-              <p><code>&lt;id&gt;.airship</code> is a zip of your runnable app directory plus a small manifest the packer projects from your <code>package.json</code>.</p>
+              <div class="tag">App directory</div>
+              <h3>No archive layer</h3>
+              <p><code>dist-apps/&lt;id&gt;/</code> is your runnable app directory copied as-is, with a small <code>airship.json</code> manifest the builder projects from your <code>package.json</code>.</p>
             </div>
             <div class="card i2">
               <div class="tag">Window</div>

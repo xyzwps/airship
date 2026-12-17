@@ -1,7 +1,7 @@
 /**
  * Shared bits of `airship build` / `airship dev` for React app projects:
  * the CSP for production HTML, esbuild options for the Electron-side entry
- * points (main / preload / optional backend), and the `dist/` manifest writer.
+ * points (main / preload / optional backend), and the `dist/` package.json writer.
  */
 
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'

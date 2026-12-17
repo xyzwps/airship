@@ -25,9 +25,9 @@ files:
   - package.json
   - assets/icon.png
 
-# The installer is **pure runtime**: it carries no airship package. Apps are installed by
+# The installer is **pure runtime**: it carries no apps. Apps are installed by
 # their own installers into per-user directories (code/make-app-installer.mjs); verify-installer
-# pins the inverse — "resources/ must contain no airship package".
+# pins the inverse — "resources/ must contain no app".
 
 compression: maximum
 
@@ -41,8 +41,8 @@ win:
 nsis:
   oneClick: false
   # No "run" checkbox on the finish page, clicking Finish closes the wizard (2026-11-19):
-  # the runtime has no UI, so it should not pop a "run airship?" prompt — double-clicking a
-  # runtime with no package just prints usage.
+  # the runtime has no UI, so it should not pop a "run airship?" prompt — double-clicking the
+  # runtime with no app directory just prints usage.
   # false → electron-builder defines HIDE_RUN_AFTER_FINISH, removing StartApp from the finish page.
   runAfterFinish: false
   # The runtime installs into the current user's home (moved from Program Files on 2026-11-26):

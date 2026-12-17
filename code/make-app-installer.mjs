@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * In-repo installer generator: wraps `dist-apps/<id>.airship` into a per-user setup.exe
- * (`release/apps/<id>-Setup-<version>.exe` + same-named .sha256).
+ * In-repo installer generator: wraps the built app directory `dist-apps/<id>` into a per-user
+ * setup.exe (`release/apps/<id>-Setup-<version>.exe` + same-named .sha256).
  *
  * The pipeline lives in @airship/cli (same code external authors run); this file only
  * supplies the repo-specific bits: roster from code/app-dirs.mjs, makensis from the
@@ -12,7 +12,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appIds, appDirFor } from './app-dirs.mjs'
-import { APP_ID_PATTERN, PACKAGE_SUFFIX } from '@airship/contract'
+import { APP_ID_PATTERN } from '@airship/contract'
 import { buildInstaller } from '@airship/cli'
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -38,10 +38,10 @@ function findMakensisInCache() {
 
 function installerFor(id) {
   appDirFor(id) // confirms the app exists on the roster
-  const archive = join(repo, 'dist-apps', `${id}${PACKAGE_SUFFIX}`)
-  if (!existsSync(archive)) throw new Error(`no package for ${id}: run just build-apps first`)
+  const appDir = join(repo, 'dist-apps', id)
+  if (!existsSync(join(appDir, 'airship.json'))) throw new Error(`no built app for ${id}: run just build-apps first`)
   buildInstaller({
-    archivePath: archive,
+    appDir,
     publisher: 'xyzwp',
     outDir: join(repo, 'release', 'apps'),
     makensis: findMakensisInCache(),

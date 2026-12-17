@@ -1,6 +1,4 @@
 import { app, type BrowserWindow } from 'electron'
-import { resolve } from 'node:path'
-import { PACKAGE_SUFFIX } from '@airship/contract'
 
 /**
  * Per-app taskbar identity (Windows).
@@ -9,34 +7,24 @@ import { PACKAGE_SUFFIX } from '@airship/contract'
  * under one taskbar identity with one icon. `win.setAppDetails()` is called per window
  * (browser-window-created hook, before the app's main creates its windows) with the app's
  * own AUMID, its optional `icon.ico` flattened to `~/.airship/icons/<id>.ico`, and a relaunch
- * command shaped like the shortcut (`Airship Runtime.exe "<absolute archive path>"`).
+ * command shaped like the shortcut (`Airship Runtime.exe "<absolute app directory>"`).
  */
 
 export interface TaskbarIdentityInput {
   id: string
   name: string
-  archivePath: string
+  appDir: string
   iconPath: string | null
-}
-
-/**
- * In unpackaged dev runs (`electron src/runtime <archive>`), Electron must be pointed at
- * the runtime directory to start, so the relaunch command keeps that segment. Packaged,
- * argv[1] is the archive itself and the segment is unnecessary.
- */
-export function runtimeDirFromArgv(argv: readonly string[]): string | null {
-  const arg = argv
-    .slice(1)
-    .find((a) => !a.startsWith('-') && !a.toLowerCase().endsWith(PACKAGE_SUFFIX))
-  return arg ? resolve(arg) : null
+  /** In unpackaged dev runs (`electron src/runtime <app-dir>`), the runtime directory segment relaunch needs; null when packaged */
+  runtimeDir: string | null
 }
 
 export function relaunchCommandFor(input: {
   execPath: string
   runtimeDir: string | null
-  archive: string
+  appDir: string
 }): string {
-  return [input.execPath, ...(input.runtimeDir ? [input.runtimeDir] : []), input.archive]
+  return [input.execPath, ...(input.runtimeDir ? [input.runtimeDir] : []), input.appDir]
     .map((part) => `"${part}"`)
     .join(' ')
 }
@@ -48,8 +36,8 @@ export function applyTaskbarIdentity(window: BrowserWindow, input: TaskbarIdenti
     appId: `dev.xyzwp.airship.${input.id}`,
     relaunchCommand: relaunchCommandFor({
       execPath: process.execPath,
-      runtimeDir: app.isPackaged ? null : runtimeDirFromArgv(process.argv),
-      archive: input.archivePath
+      runtimeDir: input.runtimeDir,
+      appDir: input.appDir
     }),
     relaunchDisplayName: input.name
   }

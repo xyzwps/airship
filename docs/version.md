@@ -12,5 +12,5 @@ The project currently has three groups of versions:
 When we say "bump the version" without further specification, we mean bumping the patch number, never the
 major or minor.
 
-The `0.5.0-snapshot` line is the development line for the 0.5 model (standard Electron apps + packer + shared
+The `0.5.0-snapshot` line is the development line for the 0.5 model (standard Electron apps + builder + shared
 runtime; no SDK).

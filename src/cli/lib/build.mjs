@@ -1,18 +1,18 @@
 /**
  * The build command of `@airship/cli`: build an airship React app source directory
  * (main.tsx + main.ts + optional backend.ts, using `@airship/app-kit`) into a runnable
- * Electron app directory at `<app-dir>/dist`, then pack it with the same `packApp`.
+ * Electron app directory at `<app-dir>/dist`, then stage it into `<out>/<id>/`.
  *
- * A plain Electron app directory (no main.tsx, e.g. airship-hello) is packed as-is —
- * `pack` itself stays a dumb packer for any standard Electron app.
+ * A plain Electron app directory (no main.tsx, e.g. airship-hello) is validated and
+ * staged directly — no framework build, no archive.
  */
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { build as viteBuild } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { packApp } from './pack.mjs'
+import { stageApp } from './stage.mjs'
 import { bundleNodeEntries, cspPlugin, nodeEntryPoints, readJson, writeDistApp } from './app-project.mjs'
 
 export async function buildApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
@@ -26,18 +26,9 @@ export async function buildApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
 
   if (!existsSync(join(source, 'main.tsx'))) {
     const runtimeDeps = { ...srcPkg.dependencies, ...srcPkg.optionalDependencies }
-    if (Object.keys(runtimeDeps).length === 0) {
-      const staged = join(source, 'dist')
-      rmSync(staged, { recursive: true, force: true })
-      mkdirSync(staged, { recursive: true })
-      for (const name of readdirSync(source)) {
-        if (name === 'node_modules' || name === 'dist' || name === '.git') continue
-        cpSync(join(source, name), join(staged, name), { recursive: true })
-      }
-      const packed = packApp({ appDir: staged, outRoot })
-      return { ...packed, builtDir: staged }
-    }
-    return packApp({ appDir: source, outRoot })
+    const skipNames = Object.keys(runtimeDeps).length === 0 ? ['node_modules', 'dist', '.git'] : ['.git']
+    const staged = stageApp({ builtDir: source, outRoot, skipNames })
+    return { ...staged, builtDir: source }
   }
 
   const built = join(source, 'dist')
@@ -62,6 +53,6 @@ export async function buildApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
   await bundleNodeEntries(nodeEntryPoints(source), built)
   writeDistApp(source, srcPkg, built)
 
-  const packed = packApp({ appDir: built, outRoot })
-  return { ...packed, builtDir: built }
+  const staged = stageApp({ builtDir: built, outRoot })
+  return { ...staged, builtDir: built }
 }

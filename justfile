@@ -1,11 +1,11 @@
 # 飞船（airship）构建入口 —— 这个仓库里命令的唯一真源
 #
-# 0.5 模型：airship 应用 = 标准 Electron 应用（用 Electron 自己的手脚架开发、构建、打包）。
-# airship 只提供两样东西：打包器（把可运行的 Electron 应用目录打成 <id>.airship）与共享运行时
-# （装一次的 Electron，按包启动应用）。没有 SDK、没有 bridge、没有 host DOM。
+# 0.5 模型：airship 应用 = 标准 Electron 应用（用 Electron 自己的手脚架开发、构建）。
+# airship 只提供两样东西：构建 CLI（把可运行的 Electron 应用目录连投影清单 stage 成可安装目录）与共享运行时
+# （装一次的 Electron，按已安装的应用目录启动应用）。没有 SDK、没有 bridge、没有 host DOM。
 #
 #   just                  列出全部配方
-#   just build-apps       产各应用的 airship 包到 dist-apps/
+#   just build-apps       构建各应用到 dist-apps/<id>/
 #   just dev <app>        以开发模式跑应用（Vite dev server + Electron；app 是 src/apps/airship-<app>）
 #   just start <id>       用 runtime 跑构建好的包（最接近装好的 runtime）
 #   just shot [id]        用 runtime 的 --shot 截一帧（验"产物真能跑起来"）
@@ -38,7 +38,7 @@ publish: build-libs
     cd src/shared/contract && pnpm publish --no-git-checks
     cd src/cli && pnpm publish --no-git-checks
 
-# 产各应用的 airship 包到 dist-apps/：每个 src/apps/<id> 是显式 Electron 项目，交给 @airship/cli build
+# 构建各应用到 dist-apps/<id>/：每个 src/apps/<id> 是显式 Electron 项目，交给 @airship/cli build
 build-apps: clean-apps build-libs
     for dir in src/apps/*/; do node src/cli/bin/airship.mjs build "$dir" --out dist-apps; done
 
@@ -55,14 +55,14 @@ dev app: build-libs
     test -d "src/apps/airship-{{app}}" || { echo "unknown app: {{app}} (available: $(ls src/apps | sed 's/^airship-//' | tr '\n' ' '))" >&2; exit 1; }
     pnpm --filter airship-{{app}} run dev
 
-# 用 runtime 跑构建好的包：just start airship-hello
+# 用 runtime 跑构建好的应用目录：just start airship-hello
 start id: compile build-apps
-    {{electron}} src/runtime "{{justfile_directory()}}/dist-apps/{{id}}.airship"
+    {{electron}} src/runtime "{{justfile_directory()}}/dist-apps/{{id}}"
 
 # 截图一帧验产物：just shot [id]
 shot id='airship-hello': compile build-apps
     mkdir -p shots
-    {{electron}} src/runtime --shot "{{justfile_directory()}}/shots/{{id}}.png" "{{justfile_directory()}}/dist-apps/{{id}}.airship"
+    {{electron}} src/runtime --shot "{{justfile_directory()}}/shots/{{id}}.png" "{{justfile_directory()}}/dist-apps/{{id}}"
 
 # 本地预览官网：just site [端口]
 site port='4321':
@@ -92,13 +92,13 @@ build-runtime: clean-release compile
 clean-app-installers:
     node code/clean-installer.mjs apps
 
-# 全部应用的安装器（先产包，再清旧安装器，再逐个裹）
+# 全部应用的安装器（先构建，再清旧安装器，再逐个裹）
 installers: build-apps clean-app-installers
     node code/make-app-installer.mjs
 
 clean: clean-apps clean-release clean-app-installers
 
-# 三样一起出：runtime 安装包 + 各应用的包 + 各应用的安装器
+# 三样一起出：runtime 安装包 + 各应用的构建目录 + 各应用的安装器
 build: clean build-runtime installers
 
 verify-installer:

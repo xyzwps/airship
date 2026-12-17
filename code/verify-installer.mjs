@@ -6,11 +6,10 @@
  *   2. whether it looks like a Windows installer (PE's MZ header + NSIS's NullsoftInst signature);
  *   3. whether the .sha256 next to it is written (for shipping to customers against transfer tampering);
  *   4. whether the main exe is inside the portable win-unpacked (a side witness to packaging-chain integrity);
- *   5. whether the installer is pure runtime — resources/ must not carry any airship package;
+ *   5. whether the installer is pure runtime — resources/ must not carry any app;
  *   6. whether runtime's own output has no renderer target, and no launcher channel left in it (if it came back, that is going backwards).
  */
 import { createHash } from 'node:crypto'
-import { unzipSync } from 'fflate'
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -61,14 +60,13 @@ console.log(`✓ portable    ${unpackedExe ? 'main exe present in win-unpacked' 
 /* ---------------- 5. The installer must be pure runtime ----------------
  *
  * The distribution model fixed on 2026-11-07: the installer installs only runtime, no apps at all;
- * apps are airship packages that their own installers place into per-user directories. So this check
+ * apps are installed by their own installers into per-user directories. So this check
  * pins the reverse — the moment resources/airship-apps reappears
  * (say someone adds the extraResources tier back), that is going backwards.
  */
 const appsDir = existsSync(unpackedDir) ? join(unpackedDir, 'resources', 'airship-apps') : null
 if (appsDir && existsSync(appsDir)) {
-  const carried = readdirSync(appsDir).filter((n) => n.endsWith('.airship'))
-  fail(`the installer must not carry apps: ${carried.length} archive(s) in resources/airship-apps (${carried.join(', ')}) — runtime must be pure`)
+  fail('the installer must not carry apps: resources/airship-apps exists — runtime must be pure')
 }
 
 // resources/ holds nothing beyond runtime's asar and NSIS's elevation helper

@@ -1,14 +1,15 @@
 # airship · 给代理的说明
 
-airship（0.5 模型）是一个**共享 Electron 运行时**加一套**打包工具**：
+airship（0.5 模型）是一个**共享 Electron 运行时**加一套**构建工具**：
 
 - 用户用自己习惯的 Electron 手脚架写标准 Electron 应用（自己的 main / preload / 渲染页 / 窗口外观），
-  **不需要 airship SDK，也不需要改应用代码**；同一个应用目录既能直接 `electron <dir>` 跑，也能打成 airship 包。
-- `airship pack` 把一个**可运行的 Electron 应用目录**打成一个 `<id>.airship` 包（zip 归档，根上多一份
-  `airship.json` 清单）。
-- 装一次 runtime（也是 Electron），双击应用快捷方式时由它加载对应的包：校验包、把 `userData`
-  指到每个应用自己的数据目录、解包、补上 Windows 任务栏身份，然后把应用自己的 main 入口 import 进来。
-- 没有 SDK、没有桥、没有宿主 DOM、没有 preload 注入、没有单实例转发；一个包一次启动，一个应用一棵进程树。
+  **不需要 airship SDK，也不需要改应用代码**；同一个应用目录既能直接 `electron <dir>` 跑，也能构建出 airship 可安装目录并打成安装器。
+- `airship build` 把一个**可运行的 Electron 应用目录**校验后原样 stage 到 `<out>/<id>/`，在根上多写一份
+  投影的 `airship.json` 清单。没有 `.airship` 归档包，也没有运行期解压。
+- `airship installer` 把这份应用目录裹成每用户安装器，安装时把目录原样铺进 `~/.airship/apps/<id>/`。
+- 装一次 runtime（也是 Electron），双击应用快捷方式时由它从已安装的应用目录加载：校验清单、把 `userData`
+  指到每个应用自己的数据目录、补上 Windows 任务栏身份，然后把应用自己的 main 入口 import 进来。
+- 没有 SDK、没有桥、没有宿主 DOM、没有 preload 注入、没有单实例转发；一个应用一次启动，一个应用一棵进程树。
 
 这里只写"不照做就会做错"的事；架构理由见 [docs/architecture.md](docs/architecture.md)。
 
@@ -25,10 +26,10 @@ airship（0.5 模型）是一个**共享 Electron 运行时**加一套**打包�
 
 ```
 just build-libs        编 @airship/contract 到 dist/（读契约的配方都先走这条）
-just build-apps        打 src/apps/* 为 dist-apps/<id>.airship
+just build-apps        构建 src/apps/* 到 dist-apps/<id>/（含投影 airship.json 的可安装目录）
 just compile           编译 runtime（src/runtime/out/main/index.js，只有 main 一个目标）
 just dev <app>         以开发模式跑应用（Vite dev server + Electron；app 是 src/apps/airship-<app>）
-just start <id>        用 runtime 跑 dist-apps/<id>.airship（最接近装好后的形态）
+just start <id>        用 runtime 跑 dist-apps/<id>/（最接近装好后的形态）
 just shot [id]         用 runtime 的 --shot 截一帧到 shots/<id>.png
 just test              单测（vitest）
 just typecheck         类型检查（tsconfig.node.json）
@@ -39,31 +40,32 @@ just installers        全部应用的安装器
 just build             clean → build-runtime → installers
 just verify-installer  出包自检
 just publish           contract → cli 依次发 npm（先 build-libs）
-just site              本地预览旧官网（src/websites，**尚未按 0.5 改写**）
+just site              本地预览官网（src/websites）
 ```
 
-`just shot` / `just start` 都吃 `dist-apps/`：改了应用代码先 `just build-apps`。
+`just shot` / `just start` 都吃 `dist-apps/<id>/`：改了应用代码先 `just build-apps`。
 `just build-apps` 逐个调用 `@airship/cli build`；React 应用（main.tsx + main.ts + 可选 backend.ts，依赖 `@airship/app-kit`）
-构建出 `src/apps/<id>/dist/`（可运行的 Electron 应用目录，`main` 指向 `dist/main.js`）后再打成包；不带 main.tsx 的纯 JS 应用原样打包（没有运行时 `dependencies` 时先剔除 `node_modules` 复制到 `dist/` 再打包）。
+构建出 `src/apps/<id>/dist/`（可运行的 Electron 应用目录，`main` 指向 `dist/main.js`），再 stage 到 `dist-apps/<id>/` 并写入投影 `airship.json`；
+不带 main.tsx 的纯 JS 应用校验后直接 stage（没有运行时 `dependencies` 时剔除 `node_modules`）。
 `AIRSHIP_HOME=<dir>` 可以把整棵树换到别处（验证时用它，别踩使用者的 `~/.airship`）。
 
 ## 每个区都是一个包，方向不许反
 
 ```
-src/shared/contract  @airship/contract  包形状的唯一判据：清单字段、id 形状、platforms、路径安全、
+src/shared/contract  @airship/contract  应用形状的唯一判据：清单字段、id 形状、platforms、路径安全、
                                         sourceAppProblems（从应用 package.json 投影清单）
 src/shared/app-kit   @airship/app-kit   内部共享的应用侧壳层（私有，非公开 SDK）：React 挂载、系统主题/语言、
                                         设置/对话框/后端进程 IPC 桥与 preload
 src/shared/components @airship/components 内部共享组件库（Radix + Tailwind）
 src/shared/textdecode @airship/textdecode 应用共享的文本解码工具
-src/cli              @airship/cli       pack（打 .airship 包）、build（构建 React 应用并打包）与 installer（裹每用户 NSIS 安装器）
-src/runtime          @airship/runtime   共享运行时：启动器（校验 → 解包 → 身份 → import 应用 main）
+src/cli              @airship/cli       build（构建 React 应用并 stage 可安装目录）、dev 与 installer（裹每用户 NSIS 安装器）
+src/runtime          @airship/runtime   共享运行时：启动器（读清单 → 数据目录 → 身份 → import 应用 main）
 src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @airship/cli / 依赖与 build、start 脚本）
-                    纯 JS 应用（airship-hello）源码就是可运行目录；React 应用由 @airship/cli build 构建到 dist/ 再打包
+                    纯 JS 应用（airship-hello）源码就是可运行目录；React 应用由 @airship/cli build 构建到 dist/ 再 stage
 ```
 
-- **判据只有 contract 一份**：打包侧与运行侧调用同一批函数（`manifestProblems` / `sourceAppProblems` /
-  `isInsidePackagePath`），不再"两侧各写一遍、用例钉相等"。
+- **判据只有 contract 一份**：构建侧与运行侧调用同一批函数（`manifestProblems` / `sourceAppProblems` /
+  `isInsideAppPath`），不再"两侧各写一遍、用例钉相等"。
 - runtime **不认识任何具体应用**，应用不依赖 runtime；runtime 不 import 应用。
 - contract 与 cli 在 npm 发布线上（`@airship/cli` 的 bin 叫 `airship`）；runtime 是私有包，不进 npm。
 - 版本号的规矩见 [docs/version.md](docs/version.md)：根 `package.json` 与 `src/runtime/package.json` 同步；
@@ -77,28 +79,30 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @ai
 
 - `package.json`：`name`（= 应用 id，`^[a-z][a-z0-9-]{0,31}$`）、`productName`（显示名，缺省用 `name`）、
   `version`、`main`（入口，缺省 `index.js`）；生产需要的 `node_modules` 要在目录里。
-- `icon.ico`：**可选**，放在应用目录根上就原样复用为任务栏与快捷方式图标（多尺寸 16~256，产包期不转换格式）；
-  不放也不影响打包和运行。
+- `icon.ico`：**可选**，放在应用目录根上就原样复用为任务栏与快捷方式图标（多尺寸 16~256，构建期不转换格式）；
+  不放也不影响构建、安装和运行。
 - 可选的 `airship.json`（源目录里）：**只允许 `platforms`**（`windows` / `macos` / `linux`）。
-  打包器会把它投影成包根上的完整清单，源目录那份不会原样留进包里。
+  构建器会把两个来源投影成构建输出根上的完整清单，源目录那份不会原样留进输出里。
 - 窗口、主题、语言、导航全由应用自己决定（自己 `new BrowserWindow`、自己画顶栏）。
 
-打包器只做四件事：校验上面的形状、把应用目录平铺成 zip 条目、在包根写入投影后的 `airship.json`、
-原子地写 `<out>/<id>.airship`（输出目录在应用目录里面时跳过它，避免把旧包卷进新包）。
+构建器（`airship build`）只做三件事：校验上面的形状、把应用目录复制到 `<out>/<id>/`、在根写入投影后的
+`airship.json`；先 stage 到 `<out>/.<id>.tmp-*` 再换名（输出目录在应用目录里面时跳过它，避免把旧输出卷进新的）。
+没有归档、没有压缩、没有解压。
 
 仓内 React 应用源码目录的 `package.json` 声明 `main: "dist/main.js"` 与 `electron` / `@airship/cli` 依赖；
-`just build-apps`（`airship build`）先构建出 `dist/` 这个可运行 Electron 应用目录，再调用 `packApp` 打包。
-构建完成后在应用目录里 `electron .` 能直接拉起它；纯 JS 的 `airship-hello` 不需要构建，源码目录本身就是可运行目录（产包时 `airship build` 会产出不含 `node_modules` 的 `dist/` 再打包）。
+`just build-apps`（`airship build`）先构建出 `dist/` 这个可运行 Electron 应用目录，再 stage 到 `dist-apps/<id>/`。
+构建完成后在应用目录里 `electron .` 能直接拉起它；纯 JS 的 `airship-hello` 不需要构建，源码目录本身就是可运行目录（`airship build` 直接把它 stage 到 `dist-apps/airship-hello/`）。
 
-## 运行时启动一个包时做什么
+## 运行时启动一个已安装应用时做什么
 
-1. 读包根的 `airship.json` 并用 contract 校验；平台不匹配就明确报错退出。
-2. `app.setName(name)`、`app.setPath('userData', ~/.airship/data/<id>)`（应用照常调 `app.getPath('userData')`）。
-3. 把包解到 `~/.airship/apps/<id>/app`（按 `size + mtimeMs + id + version` 戳复用；先解到临时目录再换名；
-   每个条目路径都过 `isInsidePackagePath`，逃逸条目拒绝且不落盘）。
-4. 包根有 `icon.ico` 就展到 `~/.airship/icons/<id>.ico`（没有就跳过，并清掉旧副本）。
+1. 解析 argv：一个应用目录路径，可选 `--shot <png>`，其余参数传给应用；开发模式 `electron src/runtime <app-dir>`
+   的前导 runtime 目录段丢弃。
+2. 读应用目录根的 `airship.json` 并用 contract 校验；平台不匹配就明确报错退出。
+3. `app.setName(name)`、`app.setPath('userData', ~/.airship/data/<id>)`（应用照常调 `app.getPath('userData')`）。
+4. 目录根有 `icon.ico` 就展到 `~/.airship/icons/<id>.ico`（没有就跳过，并清掉旧副本）。
 5. 用 `browser-window-created` 钩子给每个窗口 `setAppDetails`（AUMID `dev.xyzwp.airship.<id>`、relaunch
-   命令、有 `icon.ico` 时带上图标），Windows 任务栏因此按应用分组；其他平台此处为空操作。
+   命令为 `Airship Runtime.exe "<应用目录>"`、有 `icon.ico` 时带上图标），Windows 任务栏因此按应用分组；
+   其他平台此处为空操作。
 6. 解析应用自己的 `package.json` 的 `main`（同样禁止越出应用目录且必须存在），
    `process.argv` 改成 `[execPath, ...应用参数]`，然后 `await import(入口)`——之后就是应用自己的
    `whenReady` → `new BrowserWindow(...)`，与标准 Electron 完全一样。
@@ -112,8 +116,9 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @ai
 - `just build-runtime`：清 `release/` → 编译 → electron-builder NSIS → 自检并写 `.sha256`。安装包是**纯
   runtime**，每用户安装到 `~\.airship\runtime`（细节仍以 `src/runtime/electron-builder.yml` 与
   `src/runtime/build/installer.nsh` 为准），无快捷方式，只留控制面板卸载项。
-- `just app-installer <id>` / `just installers`：先产包，再裹每用户安装器到 `release/apps/`，
-  落 `~\.airship\apps\<id>\`（包 + 快捷方式指向 runtime `Airship Runtime.exe "<archive>"` + `icon.ico`）。
+- `just app-installer <id>` / `just installers`：先构建应用目录，再裹每用户安装器到 `release/apps/`，
+  把 `dist-apps/<id>/` 原样铺进 `~\.airship\apps\<id>\`（快捷方式指向 runtime
+  `Airship Runtime.exe "<安装目录>"`，有 `icon.ico` 时带上）。
   需要 machine 上有 electron-builder 缓存的 makensis（第一次先跑过 `just build-runtime`）。
 - 应用卸载只删应用目录与快捷方式，**`~\.airship\data\<id>` 保留**。
 

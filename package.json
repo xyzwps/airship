@@ -2,7 +2,7 @@
   "name": "airship",
   "version": "0.5.0-snapshot",
   "private": true,
-  "description": "飞船 —— Airship Runtime 与打包工具：把标准 Electron 应用打成 airship 包",
+  "description": "飞船 —— Airship Runtime 与构建工具：把标准 Electron 应用装进共享运行时",
   "author": "xyzwps",
   "license": "MIT",
   "devDependencies": {
@@ -11,7 +11,6 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "fflate": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

@@ -1,7 +1,7 @@
 {
   "name": "@airship/cli",
   "version": "0.5.0-snapshot",
-  "description": "airship app packager: pack a standard Electron app into an .airship package and wrap it into a per-user installer",
+  "description": "airship app builder: build a standard Electron app into an installable app directory and wrap it into a per-user installer",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -9,7 +9,7 @@
   },
   "exports": {
     ".": "./index.mjs",
-    "./pack": "./lib/pack.mjs",
+    "./build": "./lib/build.mjs",
     "./installer": "./lib/installer.mjs"
   },
   "files": [
@@ -25,7 +25,6 @@
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "esbuild": "catalog:",
-    "fflate": "catalog:",
     "vite": "catalog:"
   }
 }
