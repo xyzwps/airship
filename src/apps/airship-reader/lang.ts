@@ -1,4 +1,4 @@
-import { t, type Dict, type Lang } from '@airship/sdk'
+import { t, type Dict, type Lang } from '@airship/app-kit'
 
 /**
  * Reader's own words: en is the wording pinned verbatim by the BK book and the cases,
@@ -22,13 +22,6 @@ export const STR: Dict = {
     'reader.back': 'Back to shelf',
     'reader.contents': 'Contents',
     'reader.tocItem': 'Item {n}',
-    'btn.settings': 'Settings',
-    'settings.language': 'Language',
-    'settings.languageHint': 'Which language the interface speaks',
-    'settings.theme': 'Theme',
-    'settings.themeHint': 'Light, dark, or follow the system',
-    'settings.version': 'Version {version}',
-    'settings.back': 'Back',
     'hint.paging': 'Arrow keys / Space / Scroll to turn pages',
     'hint.section': 'Section {section} of {total}',
     'hint.about': 'about {percent}%',
@@ -49,13 +42,6 @@ export const STR: Dict = {
     'reader.back': '返回书架',
     'reader.contents': '目录',
     'reader.tocItem': '第 {n} 节',
-    'btn.settings': '设置',
-    'settings.language': '语言',
-    'settings.languageHint': '界面文字用哪一种语言',
-    'settings.theme': '主题',
-    'settings.themeHint': '浅色、深色或跟随系统',
-    'settings.version': '版本 {version}',
-    'settings.back': '返回',
     'hint.paging': '方向键 / 空格 / 滚轮翻页',
     'hint.section': '第 {section} 节，共 {total} 节',
     'hint.about': '约 {percent}%',

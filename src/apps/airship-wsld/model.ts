@@ -1,5 +1,5 @@
 import { parseLabels, type RawContainer, type RawImage } from './parse'
-import { t, type Lang } from '@airship/sdk'
+import { t, type Lang } from '@airship/app-kit'
 import { STR } from './lang'
 
 /**

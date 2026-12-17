@@ -5,7 +5,7 @@
  * this file only hands paths over and turns replies into shapes the UI can use.
  */
 
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 import type { FileStat } from './backendStore'
 
 export type { FileStat }

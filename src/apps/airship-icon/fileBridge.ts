@@ -1,4 +1,4 @@
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 
 /**
  * The renderer can't reach the disk: both the picked SVG and the written icons become calls to the

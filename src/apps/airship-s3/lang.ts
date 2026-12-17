@@ -1,4 +1,4 @@
-import { t, type Dict, type Lang } from '@airship/sdk'
+import { t, type Dict, type Lang } from '@airship/app-kit'
 
 /**
  * S3's own words: en is the wording pinned verbatim by the OS book, zh is its counterpart.
@@ -86,14 +86,7 @@ export const STR: Dict = {
     'dlg.uploadTitle': 'Choose files to upload',
     'dlg.saveTo': 'Save to',
     'drop.hintRoot': 'Drop to upload to {bucket} (root)',
-    'drop.hintAt': 'Drop to upload to {bucket}/{prefix}',
-    'btn.settings': 'Settings',
-    'btn.back': 'Back',
-    'set.language': 'Language',
-    'set.languageHint': 'Which language the interface speaks',
-    'set.theme': 'Theme',
-    'set.themeHint': 'Light, dark, or follow the system',
-    'set.version': 'Version {version}'
+    'drop.hintAt': 'Drop to upload to {bucket}/{prefix}'
   },
   zh: {
     'src.add': '添加来源',
@@ -171,14 +164,7 @@ export const STR: Dict = {
     'dlg.uploadTitle': '选择要上传的文件',
     'dlg.saveTo': '保存到',
     'drop.hintRoot': '松手即上传到 {bucket}（根目录）',
-    'drop.hintAt': '松手即上传到 {bucket}/{prefix}',
-    'btn.settings': '设置',
-    'btn.back': '返回',
-    'set.language': '语言',
-    'set.languageHint': '界面文字用哪一种语言',
-    'set.theme': '主题',
-    'set.themeHint': '浅色、深色或跟随系统',
-    'set.version': '版本 {version}'
+    'drop.hintAt': '松手即上传到 {bucket}/{prefix}'
   }
 }
 

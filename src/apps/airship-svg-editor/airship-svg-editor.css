@@ -44,15 +44,6 @@ input[type="number"], .coord-readout { font-variant-numeric: tabular-nums; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; }
 ::selection { background: rgba(227, 91, 63, 0.45); }
 
-/* Albedo's shell is fixed dark and the theme lands on dark at start-up (AlbedoApp.tsx); the theme
-   button would switch the title bar back to light and split it off from the shell, so it is hidden.
-   That button is drawn by the SDK's title bar uniformly, and this app hides it with this rule
-   (display:none also moves it out of the accessibility tree).
-   The selector carries an attribute, so it is more specific than the SDK's .titlebar__btn: no
-   !important and no reliance on import order. Match the leading "Theme" of the SDK's aria-label
-   (src/sdk/ui/Titlebar.tsx) — the full value names the current and the next mode. */
-.titlebar__btn[aria-label^="Theme"] { display: none; }
-
 /* ---------- skeleton ---------- */
 .app { height: 100%; display: flex; flex-direction: column; min-width: 900px; }
 

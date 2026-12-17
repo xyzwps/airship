@@ -1,19 +1,15 @@
 /**
- * Generator for the per-user app installer (contract: src/apps/specs/package.md PK-031 ~ PK-035).
+ * Generator for the per-user app installer.
  *
- * From the artifact's point of view it does exactly four things: read the manifest inside the package,
- * extract the icon.ico at the package root (take it, never convert — nowhere in the repo is any icon
- * format converted; that ico travels with the source image from the app directory, PK-036/PK-039),
- * generate the NSIS script, run makensis.
- * The wording (the backend sentence) is baked into the script from @airship/contract; the
- * runtime-not-found sentence lives in this file — it is the installer's own words, it does not cross
- * an interface, and the contract layer has no second copy of it. Both ride in as a SimpChinese +
- * English LangString pair; the language dialog picks what is read (PK-042).
+ * Reads the manifest inside an already-packed archive, takes the `icon.ico` stored at the
+ * archive root (never converts), generates the NSIS script, runs makensis. The installer
+ * lands the archive at `%USERPROFILE%\.airship\apps\<id>\<id>.airship` and leaves one
+ * shortcut on the desktop and one in the Start menu whose target is the runtime's
+ * `Airship Runtime.exe` plus the archive's absolute path.
  *
- * Where makensis comes from is **injected**: on this machine `just installers` uses the copy in the
- * electron-builder cache (the repo's code/make-app-installer.mjs is responsible for finding it); an
- * external author looks in the order `--makensis` > `AIRSHIP_MAKENSIS` > PATH, and if none works, gets
- * instructions to install NSIS.
+ * Where makensis comes from is injected: an external author looks in the order
+ * `--makensis` > `AIRSHIP_MAKENSIS` > PATH; the repo's own `just installers` uses the
+ * copy in the electron-builder cache (`code/make-app-installer.mjs` finds it).
  */
 
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -22,67 +18,49 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { strFromU8, unzipSync } from 'fflate'
-import {
-  MANIFEST_NAME,
-  PACKAGE_BACKEND_ENTRY,
-  PACKAGE_SUFFIX,
-  WINDOWS_ICON_NAME,
-  BACKEND_PHRASE
-} from '@airship/contract'
+import { MANIFEST_NAME, PACKAGE_SUFFIX, WINDOWS_ICON_NAME } from '@airship/contract'
 
-/** No runtime found: say where it installs and how to point at it, then abort without writing a single file.
- * Both languages ride in the script; the MUI2 language dialog picks which one is read (SimpChinese first = silent default). */
+/** No runtime found: say where it installs and how to point at it, then abort without writing a single file */
 export const runtimeNotFound = () => ({
-  en: 'airship runtime not found: install the runtime first (it lives at %USERPROFILE%\\.airship\\runtime), ' +
+  en:
+    'Airship Runtime not found: install the runtime first (it lives at %USERPROFILE%\\.airship\\runtime), ' +
     'or point AIRSHIP_PATH at its directory.',
-  zh: '未找到 airship runtime：请先安装 runtime（位于 %USERPROFILE%\\.airship\\runtime），或用 AIRSHIP_PATH 指向它的目录。'
+  zh: '未找到 Airship Runtime：请先安装 runtime（位于 %USERPROFILE%\\.airship\\runtime），或用 AIRSHIP_PATH 指向它的目录。'
 })
 
-/** NSIS string escaping: $ → $$, double quote → $", newline → $\n (escape $ first; the $ introduced by the other two rules is not re-escaped) */
+/** NSIS string escaping: $ → $$, double quote → $", newline → $\n (escape $ first) */
 export function nsisText(text) {
   return text.replace(/\$/g, '$$$$').replace(/"/g, '$\\"').replace(/\r/g, '').replace(/\n/g, '$\\n')
 }
 
 /**
- * Generate the install script (a pure function — this exact text is what the test cases pin).
- * The wording is baked in here: BACKEND_PHRASE comes from the contract layer, runtimeNotFound is this
- * file's copy — no prose is written a second time inside the script. Both languages ride in as
- * LangString pairs, and the MUI2 language dialog picks which one is read (SimpChinese declared first).
- * The backend sentence talks about the **package shape** (hasBackend is read from the archive entries by the caller).
- * The UI uses the MUI2 wizard (welcome / progress / finish + three uninstall pages, SimpChinese + English):
- * the welcome page reads out the install directory, ones with a backend add one sentence about what it does,
- * the progress page does not scroll logs, and the finish page's Done button just closes the window.
+ * Generate the install script (a pure function — the tests pin this exact text).
+ * Both languages ride in as LangString pairs; SimpChinese is declared first = silent default.
  */
-export function installerScript({ id, name, version, hasBackend = false, publisher = 'airship' }) {
+export function installerScript({ id, name, version, publisher = 'airship' }) {
   const displayName = nsisText(name)
   const nf = runtimeNotFound()
-  // The backend sentence rides inside each language's welcome body, and only when the package really carries one
-  const backendEn = hasBackend ? `${nsisText(BACKEND_PHRASE.en)}.$\\r$\\n$\\r$\\n` : ''
-  const backendZh = hasBackend ? `${nsisText(BACKEND_PHRASE.zh)}。$\\r$\\n$\\r$\\n` : ''
   const archiveName = `${id}${PACKAGE_SUFFIX}`
   const regKey = `Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\airship-${id}`
-  return `; generated by @airship/cli, do not hand-edit; the wording was baked in from @airship/contract at generation time.
+  return `; generated by @airship/cli, do not hand-edit
 Unicode true
 Name "${displayName}"
 OutFile "${id}-Setup-${version}.exe"
-; per-user install (PK-035): no elevation, the landing spot is $PROFILE\.airship\apps\<id> (the same tree as the runtime and the data)
+; per-user install: no elevation, the landing spot is $PROFILE\\.airship\\apps\\<id> (the same tree as the runtime and the data)
 RequestExecutionLevel user
 InstallDir "$PROFILE\\.airship\\apps\\${id}"
 
 ; ---- MUI2 wizard ----
-; The welcome page reads out the install directory (with one extra sentence about the backend when there is one); the progress page stays clean with no log scrolling; the finish page's Done button just closes the window (no "run" checkbox).
-; The icon is the icon.ico from the package root (the same one the shortcut uses); SimpChinese comes first as the default language.
 !include "MUI2.nsh"
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
 !define MUI_ABORTWARNING
-; The installer's own prose, one LangString pair per sentence: the language dialog picks what is read.
 ; Numeric language ids (1033 English, 2052 Simplified Chinese) stand in for the \${LANG_*} defines —
 ; those constants only exist after !insertmacro MUI_LANGUAGE, and this block sits before it.
 LangString WELCOME_TITLE 1033 "Install ${displayName}"
 LangString WELCOME_TITLE 2052 "安装 ${displayName}"
-LangString WELCOME_TEXT 1033 "${displayName} is about to be installed on this machine.$\\r$\\n$\\r$\\nInstallation directory: $INSTDIR$\\r$\\n$\\r$\\n${backendEn}After installing, one shortcut is left on the desktop and one in the Start menu; double-clicking it opens this app with the airship runtime.$\\r$\\n$\\r$\\nClick Next to continue."
-LangString WELCOME_TEXT 2052 "「${displayName}」将安装到这台机器。$\\r$\\n$\\r$\\n安装目录：$INSTDIR$\\r$\\n$\\r$\\n${backendZh}安装完成后，桌面与开始菜单各留一枚快捷方式；双击即用 airship runtime 打开这个应用。$\\r$\\n$\\r$\\n点击「下一步」继续。"
+LangString WELCOME_TEXT 1033 "${displayName} is about to be installed on this machine.$\\r$\\n$\\r$\\nInstallation directory: $INSTDIR$\\r$\\n$\\r$\\nAfter installing, one shortcut is left on the desktop and one in the Start menu; double-clicking it opens this app with Airship Runtime.$\\r$\\n$\\r$\\nClick Next to continue."
+LangString WELCOME_TEXT 2052 "「${displayName}」将安装到这台机器。$\\r$\\n$\\r$\\n安装目录：$INSTDIR$\\r$\\n$\\r$\\n安装完成后，桌面与开始菜单各留一枚快捷方式；双击即用 Airship Runtime 打开这个应用。$\\r$\\n$\\r$\\n点击「下一步」继续。"
 LangString NOT_FOUND 1033 "${nsisText(nf.en)}"
 LangString NOT_FOUND 2052 "${nsisText(nf.zh)}"
 !define MUI_WELCOMEPAGE_TITLE "$(WELCOME_TITLE)"
@@ -101,15 +79,15 @@ ShowUninstDetails nevershow
 Var RuntimeDir
 
 Function .onInit
-  ; find the runtime (PK-031): AIRSHIP_PATH > fixed directory; if the env var points nowhere, fall back to the fixed directory and try again.
+  ; find the runtime: AIRSHIP_PATH > fixed directory; if the env var points nowhere, fall back to the fixed directory and try again.
   ReadEnvStr $0 "AIRSHIP_PATH"
   StrCmp $0 "" try_fixed
-  IfFileExists "$0\\airship.exe" 0 try_fixed
+  IfFileExists "$0\\Airship Runtime.exe" 0 try_fixed
   StrCpy $RuntimeDir $0
   Goto found
   try_fixed:
   StrCpy $0 "$PROFILE\\.airship\\runtime"
-  IfFileExists "$0\\airship.exe" 0 not_found
+  IfFileExists "$0\\Airship Runtime.exe" 0 not_found
   StrCpy $RuntimeDir $0
   Goto found
   not_found:
@@ -124,10 +102,10 @@ Section "install"
   File "${archiveName}"
   File "icon.ico"
   WriteUninstaller "$INSTDIR\\uninstall.exe"
-  ; Shortcut (PK-032): the target is the runtime's airship.exe, the argument is the archive's absolute path, both segments quoted;
-  ; the icon is the .ico stored at the package root, not the runtime's.
-  CreateShortcut "$DESKTOP\\${displayName}.lnk" "$RuntimeDir\\airship.exe" '"$INSTDIR\\${archiveName}"' "$INSTDIR\\icon.ico"
-  CreateShortcut "$SMPROGRAMS\\${displayName}.lnk" "$RuntimeDir\\airship.exe" '"$INSTDIR\\${archiveName}"' "$INSTDIR\\icon.ico"
+  ; Shortcut: target is the runtime's Airship Runtime.exe, the argument is the archive's absolute path, both segments quoted;
+  ; the icon is the .ico stored at the archive root, not the runtime's.
+  CreateShortcut "$DESKTOP\\${displayName}.lnk" "$RuntimeDir\\Airship Runtime.exe" '"$INSTDIR\\${archiveName}"' "$INSTDIR\\icon.ico"
+  CreateShortcut "$SMPROGRAMS\\${displayName}.lnk" "$RuntimeDir\\Airship Runtime.exe" '"$INSTDIR\\${archiveName}"' "$INSTDIR\\icon.ico"
   ; per-user uninstall entry (HKCU, no admin required)
   WriteRegStr HKCU "${regKey}" "DisplayName" "${displayName}"
   WriteRegStr HKCU "${regKey}" "DisplayVersion" "${version}"
@@ -140,13 +118,13 @@ Section "Uninstall"
   Delete "$DESKTOP\\${displayName}.lnk"
   Delete "$SMPROGRAMS\\${displayName}.lnk"
   DeleteRegKey HKCU "${regKey}"
-  ; delete only the install directory apps\<id> (PK-034): settings and data live under data\<id> in the same tree — not one byte is touched here.
+  ; delete only the install directory apps\\<id>: data lives under data\\<id> in the same tree — not one byte is touched here.
   RMDir /r "$INSTDIR"
 SectionEnd
 `
 }
 
-/** Read the manifest from the archive (the installer's input is an already-packed package — no shape re-check: a bad package could never have been packed in the first place) */
+/** Read the manifest from an already-packed archive */
 export function readArchiveManifest(archivePath) {
   const bytes = new Uint8Array(readFileSync(archivePath))
   const entry = unzipSync(bytes, { filter: (f) => f.name === MANIFEST_NAME })[MANIFEST_NAME]
@@ -154,19 +132,13 @@ export function readArchiveManifest(archivePath) {
   return JSON.parse(strFromU8(entry))
 }
 
-/** Does this package ship its own backend: read the package shape — is there a backend.js entry at the archive root (a file convention, not a manifest field) */
-export function archiveHasBackend(archivePath) {
-  const bytes = new Uint8Array(readFileSync(archivePath))
-  return Object.keys(unzipSync(bytes, { filter: (f) => f.name === PACKAGE_BACKEND_ENTRY })).length > 0
-}
-
-/** Take the icon.ico stored at the package root (PK-036/PK-039): the shortcut and the install directory use exactly that file — no second icon conversion exists anywhere in the repo */
+/** Take the icon.ico stored at the archive root (never converts) */
 export function extractWindowsIcon(archivePath, work) {
   const bytes = new Uint8Array(readFileSync(archivePath))
   const ico = unzipSync(bytes, { filter: (f) => f.name === WINDOWS_ICON_NAME })[WINDOWS_ICON_NAME]
   if (!ico) {
     throw new Error(
-      `missing ${WINDOWS_ICON_NAME} in the package: it is the multi-size ico the app directory carries, packed alongside the source image (packing already blocks when it is absent)`
+      `missing ${WINDOWS_ICON_NAME} in the package: it is the multi-size ico the app directory carries (packing already blocks when it is absent)`
     )
   }
   const target = join(work, WINDOWS_ICON_NAME)
@@ -174,49 +146,41 @@ export function extractWindowsIcon(archivePath, work) {
   return target
 }
 
-/** Find makensis on an external machine: the --makensis path > AIRSHIP_MAKENSIS > PATH */
+/** Find makensis on an external machine: --makensis > AIRSHIP_MAKENSIS > PATH */
 export function findMakensis({ flag } = {}) {
   const candidates = []
   if (flag) candidates.push(flag)
   if (process.env.AIRSHIP_MAKENSIS) candidates.push(process.env.AIRSHIP_MAKENSIS)
   const probe = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['makensis'], { encoding: 'utf8' })
   if (probe.status === 0) {
-    candidates.push(...probe.stdout.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.trim()))
+    candidates.push(
+      ...probe.stdout
+        .split(/\r?\n/)
+        .filter((l) => l.trim())
+        .map((l) => l.trim())
+    )
   }
   for (const c of candidates) {
     if (existsSync(c)) return c
   }
   throw new Error(
-    'makensis not found: install NSIS (e.g. winget install nsis.nsis — or have an AI do it: install NSIS and put makensis on PATH), ' +
+    'makensis not found: install NSIS (e.g. winget install nsis.nsis), ' +
       'or point at it with --makensis <path> / the AIRSHIP_MAKENSIS environment variable.'
   )
 }
 
 /**
- * The full pipeline for one installer: extract the icon → generate the script → makensis → land in
- * outDir and write the .sha256.
- *
- * makensis is supplied by the caller (the guidance for when it cannot be found belongs to findMakensis);
- * a same-named old package is deleted first — better a loud error of absence than an old package passing itself off as new.
+ * One installer: extract icon → generate script → makensis → land in outDir + .sha256.
+ * A same-named old installer is deleted first: better a loud error of absence than an old exe passing itself off as new.
  */
-export function buildInstaller({ archivePath, version, publisher, outDir, makensis, log = () => {} }) {
+export function buildInstaller({ archivePath, publisher = 'airship', outDir, makensis, log = () => {} }) {
   const manifest = readArchiveManifest(archivePath)
-  const id = manifest.id
+  const { id, name, version } = manifest
   const work = mkdtempSync(join(tmpdir(), 'airship-installer-'))
   try {
     extractWindowsIcon(archivePath, work)
     copyFileSync(archivePath, join(work, `${id}${PACKAGE_SUFFIX}`))
-    writeFileSync(
-      join(work, 'installer.nsi'),
-      installerScript({
-        id,
-        name: manifest.name,
-        version,
-        hasBackend: archiveHasBackend(archivePath),
-        publisher
-      }),
-      'utf8'
-    )
+    writeFileSync(join(work, 'installer.nsi'), installerScript({ id, name, version, publisher }), 'utf8')
     const res = spawnSync(makensis, ['/INPUTCHARSET', 'UTF8', '/V2', 'installer.nsi'], { cwd: work, stdio: 'inherit' })
     if (res.status !== 0) throw new Error('makensis failed to produce the installer')
 

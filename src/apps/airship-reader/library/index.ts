@@ -1,4 +1,4 @@
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 
 /**
  * Reader's library facade: the few sentences the renderer says, translated into backend calls.

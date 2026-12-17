@@ -1,5 +1,5 @@
 import { MONTHS, WEEKDAYS, phrase } from './lang'
-import type { Lang } from '@airship/sdk'
+import type { Lang } from '@airship/app-kit'
 
 /**
  * Time formatting. The stored data format stays byte-identical to the Expo version; only the display

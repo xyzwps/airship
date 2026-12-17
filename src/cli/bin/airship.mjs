@@ -1,51 +1,60 @@
 #!/usr/bin/env node
 /**
- * `airship` — the command line for airship app authors (from an external project's point of view).
+ * `airship` — the airship packaging CLI.
  *
- * Four verbs, the four steps from source code to somebody else's desktop, **none of them takes an id
- * argument** — one project, one app; the id is the project's package.json name, and passing it on the
- * command line again would give it a second source of truth:
+ * An airship app is a standard Electron app: you develop and build it with your own
+ * Electron tooling, then pack the runnable app directory (the one `electron <dir>`
+ * launches) into `<id>.airship`. Nothing in the app's code changes.
  *
- *   airship pack        build and pack it into dist-apps/<id>.airship
- *   airship dev         dev-mode window: the dev server hot-reloads sources, the package only feeds registration (Ctrl-C to tear down)
- *   airship start       run the built artifact directly — the same road as double-clicking the shortcut
- *   airship installer   wrap the package into a per-user installer (NSIS required, see --makensis)
- *
- * All of them run from the project root (app files are located under src/ or the root via cwd).
- * The judgments and the pipeline all live in the lib/ modules; the repo's just recipes run the same code.
+ *   airship pack [app-dir] [--out <dir>]        pack a runnable Electron app directory → <out>/<id>.airship
+ *   airship build [app-dir] [--out <dir>]       build an airship React app into <app-dir>/dist, then pack it
+ *   airship dev [app-dir]                       run an airship React app in dev mode (Vite HMR + Electron)
+ *   airship installer <package.airship> [--out <dir>] [--makensis <path>] [--publisher <name>]
  */
 
-import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { PACKAGE_SUFFIX, APP_ID_PATTERN } from '@airship/contract'
-import { buildAndPack, runDev, runStart } from '../lib/app-pipeline.mjs'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { buildApp } from '../lib/build.mjs'
+import { devApp } from '../lib/dev.mjs'
+import { packApp } from '../lib/pack.mjs'
 import { buildInstaller, findMakensis } from '../lib/installer.mjs'
 
-const USAGE = `airship — the command line for airship app authors (run it from the project root)
+const USAGE = `airship — pack a standard Electron app into an airship package
 
-  airship pack        build and pack it into dist-apps/<id>.airship (--packages changes the output dir)
-  airship dev         dev-mode window: sources hot-reload, Ctrl-C to tear down (--port changes the dev server port)
-  airship start       build, then run the artifact — the same road as double-clicking the shortcut
-  airship installer   wrap the package into a per-user installer exe (needs NSIS installed: makensis)
+  airship pack [app-dir] [--out <dir>]
+      Pack a runnable Electron app directory (package.json + built output + needed
+      node_modules; the directory electron <dir> launches) into <out>/<id>.airship.
+      Default app-dir: current directory. Default out: dist-apps.
 
-The id is not a command-line argument: it is the project's package.json name.
+  airship build [app-dir] [--out <dir>]
+      Build an airship React app (main.tsx + main.ts + optional backend.ts, importing
+      @airship/app-kit) into <app-dir>/dist, a runnable Electron app directory, then
+      pack it into <out>/<id>.airship. An app directory without main.tsx is packed
+      as-is. Default app-dir: current directory. Default out: dist-apps.
 
-Options:
-  --packages <dir>    where packages are written / read from, default dist-apps
-  --out <dir>         where the installer lands, default release/apps
-  --port <port>       dev server port, default 5177
-  --version <ver>     installer version; without it, the project root package.json's version is read
-  --publisher <name>  publisher shown in the uninstall entry, default airship
-  --makensis <path>   point at makensis.exe; alternatively use the AIRSHIP_MAKENSIS environment variable or put it on PATH`
+  airship dev [app-dir]
+      Run an airship React app in dev mode: Vite dev server for the renderer, watched
+      esbuild bundles for main/preload/backend, and Electron pointed at the dev server
+      (restarts when main/preload/backend rebuild). A plain Electron app directory is
+      launched directly. Default app-dir: current directory.
 
-/** Minimal argv table: verb + `--key value`; positional arguments are always rejected — the id's source of truth is package.json's name */
+  airship installer <package.airship> [--out <dir>] [--makensis <path>] [--publisher <name>]
+      Wrap an already-packed archive into a per-user installer exe.
+      Default out: release/apps.
+
+The app id is the app directory's package.json name; there is no id argument.
+The only optional airship input in the app directory is airship.json: { "platforms": [...] }.
+A multi-size icon.ico at the app directory root is required (taskbar + shortcut icon).`
+
 function parseArgv(argv) {
   const [command, ...rest] = argv
+  const positionals = []
   const flags = {}
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i]
     if (!arg.startsWith('--')) {
-      throw new Error(`airship ${command} takes no id: the id is the project's package.json name — just drop "${arg}"`)
+      positionals.push(arg)
+      continue
     }
     const key = arg.slice(2)
     const value = rest[i + 1]
@@ -53,33 +62,7 @@ function parseArgv(argv) {
     flags[key] = value
     i += 1
   }
-  return { command, flags }
-}
-
-/** The id's source of truth: the project root package.json's name. One project, one app — the command line never takes it a second time */
-function readProjectId(projectRoot) {
-  const pkgFile = join(projectRoot, 'package.json')
-  if (!existsSync(pkgFile)) {
-    throw new Error(`no ${pkgFile}: airship commands must run from the app project's root directory`)
-  }
-  const name = JSON.parse(readFileSync(pkgFile, 'utf8')).name
-  if (typeof name !== 'string' || name === '') {
-    throw new Error(`${pkgFile} has no name: the app id is exactly that`)
-  }
-  if (!APP_ID_PATTERN.test(name)) {
-    throw new Error(
-      `package.json name "${name}" cannot be the app id: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only`
-    )
-  }
-  return name
-}
-
-/** Installer version: --version > the project root package.json's version */
-function installerVersion({ projectRoot, flags }) {
-  if (flags.version) return flags.version
-  const v = JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8')).version
-  if (typeof v === 'string' && v !== '') return v
-  throw new Error(`no version found: pass --version, or write a version in the project root package.json`)
+  return { command, positionals, flags }
 }
 
 async function main() {
@@ -88,44 +71,47 @@ async function main() {
     console.log(USAGE)
     return
   }
-  const { command, flags } = parseArgv(argv)
-  const projectRoot = process.cwd()
-  const packagesOut = flags.packages ?? 'dist-apps'
-
-  if (!['pack', 'dev', 'start', 'installer'].includes(command)) {
-    throw new Error(`unrecognized command: ${command} (see airship --help)`)
-  }
-  const id = readProjectId(projectRoot)
+  const { command, positionals, flags } = parseArgv(argv)
 
   if (command === 'pack') {
-    const { file } = await buildAndPack({ projectRoot, id, packagesOut })
-    console.log(`packed: ${file}`)
-    return
-  }
-  if (command === 'dev') {
-    await runDev({ projectRoot, id, port: Number(flags.port ?? 5177), packagesOut })
-    return
-  }
-  if (command === 'start') {
-    process.exitCode = await runStart({ projectRoot, id, packagesOut })
+    if (positionals.length > 1) throw new Error('usage: airship pack [app-dir] [--out <dir>]')
+    const appDir = positionals[0] ?? '.'
+    const { file, manifest } = packApp({ appDir, outRoot: flags.out ?? 'dist-apps' })
+    console.log(`packed ${manifest.id}@${manifest.version} → ${file}`)
     return
   }
 
-  // installer: consumes an already-packed archive; id and version both come from the project root package.json
-  const archivePath = resolve(projectRoot, packagesOut, `${id}${PACKAGE_SUFFIX}`)
-  if (!existsSync(archivePath)) {
-    throw new Error(`no ${archivePath}: run airship pack first`)
+  if (command === 'build') {
+    if (positionals.length > 1) throw new Error('usage: airship build [app-dir] [--out <dir>]')
+    const appDir = positionals[0] ?? '.'
+    const { file, manifest } = await buildApp({ appDir, outRoot: flags.out ?? 'dist-apps' })
+    console.log(`built ${manifest.id}@${manifest.version} → ${file}`)
+    return
   }
-  const makensis = findMakensis({ flag: flags.makensis })
-  const { file } = buildInstaller({
-    archivePath,
-    version: installerVersion({ projectRoot, flags }),
-    publisher: flags.publisher ?? 'airship',
-    outDir: resolve(projectRoot, flags.out ?? 'release/apps'),
-    makensis,
-    log: (line) => console.log(line)
-  })
-  console.log(`installer ready: ${file} (before distributing: the first run will trip SmartScreen — there is no code signing)`)
+
+  if (command === 'dev') {
+    if (positionals.length > 1) throw new Error('usage: airship dev [app-dir]')
+    await devApp({ appDir: positionals[0] ?? '.' })
+    return
+  }
+
+  if (command === 'installer') {
+    if (positionals.length !== 1) throw new Error('usage: airship installer <package.airship> [--out <dir>] [--makensis <path>] [--publisher <name>]')
+    const archivePath = resolve(positionals[0])
+    if (!existsSync(archivePath)) throw new Error(`no such package: ${archivePath}`)
+    const makensis = findMakensis({ flag: flags.makensis })
+    const { file } = buildInstaller({
+      archivePath,
+      publisher: flags.publisher ?? 'airship',
+      outDir: resolve(flags.out ?? 'release/apps'),
+      makensis,
+      log: (line) => console.log(line)
+    })
+    console.log(`installer ready: ${file}`)
+    return
+  }
+
+  throw new Error(`unrecognized command: ${command} (see airship --help)`)
 }
 
 main().catch((e) => {

@@ -1,4 +1,5 @@
-import type { AppMeta } from '@airship/contract'
+import type { AppMeta } from '@airship/app-kit'
+
 
 /**
  * App manifest: everything about this app's outward shape.
@@ -8,9 +9,10 @@ import type { AppMeta } from '@airship/contract'
  * lexicographic business (criteria: src/apps/specs/app-model.md).
  */
 export const app: AppMeta = {
-  name: 'Icon Helper',
+  name: 'Airship Icon Helper',
   description: 'One SVG in, an icons-standard icon.png and a 7-frame icon.ico out',
   // dialog asks for targets and picks files; reading the SVG and writing both outputs go to the bundled backend (the target comes from saveFile)
+  frameless: true,
   defaultWidth: 720,
   defaultHeight: 780
 }

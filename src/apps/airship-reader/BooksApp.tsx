@@ -1,26 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { makeBook } from 'foliate-js/view.js'
-import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useDict, useLang, useTheme, type Lang, type LangMode, type ThemeMode } from '@airship/sdk'
-import { IconButton } from '@airship/sdk'
-import { useAppAutotest } from '@airship/sdk'
-import { markPerf } from '@airship/sdk'
+import { useDict, useTheme } from '@airship/app-kit'
+import { IconButton } from '@airship/app-kit'
+import { AppShell } from '@airship/app-kit/shell'
 import {
   Button,
   Card,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  SelectField,
-  SettingsGroup,
-  SettingsItem,
-  SettingsMeta,
   Spinner
 } from '@airship/components'
-import { version as appVersion } from './package.json'
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 import {
   addBook,
   coverUrl,
@@ -107,66 +95,9 @@ async function readMeta(api: AppApi, path: string, size: number, fallbackTitle: 
   }
 }
 
-/** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002). */
-function LangSwitch() {
-  const { mode, lang, setMode } = useLang()
-  return (
-    <SelectField
-      label={LANG_LABEL[lang]}
-      value={mode}
-      onChange={(next) => setMode(next as LangMode)}
-      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
-    />
-  )
-}
-
 /** The in-app settings view: a modal panel over the current screen (shelf or reader), so the
  * reader underneath keeps its position — `@airship/components` Dialog, its own close control
- * never drawn (BK-036 leaves through 「Back」 only). Language lives here now — the two headers
- * only carry the entry. */
-function SettingsPanel({
-  lang,
-  t,
-  onClose
-}: {
-  lang: Lang
-  t: (key: string, vars?: Record<string, unknown>) => string
-  onClose: () => void
-}): JSX.Element {
-  const { mode, setMode } = useTheme()
-  return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('btn.settings')}</DialogTitle>
-        </DialogHeader>
-        <SettingsGroup>
-          <SettingsItem title={t('settings.language')} description={t('settings.languageHint')}>
-            <LangSwitch />
-          </SettingsItem>
-          <SettingsItem title={t('settings.theme')} description={t('settings.themeHint')}>
-            {/* The options are the SDK's shared theme words, in the tier of the language on screen */}
-            <SelectField
-              label={t('settings.theme')}
-              value={mode}
-              onChange={(next) => setMode(next as ThemeMode)}
-              options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
-            />
-          </SettingsItem>
-          <SettingsMeta>{t('settings.version', { version: appVersion })}</SettingsMeta>
-        </SettingsGroup>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="ghost">
-              {t('settings.back')}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
+ * never drawn (BK-036 leaves through 「Back」 only). Language and theme live here. */
 export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
   const { lang, t } = useDict(STR)
@@ -294,18 +225,6 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
     }
   }
 
-  /* ---------- Screenshot-mode automation: real-book verification ---------- */
-
-  useAppAutotest(
-    'airship-reader',
-    async (path) => {
-      const record = await importPath(path)
-      await refresh()
-      setOpenBook(record)
-    },
-    (m: string) => setError({ raw: m })
-  )
-
   const runRemove = async (book: BookRecord) => {
     if (!window.confirm(t('dlg.removeQuestion', { title: book.title }))) return
     await removeBook(api, book.id)
@@ -335,15 +254,9 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
 
   /* ---------- Render ---------- */
 
-  const settingsEntry = (
-    <Button type="button" variant="ghost" aria-label={t('btn.settings')} onClick={() => setShowSettings(true)}>
-      {t('btn.settings')}
-    </Button>
-  )
-  const settingsPanel = showSettings ? <SettingsPanel lang={lang} t={t} onClose={() => setShowSettings(false)} /> : null
-
   if (openBook) {
     return (
+      <AppShell settingsOpen={showSettings} onSettingsOpenChange={setShowSettings}>
       <div className="books-reader" style={{ background: theme.paper, color: theme.ink }}>
         <header className="books-reader__bar">
           <IconButton
@@ -364,7 +277,6 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
             <Button type="button" variant="ghost" onClick={() => changeFont(0.1)} disabled={fontScale >= FONT_MAX}>
               A＋
             </Button>
-            {settingsEntry}
           </div>
         </header>
 
@@ -393,7 +305,6 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
             onProgress={handleProgress}
             onToc={setToc}
             onReady={(count) => {
-              markPerf('reader first screen rendered')
               setSectionCount(count)
             }}
             onError={(m) => setError({ raw: m })}
@@ -405,12 +316,13 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
           {t('hint.paging')} · {t('hint.section', { section: Math.min(pos.section + 1, sectionCount || 1), total: sectionCount })} ·{' '}
           {t('hint.about', { percent: sectionCount === 0 ? 0 : Math.min(100, Math.round(((pos.section + pos.fraction) / sectionCount) * 100)) })}
         </div>
-        {settingsPanel}
       </div>
+      </AppShell>
     )
   }
 
   return (
+    <AppShell settingsOpen={showSettings} onSettingsOpenChange={setShowSettings}>
     <div className="books-shelf">
       <header className="books-shelf__head">
         <div>
@@ -418,7 +330,6 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
           <p className="hint">{t('shelf.tagline')}</p>
         </div>
         <div className="books-shelf__actions">
-          {settingsEntry}
           <Button type="button" variant="default" disabled={importing} onClick={() => void runImport()}>
             {importing ? t('btn.importing') : t('btn.import')}
           </Button>
@@ -474,7 +385,7 @@ export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
           ))}
         </div>
       )}
-      {settingsPanel}
     </div>
+    </AppShell>
   )
 }

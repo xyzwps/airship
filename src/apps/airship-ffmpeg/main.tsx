@@ -1,5 +1,5 @@
-import { createAirshipApp } from '@airship/sdk'
+import { createAirshipApp } from '@airship/app-kit'
 import { app } from './app'
 import VcpApp from './VcpApp'
 
-createAirshipApp({ meta: app, component: VcpApp, icon: './icon.png' })
+createAirshipApp({ meta: app, component: VcpApp })

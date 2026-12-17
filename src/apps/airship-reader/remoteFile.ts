@@ -1,4 +1,4 @@
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 import { readRange } from './library'
 
 /**

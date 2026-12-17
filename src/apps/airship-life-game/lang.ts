@@ -1,4 +1,4 @@
-import type { Dict } from '@airship/sdk'
+import type { Dict } from '@airship/app-kit'
 
 /**
  * Life Game's own words: en is the wording pinned verbatim by the LF book and the UI cases, zh is its
@@ -76,14 +76,7 @@ export const STR: Dict = {
     'notice.swapped': 'Swapped in "{name}" — starting over at generation 0',
     'notice.gridSwitched': 'Switched to a {size}×{size} grid — starting over at generation 0',
     'notice.cleared': 'Grid cleared.',
-    'notice.random': 'Scattered a random field — starting over at generation 0',
-    'settings.title': 'Settings',
-    'settings.language': 'Language',
-    'settings.languageHint': 'Which language the interface speaks',
-    'settings.theme': 'Theme',
-    'settings.themeHint': 'Light, dark, or follow the system',
-    'settings.version': 'Version {version}',
-    'settings.back': 'Back'
+    'notice.random': 'Scattered a random field — starting over at generation 0'
   },
   zh: {
     'btn.play': '播放',
@@ -150,13 +143,6 @@ export const STR: Dict = {
     'notice.swapped': '已换成「{name}」——从第 0 代重新开始',
     'notice.gridSwitched': '已切换到 {size}×{size} 网格——从第 0 代重新开始',
     'notice.cleared': '网格已清空。',
-    'notice.random': '随机撒了一片——从第 0 代重新开始',
-    'settings.title': '设置',
-    'settings.language': '语言',
-    'settings.languageHint': '界面文字用哪一种语言',
-    'settings.theme': '主题',
-    'settings.themeHint': '浅色、深色或跟随系统',
-    'settings.version': '版本 {version}',
-    'settings.back': '返回'
+    'notice.random': '随机撒了一片——从第 0 代重新开始'
   }
 }

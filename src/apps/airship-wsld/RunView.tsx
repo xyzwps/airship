@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type JSX, type ReactNode } from 'react'
-import { IconButton } from '@airship/sdk'
+import { IconButton } from '@airship/app-kit'
 import {
   Button,
   Card,
@@ -18,7 +18,7 @@ import {
   Spinner,
   Textarea
 } from '@airship/components'
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 import { jobEvent, loadImages, nextJobId, type WslcChunk, type WslcExit, type WslcRunner } from './cli'
 import { cleanWslcError, errorMessage } from './parse'
 import { imageIsTagged, imageReference } from './model'

@@ -1,26 +1,13 @@
+import { useDict, useTheme } from '@airship/app-kit'
+import { AppShell } from '@airship/app-kit/shell'
 import { useMemo, useState, type JSX } from 'react'
-import {
-  LANG_LABEL,
-  LANG_MODE_LABEL,
-  LANG_MODES,
-  THEME_LABEL,
-  THEME_ORDER,
-  useDict,
-  useLang,
-  useTheme,
-  type Lang,
-  type LangMode,
-  type ThemeMode
-} from '@airship/sdk'
-import type { AppApi } from '@airship/contract'
-import { Button, Input, SelectField, SettingsGroup, SettingsItem, SettingsMeta, Textarea } from '@airship/components'
+import type { AppApi } from '@airship/app-kit'
+import { Button, Input, Textarea } from '@airship/components'
 import { buildIco, describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from './ico.ts'
 import { readSvg, writeIcon } from './fileBridge.ts'
 import { svgToFrames } from './rasterize.ts'
 import { looksLikeSvg, svgBox } from './svgFit.ts'
 import { speak, STR } from './lang.ts'
-// vite bakes this string at build time; it is the app version's single source (IC-028)
-import { version as appVersion } from './package.json'
 import './airship-icon.css'
 
 /**
@@ -49,32 +36,6 @@ const PASTED = '__pasted__'
 
 type Msg = { key: string; vars?: Record<string, unknown> } | { raw: string }
 
-/** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch() {
-  const { mode, lang, setMode } = useLang()
-  return (
-    <SelectField
-      label={LANG_LABEL[lang]}
-      value={mode}
-      onChange={(next) => setMode(next as LangMode)}
-      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
-    />
-  )
-}
-
-/** Theme picker: the three mode names are the SDK's shared vocabulary, in the tier of the language on screen */
-function ThemeSwitch({ lang, label }: { lang: Lang; label: string }) {
-  const { mode, setMode } = useTheme()
-  return (
-    <SelectField
-      label={label}
-      value={mode}
-      onChange={(next) => setMode(next as ThemeMode)}
-      options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
-    />
-  )
-}
-
 export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
   const { lang, t } = useDict(STR)
@@ -84,7 +45,7 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
   const [note, setNote] = useState<Msg>({ key: 'note.initial' })
   const [error, setError] = useState<Msg | null>(null)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'main' | 'settings'>('main')
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const usable = looksLikeSvg(svg)
   const box = useMemo(() => (usable ? svgBox(svg) : null), [svg, usable])
@@ -190,36 +151,10 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     }
   }
 
-  if (view === 'settings') {
-    return (
-      <div className="airship-icon">
-        <div className="head">
-          <h2>Icon Helper</h2>
-          <Button type="button" variant="outline" size="sm" aria-label={t('btn.back')} onClick={() => setView('main')}>
-            {t('btn.back')}
-          </Button>
-        </div>
-        <SettingsGroup>
-          <SettingsItem title={LANG_LABEL[lang]} description={t('set.languageHint')}>
-            <LangSwitch />
-          </SettingsItem>
-          <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
-            <ThemeSwitch lang={lang} label={t('set.theme')} />
-          </SettingsItem>
-          <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
-        </SettingsGroup>
-      </div>
-    )
-  }
-
   return (
+    <AppShell settingsOpen={settingsOpen} onSettingsOpenChange={setSettingsOpen}>
     <div className="airship-icon">
-      <div className="head">
-        <h2>Icon Helper</h2>
-        <Button type="button" variant="outline" size="sm" aria-label={t('btn.settings')} onClick={() => setView('settings')}>
-          {t('btn.settings')}
-        </Button>
-      </div>
+      <h2>Icon Helper</h2>
       <p className="hint">{t('hint.body', { mode: resolved === 'dark' ? t('mode.dark') : t('mode.light') })}</p>
 
       <div className="row">
@@ -284,5 +219,6 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
       </div>
       {busy && <p className="note">{t('busy.rendering')}</p>}
     </div>
+    </AppShell>
   )
 }

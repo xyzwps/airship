@@ -1,5 +1,5 @@
-import { createAirshipApp } from '@airship/sdk'
+import { createAirshipApp } from '@airship/app-kit'
 import { app } from './app'
 import LifeApp from './LifeApp'
 
-createAirshipApp({ meta: app, component: LifeApp, icon: './icon.png' })
+createAirshipApp({ meta: app, component: LifeApp })

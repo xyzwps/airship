@@ -1,4 +1,5 @@
-import type { AppMeta } from '@airship/contract'
+import type { AppMeta } from '@airship/app-kit'
+
 
 /**
  * S3: the UI for object storage.
@@ -16,11 +17,12 @@ import type { AppMeta } from '@airship/contract'
  * the list of sources.
  */
 export const app: AppMeta = {
-  name: 'S3',
+  name: 'Airship S3',
   description: 'Browse buckets and objects on an S3-compatible store: browse, upload, download, preview, delete, copy temporary links',
   // The app fills the whole window itself: the top bar, left rail and table each
   // bring their own padding — host margin on top would be that white border in the window
   flush: true,
+  frameless: true,
   defaultWidth: 1180,
   defaultHeight: 760
 }

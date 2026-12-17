@@ -5,13 +5,13 @@
 # The runtime installs one copy per user: perMachine: false (no admin), location pinned to
 # ~\.airship\runtime (the single source of truth for the directory is customInit in
 # build/installer.nsh). Artifact naming follows the runtime:
-# airship-runtime-Setup-<version>-x64.exe, and the main exe is airship.exe (the target of
+# airship-runtime-Setup-<version>-x64.exe, and the main exe is Airship Runtime.exe (the target of
 # every app shortcut). The wizard and its own welcome prose are bilingual (language dialog,
-# auto-defaulted by the system UI language; zh_CN first = the silent default, PK-042); the
+# auto-defaulted by the system UI language; zh_CN first = the silent default); the
 # runtime has no UI of its own, leaves no shortcuts, and keeps only the Control Panel uninstall entry.
 
 appId: dev.xyzwp.airship
-productName: airship
+productName: Airship Runtime
 copyright: © 2026 xyzwp
 
 directories:
@@ -19,23 +19,15 @@ directories:
   output: ../../release
   buildResources: build
 
-# What goes into app.asar: electron-vite's two build targets + the runtime manifest + its own
-# two images (windows.ts and tray.ts find them via the ../../assets/ relative paths — out/ is
-# one level below this package, so those two paths resolve exactly to this package's assets/,
-# still inside the asar after packing)
+# What goes into app.asar: electron-vite's main target + the runtime manifest + its image
 files:
   - out/**/*
   - package.json
   - assets/icon.png
-  - assets/tray.png
-  # The root package.json has no dependencies anymore: foliate-js and pdfjs-dist are each
-  # recorded under the app that uses them, and both are devDependencies (built into each
-  # app's package, not needed at runtime). So the old "exclude a node_modules directory"
-  # lines are gone — no production dependency follows into the asar.
 
 # The installer is **pure runtime**: it carries no airship package. Apps are installed by
-# their own installers into per-user directories (code/make-app-installer.mjs, contract
-# PK-031~035); verify-installer pins the inverse — "resources/ must contain no airship package".
+# their own installers into per-user directories (code/make-app-installer.mjs); verify-installer
+# pins the inverse — "resources/ must contain no airship package".
 
 compression: maximum
 
@@ -62,11 +54,11 @@ nsis:
   allowToChangeInstallationDirectory: false
   include: installer.nsh
   # The runtime has no UI of its own: no desktop/Start Menu shortcuts (double-clicking a bare
-  # runtime only prints usage). Shortcuts are the app installers' job (PK-032); only the
+  # runtime only prints usage). Shortcuts are the app installers' job; only the
   # Control Panel uninstall entry stays here.
   createDesktopShortcut: false
   createStartMenuShortcut: false
-  uninstallDisplayName: airship runtime
+  uninstallDisplayName: Airship Runtime
   # Uninstall leaves user data alone: under ~\.airship, data/ and shared/ hold bookshelves
   # and settings — deleting them would be too harsh.
   deleteAppDataOnUninstall: false

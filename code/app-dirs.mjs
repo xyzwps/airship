@@ -1,62 +1,42 @@
 #!/usr/bin/env node
 /**
- * The single judgment for the app roster: a directory counts as an app only when it has
- * `app.ts` + `index.html` + `main.tsx` + that `icon.png` all at once.
+ * The app roster: a directory under src/apps is an app when it holds a package.json
+ * whose name can be an airship id. Both packing and installer-making read this one list
+ * so the packages and installers in one build always come from the same batch.
  *
- * Why its own file: both packing (`build-apps.mjs`) and installer-making (`make-app-installer.mjs`)
- * need this roster. Written twice, the judgment produces release artifacts that disagree —
- * "eight packages packed, only seven installers wrapped" — and now that `just build` produces both in
- * one command, no human eyeball-compare would catch that divergence.
- *
- * A directory missing only the source image must not vanish from the roster quietly: `incompleteApps()`
- * lists it separately, and the two full-roster entries fail loudly on it (otherwise "eight apps" becomes
- * "six" and nothing says so).
- *
- * Meant to be loaded directly by Node, so this repo's TS rule "relative imports carry extensions" does
- * not apply here (it already is .mjs).
+ * Each app is an explicit Electron project: its own package.json (electron, @airship/cli,
+ * app-kit and app dependencies, main, build/start scripts); `@airship/cli build` builds
+ * and packs it, and this roster drives the installer batch.
  */
 
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { ICON_NAME, ICON_PATTERN } from '@airship/contract'
+import { APP_ID_PATTERN } from '@airship/contract'
 
-/** All apps live under this one level (`templates/app` is the reference template and is not on the roster) */
+/** All apps live under this one level */
 export const SRC_APPS = join(resolve(import.meta.dirname, '..'), 'src', 'apps')
 
-/** The three code files are all there but the source image is not — an app directory, just not a valid one */
-function codeFiles(dir) {
-  return ['app.ts', 'index.html', 'main.tsx'].every((name) => existsSync(join(dir, name)))
+/** [{ id, dir }] for every app directory with a package.json, sorted by id */
+export function apps(srcApps = SRC_APPS) {
+  const out = []
+  for (const name of readdirSync(srcApps)) {
+    const dir = join(srcApps, name)
+    if (!statSync(dir).isDirectory()) continue
+    const pkgFile = join(dir, 'package.json')
+    if (!existsSync(pkgFile)) continue
+    const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'))
+    if (typeof pkg.name !== 'string' || !APP_ID_PATTERN.test(pkg.name)) continue
+    out.push({ id: pkg.name, dir })
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id))
 }
 
-/** Ids of complete apps, lexicographic (the same order packing uses) */
 export function appIds(srcApps = SRC_APPS) {
-  return readdirSync(srcApps)
-    .filter((name) => isAppDir(join(srcApps, name)))
-    .sort()
+  return apps(srcApps).map((a) => a.id)
 }
 
-/** App directories missing only the source image, lexicographic */
-export function incompleteApps(srcApps = SRC_APPS) {
-  return readdirSync(srcApps)
-    .filter((name) => {
-      const dir = join(srcApps, name)
-      return statSync(dir).isDirectory() && codeFiles(dir) && !readdirSync(dir).some((n) => ICON_PATTERN.test(n))
-    })
-    .sort()
-}
-
-/** The sentence read out when the full roster is produced: name the directories missing the source image, and why they cannot be skipped silently */
-export function incompleteAppsMessage(names) {
-  const who = names.map((n) => `src/apps/${n}`).join(', ')
-  return `these app directories have no source image: ${who} — only ${ICON_NAME} counts as the source image (svg / jpg / jpeg / webp are retired; neither packing nor install converts formats). Add the image before packing, otherwise they vanish quietly from the pack, installer and screenshot rosters`
-}
-
-function isAppDir(dir) {
-  if (!statSync(dir).isDirectory()) return false
-  return (
-    existsSync(join(dir, 'app.ts')) &&
-    existsSync(join(dir, 'index.html')) &&
-    existsSync(join(dir, 'main.tsx')) &&
-    readdirSync(dir).some((n) => ICON_PATTERN.test(n))
-  )
+export function appDirFor(id, srcApps = SRC_APPS) {
+  const found = apps(srcApps).find((a) => a.id === id)
+  if (!found) throw new Error(`no such app: ${id} (present: ${appIds(srcApps).join(', ') || 'none'})`)
+  return found.dir
 }

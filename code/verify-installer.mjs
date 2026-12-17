@@ -43,8 +43,8 @@ const sha256 = createHash('sha256').update(bytes).digest('hex')
 const sidecar = `${file}.sha256`
 writeFileSync(sidecar, `${sha256}  ${expected}\n`, 'utf8')
 
-// The main exe's name comes from productName (airship) — the app shortcuts target exactly it, so pin it by name
-const unpacked = join(release, 'win-unpacked', 'airship.exe')
+// The main exe's name comes from productName (Airship Runtime) — the app shortcuts target exactly it, so pin it by name
+const unpacked = join(release, 'win-unpacked', 'Airship Runtime.exe')
 const unpackedDir = join(release, 'win-unpacked')
 const unpackedExe = existsSync(unpacked)
   ? unpacked
@@ -80,15 +80,14 @@ console.log('✓ pure runtime  resources/ holds only app.asar and elevate.exe, n
 
 /* ---------------- 6. Side witness: no renderer target and no launcher channel in runtime's output ----------------
  *
- * Two reverse checks: the out/renderer directory must not exist at all (runtime draws no UI of its own,
- * app documents load through the package protocol); out/main and out/preload output must no longer
- * contain a launcher: channel or the airshipShell string — after the launcher family retired, either one
- * left in the output means someone merged the old face back in.
+ * The 0.5 runtime compiles main only (no preload, no renderer of its own — the app brings
+ * its own). out/renderer must not exist, and the old launcher channel must not come back.
  */
 const outDir = join(repo, 'src', 'runtime', 'out')
 if (existsSync(join(outDir, 'renderer'))) fail("runtime's output still has out/renderer: runtime must not have its own render target")
+if (existsSync(join(outDir, 'preload'))) fail("runtime's output still has out/preload: packages are standard Electron apps and bring their own preload")
 const leaked = []
-for (const side of ['main', 'preload']) {
+for (const side of ['main']) {
   const dir = join(outDir, side)
   if (!existsSync(dir)) continue
   for (const name of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
@@ -97,5 +96,5 @@ for (const side of ['main', 'preload']) {
   }
 }
 if (leaked.length > 0) fail(`runtime's output still carries the launcher face: ${leaked.join(', ')}`)
-console.log('✓ output      no renderer in out/, no launcher channel in main or preload')
+console.log('✓ output      no renderer/preload in out/, no launcher channel in main')
 

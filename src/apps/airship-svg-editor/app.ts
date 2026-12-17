@@ -1,4 +1,5 @@
-import type { AppMeta } from '@airship/contract'
+import type { AppMeta } from '@airship/app-kit'
+
 
 /**
  * Albedo: an SVG editing workbench.
@@ -11,7 +12,7 @@ import type { AppMeta } from '@airship/contract'
  * Everything is computed locally; no external program is touched.
  */
 export const app: AppMeta = {
-  name: 'SVG Editor',
+  name: 'Airship SVG Editor',
   description: 'SVG editing workbench: shapes and a path command stack, boolean ops, snapping, underlay tracing, SVG/PNG export',
 
   flush: true,

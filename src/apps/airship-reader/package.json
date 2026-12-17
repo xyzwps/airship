@@ -1,18 +1,22 @@
 {
-  "name": "@airship/airship-reader",
+  "name": "airship-reader",
+  "productName": "Airship Reader",
   "version": "0.3.0",
   "private": true,
   "description": "Reader: a local EPUB and MOBI reader",
-  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "airship dev",
+    "build": "airship build --out ../../../dist-apps",
+    "start": "electron ."
+  },
   "devDependencies": {
-    "@airship/components": "*",
-    "@airship/contract": "*",
-    "@airship/sdk": "*",
-    "@airship/textdecode": "*",
-    "@vitejs/plugin-react": "^6.2.1",
-    "foliate-js": "^1.0.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "vite": "^8.3.5"
+    "@airship/app-kit": "workspace:*",
+    "@airship/cli": "workspace:*",
+    "@airship/components": "workspace:*",
+    "electron": "catalog:",
+    "foliate-js": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import type { AppApi } from '@airship/contract'
-import { LANG_LABEL, LANG_MODE_LABEL, LANG_MODES, THEME_LABEL, THEME_ORDER, useAppAutotest, useDict, useLang, useTheme, type LangMode, type ThemeMode } from '@airship/sdk'
-import { Button, Dialog, DialogContent, Input, SelectField, SettingsGroup, SettingsItem, SettingsMeta } from '@airship/components'
+import type { AppApi } from '@airship/app-kit'
+import { useDict, useTheme } from '@airship/app-kit'
+import { AppShell } from '@airship/app-kit/shell'
+import { Button, Dialog, DialogContent, Input } from '@airship/components'
 import { Icon } from '@iconify/react'
-import { version as appVersion } from './package.json'
 import './icons.ts'
 import { STR, speak, type Msg } from './lang.ts'
 import { ConnectionCard } from './ConnectionCard.tsx'
@@ -75,21 +75,8 @@ import './airship-s3.css'
  * stored as {key, vars} (dictionary) or {raw} (a backend or local-validator sentence,
  * shown verbatim), never as finished text.
  */
-/** This app draws its own language switcher (shown inside the settings view); the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch() {
-  const { mode, lang, setMode } = useLang()
-  return (
-    <SelectField
-      label={LANG_LABEL[lang]}
-      value={mode}
-      onChange={(next) => setMode(next as LangMode)}
-      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
-    />
-  )
-}
-
 export default function S3App({ api }: { api: AppApi }): JSX.Element {
-  const { mode: themeMode, resolved, setMode: setThemeMode } = useTheme()
+  const { resolved } = useTheme()
   const { lang, t } = useDict(STR)
   const [sources, setSources] = useState<Source[]>([])
   const [current, setCurrent] = useState<Source | null>(null)
@@ -278,47 +265,6 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
     }
     // refreshBuckets is new every render (api is in its deps), and the mount effect runs once — the dependency table of an effect was always this shape
   }, [api, refreshBuckets])
-
-  /**
-   * The screenshot-mode credential: given a local path, upload it into the current level
-   * and let the list show the result.
-   *
-   * `useAppAutotest` registers its handler only once, at mount, so the closure would be
-   * frozen at the first frame — the first frame has no source yet, hence every call reads
-   * the live values out of `live`.
-   */
-  const live = useRef({ current, bucket, buckets, prefix, editing, renaming, openObjects, reloadPage })
-  live.current = { current, bucket, buckets, prefix, editing, renaming, openObjects, reloadPage }
-  useAppAutotest(
-    'airship-s3',
-    async (path) => {
-      // The main process pushes the event as soon as "the component mounted its listener", and at that moment the first bucket listing is often still in flight;
-      // jumping the gun yields one red line "This endpoint has no buckets yet". Wait for the listing to finish — do not guess the timing.
-      let now = live.current
-      for (let i = 0; i < 100 && (!now.current || now.buckets.length === 0); i += 1) {
-        await new Promise((r) => setTimeout(r, 50))
-        now = live.current
-      }
-      const target = now.bucket ?? now.buckets[0]?.name ?? ''
-      if (!now.current || target === '') throw new Error('This endpoint has no buckets yet')
-      setBucket(target)
-      setPrefix('')
-      const name = baseName(path)
-      await askJob('upload', {
-        conn: now.current,
-        bucket: target,
-        key: joinKey('', name),
-        path,
-        name,
-        contentType: contentTypeOf(name)
-      })
-      const page = await now.openObjects(target, '', 0)
-      const hit = page?.rows.find((r) => r.kind === 'object' && r.key === name)
-      if (hit) setSelected(hit)
-      setNote({ key: 'note.uploadedOne', vars: { name } })
-    },
-    (message) => setError({ raw: message })
-  )
 
   /**
    * The drag-and-release family: listeners on the window, not on one column.
@@ -748,6 +694,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const errorText = error === null ? '' : say(error)
 
   return (
+    <AppShell settingsOpen={settingsOpen} onSettingsOpenChange={setSettingsOpen}>
     <div className={`s3 s3--${resolved}`}>
       <header className="s3__bar">
         <SourceMenu
@@ -787,9 +734,6 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
         </Button>
         <Button type="button" variant="ghost" size="icon" title={t('btn.newBucket')} aria-label={t('btn.newBucket')} onClick={() => openBar('bucket')} disabled={current === null || creating}>
           <Icon icon="lucide:archive" width="16" height="16" aria-hidden="true" />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" title={t('btn.settings')} aria-label={t('btn.settings')} onClick={() => setSettingsOpen(true)}>
-          <Icon icon="lucide:sliders-horizontal" width="16" height="16" aria-hidden="true" />
         </Button>
         <span className="s3__busy">{busy !== null ? say(busy) : note !== null ? say(note) : ''}</span>
       </header>
@@ -874,53 +818,6 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
         </Dialog>
       ) : null}
 
-      {settingsOpen ? (
-        /* Folds like the other two modals: Esc or a click on the layer outside the panel takes the view away (OS-070) */
-        <Dialog open onOpenChange={(next) => !next && setSettingsOpen(false)}>
-          <DialogContent
-            className="s3__modal-panel p-0"
-            overlayTestId="settings-backdrop"
-            aria-label={t('btn.settings')}
-            onEscapeKeyDown={(e) => {
-              // 当下拉开着的语言/主题列表会先吃掉 Escape（原生事件已被 preventDefault），
-              // 那时只关列表、不关设置视图
-              if (e.defaultPrevented) e.preventDefault()
-            }}
-          >
-            <div className="s3__card">
-              <p className="s3__card-title">{t('btn.settings')}</p>
-              <SettingsGroup>
-                <SettingsItem title={t('set.language')} description={t('set.languageHint')}>
-                  <LangSwitch />
-                </SettingsItem>
-                <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
-                  <SelectField
-                    label={t('set.theme')}
-                    value={themeMode}
-                    onChange={(next) => setThemeMode(next as ThemeMode)}
-                    options={THEME_ORDER.map((m) => ({ value: m, label: THEME_LABEL[lang][m] }))}
-                  />
-                </SettingsItem>
-                {/* The number is read from this app's own package.json at build time — never hand-copied (OS-071) */}
-                <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
-              </SettingsGroup>
-              <div className="s3__card-foot">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  title={t('btn.back')}
-                  aria-label={t('btn.back')}
-                  onClick={() => setSettingsOpen(false)}
-                >
-                  <Icon icon="lucide:arrow-left" width="16" height="16" aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      ) : null}
-
       {error !== null && !editing && renaming === null ? <div className="s3__error">{errorText}</div> : null}
 
       <div className="s3__body">
@@ -977,6 +874,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       {/* The landing-spot sentence over the whole window while a dragged file has not been released: it only speaks, it never eats the mouse — the events were listened on the window to begin with */}
       {dropHint !== null ? <div className="s3__dropzone">{say(dropHint)}</div> : null}
     </div>
+    </AppShell>
   )
 }
 

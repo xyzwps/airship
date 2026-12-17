@@ -1,7 +1,7 @@
 {
   "name": "@airship/cli",
-  "version": "0.4.15",
-  "description": "airship app authoring CLI: pack, dev-mode window, run the built artifact, per-user installers",
+  "version": "0.5.0-snapshot",
+  "description": "airship app packager: pack a standard Electron app into an .airship package and wrap it into a per-user installer",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -21,18 +21,11 @@
     "access": "public"
   },
   "dependencies": {
-    "@airship/contract": "^0.4.15",
-    "@airship/sdk": "^0.4.15",
-    "@vitejs/plugin-react": "^6.2.1",
-    "esbuild": "^0.28.2",
-    "fflate": "^0.8.3"
-  },
-  "peerDependencies": {
-    "vite": "^6.0.0 || ^7.0.0 || ^8.0.0"
-  },
-  "peerDependenciesMeta": {
-    "vite": {
-      "optional": true
-    }
+    "@airship/contract": "workspace:^",
+    "@tailwindcss/vite": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "esbuild": "catalog:",
+    "fflate": "catalog:",
+    "vite": "catalog:"
   }
 }

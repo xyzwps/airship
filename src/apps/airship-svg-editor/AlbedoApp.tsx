@@ -1,5 +1,5 @@
 import { useEffect, useRef, type JSX } from 'react'
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 import { AlbedoWorkspace } from './svgEditorWorkspace.ts'
 import './airship-svg-editor.css'
 
@@ -11,7 +11,7 @@ import './airship-svg-editor.css'
  * vertical icon tool rail on the left, the canvas area in the middle (assist bar + dark grey canvas
  * surface + bottom status bar), and the docked panel on the right (properties above, layers below).
  * The shell is fixed to dark — dark grey metal is what this tool looks like; the theme lands on dark
- * at start-up and the title bar follows the shell (the canvas paper colour is unaffected).
+ * (the canvas paper colour is unaffected).
  *
  * Three deliberate differences from the original web build (each nailed down in the spec booklet):
  *   1. the whole font modal family is deleted: "choose font" on a text layer opens the system file
@@ -25,7 +25,6 @@ export default function AlbedoApp({ api }: { api: AppApi }): JSX.Element {
   const rootRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    void api.setTheme('dark')
     const host = rootRef.current
     if (!host) return
     const ws = new AlbedoWorkspace(host, api)
@@ -251,9 +250,8 @@ export default function AlbedoApp({ api }: { api: AppApi }): JSX.Element {
         </section>
       </div>
 
-      {/* In-app settings view: dark modal idioms, no new window or route. Holds the language
-          switch (moved here from the top bar, same #langSelect the workspace binds) and the
-          version line, whose text is filled by applyLanguage from the baked package version. */}
+      {/* In-app settings view: dark modal idioms, no new window or route. The version line's text
+          is filled by applyLanguage from the baked package version. */}
       <div id="settingsView" className="modal-root" hidden>
         <div className="modal-backdrop" data-close-settings></div>
         <section className="modal-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">

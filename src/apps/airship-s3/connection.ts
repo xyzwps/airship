@@ -1,4 +1,4 @@
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 
 /**
  * Every object-storage endpoint this machine connects to, and its on-disk shape.

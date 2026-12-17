@@ -8,7 +8,7 @@ import {
 // Registers the <foliate-view> custom element; makeBook detects EPUB / MOBI / FB2 from the file header
 import 'foliate-js/view.js'
 import { makeBook } from 'foliate-js/view.js'
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 import { type BookProgress, type BookRecord } from './library'
 import { remoteFile } from './remoteFile'
 

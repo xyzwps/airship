@@ -1,4 +1,4 @@
-import { t, useDict, type Dict, type Lang } from '@airship/sdk'
+import { t, useDict, type Dict, type Lang } from '@airship/app-kit'
 import { WSLC_MISSING } from './cli'
 import { WSLC_FAILED } from './parse'
 
@@ -18,13 +18,6 @@ export const STR: Dict = {
     'nav.images': 'Images',
     'app.locating': 'Looking for wslc…',
     'wslc.missing': WSLC_MISSING,
-    'settings.open': 'Settings',
-    'settings.language': 'Language',
-    'settings.languageHint': 'Which language the interface speaks',
-    'settings.theme': 'Theme',
-    'settings.themeHint': 'Light, dark, or follow the system',
-    'settings.version': 'Version {version}',
-    'settings.back': 'Back',
 
     /* Containers page */
     'list.emptyMachine': 'No containers on this machine yet',
@@ -252,13 +245,6 @@ export const STR: Dict = {
     'app.locating': '正在查找 wslc…',
     'wslc.missing':
       '本机没有可用的 wslc：请安装并启用 WSL 3（它自带 wslc.exe），或把 AIRSHIP_WSLC_PATH 环境变量设为 wslc.exe 的完整路径。',
-    'settings.open': '设置',
-    'settings.language': '语言',
-    'settings.languageHint': '界面文字用哪一种语言',
-    'settings.theme': '主题',
-    'settings.themeHint': '浅色、深色或跟随系统',
-    'settings.version': '版本 {version}',
-    'settings.back': '返回',
 
     /* Containers page */
     'list.emptyMachine': '这台机器上还没有容器',

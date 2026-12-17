@@ -1,31 +1,12 @@
+import { useDict, useTheme } from '@airship/app-kit'
+import { AppShell } from '@airship/app-kit/shell'
 import { useCallback, useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react'
-import {
-  LANG_LABEL,
-  LANG_MODE_LABEL,
-  LANG_MODES,
-  THEME_LABEL,
-  THEME_ORDER,
-  useDict,
-  useLang,
-  useTheme,
-  type LangMode,
-  type ThemeMode
-} from '@airship/sdk'
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
   Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  SelectField,
-  SettingsGroup,
-  SettingsItem,
-  SettingsMeta,
   ToggleGroup,
   ToggleGroupItem
 } from '@airship/components'
@@ -46,7 +27,6 @@ import {
 } from './airship-life-game'
 import { patternById, patternPlacement, patternsOf, GROUPS, type Pattern, type PatternGroup } from './patterns'
 import { STR } from './lang'
-import { version as appVersion } from './package.json'
 import './airship-life-game.css'
 
 /**
@@ -92,21 +72,8 @@ function startBoard(n: number, edge: Edge): Board {
   return stamp(emptyBoard(n, edge), glider, at.x, at.y)
 }
 
-/** This app draws its own language switcher; the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch() {
-  const { mode, lang, setMode } = useLang()
-  return (
-    <SelectField
-      label={LANG_LABEL[lang]}
-      value={mode}
-      onChange={(next) => setMode(next as LangMode)}
-      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
-    />
-  )
-}
-
 export default function LifeApp(): JSX.Element {
-  const { mode: themeMode, resolved, setMode: setThemeMode } = useTheme()
+  const { resolved } = useTheme()
   const { lang, t } = useDict(STR)
 
   const [n, setN] = useState<number>(GRID_SIZES[0]!)
@@ -386,6 +353,7 @@ export default function LifeApp(): JSX.Element {
   )
 
   return (
+    <AppShell settingsOpen={settingsOpen} onSettingsOpenChange={setSettingsOpen}>
     <div className="life">
       <div className="life__bar">
         <Key testId="play" label={running ? t('btn.pause') : t('btn.play')} on={running} onClick={() => setRunning((r) => !r)}>
@@ -466,15 +434,6 @@ export default function LifeApp(): JSX.Element {
         <div className="life__stat mono" data-test="stat">
           {t('stat.line', { gen, live, n, cellPx })}
         </div>
-        <Key testId="settings" label={t('settings.title')} onClick={() => setSettingsOpen(true)}>
-          <svg {...glyph}>
-            <circle cx="8" cy="8" r="2.6" {...strokeCfg} />
-            <path
-              d="M8 1.6v2M8 12.4v2M1.6 8h2M12.4 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"
-              {...strokeCfg}
-            />
-          </svg>
-        </Key>
       </div>
 
       <div className="life__main">
@@ -546,46 +505,13 @@ export default function LifeApp(): JSX.Element {
         </aside>
       </div>
 
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent data-test="settings-view">
-          <DialogHeader>
-            <DialogTitle>{t('settings.title')}</DialogTitle>
-          </DialogHeader>
-          <SettingsGroup>
-            <SettingsItem title={t('settings.language')} description={t('settings.languageHint')}>
-              <LangSwitch />
-            </SettingsItem>
-            <SettingsItem title={t('settings.theme')} description={t('settings.themeHint')}>
-              {/* The three mode names are the SDK's shared vocabulary, in the tier of the language on screen */}
-              <SelectField
-                label={t('settings.theme')}
-                testId="theme-mode"
-                value={themeMode}
-                onChange={(next) => setThemeMode(next as ThemeMode)}
-                options={THEME_ORDER.map((mode) => ({ value: mode, label: THEME_LABEL[lang][mode] }))}
-              />
-            </SettingsItem>
-            <SettingsMeta testId="app-version">{t('settings.version', { version: appVersion })}</SettingsMeta>
-          </SettingsGroup>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              data-test="settings-close"
-              onClick={() => setSettingsOpen(false)}
-            >
-              {t('settings.back')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {notice && (
         <div className="life__notice" data-test="notice">
           {say(notice)}
         </div>
       )}
     </div>
+    </AppShell>
   )
 }
 

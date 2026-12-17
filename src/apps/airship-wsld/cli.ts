@@ -1,5 +1,5 @@
 import { cleanWslcError, parseContainers, parseImages, type RawContainer, type RawImage } from './parse'
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 
 /**
  * The door to the wslc side.

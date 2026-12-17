@@ -1,35 +1,29 @@
 # @airship/contract
 
-The contract layer between the airship runtime and its apps: manifest types,
-rejection wordings, and the single set of rules for registration and package layout.
+The airship package contract (0.5 model): one implementation of "what an airship package
+looks like", called by both sides:
 
-Types, constants and pure functions only — it imports nothing. The packing pipeline,
-runtime registration and the app installer call the **same functions**, so whether a
-package is valid has exactly one answer across the whole chain.
+- the packer (`@airship/cli`): validates a runnable Electron app directory and projects
+  the archive-root manifest;
+- the runtime (`@airship/runtime`): validates the archive manifest at launch and refuses
+  packages that escape the package directory.
 
-## For app authors
+An airship app is a standard Electron app (no SDK). The package is a zip of the runnable
+app directory plus `airship.json`:
 
-The app manifest (`src/app.ts`) takes its types from here:
-
-```ts
-import type { AppMeta } from '@airship/contract'
-
-export const app: AppMeta = {
-  name: 'My Todo',
-  description: 'One sentence on what this app does'
+```json
+{
+  "schemaVersion": 1,
+  "id": "my-app",
+  "name": "My App",
+  "version": "1.0.0",
+  "platforms": ["windows"]
 }
 ```
 
-The manifest does NOT declare `id`: its only source is the project `package.json`
-`name`, injected into `manifest.json` at packing time.
-
-Key exports:
-
-- `AppMeta` — the manifest shape; the only gate on a call is the identity check
-  (every window belongs to exactly one app);
-- `APP_ID_PATTERN` — id rules (1–32 chars, lowercase letter first, then lowercase
-  letters, digits, hyphens);
-- `packageRules` — rules for the package (zip archive `<id>.airship`);
-- rejection wordings — every refusal sentence has one source, too.
-
-You usually get it through the skeleton created by `npx create-airship-app`.
+- `id` is the app's `package.json` `name` (`^[a-z][a-z0-9-]{0,31}$`).
+- `name` is `productName` (fallback `name`), `version` is `version`.
+- `platforms` is optional (omitted = every platform); it is the only airship-specific
+  input and comes from an optional `airship.json` in the app directory.
+- `icon.ico` at the app directory root is the shell icon (taskbar + shortcut, read from
+  disk as-is; the packer only moves it).

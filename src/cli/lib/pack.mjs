@@ -1,42 +1,34 @@
 /**
- * The packing core of `@airship/cli` — turns an **already built** output directory into one airship
- * package: validate → flatten into an entry table → stage icon.ico → zipSync → write `<id>.airship`
- * (just a zip with a different extension).
+ * The packing core of `@airship/cli`: takes a **runnable Electron app directory**
+ * (the thing `electron <dir>` launches — package.json + built main/preload/renderer +
+ * the production node_modules it needs) and packs it into one `<id>.airship` archive.
  *
- * The judgment lives in **one place only: `@airship/contract`** — the packing side and the runtime
- * registration side call the same functions; the old state of "Node cannot resolve this repo's TS, so
- * each side wrote its own copy and tests pinned them equal" retired together with contract's dist.
- * What remains here is disk mechanics plus the PK-007 discipline (stage then rename — on failure, not
- * one byte is left behind).
- *
- * `icon.ico` has exactly one road (PK-036 / PK-039): the multi-size ico **supplied** in the output
- * directory — packing only moves it, never converts; absence fails loudly — no silent downgrade to
- * "the taskbar wears the runtime's icon". The eight in-repo apps supply theirs the same way (stored at
- * `src/apps/<id>/icon.ico`, carried into the output directory by `code/build-apps.mjs` alongside the
- * source image).
+ * No framework build runs here and no app code is touched: the packer only validates
+ * the app's own package.json, projects the archive-root `airship.json`, moves the
+ * `icon.ico` already stored at the app directory root, and zips everything.
+ * The rules live in `@airship/contract` — the same functions the runtime calls.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import {
-  ICON_NAME,
   MANIFEST_NAME,
   PACKAGE_SUFFIX,
   WINDOWS_ICON_NAME,
-  entryOf,
-  packageLayoutProblems,
-  packageManifestProblems,
-  referenceProblems
+  sourceAppProblems
 } from '@airship/contract'
 
-/**
- * Rename with retries: on Windows a directory just written is briefly held by Defender or the Explorer
- * indexer, so one rename often gets EPERM. This does not swallow errors — after three failed attempts
- * the original throw goes up, so the caller sees "the package was not installed" instead of imagining
- * it was.
- */
+/** Rename with retries: on Windows a file just written is briefly held by Defender or the indexer */
 export function renameWithRetry(from, to, attempts = 3) {
   for (let i = 0; i < attempts; i += 1) {
     try {
@@ -53,91 +45,36 @@ function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-/**
- * Flatten the build output directory into the zip's entry table: entry names are package-relative
- * paths (forward slashes), values are bytes.
- *
- * The `manifest.json` in the source directory is dropped — the package root carries the validated copy,
- * not whatever draft may sit in the build output.
- */
-export function collectEntries(dir, prefix = '') {
+/** Flatten the app directory into the zip entry table: package-relative forward-slash paths → bytes */
+export function collectEntries(dir, prefix = '', skip = null) {
   const out = {}
   for (const name of readdirSync(dir)) {
     const p = join(dir, name)
+    if (skip && resolve(p) === skip) continue
     const at = prefix ? `${prefix}/${name}` : name
     if (statSync(p).isDirectory()) {
-      Object.assign(out, collectEntries(p, at))
+      Object.assign(out, collectEntries(p, at, skip))
       continue
     }
-    if (!prefix && name === MANIFEST_NAME) continue
     out[at] = readFileSync(p)
   }
   return out
 }
 
-/**
- * Produce one package: **a zip archive with the extension `.airship`**.
- *
- * PK-007: write `<id>.airship.tmp-<pid>-<timestamp>` first, then rename to the final name.
- * If any step fails midway, the old package is intact and no half-built file stays in the package root —
- * a half-built archive would only ever read as "unreadable", which is worse than absent.
- */
-export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestIn }) {
-  const source = resolve(srcDir)
-  const root = resolve(outRoot)
-  if (!existsSync(source)) throw new Error(`build output directory does not exist: ${source}`)
-  mkdirSync(root, { recursive: true })
-
-  let manifest = manifestIn
-  if (manifest === undefined) {
-    const file = join(source, MANIFEST_NAME)
-    const text = manifestText ?? (existsSync(file) ? readFileSync(file, 'utf8') : null)
-    if (text === null) {
-      throw new Error(`${MANIFEST_NAME} is missing: found neither in the build output ${source} nor via --manifest`)
-    }
-    try {
-      manifest = JSON.parse(text)
-    } catch (e) {
-      throw new Error(`${MANIFEST_NAME} failed to parse: ${e.message}`)
-    }
-  }
-
-  const problems = packageManifestProblems(manifest)
-  if (problems.length > 0) throw new Error(`the manifest failed the shape check:\n${problems.join('\n')}`)
-
-  const entries = collectEntries(source)
-
-  // PK-004 / PK-038: the entry, the icon and the backend entry must all really be in the build output
-  const layout = packageLayoutProblems(manifest, Object.keys(entries))
-  if (layout.length > 0) throw new Error(`the package failed the shape check:\n${layout.join('\n')}`)
-
-  // PK-036 / PK-039: the shell icon at the package root is prepared by the app author; packing only moves it, never converts.
-  // The check runs before any write — when the icon cannot be found the old package has not been touched by one byte,
-  // and no half-built file stays in the package root (the same discipline as PK-007).
-  if (!(WINDOWS_ICON_NAME in entries)) {
-    throw new Error(
-      `no ${WINDOWS_ICON_NAME} at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico. ` +
-        `Put a multi-size (16~256) icon.ico into the build output before packing — ` +
-        `it is not a second icon; the root source image (${ICON_NAME}) is still required`
-    )
-  }
-
-  // PK-006: not one reference in the entry document may point outside the package
-  const entry = entryOf(manifest)
-  const refs = referenceProblems(readFileSync(join(source, entry), 'utf8'))
-  if (refs.length > 0) throw new Error(`the package failed the shape check:\n${refs.join('\n')}`)
-
-  const id = manifest.id
-  const finalFile = join(root, `${id}${PACKAGE_SUFFIX}`)
-  const staging = join(root, `${id}${PACKAGE_SUFFIX}.tmp-${process.pid}-${Date.now()}`)
-  const backup = join(root, `${id}${PACKAGE_SUFFIX}.prev-${Date.now()}`)
-  let movedOld = false
-
+function readJsonFile(file, label) {
   try {
-    entries[MANIFEST_NAME] = strToU8(`${JSON.stringify(manifest, null, 2)}\n`)
-    // level 9: a package is a file shipped out — size matters more than packing speed (measured: the eight packages together are roughly half the size of the directories)
-    writeFileSync(staging, zipSync(entries, { level: 9 }))
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    throw new Error(`${label} failed to parse (${file}): ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
 
+function writeAtomically(finalFile, bytes) {
+  const staging = `${finalFile}.tmp-${process.pid}-${Date.now()}`
+  const backup = `${finalFile}.prev-${Date.now()}`
+  let movedOld = false
+  try {
+    writeFileSync(staging, bytes)
     if (existsSync(finalFile)) {
       renameWithRetry(finalFile, backup)
       movedOld = true
@@ -146,10 +83,52 @@ export function packPackage({ srcDir, outRoot, manifestText, manifest: manifestI
     if (movedOld) rmSync(backup, { recursive: true, force: true })
   } catch (e) {
     rmSync(staging, { force: true })
-    // if the old package was moved aside it must be moved back: a failed packing run may not leave a good package somewhere invisible
     if (movedOld && !existsSync(finalFile) && existsSync(backup)) renameWithRetry(backup, finalFile)
     throw e
   }
+}
 
+/**
+ * Produce one package: a zip archive with the extension `.airship`.
+ * Writes atomically (staging → rename): a failed run never leaves a half-built archive
+ * behind and never touches an existing package.
+ */
+export function packApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
+  const source = resolve(appDir)
+  if (!existsSync(source) || !statSync(source).isDirectory()) {
+    throw new Error(`app directory does not exist: ${source}`)
+  }
+  const pkgFile = join(source, 'package.json')
+  if (!existsSync(pkgFile)) {
+    throw new Error(
+      `no package.json in ${source}: run airship pack on a runnable Electron app directory (the one electron <dir> launches)`
+    )
+  }
+  const packageJson = readJsonFile(pkgFile, 'package.json')
+
+  let airshipJson
+  const airshipFile = join(source, MANIFEST_NAME)
+  if (existsSync(airshipFile)) airshipJson = readJsonFile(airshipFile, MANIFEST_NAME)
+
+  const root = resolve(outRoot)
+  const entries = collectEntries(source, '', root)
+  const check = sourceAppProblems({ packageJson, airshipJson, entries: Object.keys(entries) })
+  if (check.problems.length > 0) {
+    throw new Error(`the app cannot be packed:\n${check.problems.map((r) => '  · ' + r).join('\n')}`)
+  }
+  if (!(WINDOWS_ICON_NAME in entries)) {
+    throw new Error(
+      `no ${WINDOWS_ICON_NAME} at the app directory root: the taskbar and shortcut icon is read from disk as a real .ico. ` +
+        `Put a multi-size (16~256) icon.ico into the app directory before packing`
+    )
+  }
+
+  const manifest = check.manifest
+  entries[MANIFEST_NAME] = strToU8(`${JSON.stringify(manifest, null, 2)}\n`)
+
+  mkdirSync(root, { recursive: true })
+  const finalFile = join(root, `${manifest.id}${PACKAGE_SUFFIX}`)
+  // level 9: a package is a shipped file — size matters more than packing speed
+  writeAtomically(finalFile, zipSync(entries, { level: 9 }))
   return { file: finalFile, manifest }
 }

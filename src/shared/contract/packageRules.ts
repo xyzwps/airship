@@ -1,290 +1,225 @@
-import type { AppMeta } from './app.ts'
-import { APP_ID_PATTERN, badAppId } from './app.ts'
-
 /**
- * Shape rules for an airship package (contract: `src/apps/specs/package.md`).
+ * Shape rules for an airship package (0.5 model).
  *
- * This file is the **only implementation**: the runtime calls it at registration
- * time and the packager (`@airship/cli`, with `code/pack-app.mjs` in this repo as a
- * thin adapter) calls it too. Both sides used to carry their own copy because Node
- * could not resolve the extensionless relative imports in this repo's TS, and tests
- * pinned the two copies equal; now contract compiles to plain JS in `dist/`, which is
- * what Node loads — "identical on both sides" went from a test promise to a structural
- * guarantee. Functions taking `at` prepend "location: " before the reason; the
- * packager passes an empty string and gets the bare message without that header.
+ * An airship app is a standard Electron app: the package is a zip of a runnable app
+ * directory (the thing `electron <dir>` launches) plus one small `airship.json` at the
+ * archive root. The packer and the runtime both call the same functions here — there is
+ * one implementation of "what a package looks like", never two copies pinned by tests.
  */
 
-/** The archive fails the shape check: every reason listed, none swallowed */
-export const packageRejected = (name: string, reasons: readonly string[]): string =>
-  `This package cannot run: ${name}\n${reasons.map((r) => '  · ' + r).join('\n')}`
-
-/** Suffix of the package directory name: `<id>` + this */
+/** Archive file suffix: `<id>` + this */
 export const PACKAGE_SUFFIX = '.airship'
 
-/** Manifest file name, at the package root */
-export const MANIFEST_NAME = 'manifest.json'
+/** Archive-root manifest projected by the packer (never written by the app itself) */
+export const MANIFEST_NAME = 'airship.json'
 
 /** The one package-format version the runtime recognizes */
 export const SCHEMA_VERSION = 1
 
-/** Default entry document name (used when the manifest omits `entry`) */
-export const DEFAULT_ENTRY = 'index.html'
-
-/** Icons stay a file convention and never enter the manifest; the source image is png only */
-export const ICON_NAME = 'icon.png'
-export const ICON_PATTERN = /^icon\.png$/
-
-/**
- * Retired source-image formats (unsupported since 2026-11-26).
- *
- * When one appears at the package root or the app directory root it must be called
- * out, never silently ignored — otherwise "png only" is mentioned just once when the
- * icon is missing, while the author sees their own svg still sitting in the package
- * and assumes it works.
- */
-export const RETIRED_ICON_PATTERN = /^icon\.(?:svg|jpe?g|jpeg|webp|gif|bmp)$/
-
-/**
- * The Windows shell icon at the package root (PK-036).
- *
- * It is not a second icon: the shell (taskbar button, pinned taskbar tile) reads only
- * a `.ico` from disk — it ignores paths inside the archive and the source-image format.
- * The app author keeps this multi-size (16~256) ico in the app directory; it is copied
- * next to the source image into the build output and packed at the package root. The
- * packager only copies, never converts (missing means a loud failure, PK-039), and the
- * installer side only extracts, never converts.
- */
+/** Multi-size Windows shell icon at the archive root (taskbar / shortcut) */
 export const WINDOWS_ICON_NAME = 'icon.ico'
 
-/**
- * Entry name of the backend program at the package root (a convention, not a manifest field).
- *
- * The source project keeps `src/backend.ts` or `src/backend.js`; the packaging pipeline
- * compiles it to `backend.js` at the package root by convention. The runtime starts a
- * process for it when the archive root has this entry, and does not when it is absent —
- * no declaration, no configuration. utilityProcess.fork needs a real file on disk, so the
- * packed copy must be compiled JS (`.ts` is compiled away during packaging).
- */
-export const PACKAGE_BACKEND_ENTRY = 'backend.js'
+/** The one and only shape of an app id; it is the app's package.json name */
+export const APP_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 
-/** Keys allowed in the package manifest */
-export const ALLOWED_KEYS = [
-  'id',
-  'name',
-  'description',
-  'flush',
-  'defaultWidth',
-  'defaultHeight',
-  'platforms',
-  'schemaVersion',
-  'sdkVersion',
-  'entry'
-] as const
+/** Running platform names in the manifest (UI language, not Node's win32/darwin/linux) */
+export const PLATFORM_IDS = ['windows', 'macos', 'linux'] as const
+export type PlatformId = (typeof PLATFORM_IDS)[number]
 
-/** Presentation fields explicitly rejected (same reasoning as AP-007) */
-export const REJECTED_KEYS = ['iconPath', 'icon', 'order'] as const
+/** Node's process.platform → manifest platform name; unrecognized values are 'unknown' */
+export function platformIdOf(nodePlatform: string): PlatformId | 'unknown' {
+  if (nodePlatform === 'win32') return 'windows'
+  if (nodePlatform === 'darwin') return 'macos'
+  if (nodePlatform === 'linux') return 'linux'
+  return 'unknown'
+}
 
-/** Package manifest = app manifest + id (injected by the packager from package.json name, never written in app.ts) + the three package-format fields */
-export interface PackageManifest extends AppMeta {
-  /** Unique id; also its data dir name under `~/.airship/data/` */
+export interface PackageManifest {
+  schemaVersion: typeof SCHEMA_VERSION
   id: string
-  schemaVersion: number
-  sdkVersion: string
-  entry?: string
+  name: string
+  version: string
+  platforms?: PlatformId[]
 }
 
-/** Is this top-level directory name a package (staging and backup directories are not, see PK-007) */
-export function isPackageDir(name: string): boolean {
-  return name.endsWith(PACKAGE_SUFFIX)
-}
+export const ALLOWED_KEYS = ['schemaVersion', 'id', 'name', 'version', 'platforms'] as const
 
-/** Extract the id from a package directory name: `life.airship` → `life` */
-export function idOfPackageDir(name: string): string {
-  return name.slice(0, -PACKAGE_SUFFIX.length)
-}
+/** Shown when the app id (package.json name) fails the shape check */
+export const badAppId = (id: string): string =>
+  `package.json name "${id}" cannot be the app id: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only ` +
+  `(the id doubles as the archive name, the data directory name and the taskbar identity)`
 
-/** Which entry document this manifest loads */
-export function entryOf(manifest: PackageManifest): string {
-  return typeof manifest.entry === 'string' && manifest.entry !== '' ? manifest.entry : DEFAULT_ENTRY
-}
+/** The package fails the shape check: every reason listed, none swallowed */
+export const packageRejected = (name: string, reasons: readonly string[]): string =>
+  `This package cannot run: ${name}\n${reasons.map((r) => '  · ' + r).join('\n')}`
 
 /**
- * Rules for a package-relative path: no leading `/`, no `..` segment, no characters
- * carrying meaning in Windows names or URLs. The entry name is concatenated into
- * `airship://<id>/<entry>` and into a disk path — neither side tolerates an escape.
+ * Is this a path inside the package? No leading slash, no `..` segment, none of the
+ * characters that carry meaning in Windows names or URLs. The archive is extracted onto
+ * disk under a per-app directory — an escaping entry must be refused, never written.
  */
 export function isInsidePackagePath(value: string): boolean {
-  if (value.startsWith('/') || value.startsWith('\\')) return false
+  if (value === '' || value.startsWith('/') || value.startsWith('\\')) return false
   if (/[<>:"|?*%#]/.test(value)) return false
   return !value.split(/[\\/]/).includes('..')
 }
 
-/**
- * PK-001: the shape of the id. Returns the human-readable reason, or null when valid.
- *
- * Why only this character set is blocked: testing showed four things break when the id
- * goes into a URL segment or a Windows directory name — `#`/`?` truncate it, `%` makes
- * the validated value diverge from the one on disk, NTFS-illegal characters, and
- * whitespace; forcing lowercase also eliminates case-folding collisions. The message
- * text itself lives in `badAppId` (app.ts); this function only decides.
- */
-export function idShapeProblem(id: unknown): string | null {
-  if (typeof id !== 'string' || id === '') return 'The manifest has no id, or the id is not a string'
-  return APP_ID_PATTERN.test(id) ? null : badAppId(id)
+/** Normalize a package.json `main` style relative path for entry-table lookup */
+export function normalizeEntryPath(value: string): string {
+  return value.replace(/\\/g, '/').replace(/^\.\//, '')
 }
 
-/**
- * Shape check for the package manifest. Returns a **list of human-readable reasons**;
- * an empty array means it passes.
- *
- * The general rules for manifest fields live in `manifestProblems()` (shared by app.ts
- * and the package manifest) and both sides call it at registration time; what is checked
- * here is the ring specific to the package format.
- */
-export function packageManifestProblems(manifest: unknown, at = ''): string[] {
+/** A human-readable reason when the app cannot run on the current platform, null when it can */
+export function platformIssue(
+  meta: Pick<PackageManifest, 'name' | 'platforms'>,
+  current: PlatformId | 'unknown'
+): string | null {
+  const wanted = meta.platforms
+  if (!wanted || wanted.length === 0) return null
+  if ((wanted as string[]).includes(current)) return null
+  return `${meta.name} cannot run on this machine: it is only available on ${wanted.join(' / ')}; this machine is ${current}`
+}
+
+/** Shape check for the archive manifest (what the runtime reads at launch) */
+export function manifestProblems(manifest: unknown, at = ''): string[] {
   const p = at ? `${at}: ` : ''
   if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) {
-    return [`${p}The manifest must be a JSON object`]
+    return [`${p}the manifest must be a JSON object`]
   }
   const m = manifest as Record<string, unknown>
   const out: string[] = []
 
-  const idProblem = idShapeProblem(m.id)
-  if (idProblem) out.push(`${p}${idProblem}`)
-
+  const unknown = Object.keys(m).filter((k) => !(ALLOWED_KEYS as readonly string[]).includes(k))
+  if (unknown.length > 0) {
+    out.push(`${p}unknown manifest field(s): ${unknown.join(', ')} (allowed: ${ALLOWED_KEYS.join(', ')})`)
+  }
   if (m.schemaVersion !== SCHEMA_VERSION) {
     out.push(
       `${p}manifest schemaVersion: only ${SCHEMA_VERSION} is recognized, got ${JSON.stringify(m.schemaVersion)} ` +
-        `(if the package format is out of step with the runtime, align the runtime first instead of forcing the install)`
+        `(repack the app with a matching packer instead of forcing the package)`
     )
   }
-  if (typeof m.sdkVersion !== 'string' || m.sdkVersion.trim() === '') {
-    out.push(`${p}the manifest has no sdkVersion: put the SDK version this package was built against, e.g. "1.0.0"`)
+  if (typeof m.id !== 'string' || m.id === '') {
+    out.push(`${p}the manifest has no id, or the id is not a string`)
+  } else if (!APP_ID_PATTERN.test(m.id)) {
+    out.push(`${p}${badAppId(m.id)}`)
   }
-  for (const key of ['name', 'description'] as const) {
-    const v = m[key]
-    if (typeof v !== 'string' || v.trim() === '') {
-      out.push(`${p}manifest ${key} must be a non-empty string, got ${JSON.stringify(v)}`)
-    }
-  }
-  if (m.entry !== undefined && typeof m.entry !== 'string') {
-    out.push(
-      `${p}manifest entry: omitting it means ${DEFAULT_ENTRY}; if present it must be a string, got ${JSON.stringify(m.entry)}`
-    )
-  }
-  if (typeof m.entry === 'string' && m.entry !== '' && !isInsidePackagePath(m.entry)) {
-    out.push(`${p}manifest entry must be a package-relative path, got ${JSON.stringify(m.entry)}`)
-  }
-  for (const key of ['defaultWidth', 'defaultHeight'] as const) {
-    const v = m[key]
-    if (v !== undefined && (typeof v !== 'number' || !Number.isInteger(v) || v <= 0)) {
-      out.push(`${p}manifest ${key} must be a positive integer of pixels, got ${JSON.stringify(v)}`)
-    }
-  }
-  for (const key of REJECTED_KEYS) {
-    if (key in m) {
-      out.push(
-        `${p}the manifest does not carry ${key}: the icon is the file at the package root ` +
-          `(source ${ICON_NAME}, shell icon ${WINDOWS_ICON_NAME}), and display order is the runtime's sorting by name — neither is the app's to decide`
-      )
-    }
-  }
-  for (const key of Object.keys(m)) {
-    if (!(ALLOWED_KEYS as readonly string[]).includes(key)) {
-      out.push(`${p}the manifest has a key the runtime does not recognize: "${key}" (typo, or the package format is out of step with the runtime)`)
+  if (typeof m.name !== 'string' || m.name.trim() === '') out.push(`${p}the manifest has no name`)
+  if (typeof m.version !== 'string' || m.version.trim() === '') out.push(`${p}the manifest has no version`)
+
+  if (m.platforms !== undefined) {
+    if (!Array.isArray(m.platforms)) {
+      out.push(`${p}platforms must be an array of ${PLATFORM_IDS.join(' / ')}`)
+    } else {
+      const bad = m.platforms.filter((x) => typeof x !== 'string' || !(PLATFORM_IDS as readonly string[]).includes(x))
+      if (bad.length > 0) {
+        out.push(
+          `${p}platforms contains unknown entries: ${bad.map((b) => JSON.stringify(b)).join(', ')} (allowed: ${PLATFORM_IDS.join(', ')})`
+        )
+      }
     }
   }
   return out
 }
 
-/**
- * The single source image at the package root (PK-004). Only the root is inspected:
- * only entry names without a slash count (assets/icon.png is the app's own asset).
- * A missing icon and a wrong format each get their own human-readable reason.
- *
- * The "more than one icon" rule retired together with the format narrowing: the source
- * image name is fixed to `icon.png`, so a second file with the same name cannot exist in
- * the same directory, and the old situation of an svg next to a png no longer occurs.
- */
-export function rootIconName(entryNames: readonly string[]): { name?: string; error?: string } {
-  const root = entryNames.filter((n) => !n.includes('/'))
-  const stale = root.filter((n) => RETIRED_ICON_PATTERN.test(n))
-  if (stale.length > 0) {
-    return {
-      error:
-        `the package carries an unrecognized source-image format: ${stale.join(', ')} — the source image is ${ICON_NAME} only ` +
-        `(${WINDOWS_ICON_NAME} is the shell icon, not a source image)`
-    }
-  }
-  if (!root.some((n) => ICON_PATTERN.test(n))) {
-    return { error: `the package is missing its icon ${ICON_NAME}: the root source image is that one png` }
-  }
-  return { name: ICON_NAME }
+export interface SourceAppResult {
+  manifest: PackageManifest | null
+  /** Normalized `main` entry path (package-relative, forward slashes) */
+  main: string | null
+  problems: string[]
 }
 
 /**
- * Whether the files the manifest names exist in the package (PK-004, on-disk version):
- * the entry and the icon each get their own message.
+ * Shape check for the packer's input: a runnable Electron app directory.
  *
- * The packager feeds it the file names of the output directory, the registration side
- * feeds it the archive entry names — one rule set, so the two can never diverge.
- * The backend is not in this table: whether `backend.js` exists at the package root is a
- * convention — present means present — and the manifest cannot name it.
+ * Facts come from the app's own `package.json`: id = `name`, display name = `productName`
+ * (fallback `name`), version = `version`, entry = `main` (default `index.js`). The only
+ * airship-specific input is an optional `airship.json` in the app directory carrying
+ * `platforms`; the archive-root manifest is projected from both by the packer.
  */
-export function packageLayoutProblems(manifest: PackageManifest, entryNames: readonly string[], at = ''): string[] {
-  const p = at ? `${at}: ` : ''
-  const out: string[] = []
-  if (!entryNames.includes(entryOf(manifest))) {
-    out.push(`${p}the package has no entry file ${entryOf(manifest)} (manifest entry names it at the package root)`)
+export function sourceAppProblems(input: {
+  packageJson: unknown
+  airshipJson?: unknown
+  entries?: readonly string[]
+}): SourceAppResult {
+  const problems: string[] = []
+  const pkg = input.packageJson
+  if (typeof pkg !== 'object' || pkg === null || Array.isArray(pkg)) {
+    return { manifest: null, main: null, problems: ['package.json must be a JSON object'] }
   }
-  const icon = rootIconName(entryNames)
-  if (icon.error) out.push(`${p}${icon.error}`)
-  return out
-}
+  const p = pkg as Record<string, unknown>
 
-/** PK-006: references to scan for inside the entry html */
-const REFERENCE_PATTERN = /(?:src|href)\s*=\s*["']([^"']+)["']/g
+  let id: string | null = null
+  if (typeof p.name !== 'string' || p.name === '') {
+    problems.push('package.json has no name: the app id is exactly that')
+  } else if (!APP_ID_PATTERN.test(p.name)) {
+    problems.push(badAppId(p.name))
+  } else {
+    id = p.name
+  }
 
-/** Prefixes that are allowed without needing to resolve inside the package */
-const INLINE_PROTOCOLS = /^(data:|blob:)/i
+  const displayName =
+    typeof p.productName === 'string' && p.productName.trim() !== ''
+      ? p.productName
+      : typeof p.name === 'string' && p.name !== ''
+        ? p.name
+        : null
 
-/**
- * Every reference in the entry document must resolve inside the package; none may point
- * outside it (PK-006).
- *
- * The package must run offline on someone else's machine: external URLs, root-absolute
- * paths, and relative paths escaping the package root are each named; `data:` / `blob:`
- * and plain anchors are allowed.
- */
-export function referenceProblems(html: string): string[] {
-  const out: string[] = []
-  for (const matched of html.matchAll(REFERENCE_PATTERN)) {
-    const ref = matched[1]
-    if (ref === undefined) continue
-    const value = ref.trim()
-    if (value === '' || value.startsWith('#')) continue
-    if (INLINE_PROTOCOLS.test(value)) continue
-    if (/^\/\//.test(value)) {
-      out.push(`the entry document has a protocol-relative external reference ${value}: the package must carry everything and cannot depend on the network`)
-      continue
-    }
-    if (/^[a-z][a-z0-9+.-]*:/i.test(value)) {
-      out.push(`the entry document has an external reference ${value}: the package must carry everything and cannot depend on the network`)
-      continue
-    }
-    if (value.startsWith('/')) {
-      out.push(`the entry document has an absolute-path reference ${value}: it resolves against the drive, not the package — use a package-relative path`)
-      continue
-    }
-    let depth = 0
-    for (const segment of value.split('/')) {
-      if (segment === '..') depth -= 1
-      else if (segment !== '' && segment !== '.') depth += 1
-      if (depth < 0) break
-    }
-    if (depth < 0) {
-      out.push(`the entry document has a reference escaping the package root ${value}: package files may only reference each other inside the package`)
+  let version: string | null = null
+  if (typeof p.version !== 'string' || p.version.trim() === '') {
+    problems.push('package.json has no version')
+  } else {
+    version = p.version
+  }
+
+  const rawMain = typeof p.main === 'string' && p.main.trim() !== '' ? p.main : 'index.js'
+  const main = normalizeEntryPath(rawMain)
+  if (!isInsidePackagePath(main)) {
+    problems.push(`package.json main "${rawMain}" is not a path inside the app directory`)
+  } else if (input.entries && !input.entries.includes(main)) {
+    problems.push(`package.json main "${rawMain}" points at ${main}, which is not in the app directory`)
+  }
+
+  let platforms: PlatformId[] | undefined
+  if (input.airshipJson !== undefined) {
+    const aj = input.airshipJson
+    if (typeof aj !== 'object' || aj === null || Array.isArray(aj)) {
+      problems.push('airship.json in the app directory must be a JSON object')
+    } else {
+      const a = aj as Record<string, unknown>
+      const extra = Object.keys(a).filter((k) => k !== 'platforms')
+      if (extra.length > 0) {
+        problems.push(`airship.json has unknown field(s): ${extra.join(', ')} (only platforms is read from the app directory)`)
+      }
+      if (a.platforms !== undefined) {
+        if (!Array.isArray(a.platforms)) {
+          problems.push(`airship.json platforms must be an array of ${PLATFORM_IDS.join(' / ')}`)
+        } else {
+          const bad = a.platforms.filter(
+            (x) => typeof x !== 'string' || !(PLATFORM_IDS as readonly string[]).includes(x)
+          )
+          if (bad.length > 0) {
+            problems.push(
+              `airship.json platforms contains unknown entries: ${bad.map((b) => JSON.stringify(b)).join(', ')} (allowed: ${PLATFORM_IDS.join(', ')})`
+            )
+          } else {
+            platforms = a.platforms as PlatformId[]
+          }
+        }
+      }
     }
   }
-  return out
+
+  if (problems.length > 0 || id === null || version === null || displayName === null) {
+    return { manifest: null, main: null, problems }
+  }
+
+  const manifest: PackageManifest = {
+    schemaVersion: SCHEMA_VERSION,
+    id,
+    name: displayName,
+    version,
+    ...(platforms && platforms.length > 0 ? { platforms } : {})
+  }
+  return { manifest, main, problems }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react'
-import type { AppApi } from '@airship/contract'
-import { useDict } from '@airship/sdk'
+import type { AppApi } from '@airship/app-kit'
+import { useDict } from '@airship/app-kit'
 import { Button } from '@airship/components'
 import { Icon } from '@iconify/react'
 import { STR, speak, type Msg } from './lang.ts'

@@ -1,19 +1,7 @@
+import { useDict } from '@airship/app-kit'
+import { AppShell } from '@airship/app-kit/shell'
 import { useCallback, useEffect, useId, useReducer, useRef, useState, type JSX } from 'react'
-import type { AppApi } from '@airship/contract'
-import {
-  LANG_LABEL,
-  LANG_MODE_LABEL,
-  LANG_MODES,
-  THEME_LABEL,
-  THEME_ORDER,
-  useAppAutotest,
-  useDict,
-  useLang,
-  useTheme,
-  type LangMode,
-  type ThemeMode
-} from '@airship/sdk'
-import { markPerf } from '@airship/sdk'
+import type { AppApi } from '@airship/app-kit'
 import {
   Button,
   Card,
@@ -32,13 +20,9 @@ import {
   Progress,
   RadioGroupField,
   SelectField,
-  SettingsGroup,
-  SettingsItem,
-  SettingsMeta,
   Switch,
   Toggle
 } from '@airship/components'
-import { version as appVersion } from './package.json'
 import { Help } from './HelpTip'
 import { speak, speakJoin, STR, type Msg } from './lang'
 import { ACODECS, VCODECS } from './help'
@@ -87,58 +71,9 @@ import './airship-ffmpeg.css'
  * every sentence on screen: labels are dictionary keys; finished sentences composed by the pure modules
  * (command.ts checks, jobs.ts statuses and notes, state.ts subTitle) are stored and shown verbatim, then
  * translated at display time with speak()/speakJoin() — the ffmpeg command line itself is never touched.
- */
-/** Language switcher inside the settings view; the words are the SDK's shared vocabulary (LA-002) */
-function LangSwitch(): JSX.Element {
-  const { mode, lang, setMode } = useLang()
-  return (
-    <SelectField
-      label={LANG_LABEL[lang]}
-      value={mode}
-      onChange={(next) => setMode(next as LangMode)}
-      options={LANG_MODES.map((m) => ({ value: m, label: LANG_MODE_LABEL[lang][m] }))}
-    />
-  )
-}
-
-/** In-window settings panel (VC-090~092): language, theme, app version; no new window, no route */
-function SettingsView({ theme, onBack }: { theme: { mode: ThemeMode; setMode: (mode: ThemeMode) => void }; onBack(): void }): JSX.Element {
-  const { lang, t } = useDict(STR)
-  return (
-    <Dialog open onOpenChange={(next) => !next && onBack()}>
-      <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{t('set.title')}</DialogTitle>
-        </DialogHeader>
-        <SettingsGroup>
-          <SettingsItem title={t('set.lang')} description={t('set.langHint')}>
-            <LangSwitch />
-          </SettingsItem>
-          <SettingsItem title={t('set.theme')} description={t('set.themeHint')}>
-            {/* The three mode names are the SDK's shared vocabulary, in the tier of the language on screen. */}
-            <SelectField
-              label={t('set.theme')}
-              value={theme.mode}
-              onChange={(next) => theme.setMode(next as ThemeMode)}
-              options={THEME_ORDER.map((mode) => ({ value: mode, label: THEME_LABEL[lang][mode] }))}
-            />
-          </SettingsItem>
-          <SettingsMeta>{t('set.version', { version: appVersion })}</SettingsMeta>
-        </SettingsGroup>
-        <DialogFooter>
-          <Button type="button" variant="outline" aria-label={t('btn.back')} onClick={onBack}>
-            {t('btn.back')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
+*/
 export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
   const { lang, t } = useDict(STR)
-  // Mounted at the app root (not only in the settings view) so a stored theme lands on the document at launch
-  const theme = useTheme()
   const [showSettings, setShowSettings] = useState(false)
   const stateRef = useRef<AppState>(createState())
   const [, bump] = useReducer((x: number) => x + 1, 0)
@@ -477,42 +412,6 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
     })
   }
 
-  /* ---------- Screenshot-mode automation: verification with real videos ---------- */
-
-  useAppAutotest(
-    'airship-ffmpeg',
-    async (path) => {
-      const st = await statFile(api, path)
-
-      // Passing a directory = batch rehearsal: probe the first as the baseline, enqueue the rest under the current settings.
-      // Deliberately no pump() here: what is verified is "stream re-selection, clash renames, notes written into note",
-      // not tens of seconds of real encoding again — that is what the e2e test covers.
-      if (st?.isDirectory) {
-        const names = await listDir(api, path)
-        const sep = path.includes('\\') && !path.includes('/') ? '\\' : '/'
-        const media = (names ?? [])
-          .filter((n) => /\.(mp4|mkv|mov|webm|avi|ts|m2ts)$/i.test(n))
-          .map((n) => `${path.replace(/[\\/]+$/, '')}${sep}${n}`)
-        if (media.length < 2) throw new Error(`Fewer than two media files in the directory: ${media.length}`)
-
-        const base = media[0]!
-        const probe = await probeFile(base)
-        autoSelect(probe)
-        mut((st) => void (st.scale.on = true))
-
-        for (const target of media.slice(1)) await enqueueForTarget(target)
-        bump()
-        markPerf(`batch-enqueued ${media.length - 1} files`)
-        return
-      }
-
-      const probe = await probeFile(path)
-      autoSelect(probe)
-      markPerf('probe done (ffmpeg -i parse)')
-    },
-    (message) => setError({ raw: message })
-  )
-
   /* ---------- Render ---------- */
 
   const probe = s.probe
@@ -524,6 +423,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
   const hasErrors = notes.some((n) => n.level === 'error')
 
   return (
+    <AppShell settingsOpen={showSettings} onSettingsOpenChange={setShowSettings}>
     <div className="vcp">
       <header className="vcp__top">
         <Button type="button" disabled={probing} onClick={() => void openVideo()}>
@@ -546,12 +446,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
         <span className="spacer" />
         {ffmpegReady === false && <span className="chip chip--bad">{t('chip.bad')}</span>}
         {ffmpegReady === true && <span className="chip chip--ok">{t('chip.ok')}</span>}
-        <Button type="button" variant="outline" aria-label={t('btn.settings')} onClick={() => setShowSettings(true)}>
-          {t('btn.settings')}
-        </Button>
       </header>
-
-      {showSettings && <SettingsView theme={theme} onBack={() => setShowSettings(false)} />}
 
       {error && <div className="vcp__error">{say(error)}</div>}
 
@@ -751,6 +646,7 @@ export default function VcpApp({ api }: { api: AppApi }): JSX.Element {
         </aside>
       </div>
     </div>
+    </AppShell>
   )
 
   function toggleSub(item: StreamInfo | SubRef, embedded: boolean): void {

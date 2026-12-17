@@ -1,7 +1,7 @@
 {
   "name": "@airship/contract",
-  "version": "0.4.15",
-  "description": "The contract between the runtime and an app: manifest types, rejection wording, registry and package-shape rules",
+  "version": "0.5.0-snapshot",
+  "description": "The airship package contract: manifest shape, package rules shared by the packer and the runtime",
   "license": "MIT",
   "type": "module",
   "exports": {

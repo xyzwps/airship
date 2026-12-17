@@ -1,4 +1,4 @@
-import type { AppApi } from '@airship/contract'
+import type { AppApi } from '@airship/app-kit'
 
 /**
  * The adapter between the runtime-side settings shape and the old localStorage shape.

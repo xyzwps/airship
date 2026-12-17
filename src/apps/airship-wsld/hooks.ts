@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { AppApi, ShellEvent } from '@airship/contract'
+import type { AppApi, ShellEvent } from '@airship/app-kit'
 
 /**
  * Subscribe to events the app-shipped backend pushes back (job output chunks and exits).

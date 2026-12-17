@@ -1,21 +1,25 @@
 {
-  "name": "@airship/airship-s3",
+  "name": "airship-s3",
+  "productName": "Airship S3",
   "version": "0.2.1",
   "private": true,
   "description": "An application for interacting with AWS S3.",
-  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "airship dev",
+    "build": "airship build --out ../../../dist-apps",
+    "start": "electron ."
+  },
   "devDependencies": {
-    "@airship/components": "*",
-    "@airship/contract": "*",
-    "@airship/sdk": "*",
-    "@airship/textdecode": "*",
-    "@aws-sdk/client-s3": "^3.1164.0",
-    "@aws-sdk/s3-request-presigner": "^3.1164.0",
-    "@iconify-json/lucide": "^1.2.158",
-    "@iconify/react": "^6.0.4",
-    "@vitejs/plugin-react": "^6.2.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "vite": "^8.3.5"
+    "@airship/app-kit": "workspace:*",
+    "@airship/cli": "workspace:*",
+    "@airship/components": "workspace:*",
+    "@airship/textdecode": "workspace:*",
+    "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/s3-request-presigner": "catalog:",
+    "@iconify/react": "catalog:",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

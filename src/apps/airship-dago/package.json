@@ -1,16 +1,21 @@
 {
-  "name": "@airship/airship-dago",
+  "name": "airship-dago",
+  "productName": "Airship Dago",
   "version": "0.3.2",
   "private": true,
-  "description": "Dago: daily checklist with a tray badge",
-  "type": "module",
+  "description": "Dago: daily checklist",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "airship dev",
+    "build": "airship build --out ../../../dist-apps",
+    "start": "electron ."
+  },
   "devDependencies": {
-    "@airship/components": "*",
-    "@airship/contract": "*",
-    "@airship/sdk": "*",
-    "@vitejs/plugin-react": "^6.2.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "vite": "^8.3.5"
+    "@airship/app-kit": "workspace:*",
+    "@airship/cli": "workspace:*",
+    "@airship/components": "workspace:*",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

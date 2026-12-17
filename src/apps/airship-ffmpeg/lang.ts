@@ -1,4 +1,4 @@
-import { t, type Dict, type Lang } from '@airship/sdk'
+import { t, type Dict, type Lang } from '@airship/app-kit'
 import { ACODECS, HELP, VCODECS, type HelpEntry, type HelpKey } from './help'
 
 /**
@@ -26,15 +26,6 @@ const EN: Record<string, string> = {
   'top.streams': '{count} streams',
   'chip.bad': 'ffmpeg unavailable',
   'chip.ok': 'ffmpeg ready',
-  // settings view (language / theme / app version)
-  'btn.settings': 'Settings',
-  'set.title': 'Settings',
-  'set.lang': 'Language',
-  'set.langHint': 'Which language the interface speaks',
-  'set.theme': 'Theme',
-  'set.themeHint': 'Light, dark, or follow the system',
-  'set.version': 'Version {version}',
-  'btn.back': 'Back',
   // stream picker
   'card.streams': 'Streams to keep',
   'streams.hint': 'After opening a video, pick video / audio / subtitle tracks here.',
@@ -192,14 +183,6 @@ const ZH: Record<string, string> = {
   'top.streams': '{count} 条轨道',
   'chip.bad': 'ffmpeg 不可用',
   'chip.ok': 'ffmpeg 就绪',
-  'btn.settings': '设置',
-  'set.title': '设置',
-  'set.lang': '语言',
-  'set.langHint': '界面文字用哪一种语言',
-  'set.theme': '主题',
-  'set.themeHint': '浅色、深色或跟随系统',
-  'set.version': '版本 {version}',
-  'btn.back': '返回',
   'card.streams': '要保留的轨道',
   'streams.hint': '打开视频后，在这里勾选要保留的视频 / 音频 / 字幕轨。',
   'grp.video': '视频',

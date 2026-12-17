@@ -1,5 +1,5 @@
 import { type JSX } from 'react'
-import { useDict } from '@airship/sdk'
+import { useDict } from '@airship/app-kit'
 import type { DemoName } from './help'
 import { STR } from './lang'
 

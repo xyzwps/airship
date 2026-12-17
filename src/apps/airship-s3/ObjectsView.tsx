@@ -1,5 +1,5 @@
 import { type JSX } from 'react'
-import { useDict } from '@airship/sdk'
+import { useDict } from '@airship/app-kit'
 import { Button, Spinner } from '@airship/components'
 import { Icon } from '@iconify/react'
 import { STR } from './lang.ts'

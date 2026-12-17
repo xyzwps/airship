@@ -1,4 +1,4 @@
-import { IconButton } from '@airship/sdk'
+import { IconButton } from '@airship/app-kit'
 import { Button, Dialog, DialogContent, Input, Spinner } from '@airship/components'
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { jobEvent, loadImages, nextJobId, pullArgs, rmiArgs, type WslcChunk, type WslcExit, type WslcRunner } from './cli'

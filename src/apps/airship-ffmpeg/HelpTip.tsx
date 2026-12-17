@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
-import { useDict } from '@airship/sdk'
+import { useDict } from '@airship/app-kit'
 import { HELP, type HelpKey } from './help'
 import { STR } from './lang'
 import { HelpDemo } from './HelpDemos'

@@ -1,4 +1,4 @@
-import { t, type Dict, type Lang } from '@airship/sdk'
+import { t, type Dict, type Lang } from '@airship/app-kit'
 
 /**
  * Icon Helper's own words: en is the wording pinned verbatim by the IC book, zh is its counterpart.
@@ -18,12 +18,6 @@ export const STR: Dict = {
     'from.viewBox': 'viewBox',
     'from.attrs': "the root tag's width/height",
     'btn.pick': 'Pick an SVG file',
-    'btn.settings': 'Settings',
-    'btn.back': 'Back',
-    'set.languageHint': 'Which language the interface speaks',
-    'set.theme': 'Theme',
-    'set.themeHint': 'Light, dark, or follow the system',
-    'set.version': 'Version {version}',
     'btn.png': 'Make icon.png',
     'btn.ico': 'Make icon.ico ({n} frames)',
     'busy.rendering': 'Rendering…',
@@ -72,12 +66,6 @@ export const STR: Dict = {
     'from.viewBox': 'viewBox',
     'from.attrs': '根标签的 width/height',
     'btn.pick': '选择 SVG 文件',
-    'btn.settings': '设置',
-    'btn.back': '返回',
-    'set.languageHint': '界面文字用哪一种语言',
-    'set.theme': '主题',
-    'set.themeHint': '浅色、深色或跟随系统',
-    'set.version': '版本 {version}',
     'btn.png': '制作 icon.png',
     'btn.ico': '制作 icon.ico（{n} 帧）',
     'busy.rendering': '渲染中…',
