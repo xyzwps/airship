@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Airship · Electron 应用运行时</title>
-    <meta name="description" content="Airship 把 Electron 运行时只装一次，把任意标准 Electron 应用装成很小的每用户应用。" />
+    <meta name="description" content="Airship 让 Electron 运行时只装一次，任何标准 Electron 应用都能装成很小的每用户应用。" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="../assets/site.css" />
   </head>
@@ -21,7 +21,7 @@
             <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
             <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
           </svg>
-          <span class="zh">Airship</span>
+          <span>Airship</span>
         </a>
         <nav class="site-nav" aria-label="主导航">
           <a href="./index.html" aria-current="page">首页</a>
@@ -32,126 +32,196 @@
     </header>
 
     <main id="main">
-      <div class="wrap">
-        <section class="hero" style="border: 0">
-          <h1>Electron 只装一次，<br />应用只留一份很小的安装包。</h1>
-          <p class="lede">
-            每个 Electron 应用都会自带一份 Electron（Chromium、Node.js、V8），小工具一多，就等于重复装了好几个
-            百兆运行时。Airship 把这层公共部分收进一个只装一次的运行时；你的应用只保留自己的代码（和依赖），
-            打成一个很小的安装包。
+      <section class="hero">
+        <div class="wrap">
+          <span class="badge reveal"><span class="dot" aria-hidden="true"></span>Electron 运行时 · 0.5</span>
+          <h1 class="reveal" style="--d: .06s">Electron 只装一次，<br /><span class="grad">应用只发一个很小的安装包。</span></h1>
+          <p class="lede reveal" style="--d: .12s">
+            每个 Electron 应用都自带一整套 Chromium、Node.js 和 V8，工具一多，光运行时就是好几个百兆。Airship
+            把这层公共部分收进一个只装一次的运行时里，应用只留自己的代码和依赖——照样是标准 Electron 应用，SDK 不用引。
           </p>
-          <div class="cta">
-            <a class="btn primary" href="./develop.html">构建你的第一个应用 →</a>
+          <div class="cta reveal" style="--d: .18s">
+            <a class="btn primary" href="./develop.html">做一个自己的应用 →</a>
             <a class="btn ghost" href="#how">看看怎么工作</a>
           </div>
-          <p class="platform-note">目前支持 Windows；Linux 和 macOS 支持正在开发中。</p>
-        </section>
+          <p class="platform-note reveal" style="--d: .24s">目前支持 Windows，Linux 和 macOS 还在开发中。</p>
+        </div>
+      </section>
 
-        <section id="how">
-          <h2 class="sec">一份 Electron，所有应用共用</h2>
+      <section class="band" id="how">
+        <div class="wrap">
+          <div class="sec-head reveal">
+            <span class="eyebrow">How it works</span>
+            <h2 class="sec">一份 Electron，所有应用一起用</h2>
+            <p class="sec-lead">
+              一个 Electron 应用，就是你的代码（加依赖）再塞一整套 Electron：Chromium、Node.js、V8 和 Electron
+              自己的 API。Airship 把这层公共的挪进一个只装一次的运行时，应用只留自己的代码。
+            </p>
+          </div>
 
-          <div class="compare">
-            <div class="compare-col bad">
-              <div class="compare-head">
+          <div class="compare reveal" style="--d: .08s">
+            <div class="panel bad">
+              <div class="panel-head">
                 <span class="kicker">不用 Airship</span>
                 <b>每个应用各带一份 Electron</b>
               </div>
-              <div class="before-row">
-                <div class="app-tower">
-                  <span class="name">应用 1</span>
+              <div class="towers">
+                <div class="tower">
+                  <span class="tower-name">应用 1</span>
                   <span class="blk code">你的代码</span>
                   <span class="blk engine"><b>Electron</b><small>Chromium · Node.js · V8</small></span>
                 </div>
-                <div class="app-tower">
-                  <span class="name">应用 2</span>
+                <div class="tower">
+                  <span class="tower-name">应用 2</span>
                   <span class="blk code">你的代码</span>
                   <span class="blk engine"><b>Electron</b><small>Chromium · Node.js · V8</small></span>
                 </div>
-                <div class="app-tower">
-                  <span class="name">应用 3</span>
+                <div class="tower">
+                  <span class="tower-name">应用 3</span>
                   <span class="blk code">你的代码</span>
                   <span class="blk engine"><b>Electron</b><small>Chromium · Node.js · V8</small></span>
                 </div>
               </div>
-              <p class="compare-foot">三个应用 = 三份 Electron。</p>
+              <p class="panel-foot">三个应用 = 三份 Electron。</p>
             </div>
 
-            <div class="compare-arrow" aria-hidden="true">→</div>
+            <div class="compare-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
+            </div>
 
-            <div class="compare-col good">
-              <div class="compare-head">
+            <div class="panel good">
+              <div class="panel-head">
                 <span class="kicker">用 Airship</span>
                 <b>一个运行时，三个小应用</b>
               </div>
-              <div class="app-tiles">
-                <div class="app-tile">
+              <div class="tiny-apps">
+                <div class="tiny-app">
                   <span class="blk code">应用 1 代码</span>
                   <small>约 200 KB</small>
                 </div>
-                <div class="app-tile">
+                <div class="tiny-app">
                   <span class="blk code">应用 2 代码</span>
                   <small>约 200 KB</small>
                 </div>
-                <div class="app-tile">
+                <div class="tiny-app">
                   <span class="blk code">应用 3 代码</span>
                   <small>约 200 KB</small>
                 </div>
               </div>
               <div class="shared-runtime">
                 <span class="runtime-label">Airship Runtime · 只装一次</span>
-                <span class="blk engine inline"><b>Electron</b><small>Chromium · Node.js · V8 · Electron API</small></span>
+                <span class="blk engine wide"><b>Electron</b><small>Chromium · Node.js · V8 · Electron API</small></span>
               </div>
-              <p class="compare-foot">三个应用 = 一个运行时 + 三个小应用。</p>
+              <p class="panel-foot">三个应用 = 一个运行时 + 三个小应用。</p>
             </div>
           </div>
 
-          <p class="sec-lead">
-            一个 Electron 应用 = 你的代码（及依赖）+ 一整套 Electron 本体：Chromium、Node.js、V8 和 Electron
-            自己的 API。Airship 把这层公共部分搬进一个每用户只装一次的运行时，应用只留下自己的代码。按本仓库
-            八个应用实测：运行时安装包 116 MB，每个应用的安装器只有 148–624 KB。第一个应用为运行时付一次钱，
-            之后每个应用都只是零头。
+          <p class="how-note reveal" style="--d: .12s">
+            头一个应用替运行时买单，后面的应用基本就是零头：本仓库八个应用实测，运行时安装包 116 MB，单个应用的安装器只有 148–624 KB。
           </p>
-        </section>
+        </div>
+      </section>
 
-        <section id="pack">
-          <h2 class="sec">你的 Electron 应用，原样构建</h2>
-          <p class="sec-lead">
-            一个 Airship 应用就是标准的 Electron 应用。继续用 electron-vite、Electron Forge，或者手写
-            <code>main.js</code>——主进程、preload、渲染页、窗口和构建都还是你的。只要
-            <code>electron &lt;dir&gt;</code> 能拉起它，Airship 就能构建并安装。不需要引入 SDK，也没有 preload 桥要接。
-          </p>
-          <pre><code><span class="c"># 在你的 Electron 应用目录里 —— 也就是 `electron .` 能拉起的目录</span>
+      <section class="band" id="pack">
+        <div class="wrap">
+          <div class="sec-head reveal">
+            <span class="eyebrow">Build as-is</span>
+            <h2 class="sec">你的 Electron 应用，原样打包</h2>
+            <p class="sec-lead">
+              Airship 应用就是标准 Electron 应用。electron-vite、Electron Forge 照用，手写 <code>main.js</code>
+              也行——主进程、preload、渲染页、窗口、构建都还是你的。只要 <code>electron &lt;dir&gt;</code> 拉得起来，Airship
+              就能打包、安装。不用引 SDK，也不用接 preload 桥。
+            </p>
+          </div>
+
+          <div class="term reveal" style="--d: .08s">
+            <div class="term-bar">
+              <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="term-title">my-todo — terminal</span>
+            </div>
+            <pre><code><span class="c"># 在你的 Electron 应用目录里 —— `electron .` 拉得起来的那个</span>
 npx @airship/cli build
 <span class="c"># → dist-apps/my-todo/</span>
 
 npx @airship/cli installer dist-apps/my-todo
 <span class="c"># → release/apps/my-todo-Setup-0.1.0.exe</span></code></pre>
+          </div>
+
           <div class="cards">
-            <div class="card i1">
+            <div class="card reveal" style="--d: .05s">
+              <div class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z" /><path d="M3 7.5 12 12l9-4.5" /><path d="M12 12v9" /></svg>
+              </div>
               <div class="tag">应用目录</div>
-              <h3>没有多余的归档层</h3>
-              <p><code>dist-apps/&lt;id&gt;/</code> 就是你可运行的应用目录原样复制，再加一份构建器从 <code>package.json</code> 投影出来的 <code>airship.json</code> 小清单。</p>
+              <h3>没有归档这一层</h3>
+              <p><code>dist-apps/&lt;id&gt;/</code> 就是可运行的应用目录，原样复制，再加一份 <code>airship.json</code> 小清单——内容全由构建器从 <code>package.json</code> 投影出来。</p>
             </div>
-            <div class="card i2">
+            <div class="card reveal" style="--d: .1s">
+              <div class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" /><path d="M7 6.5h.01M10 6.5h.01" /></svg>
+              </div>
               <div class="tag">窗口</div>
               <h3>还是你的 Electron</h3>
-              <p>应用跑自己的主进程、preload 和渲染页。运行时不会注入 DOM、主题或菜单。</p>
+              <p>主进程、preload、渲染页都由应用自己跑。运行时 DOM、主题、菜单一概不注入。</p>
             </div>
-            <div class="card i3">
+            <div class="card reveal" style="--d: .15s">
+              <div class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+              </div>
               <div class="tag">身份</div>
               <h3>每个应用自己的数据和图标</h3>
-              <p>运行时把 <code>userData</code> 指到 <code>~\.airship\data\&lt;id&gt;</code>，并给窗口自己的任务栏图标和身份。</p>
+              <p>运行时把 <code>userData</code> 指到 <code>~\.airship\data\&lt;id&gt;</code>，任务栏图标和身份也各归各的。</p>
             </div>
           </div>
-          <p class="more-row"><a class="btn primary" href="./develop.html">阅读教程 →</a></p>
-        </section>
-      </div>
+        </div>
+      </section>
+
+      <section class="band" id="start">
+        <div class="wrap">
+          <div class="cta-panel reveal">
+            <h2>动手做你的第一个应用</h2>
+            <p>从一个最小的标准 Electron 应用起步：代码自己写，其余的交给 <code>airship build</code>、<code>airship installer</code> 和共享运行时。</p>
+            <div class="cta">
+              <a class="btn primary" href="./develop.html">看教程 →</a>
+              <a class="btn ghost" href="#how">回看原理</a>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
-      <div class="wrap cols">
-        <span>Airship · MIT 许可</span>
-        <span><a href="./index.html">首页</a> · <a href="./develop.html">教程</a> · <a href="../index.html" hreflang="en">English</a></span>
+      <div class="wrap">
+        <div class="foot-grid">
+          <div class="foot-brand">
+            <a class="brand" href="./index.html">
+              <svg class="mark" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="0" y="0" width="16" height="16" rx="4.2" fill="#e2e1f1" />
+                <rect x="3.4" y="3" width="4.6" height="4.6" rx="1.3" fill="#f86e51" />
+                <rect x="8.9" y="3" width="4.6" height="4.6" rx="1.3" fill="#80b6a8" />
+                <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
+                <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
+              </svg>
+              <span>Airship</span>
+            </a>
+            <p>Electron 运行时只装一次，任何标准 Electron 应用都能装成很小的每用户应用。</p>
+          </div>
+          <div class="foot-cols">
+            <div class="foot-col">
+              <h4>页面</h4>
+              <a href="./index.html">首页</a>
+              <a href="./develop.html">教程</a>
+            </div>
+            <div class="foot-col">
+              <h4>语言</h4>
+              <a href="../index.html" hreflang="en">English</a>
+            </div>
+          </div>
+        </div>
+        <div class="foot-bottom">
+          <span>Airship · MIT 许可</span>
+          <span>Electron 运行时 · Windows 预览</span>
+        </div>
       </div>
     </footer>
 

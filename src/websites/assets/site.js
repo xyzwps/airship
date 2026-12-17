@@ -1,9 +1,15 @@
 /*
- * The website's interactions: code-block highlighting/copy and the tutorial's active-section highlight.
+ * The website's interactions: code-block highlighting/copy, header state, scroll reveals
+ * and the tutorial's active-section highlight.
  * Content does not depend on JS: with the script not running, the pages still read and still navigate.
  */
 
 (function () {
+  // Only hide reveal targets once this script is actually running (see site.css .js .reveal rules)
+  document.documentElement.classList.add('js');
+
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   /* ---------- Code blocks: lightweight highlighting (no external deps) and a hover copy button ---------- */
 
   // One combined regex per dialect; numbers borrow a leading "non-word" capture slot so runs of digits inside SHAs, timestamps and version numbers are left alone.
@@ -47,6 +53,31 @@
     s.className = c;
     s.textContent = t;
     return s;
+  }
+
+  /* ---------- Header: glass background once the page scrolls ---------- */
+
+  var header = document.querySelector('.site-header');
+  if (header) {
+    var onScroll = function () { header.classList.toggle('is-scrolled', window.scrollY > 8); };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+  }
+
+  /* ---------- Scroll reveals ---------- */
+
+  var reveals = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  if (reveals.length && 'IntersectionObserver' in window && !reduceMotion) {
+    var revealObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in');
+        revealObserver.unobserve(e.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    reveals.forEach(function (el) { revealObserver.observe(el); });
+  } else {
+    reveals.forEach(function (el) { el.classList.add('in'); });
   }
 
   var pres = Array.prototype.slice.call(document.querySelectorAll('pre'));
