@@ -12,6 +12,9 @@ name: release
 #   runtime-v<version>        airship-runtime-Setup-<version>-x64.exe (+ .sha256)
 #   app-<id>-v<version>       <id>-<version>.zip (+ .sha256); airship-shop also ships its
 #                             NSIS bootstrap installer airship-shop-Setup-<version>.exe
+#
+# The steps call the repo scripts and binaries directly; `just` is a local-dev convenience
+# and is not installed on GitHub runners.
 
 on:
   workflow_dispatch:
@@ -53,15 +56,36 @@ jobs:
             exit 1
           fi
           echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" >> "$HOME/.npmrc"
-          just publish-missing
+          node code/build-libs.mjs
+          node code/publish-missing.mjs
 
-      - name: Build runtime + apps and assemble the release payload
+      - name: Build the Airship Runtime installer
         shell: bash
-        run: just release-payload
+        run: |
+          set -euo pipefail
+          node code/build-libs.mjs
+          rm -rf release src/runtime/out
+          pnpm --filter @airship/runtime exec electron-vite build
+          pnpm --filter @airship/runtime exec electron-builder --win nsis
+          node code/verify-installer.mjs
+
+      - name: Build apps and assemble the release payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist-apps
+          for dir in src/apps/*/; do
+            node src/cli/bin/airship.mjs build "$dir" --out dist-apps
+          done
+          node code/make-release.mjs runtime-entry
+          node code/make-release.mjs apps-payload
 
       - name: Build the Airship Shop bootstrap installer
         shell: bash
-        run: just app-installer airship-shop
+        run: |
+          set -euo pipefail
+          node src/cli/bin/airship.mjs build src/apps/airship-shop --out dist-apps
+          node code/make-app-installer.mjs airship-shop
 
       - name: Publish GitHub Releases (skip existing tags)
         shell: bash
@@ -117,7 +141,7 @@ jobs:
           fi
           rm -rf ../airship-tap
           git clone "https://x-access-token:${TAP_PUSH_TOKEN}@github.com/xyzwps/airship-tap.git" ../airship-tap
-          just merge-tap ../airship-tap
+          node code/make-release.mjs merge-tap --tap ../airship-tap --payload release/tap-payload
           cd ../airship-tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
