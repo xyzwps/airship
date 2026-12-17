@@ -1,0 +1,22 @@
+{
+  "name": "x-tron-reader",
+  "productName": "X-Tron Reader",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Reader: a local EPUB and MOBI reader",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "x-tron dev",
+    "build": "x-tron build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@x-tron/app-kit": "workspace:*",
+    "@x-tron/cli": "workspace:*",
+    "@x-tron/components": "workspace:*",
+    "electron": "catalog:",
+    "foliate-js": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

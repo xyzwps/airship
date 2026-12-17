@@ -1,4 +1,4 @@
-/* Global styles of the airship runtime host. Everything goes through CSS variables so apps reuse the palette instead of picking their own. */
+/* Global styles of the x-tron runtime host. Everything goes through CSS variables so apps reuse the palette instead of picking their own. */
 
 :root {
   --titlebar-h: 38px;

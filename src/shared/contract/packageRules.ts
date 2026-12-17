@@ -1,14 +1,14 @@
 /**
- * Shape rules for an airship app (0.5 model).
+ * Shape rules for an x-tron app (0.5 model).
  *
- * An airship app is a standard Electron app directory (the thing `electron <dir>`
- * launches) with one small `airship.json` manifest at its root, projected at build
+ * An x-tron app is a standard Electron app directory (the thing `electron <dir>`
+ * launches) with one small `x-tron.json` manifest at its root, projected at build
  * time. The builder and the runtime both call the same functions here — there is
  * one implementation of "what an app looks like", never two copies pinned by tests.
  */
 
 /** App-directory-root manifest projected by the builder (never written by the source app itself) */
-export const MANIFEST_NAME = 'airship.json'
+export const MANIFEST_NAME = 'x-tron.json'
 
 /** The one manifest-format version the runtime recognizes */
 export const SCHEMA_VERSION = 1
@@ -92,7 +92,7 @@ export function manifestProblems(manifest: unknown, at = ''): string[] {
   if (m.schemaVersion !== SCHEMA_VERSION) {
     out.push(
       `${p}manifest schemaVersion: only ${SCHEMA_VERSION} is recognized, got ${JSON.stringify(m.schemaVersion)} ` +
-        `(rebuild the app with a matching airship cli instead of forcing the app)`
+        `(rebuild the app with a matching x-tron cli instead of forcing the app)`
     )
   }
   if (typeof m.id !== 'string' || m.id === '') {
@@ -130,13 +130,13 @@ export interface SourceAppResult {
  *
  * Facts come from the app's own `package.json`: id = `name`, display name = `productName`
  * (fallback `name`), version = `version`, entry = `main` (default `index.js`). The only
- * airship-specific input is an optional `airship.json` in the app directory carrying
+ * x-tron-specific input is an optional `x-tron.json` in the app directory carrying
  * `platforms`; the manifest at the built app directory root is projected from both by
  * the builder.
  */
 export function sourceAppProblems(input: {
   packageJson: unknown
-  airshipJson?: unknown
+  xTronJson?: unknown
   entries?: readonly string[]
 }): SourceAppResult {
   const problems: string[] = []
@@ -178,26 +178,26 @@ export function sourceAppProblems(input: {
   }
 
   let platforms: PlatformId[] | undefined
-  if (input.airshipJson !== undefined) {
-    const aj = input.airshipJson
+  if (input.xTronJson !== undefined) {
+    const aj = input.xTronJson
     if (typeof aj !== 'object' || aj === null || Array.isArray(aj)) {
-      problems.push('airship.json in the app directory must be a JSON object')
+      problems.push('x-tron.json in the app directory must be a JSON object')
     } else {
       const a = aj as Record<string, unknown>
       const extra = Object.keys(a).filter((k) => k !== 'platforms')
       if (extra.length > 0) {
-        problems.push(`airship.json has unknown field(s): ${extra.join(', ')} (only platforms is read from the app directory)`)
+        problems.push(`x-tron.json has unknown field(s): ${extra.join(', ')} (only platforms is read from the app directory)`)
       }
       if (a.platforms !== undefined) {
         if (!Array.isArray(a.platforms)) {
-          problems.push(`airship.json platforms must be an array of ${PLATFORM_IDS.join(' / ')}`)
+          problems.push(`x-tron.json platforms must be an array of ${PLATFORM_IDS.join(' / ')}`)
         } else {
           const bad = a.platforms.filter(
             (x) => typeof x !== 'string' || !(PLATFORM_IDS as readonly string[]).includes(x)
           )
           if (bad.length > 0) {
             problems.push(
-              `airship.json platforms contains unknown entries: ${bad.map((b) => JSON.stringify(b)).join(', ')} (allowed: ${PLATFORM_IDS.join(', ')})`
+              `x-tron.json platforms contains unknown entries: ${bad.map((b) => JSON.stringify(b)).join(', ')} (allowed: ${PLATFORM_IDS.join(', ')})`
             )
           } else {
             platforms = a.platforms as PlatformId[]

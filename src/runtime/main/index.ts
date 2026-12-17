@@ -2,20 +2,20 @@ import { app, dialog } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { platformIdOf, platformIssue } from '@airship/contract'
+import { platformIdOf, platformIssue } from '@x-tron/contract'
 import { readAppManifest, resolveMainEntry, syncTaskbarIcon } from './app'
 import { appDataDir } from './paths'
 import { recordRuntimeVersion } from './runtimeInfo'
 import { applyTaskbarIdentity } from './taskbar'
 
 /**
- * The Airship Runtime main process (0.5 model).
+ * The X-Tron Runtime main process (0.5 model).
  *
  * The runtime is a shared Electron install plus a thin launcher. An app is an installed
  * standard Electron app directory: the runtime only
- *   1. reads and validates the app-root `airship.json` and the platform gate,
- *   2. sets the app name and points `userData` at `~/.airship/data/<id>`,
- *   3. flattens an optional `icon.ico` into `~/.airship/icons/<id>.ico`,
+ *   1. reads and validates the app-root `x-tron.json` and the platform gate,
+ *   2. sets the app name and points `userData` at `~/.x-tron/data/<id>`,
+ *   3. flattens an optional `icon.ico` into `~/.x-tron/icons/<id>.ico`,
  *   4. hooks per-window taskbar identity (and an optional --shot capture),
  *   5. loads the app's own main process entry from the app directory.
  *
@@ -24,9 +24,9 @@ import { applyTaskbarIdentity } from './taskbar'
  * window chrome. One app per launch, one process tree per app.
  */
 
-const USAGE = `Airship Runtime: run one airship app
+const USAGE = `X-Tron Runtime: run one x-tron app
 
-  Airship Runtime.exe <app-dir>
+  X-Tron Runtime.exe <app-dir>
 
 Install the runtime once; each app is installed by its own installer and opened by its shortcut.`
 
@@ -65,7 +65,7 @@ function parseArgv(
 function fatal(message: string): void {
   console.error(message)
   try {
-    dialog.showErrorBox('airship', message)
+    dialog.showErrorBox('x-tron', message)
   } catch {
     // dialog is unavailable in some headless environments; stderr already carries the reason
   }
@@ -136,7 +136,7 @@ async function boot(): Promise<void> {
 
   // present standard app argv: [execPath, ...args that were meant for the app]
   process.argv = [process.argv[0] as string, ...appArgs]
-  if (process.platform === 'win32') app.setAppUserModelId(`dev.xyzwp.airship.${manifest.id}`)
+  if (process.platform === 'win32') app.setAppUserModelId(`dev.xyzwp.x-tron.${manifest.id}`)
 
   app.on('browser-window-created', (_event, window) => {
     applyTaskbarIdentity(window, { id: manifest.id, name: manifest.name, appDir, iconPath, runtimeDir })

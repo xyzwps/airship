@@ -1,0 +1,16 @@
+{
+  "name": "x-tron-hello",
+  "productName": "X-Tron Hello",
+  "version": "0.1.0",
+  "description": "A minimal standard Electron app packaged by X-Tron",
+  "main": "main.js",
+  "scripts": {
+    "dev": "x-tron dev",
+    "build": "x-tron build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@x-tron/cli": "workspace:*",
+    "electron": "catalog:"
+  }
+}

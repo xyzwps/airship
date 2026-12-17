@@ -6,7 +6,7 @@ import {
   tapRuntimeProblems,
   type PackageManifest,
   type TapAppEntry
-} from '@airship/contract'
+} from '@x-tron/contract'
 
 const sha = (c: string) => c.repeat(64)
 
@@ -55,7 +55,7 @@ describe('tapRuntimeProblems', () => {
     expect(
       tapRuntimeProblems({
         version: '0.5.0',
-        url: 'https://github.com/xyzwps/airship/releases/download/runtime-v0.5.0/airship-runtime-Setup-0.5.0-x64.exe',
+        url: 'https://github.com/xyzwps/airship/releases/download/runtime-v0.5.0/x-tron-runtime-Setup-0.5.0-x64.exe',
         sha256: sha('b'),
         size: 99
       })

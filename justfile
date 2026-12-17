@@ -1,12 +1,12 @@
-# 飞船（airship）构建入口 —— 这个仓库里命令的唯一真源
+# x-tron 构建入口 —— 这个仓库里命令的唯一真源
 #
-# 0.5 模型：airship 应用 = 标准 Electron 应用（用 Electron 自己的手脚架开发、构建）。
-# airship 只提供两样东西：构建 CLI（把可运行的 Electron 应用目录连投影清单 stage 成可安装目录）与共享运行时
+# 0.5 模型：x-tron 应用 = 标准 Electron 应用（用 Electron 自己的手脚架开发、构建）。
+# x-tron 只提供两样东西：构建 CLI（把可运行的 Electron 应用目录连投影清单 stage 成可安装目录）与共享运行时
 # （装一次的 Electron，按已安装的应用目录启动应用）。没有 SDK、没有 bridge、没有 host DOM。
 #
 #   just                  列出全部配方
 #   just build-apps       构建各应用到 dist-apps/<id>/
-#   just dev <app>        以开发模式跑应用（Vite dev server + Electron；app 是 src/apps/airship-<app>）
+#   just dev <app>        以开发模式跑应用（Vite dev server + Electron；app 是 src/apps/x-tron-<app>）
 #   just start <id>       用 runtime 跑构建好的包（最接近装好的 runtime）
 #   just shot [id]        用 runtime 的 --shot 截一帧（验"产物真能跑起来"）
 #   just build-runtime    打 runtime 安装包并自检
@@ -44,9 +44,9 @@ publish: build-libs
 publish-missing: build-libs
     node code/publish-missing.mjs
 
-# 构建各应用到 dist-apps/<id>/：每个 src/apps/<id> 是显式 Electron 项目，交给 @airship/cli build
+# 构建各应用到 dist-apps/<id>/：每个 src/apps/<id> 是显式 Electron 项目，交给 @x-tron/cli build
 build-apps: clean-apps build-libs
-    for dir in src/apps/*/; do node src/cli/bin/airship.mjs build "$dir" --out dist-apps; done
+    for dir in src/apps/*/; do node src/cli/bin/x-tron.mjs build "$dir" --out dist-apps; done
 
 clean-apps:
     rm -rf dist-apps
@@ -56,17 +56,17 @@ compile: build-libs
     rm -rf src/runtime/out
     {{vite}} build src/runtime
 
-# 开发模式跑应用：just dev dago（只接受 src/apps/airship-<app> 的短名）
+# 开发模式跑应用：just dev dago（只接受 src/apps/x-tron-<app> 的短名）
 dev app: build-libs
-    test -d "src/apps/airship-{{app}}" || { echo "unknown app: {{app}} (available: $(ls src/apps | sed 's/^airship-//' | tr '\n' ' '))" >&2; exit 1; }
-    pnpm --filter airship-{{app}} run dev
+    test -d "src/apps/x-tron-{{app}}" || { echo "unknown app: {{app}} (available: $(ls src/apps | sed 's/^x-tron-//' | tr '\n' ' '))" >&2; exit 1; }
+    pnpm --filter x-tron-{{app}} run dev
 
-# 用 runtime 跑构建好的应用目录：just start airship-hello
+# 用 runtime 跑构建好的应用目录：just start x-tron-hello
 start id: compile build-apps
     {{electron}} src/runtime "{{justfile_directory()}}/dist-apps/{{id}}"
 
 # 截图一帧验产物：just shot [id]
-shot id='airship-hello': compile build-apps
+shot id='x-tron-hello': compile build-apps
     mkdir -p shots
     {{electron}} src/runtime --shot "{{justfile_directory()}}/shots/{{id}}.png" "{{justfile_directory()}}/dist-apps/{{id}}"
 
@@ -119,7 +119,7 @@ release-payload: build-runtime build-apps
 merge-tap dir:
     node code/make-release.mjs merge-tap --tap "{{dir}}" --payload release/tap-payload
 
-# 产一个应用的安装器：just app-installer airship-hello
+# 产一个应用的安装器：just app-installer x-tron-hello
 app-installer id: build-libs
-    node src/cli/bin/airship.mjs build src/apps/{{id}} --out dist-apps
+    node src/cli/bin/x-tron.mjs build src/apps/{{id}} --out dist-apps
     node code/make-app-installer.mjs {{id}}

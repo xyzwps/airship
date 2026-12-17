@@ -26,10 +26,10 @@ const fail = (message) => {
 
 if (!existsSync(release)) fail('no release/ directory yet, run just build-runtime first')
 
-const exes = readdirSync(release).filter((n) => /^airship-runtime-Setup-.*-x64\.exe$/.test(n))
+const exes = readdirSync(release).filter((n) => /^x-tron-runtime-Setup-.*-x64\.exe$/.test(n))
 if (exes.length === 0) fail('no installer package in release/, run just build-runtime first')
 
-const expected = `airship-runtime-Setup-${pkg.version}-x64.exe`
+const expected = `x-tron-runtime-Setup-${pkg.version}-x64.exe`
 if (!exes.includes(expected)) fail(`no installer for version ${pkg.version}; release/ contains: ${exes.join(', ')}`)
 
 const file = join(release, expected)
@@ -42,8 +42,8 @@ const sha256 = createHash('sha256').update(bytes).digest('hex')
 const sidecar = `${file}.sha256`
 writeFileSync(sidecar, `${sha256}  ${expected}\n`, 'utf8')
 
-// The main exe's name comes from productName (Airship Runtime) — the app shortcuts target exactly it, so pin it by name
-const unpacked = join(release, 'win-unpacked', 'Airship Runtime.exe')
+// The main exe's name comes from productName (X-Tron Runtime) — the app shortcuts target exactly it, so pin it by name
+const unpacked = join(release, 'win-unpacked', 'X-Tron Runtime.exe')
 const unpackedDir = join(release, 'win-unpacked')
 const unpackedExe = existsSync(unpacked)
   ? unpacked
@@ -61,12 +61,12 @@ console.log(`✓ portable    ${unpackedExe ? 'main exe present in win-unpacked' 
  *
  * The distribution model fixed on 2026-11-07: the installer installs only runtime, no apps at all;
  * apps are installed by their own installers into per-user directories. So this check
- * pins the reverse — the moment resources/airship-apps reappears
+ * pins the reverse — the moment resources/x-tron-apps reappears
  * (say someone adds the extraResources tier back), that is going backwards.
  */
-const appsDir = existsSync(unpackedDir) ? join(unpackedDir, 'resources', 'airship-apps') : null
+const appsDir = existsSync(unpackedDir) ? join(unpackedDir, 'resources', 'x-tron-apps') : null
 if (appsDir && existsSync(appsDir)) {
-  fail('the installer must not carry apps: resources/airship-apps exists — runtime must be pure')
+  fail('the installer must not carry apps: resources/x-tron-apps exists — runtime must be pure')
 }
 
 // resources/ holds nothing beyond runtime's asar and NSIS's elevation helper
@@ -90,7 +90,7 @@ for (const side of ['main']) {
   if (!existsSync(dir)) continue
   for (const name of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
     const text = readFileSync(join(dir, name), 'utf8')
-    if (text.includes('launcher:') || text.includes('airshipShell')) leaked.push(`${side}/${name}`)
+    if (text.includes('launcher:') || text.includes('xtronShell')) leaked.push(`${side}/${name}`)
   }
 }
 if (leaked.length > 0) fail(`runtime's output still carries the launcher face: ${leaked.join(', ')}`)

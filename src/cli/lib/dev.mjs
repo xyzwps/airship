@@ -1,5 +1,5 @@
 /**
- * Dev mode of `@airship/cli`: run a React app project with a Vite dev server for the
+ * Dev mode of `@x-tron/cli`: run a React app project with a Vite dev server for the
  * renderer (HMR), watched esbuild bundles for main/preload/backend, and an Electron
  * process pointed at the dev server. A plain Electron app directory (no main.tsx) is
  * simply launched with Electron.
@@ -92,7 +92,7 @@ export async function devApp({ appDir = '.' } = {}) {
       outdir: built,
       plugins: [
         {
-          name: 'airship-dev-watch',
+          name: 'x-tron-dev-watch',
           setup(build) {
             build.onEnd((result) => {
               const wasFirst = first
@@ -113,7 +113,7 @@ export async function devApp({ appDir = '.' } = {}) {
   function spawnElectron() {
     const proc = spawn(electron, [source], {
       cwd: source,
-      env: { ...process.env, AIRSHIP_DEV_SERVER_URL: url },
+      env: { ...process.env, XTRON_DEV_SERVER_URL: url },
       stdio: 'inherit'
     })
     child = proc

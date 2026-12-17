@@ -1,8 +1,8 @@
 {
-  "name": "@airship/app-kit",
+  "name": "@x-tron/app-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "Shared app-side plumbing for airship apps: renderer host, system theme/language, IPC bridge, settings, dialogs and backend process",
+  "description": "Shared app-side plumbing for X-Tron apps: renderer host, system theme/language, IPC bridge, settings, dialogs and backend process",
   "type": "module",
   "exports": {
     ".": "./index.tsx",
@@ -13,7 +13,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@airship/components": "workspace:*"
+    "@x-tron/components": "workspace:*"
   },
   "peerDependencies": {
     "react": "catalog:",

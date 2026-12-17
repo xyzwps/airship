@@ -1,15 +1,15 @@
-# @airship/contract
+# @x-tron/contract
 
-The airship shape contract (0.5 model): one implementation of "what an airship app
+The x-tron shape contract (0.5 model): one implementation of "what an x-tron app
 looks like", called by both sides:
 
-- the builder (`@airship/cli`): validates a runnable Electron app directory and projects
+- the builder (`@x-tron/cli`): validates a runnable Electron app directory and projects
   the app-root manifest;
-- the runtime (`@airship/runtime`): validates the app-root manifest at launch and refuses
+- the runtime (`@x-tron/runtime`): validates the app-root manifest at launch and refuses
   entries that escape the app directory.
 
-An airship app is a standard Electron app (no SDK): the runnable app directory plus
-`airship.json` at its root. There is no archive layer.
+An x-tron app is a standard Electron app (no SDK): the runnable app directory plus
+`x-tron.json` at its root. There is no archive layer.
 
 ```json
 {
@@ -23,8 +23,8 @@ An airship app is a standard Electron app (no SDK): the runnable app directory p
 
 - `id` is the app's `package.json` `name` (`^[a-z][a-z0-9-]{0,31}$`).
 - `name` is `productName` (fallback `name`), `version` is `version`.
-- `platforms` is optional (omitted = every platform); it is the only airship-specific
-  input and comes from an optional `airship.json` in the app directory.
+- `platforms` is optional (omitted = every platform); it is the only x-tron-specific
+  input and comes from an optional `x-tron.json` in the app directory.
 - `icon.ico` at the app directory root is optional: when present it is the shell icon
   (taskbar + shortcut, read from disk as-is; the builder only moves it).
 
@@ -56,7 +56,7 @@ writes it. Two files plus an icon folder:
 ```json
 {
   "version": "0.5.0",
-  "url": "https://github.com/xyzwps/airship/releases/download/runtime-v0.5.0/airship-runtime-Setup-0.5.0-x64.exe",
+  "url": "https://github.com/xyzwps/airship/releases/download/runtime-v0.5.0/x-tron-runtime-Setup-0.5.0-x64.exe",
   "sha256": "<64 lowercase hex>",
   "size": 12345678
 }

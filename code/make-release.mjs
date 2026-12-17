@@ -9,7 +9,7 @@
  * `apps-payload` zips every dist-apps/<id> into release/zips/<id>-<version>.zip (+ .sha256)
  * and writes release/tap-payload/apps.json + icons/; `merge-tap` merges that payload into a
  * tap checkout (apps.json is a JSON array keyed by id, runtime.json is overwritten, icons
- * copied). Entry shapes are validated by @airship/contract before anything is written.
+ * copied). Entry shapes are validated by @x-tron/contract before anything is written.
  */
 
 import { createHash } from 'node:crypto'
@@ -25,7 +25,7 @@ import {
   manifestProblems,
   tapAppsProblems,
   tapRuntimeProblems
-} from '@airship/contract'
+} from '@x-tron/contract'
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DEFAULT_GITHUB_REPO = 'xyzwps/airship'
@@ -83,7 +83,7 @@ function collectFiles(dir, base = dir, out = {}) {
 function runtimeEntry(flags) {
   const runtimePkg = readJsonFile(join(repo, 'src', 'runtime', 'package.json'), 'src/runtime/package.json')
   const version = flags.version ?? runtimePkg.version
-  const exe = resolve(flags.exe ?? join(repo, 'release', `airship-runtime-Setup-${version}-x64.exe`))
+  const exe = resolve(flags.exe ?? join(repo, 'release', `x-tron-runtime-Setup-${version}-x64.exe`))
   if (!existsSync(exe)) fail(`runtime installer not found: ${exe} (run just build-runtime first)`)
   const fileName = exe.split(/[\\/]/).pop()
   const ghRepo = flags.repo ?? DEFAULT_GITHUB_REPO

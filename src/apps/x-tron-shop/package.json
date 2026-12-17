@@ -1,0 +1,23 @@
+{
+  "name": "x-tron-shop",
+  "productName": "X-Tron Shop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shop: browse, install and manage X-Tron apps from the tap",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "x-tron dev",
+    "build": "x-tron build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@x-tron/app-kit": "workspace:*",
+    "@x-tron/cli": "workspace:*",
+    "@x-tron/components": "workspace:*",
+    "@x-tron/contract": "workspace:*",
+    "electron": "catalog:",
+    "fflate": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

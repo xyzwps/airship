@@ -1,11 +1,11 @@
 {
-  "name": "@airship/cli",
+  "name": "@x-tron/cli",
   "version": "0.5.0-rc1",
-  "description": "airship app builder: build a standard Electron app into an installable app directory and wrap it into a per-user installer",
+  "description": "X-Tron app builder: build a standard Electron app into an installable app directory and wrap it into a per-user installer",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "airship": "./bin/airship.mjs"
+    "x-tron": "./bin/x-tron.mjs"
   },
   "exports": {
     ".": "./index.mjs",
@@ -21,7 +21,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@airship/contract": "workspace:^",
+    "@x-tron/contract": "workspace:^",
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "esbuild": "catalog:",

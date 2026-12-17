@@ -1,7 +1,7 @@
 /**
- * Stage a runnable Electron app directory into an airship-installable directory:
+ * Stage a runnable Electron app directory into an x-tron-installable directory:
  * validate it with the contract, copy it to `<outRoot>/<id>/` (atomically, staging
- * then rename) and write the projected manifest `airship.json` at its root.
+ * then rename) and write the projected manifest `x-tron.json` at its root.
  *
  * There is no archive layer: the installed app directory is the build output itself.
  */
@@ -18,7 +18,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
-import { MANIFEST_NAME, sourceAppProblems } from '@airship/contract'
+import { MANIFEST_NAME, sourceAppProblems } from '@x-tron/contract'
 
 /** Rename with retries: on Windows a file just written is briefly held by Defender or the indexer */
 export function renameWithRetry(from, to, attempts = 3) {
@@ -102,13 +102,13 @@ export function stageApp({ builtDir = '.', outRoot = 'dist-apps', skipNames = []
   }
   const packageJson = readJsonFile(pkgFile, 'package.json')
 
-  const airshipFile = join(source, MANIFEST_NAME)
-  const airshipJson = existsSync(airshipFile) ? readJsonFile(airshipFile, MANIFEST_NAME) : undefined
+  const xTronFile = join(source, MANIFEST_NAME)
+  const xTronJson = existsSync(xTronFile) ? readJsonFile(xTronFile, MANIFEST_NAME) : undefined
 
   const root = resolve(outRoot)
   const skip = [root, ...skipNames.map((n) => join(source, n))]
   const entries = collectEntries(source, skip)
-  const check = sourceAppProblems({ packageJson, airshipJson, entries })
+  const check = sourceAppProblems({ packageJson, xTronJson, entries })
   if (check.problems.length > 0) {
     throw new Error(`the app cannot be built:\n${check.problems.map((r) => '  · ' + r).join('\n')}`)
   }

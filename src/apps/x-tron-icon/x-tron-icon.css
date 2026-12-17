@@ -1,0 +1,102 @@
+/* Icon Helper's layout. Colors all come from the host's variables (--fg / --bg-elev / --border / --danger …); nothing hardcoded here. */
+
+.x-tron-icon {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 700px;
+  overflow: auto;
+  padding: 4px 2px 20px;
+}
+
+.x-tron-icon h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--fg);
+}
+
+.x-tron-icon .hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fg-dim);
+}
+
+.x-tron-icon .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.x-tron-icon .src {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  overflow-wrap: anywhere;
+}
+
+.x-tron-icon .svg-src {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.x-tron-icon .note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-dim);
+  overflow-wrap: anywhere;
+}
+
+.x-tron-icon .error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.x-tron-icon .error:empty {
+  display: none;
+}
+
+/* The preview row: images at true pixel sizes; the cell border holds up the edge of transparent PNGs */
+.x-tron-icon .preview {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sidebar);
+}
+
+.x-tron-icon .preview-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.x-tron-icon .preview-cell img {
+  display: block;
+  image-rendering: pixelated;
+  border: 1px solid var(--border);
+}
+
+.x-tron-icon .preview-cell em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+
+.x-tron-icon .preview-empty {
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+
+.x-tron-icon .out {
+  margin-top: 4px;
+}

@@ -98,10 +98,10 @@ importers:
 
   .:
     devDependencies:
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:src/cli
-      '@airship/contract':
+      '@x-tron/contract':
         specifier: workspace:*
         version: link:src/shared/contract
       '@types/node':
@@ -126,15 +126,15 @@ importers:
         specifier: 'catalog:'
         version: 4.1.12(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  src/apps/airship-dago:
+  src/apps/x-tron-dago:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -147,18 +147,18 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/airship-ffmpeg:
+  src/apps/x-tron-ffmpeg:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../../shared/components
-      '@airship/textdecode':
+      '@x-tron/textdecode':
         specifier: workspace:*
         version: link:../../shared/textdecode
       electron:
@@ -171,24 +171,24 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/airship-hello:
+  src/apps/x-tron-hello:
     devDependencies:
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
       electron:
         specifier: 'catalog:'
         version: 45.2.3
 
-  src/apps/airship-icon:
+  src/apps/x-tron-icon:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -201,15 +201,15 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/airship-life-game:
+  src/apps/x-tron-life-game:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -222,15 +222,15 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/airship-reader:
+  src/apps/x-tron-reader:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -246,18 +246,18 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/airship-s3:
+  src/apps/x-tron-s3:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../../shared/components
-      '@airship/textdecode':
+      '@x-tron/textdecode':
         specifier: workspace:*
         version: link:../../shared/textdecode
       '@aws-sdk/client-s3':
@@ -279,18 +279,18 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/airship-shop:
+  src/apps/x-tron-shop:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../../shared/components
-      '@airship/contract':
+      '@x-tron/contract':
         specifier: workspace:*
         version: link:../../shared/contract
       electron:
@@ -306,12 +306,12 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/airship-svg-editor:
+  src/apps/x-tron-svg-editor:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
       '@types/opentype.js':
@@ -333,15 +333,15 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/airship-wsld:
+  src/apps/x-tron-wsld:
     devDependencies:
-      '@airship/app-kit':
+      '@x-tron/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@airship/cli':
+      '@x-tron/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -356,7 +356,7 @@ importers:
 
   src/cli:
     dependencies:
-      '@airship/contract':
+      '@x-tron/contract':
         specifier: workspace:^
         version: link:../shared/contract
       '@tailwindcss/vite':
@@ -374,7 +374,7 @@ importers:
 
   src/runtime:
     dependencies:
-      '@airship/contract':
+      '@x-tron/contract':
         specifier: workspace:^
         version: link:../shared/contract
     devDependencies:
@@ -390,7 +390,7 @@ importers:
 
   src/shared/app-kit:
     dependencies:
-      '@airship/components':
+      '@x-tron/components':
         specifier: workspace:*
         version: link:../components
       react:
