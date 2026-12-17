@@ -157,11 +157,13 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @ai
   `release/zips/<id>-<version>.zip`（+ `.sha256`），并写 `release/tap-payload/apps.json` 与 `icons/`。
   `just merge-tap <tap-checkout>` 把 payload 合并进 tap 检出（`apps.json` 按 id 合并，`runtime.json` 覆盖，
   icons 复制）——不直接推远端。
-- `.github/workflows/release.yml`（手工 `workflow_dispatch`）：`just publish-missing`（contract → cli，版本已在
-  npm 就跳过）→ `just release-payload` → `just app-installer airship-shop` → 用 `gh` 建 GitHub Release
-  （draft → upload → publish；已存在 tag 跳过）→ 克隆 tap、`just merge-tap`、commit push。需要仓库 secrets：
-  `NPM_TOKEN`（npm 自动化 token）与 `TAP_PUSH_TOKEN`（对 airship-tap 有 contents:write 的 PAT）。
-  建议在仓库设置里开启 Immutable Releases，锁死已发布资产。
+- `.github/workflows/release.yml`（手工 `workflow_dispatch`）：直接调用仓库脚本与二进制（runner 不装
+  `just`，`just` 只是本地开发便利入口）：`code/build-libs.mjs` + `code/publish-missing.mjs`（contract → cli，
+  版本已在 npm 就跳过）→ `electron-vite` + `electron-builder` + `code/verify-installer.mjs` → `@airship/cli build`
+  全部应用 + `code/make-release.mjs` → `code/make-app-installer.mjs airship-shop` → 用 `gh` 建 GitHub Release
+  （draft → upload → publish；已存在 tag 跳过）→ 克隆 tap、`code/make-release.mjs merge-tap`、commit push。
+  需要仓库 secrets：`NPM_TOKEN`（npm 自动化 token）与 `TAP_PUSH_TOKEN`（对 airship-tap 有 contents:write 的
+  PAT）。建议在仓库设置里开启 Immutable Releases，锁死已发布资产。
 - `just publish-missing` 与 `just publish` 都按 npm registry 发；本地 `.npmrc` 指向私服时不要指望它直接发到
   npmjs，CI 里由 workflow 写 `~/.npmrc` 的 npmjs authToken。
 

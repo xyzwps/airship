@@ -164,14 +164,15 @@ The shop's own first install is the NSIS `airship-shop-Setup-<version>.exe` publ
   clears the install directory first so stale files from older builds do not linger. Uninstall leaves
   `data/<id>` alone.
 - No code signing yet, so the first run is stopped once by SmartScreen.
-- Tap releases (`.github/workflows/release.yml`, manual `workflow_dispatch`): publishes `@airship/contract` and
-  `@airship/cli` to npm when their version is not on the registry yet (`just publish-missing`), builds the runtime
-  and all apps (`just release-payload`), creates GitHub Releases tagged `runtime-v<version>` and
-  `app-<id>-v<version>` (assets: the runtime installer, each app's `<id>-<version>.zip` + `.sha256`, plus the
-  shop's NSIS setup; existing tags are skipped and never overwritten), then merges `release/tap-payload/` into
-  the tap repository with `just merge-tap <checkout>` and pushes it with the `TAP_PUSH_TOKEN` PAT. Secrets:
-  `NPM_TOKEN`, `TAP_PUSH_TOKEN`. GitHub Immutable Releases should be enabled on the repository so published
-  release assets cannot be replaced.
+- Tap releases (`.github/workflows/release.yml`, manual `workflow_dispatch`): calls the repo scripts and binaries
+  directly (`just` is only a local-dev entry point and is not installed on runners). Publishes `@airship/contract`
+  and `@airship/cli` to npm when their version is not on the registry yet (`publish-missing.mjs`), builds the
+  runtime and all apps (`electron-vite` / `electron-builder` / `@airship/cli build` / `make-release.mjs`), creates
+  GitHub Releases tagged `runtime-v<version>` and `app-<id>-v<version>` (assets: the runtime installer, each app's
+  `<id>-<version>.zip` + `.sha256`, plus the shop's NSIS setup; existing tags are skipped and never overwritten),
+  then merges `release/tap-payload/` into the tap repository with `make-release.mjs merge-tap` and pushes it with
+  the `TAP_PUSH_TOKEN` PAT. Secrets: `NPM_TOKEN`, `TAP_PUSH_TOKEN`. GitHub Immutable Releases should be enabled on
+  the repository so published release assets cannot be replaced.
 
 ## Screenshot mode
 
