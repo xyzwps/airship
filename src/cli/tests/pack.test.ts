@@ -26,10 +26,14 @@ describe('packApp', () => {
     expect(JSON.parse(strFromU8(entries['airship.json']!))).toEqual(manifest)
   })
 
-  it('refuses to pack without icon.ico', () => {
+  it('packs without icon.ico (the icon is optional)', () => {
     const appDir = fixture()
     rmSync(join(appDir, 'icon.ico'))
-    expect(() => packApp({ appDir, outRoot: join(appDir, 'out') })).toThrow(/icon\.ico/)
+    const out = join(mkdtempSync(join(tmpdir(), 'airship-out-')), 'out')
+    const { file } = packApp({ appDir, outRoot: out })
+    const entries = unzipSync(new Uint8Array(readFileSync(file)))
+    expect(entries['icon.ico']).toBeUndefined()
+    expect(Object.keys(entries)).toEqual(expect.arrayContaining(['package.json', 'main.js', 'airship.json']))
   })
 
   it('refuses an invalid id from package.json name', () => {

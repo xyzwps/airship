@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tutorial · Your first app</title>
-    <meta name="description" content="Four steps to the end: scaffold a minimal app with a backend via npx → upgrade the in-memory counter to a persisted to-do list → run in dev mode → a per-user installer. Every command and output was actually run on this machine." />
+    <title>Tutorial · Pack your Electron app</title>
+    <meta name="description" content="Build a standard Electron app, pack it into an .airship package with one CLI, and wrap it in a per-user installer." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
@@ -25,684 +25,237 @@
         </a>
         <nav class="site-nav" aria-label="Main navigation">
           <a href="./index.html">Home</a>
-          <a href="./docs.html">Docs</a>
-          <a href="./apps.html">Bundled apps</a>
           <a href="./develop.html" aria-current="page">Tutorial</a>
+          <a class="lang" href="./zh/develop.html" hreflang="zh-CN" lang="zh-CN">中文</a>
         </nav>
-        <button class="theme-btn" id="theme-toggle" type="button">◐</button>
       </div>
     </header>
 
     <main id="main">
       <div class="wrap docs-layout">
         <nav class="toc" aria-label="On this page">
-          <a href="#prep">Prepare the environment</a>
-          <a href="#goal">What we are building</a>
-          <a href="#create">Step 1 · Create a minimal app</a>
-          <a class="sub" href="#install">Install dependencies</a>
-          <a class="sub" href="#run">The first window</a>
-          <a class="sub" href="#minimal">Read the starting point</a>
-          <a href="#todo">Step 2 · Write the app code</a>
-          <a class="sub" href="#todoapp">The backend is convention</a>
-          <a class="sub" href="#backend">The backend program</a>
-          <a class="sub" href="#frontend">How the frontend calls it</a>
-          <a class="sub" href="#todopack">Proof it went into the package</a>
-          <a href="#dev">Step 3 · Run in dev mode</a>
-          <a class="sub" href="#devrules">What comes from the package, what from source</a>
-          <a class="sub" href="#devstart">Direct run and installed take the same road</a>
-          <a href="#nsis">Step 4 · Ship it!</a>
-          <a class="sub" href="#ico">icon.ico is on you</a>
-          <a class="sub" href="#installer">What the installer does</a>
-          <a class="sub" href="#ship">After you hand it out</a>
-          <div class="part">Keep around</div>
-          <a href="#errors">Error reference table</a>
-          <a href="#next">What to read next</a>
+          <a href="#prep">Before you start</a>
+          <a href="#what">What an Airship app is</a>
+          <a href="#app">Step 1 · Make a runnable Electron app</a>
+          <a href="#pack">Step 2 · Pack it</a>
+          <a href="#installer">Step 3 · Build and run the installer</a>
+          <a href="#launch">Step 4 · What the runtime does at launch</a>
+          <a href="#rules">Reference</a>
         </nav>
 
         <article class="doc">
           <div class="part-head" id="walk">
             <div class="part-kicker">Tutorial</div>
-            <h2>Develop your first app</h2>
+            <h2>Pack your Electron app</h2>
           </div>
 
-          <h2 class="sub" id="prep">Prepare the environment</h2>
+          <p>
+            This walkthrough builds a minimal Electron app, packs it into a <code>.airship</code> package with one CLI,
+            and wraps that package in a per-user installer. Airship does not change how you write Electron: everything
+            in the app is ordinary Electron code.
+          </p>
+
+          <h2 class="sub" id="prep">Before you start</h2>
           <ul>
-            <li>Install the airship runtime: <code>airship-runtime-Setup-&lt;version&gt;-x64.exe</code>, download address: <em>(left blank, TBD)</em>.</li>
-            <li>Install Node.js: <code>&gt;= 24</code>.</li>
+            <li>
+              Install the Airship Runtime: <code>airship-runtime-Setup-&lt;version&gt;-x64.exe</code>
+              (download address: TBD). It installs per-user into <code>%USERPROFILE%\.airship\runtime</code>; no admin
+              rights.
+            </li>
+            <li>
+              The runtime and installers are Windows-only today because development has only been done on Windows;
+              Linux and macOS support is in development. This walkthrough uses Windows paths and NSIS.
+            </li>
+            <li>Node.js <code>^20.19.0 || &gt;=22.12.0</code> (needed by the CLI).</li>
+            <li>For the installer step only: NSIS (<code>winget install nsis.nsis</code>).</li>
           </ul>
 
-          <h2 class="sub" id="goal">What we are building</h2>
-          <p>A simple todo app. It has one page where you manage your own todos.</p>
-
-          <h2 class="sub" id="create">Step 1 · Create a minimal app</h2>
+          <h2 class="sub" id="what">What an Airship app is</h2>
           <p>
-            The app id is the project <code>package.json</code>'s <code>name</code> — the scaffold lands it as the directory name (starting with a
-            lowercase letter, 1-32 characters of lowercase letters, digits and hyphens). From here on, no command takes an id: they all read that.
+            A runnable Electron app directory — exactly the directory <code>electron &lt;dir&gt;</code> launches.
+            Airship adds nothing you have to write: its only optional input is a source <code>airship.json</code>
+            carrying <code>{ "platforms": ["windows"] }</code> (<code>windows</code> / <code>macos</code> /
+            <code>linux</code>; omitted means all platforms).
           </p>
-          <pre><code>$ npx create-airship-app my-todo
-Created minimal project at C:\Users\…\Temp\my-todo
+          <p>
+            The app id is the <code>package.json</code> <code>name</code> (1–32 characters: starts with a lowercase
+            letter, then lowercase letters, digits and hyphens only), so no command takes an id argument. If the app
+            already puts a multi-size <code>icon.ico</code> at its directory root, Airship reuses it as-is for the
+            taskbar and shortcut icons; without one the app still packs and runs with the runtime default icon.
+            <code>airship pack</code> reads <code>package.json</code>, checks the directory, adds an archive-root
+            manifest and zips everything. It never builds your project and never edits your code.
+          </p>
 
-Next steps (all run inside my-todo):
-  npm install       install @airship/sdk, @airship/cli and react/vite
-  npm run dev       open a window in dev mode — edit sources under src, refresh to see changes
-  npm run start     run the built artifact directly, the same path as double-clicking the installed shortcut
-  npm run pack      produce dist-apps/my-todo.airship
-  npm run installer produce the per-user installer (this machine needs NSIS first: winget install nsis.nsis)</code></pre>
-          <p>The project that lands has eleven files in total, and the starting point already ships a bundled backend:</p>
+          <h2 class="sub" id="app">Step 1 · Make a runnable Electron app</h2>
+          <p>
+            Use whatever Electron setup you already have — electron-vite, Electron Forge, or a hand-written
+            <code>main.js</code>. If your tooling builds into an output directory (such as <code>dist/</code> or
+            <code>out/</code>), run its production build first and pack that directory.
+          </p>
+          <p>For the walkthrough, here is a minimal plain-JS app:</p>
           <pre><code>my-todo/
-  package.json          name is the app id, version is the installer's version number
-  README.md
-  .gitignore
-  src/
-    app.ts              the pure-data manifest: name / description (no id — its source of truth is package.json's name)
-    App.tsx             the component itself; the host passes api in as a prop
-    app.css             the layout: colors only from the host's CSS variables
-    backend.ts          the bundled backend's entry: with this file present, the package root gets backend.js (convention)
-    index.html          the entry document, referencing ./main.tsx; no CSP written inside
-    main.tsx            one line: createAirshipApp({ meta, component, icon })
-    icon.png            the source image at the package root: png only, no backing plate
-    icon.ico            the shell icon: bring your own multi-size one (see Step 4)</code></pre>
-
-          <h2 class="sub" id="install">Install dependencies, produce the first package</h2>
-          <pre><code>$ cd my-todo
-$ npm install
-added 30 packages, and audited 31 packages in 7s
-
-$ npm run pack
-
-&gt; my-todo@0.1.0 pack
-&gt; airship pack
-
-packed: C:\Users\…\my-todo\dist-apps\my-todo.airship</code></pre>
+  package.json
+  main.js
+  index.html</code></pre>
           <p>
-            The first two lines <code>&gt; my-todo@0.1.0 pack</code> / <code>&gt; airship pack</code> are npm reading the project's
-            <code>scripts</code> — <code>npm run xx</code> runs one of the four <code>airship</code> verbs; to save space, later sections skip
-            repeating these two echo lines.
+            The parts Airship cares about are the identity fields in <code>package.json</code>:
           </p>
-          <p><code>my-todo.airship</code> is just a zip archive wearing a different extension; <code>manifest.json</code> is not hand-written — it is the projection of that <code>app.ts</code> pure data. Editing the manifest always means editing <code>app.ts</code>.</p>
-
-          <h2 class="sub" id="run">The first window</h2>
-          <pre><code>$ npm run start
-[airship] C:\Users\…\dist-apps\my-todo.airship → C:\Users\…\.airship\runtime\airship.exe
-2026-11-24T13:53:13.523Z INFO  [runtime] package handed in by the command line {"id":"my-todo","archive":"…\\dist-apps\\my-todo.airship"}
-2026-11-24T13:53:13.528Z INFO  [runtime] startup {"version":"0.4.3",…}
-…
-2026-11-24T13:53:13.914Z INFO  [my-todo] backend program extracted to disk {"entry":"backend.js"}
-2026-11-24T13:53:13.915Z INFO  [my-todo] starting backend program {"entry":"backend.js"}
-2026-11-24T13:53:13.920Z INFO  [my-todo] app window opened</code></pre>
+          <pre><code>{
+  "name": "my-todo",
+  "productName": "My Todo",
+  "version": "0.1.0",
+  "main": "main.js"
+}</code></pre>
           <p>
-            What the window shows: the title bar reads "my-todo", the body has one theme-level line, "Clicked 0 times." and a "Click me" button.
-            That 0 is not kept by the frontend — when the window opens the page calls <code>invoke('get')</code> to read the current value from the
-            backend process, and each click is one <code>inc</code> request/reply round trip; those three backend log lines came from exactly that.
-            Later, double-clicking the shortcut to run the installed app takes this very same path.
+            A real project also carries its own scripts, its <code>electron</code> dev dependency, the production
+            <code>node_modules</code> it needs and so on. Airship leaves all of that alone.
+          </p>
+          <p>An ordinary Electron main process — nothing airship-specific in it:</p>
+          <pre><code>const { app, BrowserWindow } = require('electron')
+const path = require('node:path')
+
+function createWindow() {
+  const win = new BrowserWindow({ width: 720, height: 520 })
+  win.loadFile(path.join(__dirname, 'index.html'))
+}
+
+app.whenReady().then(createWindow)
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})</code></pre>
+          <p>
+            Before packing, check that the directory runs on its own: <code>npx electron .</code> (or your own start
+            script) should open your window. That directory — the one <code>electron &lt;dir&gt;</code> launches — is
+            what Airship packs.
+          </p>
+
+          <h2 class="sub" id="pack">Step 2 · Pack it</h2>
+          <p>Run the packer inside the app directory:</p>
+          <pre><code>$ npx @airship/cli pack
+packed my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo.airship</code></pre>
+          <p>
+            Or pass another directory and output folder:
+            <code>npx @airship/cli pack &lt;app-dir&gt; --out dist-apps</code>. The package is written to
+            <code>&lt;out&gt;/&lt;id&gt;.airship</code>; the default output folder is <code>dist-apps</code>.
+          </p>
+          <p>
+            <code>my-todo.airship</code> is a zip archive wearing a different extension: your app directory, flattened,
+            plus one <code>airship.json</code> the packer writes at the archive root:
+          </p>
+          <pre><code>{
+  "schemaVersion": 1,
+  "id": "my-todo",
+  "name": "My Todo",
+  "version": "0.1.0"
+}</code></pre>
+          <p>
+            Do not hand-write that manifest. Change <code>package.json</code> (or the optional source
+            <code>airship.json</code>) and pack again. The checks are all-or-nothing: a bad id shape, a missing
+            <code>main</code> or an unknown field in the source <code>airship.json</code> stops the pack with every
+            reason listed.
+          </p>
+
+          <h2 class="sub" id="installer">Step 3 · Build and run the installer</h2>
+          <p>
+            Wrap the package in a per-user NSIS installer. The CLI looks for <code>makensis</code> on <code>PATH</code>;
+            you can also point at it with <code>--makensis &lt;path&gt;</code> or the
+            <code>AIRSHIP_MAKENSIS</code> environment variable.
+          </p>
+          <pre><code>$ winget install nsis.nsis
+$ npx @airship/cli installer dist-apps/my-todo.airship
+installer built: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
+SHA256 …
+installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre>
+          <p>
+            Default output: <code>release/apps/&lt;id&gt;-Setup-&lt;version&gt;.exe</code>, with a
+            <code>.sha256</code> file beside it.
+          </p>
+          <p>You can run the package directly with the runtime before making an installer:</p>
+          <pre><code>"%USERPROFILE%\.airship\runtime\Airship Runtime.exe" dist-apps\my-todo.airship</code></pre>
+          <p>What the installer does:</p>
+          <ul>
+            <li>
+              Looks for the runtime at <code>%USERPROFILE%\.airship\runtime</code> (or <code>AIRSHIP_PATH</code>) and
+              stops loudly if it is missing — an app installer never re-ships the runtime.
+            </li>
+            <li>
+              Per-user, no admin: copies <code>my-todo.airship</code> into
+              <code>%USERPROFILE%\.airship\apps\my-todo\</code>. If the app carries <code>icon.ico</code> at its
+              directory root, the installer reuses it for the wizard, the shortcuts and the uninstall entry.
+            </li>
+            <li>
+              Leaves one shortcut on the Desktop and one in the Start Menu, targeting
+              <code>Airship Runtime.exe</code> with the archive path.
+            </li>
+            <li>
+              On uninstall removes only <code>%USERPROFILE%\.airship\apps\my-todo\</code> and the shortcuts;
+              <code>%USERPROFILE%\.airship\data\my-todo\</code> is left alone.
+            </li>
+          </ul>
+          <p>
+            Double-clicking the shortcut opens the window directly, with no confirmation step. There is no code signing,
+            so Windows SmartScreen may stop the first run once — click “Run anyway”.
+          </p>
+
+          <h2 class="sub" id="launch">Step 4 · What the runtime does at launch</h2>
+          <p>
+            The runtime is a shared Electron install with a thin launcher. When a package starts, it does five things
+            before your own <code>main</code> runs:
+          </p>
+          <ol>
+            <li>Reads <code>airship.json</code> from the package root and validates it; refuses a package built for another platform.</li>
+            <li>
+              Sets the app name and points <code>app.getPath('userData')</code> at
+              <code>%USERPROFILE%\.airship\data\&lt;id&gt;</code> — a standard app reading <code>userData</code> lands
+              there without knowing Airship exists.
+            </li>
+            <li>
+              Unpacks the package into <code>%USERPROFILE%\.airship\apps\&lt;id&gt;\app</code>; that copy is reused
+              until the archive changes.
+            </li>
+            <li>
+              Gives every window the app's own Windows taskbar identity, using its <code>icon.ico</code> when the app
+              carries one.
+            </li>
+            <li>Runs your <code>package.json</code> <code>main</code>.</li>
+          </ol>
+          <p>
+            Nothing is injected: no DOM, no preload, no CSP, no theme and no menus. The window, the processes and the
+            look are yours. One package per launch, one process tree per app — apps share the installed runtime files and
+            nothing else.
           </p>
           <div class="note">
-            <b>This screen needs a runtime that carries the backend channel.</b> On a machine pinned to an older version, the UI will read
-            "The backend exited mid-flight; <code>get</code> never got an answer (the next call starts a fresh one)" — just install the latest
-            runtime package; the package itself is fine.
+            <b>One caveat:</b> <code>app.getAppPath()</code> points at the runtime, not the unpacked app. Locate your own
+            files with <code>__dirname</code> (or <code>import.meta.url</code>), as in the <code>main.js</code> above.
           </div>
 
-          <h2 class="sub" id="minimal">Read the starting point</h2>
-          <p>The manifest writes only this app's own facts — <code>id</code> is not in it (its single source of truth is the root <code>package.json</code>'s <code>name</code>, injected into <code>manifest.json</code> at packing time), and the fields that were rejected (<code>iconPath</code>, <code>order</code>) are not either; nor is the backend:</p>
-          <pre><code>// src/app.ts (the scaffold starting point)
-import type { AppMeta } from '@airship/contract'
-
-export const app: AppMeta = {
-  name: 'my-todo',
-  description: 'One sentence saying what this app does'
-}</code></pre>
-          <p>The entry script hands the manifest and the component to the SDK host — the one place the app side acknowledges "there is a runtime out there":</p>
-          <pre><code>// src/main.tsx
-import { createAirshipApp } from '@airship/sdk'
-import { app } from './app.ts'
-import App from './App.tsx'
-
-createAirshipApp({ meta: app, component: App, icon: './icon.png' })</code></pre>
+          <h2 class="sub" id="rules">Reference</h2>
+          <p>Where things live under the user's profile:</p>
+          <pre><code>%USERPROFILE%\.airship\
+  runtime\                     the shared runtime (Airship Runtime.exe)
+  apps\&lt;id&gt;\&lt;id&gt;.airship        installed package
+  apps\&lt;id&gt;\app\                unpacked app directory (reused until the archive changes)
+  data\&lt;id&gt;\                    your app's userData — survives uninstall
+  icons\&lt;id&gt;.ico                flattened taskbar icon (only when the app carries icon.ico)</code></pre>
           <p>
-            The component is plain React. Two disciplines: colors only from the host's CSS variable family — <code>var(--fg)</code>,
-            <code>var(--bg-elev)</code> and the rest — never hardcode them (or they fight the title bar's theme key); to touch the system go through
-            the matching <code>api.</code> domain. The boundary is <strong>one identity gate</strong> — the main process attributes each call by
-            reverse-lookup of its source window, anyone impersonating another app is rejected outright, and when rejected the UI receives a
-            plain-language sentence; touching disk, the network or an external program on this machine all live in the package's own
-            <code>backend.ts</code> — the bridge has no file surface, and the runtime knows no specific tool.
-          </p>
-          <p>
-            The counter's number lives in the memory of <code>src/backend.ts</code>. That file is all this long — the first thing after startup it
-            announces readiness, and each <code>{ seq, method }</code> in gets one <code>{ seq, ok, value }</code> back:
-          </p>
-          <pre><code>// src/backend.ts
-<span class="c">/**
- * The backend of my-todo: shipped inside the package, started by the runtime as its own process.
- *
- * Its presence is convention, not manifest: the packing pipeline compiles this file into
- * backend.js at the package root, and the runtime starts a process only when that entry is in
- * the package. Delete this file and the app has no backend.
- *
- * The wire and the rules (contract: the backend section of the airship docs):
- *   - as the **very first thing** after startup, send `{ ready: true }`; only then does the runtime feed calls in;
- *   - the runtime sends `{ seq, method, payload }`; reply `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
- *   - this counter lives in memory: when the window closes the process is torn down and the count resets.
- *     To keep the count across restarts, write to `AIRSHIP_DATA_DIR` — the todo template's backend.ts does exactly that.
- */</span>
-
-<span class="c">/** The message port given by the runtime (utilityProcess) — Electron's typings are not a template dependency, so declare just enough shape here */</span>
-interface ParentPort {
-  on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string } }) =&gt; void): void
-  postMessage(message: unknown): void
-}
-
-const parent = (process as unknown as { parentPort: ParentPort }).parentPort
-
-<span class="c">/** The counter: this app's only number, and it lives here — the frontend keeps no copy, every read hits the one in the process */</span>
-let count = 0
-
-const handlers: Record&lt;string, () =&gt; unknown&gt; = {
-  get: () =&gt; count,
-  inc: () =&gt; ++count
-}
-
-parent.on('message', (event) =&gt; {
-  const { seq, method } = event.data ?? {}
-  try {
-    const handler = method ? handlers[method] : undefined
-    if (!handler) throw new Error(`Method the backend does not know: ${method}`)
-    parent.postMessage({ seq, ok: true, value: handler() })
-  } catch (e) {
-    <span class="c">// The error sent back to the frontend is the plain-language sentence the user will hear — never a stack trace</span>
-    parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
-  }
-})
-
-parent.postMessage({ ready: true })</code></pre>
-
-          <h2 class="part-head" id="todo">Step 2 · Write the app code</h2>
-          <p>
-            The starting point's counter lives in the backend's memory and resets when the window closes. Upgrading it into a to-do list still
-            touches only those three files: <code>App.tsx</code> and <code>app.css</code> become the to-do UI, and <code>backend.ts</code> changes
-            from an in-memory counter to a JSON file on disk — the manifest gains not one line. In airship, "is there a backend" is a fact about the
-            package shape, not a grant of permission: with that file in the app directory, the packing pipeline compiles it into
-            <code>backend.js</code> at the package root; only when the runtime sees that entry in the package does it start it as
-            <strong>its own process</strong> (an Electron utilityProcess), front and back exchanging request/reply over messages; a crash never
-            drags the window down, and closing the window exits it. (<code>npx create-airship-app &lt;dir&gt; --template todo</code> is the finished
-            version of exactly these three files — the easiest thing to diff against.)
-          </p>
-          <p>Add a todo in the UI and it lands in <code>~\.airship\data\my-todo\todos.json</code> — every app gets its own <code>data\&lt;id&gt;</code> corner (in the backend process that is <code>AIRSHIP_DATA_DIR</code>), other apps cannot touch it, and uninstalling does not delete it.</p>
-
-          <h2 class="sub" id="todoapp">The backend is convention, not manifest</h2>
-          <p>The manifest only swaps the display name and description to the two to-do lines and adds nothing else: having a backend is not declared, it is decided by the package shape — <code>src/backend.ts</code> present means a backend. From the starting point to the to-do version, the manifest is these same two lines.</p>
-          <pre><code>// src/app.ts
-import type { AppMeta } from '@airship/contract'
-
-export const app: AppMeta = {
-  name: 'Todo List',
-  description: 'A to-do list whose data the bundled backend persists to a JSON file on disk'
-}</code></pre>
-
-          <h2 class="sub" id="backend">The backend program</h2>
-          <p>An ordinary TypeScript module, no framework. Replace the starting point's in-memory counter wholesale with the template's version (comments included) — paste it verbatim into <code>src/backend.ts</code> and it runs:</p>
-          <pre><code>// src/backend.ts
-<span class="c">/**
- * The backend of Todo List: shipped inside the package, started by the runtime as its own process.
- *
- * Its presence is convention, not manifest: the packing pipeline compiles this file into
- * backend.js at the package root, and the runtime starts a process only when that entry is in
- * the package. Delete this file and the app has no backend.
- * A complex app may organize directories underneath this file — all imports compile into the same one.
- *
- * The wire and the rules (contract: the backend section of the airship docs):
- *   - as the **very first thing** after startup, send `{ ready: true }`; only then does the runtime feed calls in;
- *   - the runtime sends `{ seq, method, payload }`; reply `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
- *   - the data directory comes from `AIRSHIP_DATA_DIR` — only this app's own corner of disk, and uninstalling does not delete it.
- *
- * A crash never drags the window down: in-flight calls hear "the backend process exited mid-flight",
- * and the next call starts a fresh process.
- */</span>
-
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
-interface Item {
-  id: number
-  text: string
-  done: boolean
-}
-
-<span class="c">/** The message port given by the runtime (utilityProcess) — Electron's typings are not a template dependency, so declare just enough shape here */</span>
-interface ParentPort {
-  on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: { text?: string; id?: number } } }) =&gt; void): void
-  postMessage(message: unknown): void
-}
-
-const parent = (process as unknown as { parentPort: ParentPort }).parentPort
-const FILE = join(process.env.AIRSHIP_DATA_DIR ?? '.', 'todos.json')
-
-function load(): Item[] {
-  if (!existsSync(FILE)) return []
-  return JSON.parse(readFileSync(FILE, 'utf8')) as Item[]
-}
-
-function save(items: Item[]): void {
-  mkdirSync(join(FILE, '..'), { recursive: true })
-  writeFileSync(FILE, `${JSON.stringify(items, null, 2)}\n`, 'utf8')
-}
-
-const handlers: Record&lt;string, (payload?: { text?: string; id?: number }) =&gt; unknown&gt; = {
-  list: () =&gt; load(),
-  add: (payload) =&gt; {
-    const text = String(payload?.text ?? '').trim()
-    if (text === '') throw new Error(<span class="k">'Cannot add an empty todo'</span>)
-    const items = load()
-    const item: Item = { id: items.reduce((max, t) =&gt; Math.max(max, t.id), 0) + 1, text, done: false }
-    items.push(item)
-    save(items)
-    return item
-  },
-  toggle: (payload) =&gt; {
-    const items = load()
-    const item = items.find((t) =&gt; t.id === payload?.id)
-    if (!item) throw new Error('No such todo')
-    item.done = !item.done
-    save(items)
-    return item
-  },
-  remove: (payload) =&gt; {
-    const items = load()
-    const kept = items.filter((t) =&gt; t.id !== payload?.id)
-    if (kept.length === items.length) throw new Error('No such todo')
-    save(kept)
-    return kept
-  }
-}
-
-parent.on('message', (event) =&gt; {
-  const { seq, method, payload } = event.data ?? {}
-  try {
-    const handler = method ? handlers[method] : undefined
-    if (!handler) throw new Error(`Method the backend does not know: ${method}`)
-    parent.postMessage({ seq, ok: true, value: handler(payload) })
-  } catch (e) {
-    <span class="c">// The error sent back to the frontend is the plain-language sentence the user will hear — never a stack trace</span>
-    parent.postMessage({ seq, ok: false, error: e instanceof Error ? e.message : String(e) })
-  }
-})
-
-parent.postMessage({ ready: true })</code></pre>
-          <p>The message list:</p>
-          <table>
-            <thead><tr><th>Direction</th><th>The line on the wire</th><th>When</th></tr></thead>
-            <tbody>
-              <tr><td>runtime → backend</td><td><code>{ seq, method, payload }</code></td><td>once per frontend <code>invoke</code></td></tr>
-              <tr><td>backend → runtime</td><td><code>{ ready: true }</code></td><td>the very first thing after startup, within 10 seconds</td></tr>
-              <tr><td>backend → runtime</td><td><code>{ seq, ok: true, value }</code> / <code>{ seq, ok: false, error }</code></td><td>the reply to the line above</td></tr>
-              <tr><td>backend → runtime</td><td><code>{ event: true, method, payload }</code></td><td>the backend pushes to the UI on its own (nobody asked)</td></tr>
-            </tbody>
-          </table>
-          <p>Environment variables: <code>AIRSHIP_APP_ID</code>, <code>AIRSHIP_DATA_DIR</code>, <code>AIRSHIP_CACHE_DIR</code>. If the backend needs npm dependencies, declare them in the app's <code>package.json</code> — they travel inside the package.</p>
-
-          <h2 class="sub" id="frontend">How the frontend calls it</h2>
-          <p>
-            The frontend renders state and issues calls only — it never touches disk. One <code>invoke</code> is one request/reply round trip: what
-            you await is the handler's return value, and a backend <code>ok: false</code> rejects with that same plain-language sentence. The whole
-            of <code>src/App.tsx</code>:
-          </p>
-          <pre><code>// src/App.tsx
-import { useEffect, useState, type JSX } from 'react'
-import type { AppApi } from '@airship/contract'
-import './app.css'
-
-type Item = { id: number; text: string; done: boolean }
-
-<span class="c">/** Collapse an invoke failure into the plain-language sentence: the error the backend replies with is meant for the user as-is */</span>
-function reasonOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
-}
-
-<span class="c">/**
- * The frontend half: renders state and issues calls only — never touches disk.
- *
- * Every `api.backend.invoke(method, payload)` is one request/reply round trip:
- * the awaited value is the backend handler's return; a backend failure rejects with that same plain-language sentence.
- */</span>
-export default function App({ api }: { api: AppApi }): JSX.Element {
-  const [items, setItems] = useState&lt;Item[]&gt;([])
-  const [text, setText] = useState('')
-  const [error, setError] = useState&lt;string | null&gt;(null)
-
-  async function refresh() {
-    try {
-      setItems(await api.backend.invoke&lt;Item[]&gt;('list'))
-      setError(null)
-    } catch (e) {
-      setError(reasonOf(e))
-    }
-  }
-
-  useEffect(() =&gt; {
-    void refresh()
-  }, [])
-
-  async function add() {
-    const t = text.trim()
-    if (t === '') return
-    try {
-      await api.backend.invoke('add', { text: t })
-      setText('')
-      await refresh()
-    } catch (e) {
-      setError(reasonOf(e))
-    }
-  }
-
-  async function toggle(id: number) {
-    try {
-      const item = await api.backend.invoke&lt;Item&gt;('toggle', { id })
-      setItems((old) =&gt; old.map((t) =&gt; (t.id === item.id ? item : t)))
-      setError(null)
-    } catch (e) {
-      setError(reasonOf(e))
-    }
-  }
-
-  async function remove(id: number) {
-    try {
-      await api.backend.invoke('remove', { id })
-      setItems((old) =&gt; old.filter((t) =&gt; t.id !== id))
-      setError(null)
-    } catch (e) {
-      setError(reasonOf(e))
-    }
-  }
-
-  return (
-    &lt;div className="app"&gt;
-      &lt;h2&gt;Todo List&lt;/h2&gt;
-      &lt;form
-        className="add"
-        onSubmit={(e) =&gt; {
-          e.preventDefault()
-          void add()
-        }}
-      &gt;
-        &lt;input
-          value={text}
-          placeholder="What needs doing?"
-          onChange={(e) =&gt; setText(e.target.value)}
-        /&gt;
-        &lt;button type="submit"&gt;Add&lt;/button&gt;
-      &lt;/form&gt;
-      {error &amp;&amp; &lt;p className="error"&gt;{error}&lt;/p&gt;}
-      &lt;ul className="list"&gt;
-        {items.map((item) =&gt; (
-          &lt;li key={item.id} className={item.done ? 'done' : ''}&gt;
-            &lt;label&gt;
-              &lt;input type="checkbox" checked={item.done} onChange={() =&gt; void toggle(item.id)} /&gt;
-              &lt;span&gt;{item.text}&lt;/span&gt;
-            &lt;/label&gt;
-            &lt;button type="button" className="del" onClick={() =&gt; void remove(item.id)}&gt;
-              Delete
-            &lt;/button&gt;
-          &lt;/li&gt;
-        ))}
-        {items.length === 0 &amp;&amp; &lt;li className="empty"&gt;No todos yet — add one.&lt;/li&gt;}
-      &lt;/ul&gt;
-    &lt;/div&gt;
-  )
-}</code></pre>
-          <p>The styles also get replaced wholesale in <code>src/app.css</code> — the counter's class names no longer fit the to-do UI. Colors still come only from the host's CSS variable family (the discipline from Step 1), and the three theme levels switch via the title bar's theme key:</p>
-          <pre><code>/* The app's own layout. Colors come from the host's CSS variables — never hardcode them here (the three theme levels switch via the title bar's theme key). */
-
-.app {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 560px;
-}
-
-.app h2 {
-  margin: 0;
-  font-size: 20px;
-  color: var(--fg);
-}
-
-.app .add {
-  display: flex;
-  gap: 8px;
-}
-
-.app .add input {
-  flex: 1;
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-  color: var(--fg);
-}
-
-.app .add button,
-.app .del {
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-  color: var(--fg);
-  cursor: pointer;
-}
-
-.app .error {
-  margin: 0;
-  color: var(--danger);
-}
-
-.app .list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.app .list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-}
-
-.app .list li.done span {
-  text-decoration: line-through;
-  color: var(--fg-dim);
-}
-
-.app .list li.empty {
-  border: none;
-  background: none;
-  color: var(--fg-faint);
-}</code></pre>
-          <p>The two entry files stay untouched: <code>main.tsx</code> and <code>index.html</code> are byte-for-byte the same between the counter version and the to-do version — <code>createAirshipApp</code> still wires manifest, component and icon together.</p>
-          <p>Click "Add" with the input empty and the handler's <code>throw new Error('Cannot add an empty todo')</code> travels all the way back to the UI unchanged. <strong>The wording is the backend's call</strong>; the frontend only ferries it.</p>
-
-          <h2 class="sub" id="todopack">Proof it went into the package</h2>
-          <pre><code>$ npm run pack
-packed: C:\Users\…\my-todo\dist-apps\my-todo.airship</code></pre>
-          <p>The archive entries — the backend entry is in there (it is not in the frontend module graph, vite never carries it; the packing pipeline compiles <code>src/backend.ts</code> into this one file at the package root on its own):</p>
-          <pre><code>assets/index-BUvjHg-n.js,  assets/index-BnLxDDbL.css,  <span class="k">backend.js</span>,
-icon.ico,  icon.png,  index.html,  manifest.json</code></pre>
-
-          <h2 class="part-head" id="dev">Step 3 · Run in dev mode</h2>
-          <pre><code>$ npm run dev
-[airship] building the package for my-todo (registration only reads the manifest and the icon)
-[airship] dev server http://127.0.0.1:5177 — edit sources under C:\Users\…\my-todo\src, refresh in the window to see them
-[airship] runtime C:\Users\…\.airship\runtime\airship.exe (window data lives in .airship-dev/my-todo, the everyday ~/.airship is untouched)</code></pre>
-          <p>
-            On this road there is a dev server, a runtime started alongside, and one window loading the dev server's source. <strong>Do not close
-            the terminal</strong> — when it exits, the window and the dev server go with it; keeping it open is exactly what lets you read errors.
-            The window's data lives in the project's <code>.airship-dev/my-todo</code> (the whole home moves there — it does not contend for the
-            daily instance's single-instance lock).
+            The CLI also has <code>airship build</code> and <code>airship dev</code> for the React app projects inside the
+            airship repository itself (they import our private <code>@airship/app-kit</code>). For a standard Electron
+            app, <code>pack</code> and <code>installer</code> are the whole workflow.
           </p>
 
-          <h2 class="sub" id="devrules">What comes from the package, what from source</h2>
-          <ul>
-            <li>
-              <strong>Frontend source comes from the dev server</strong>: edit <code>App.tsx</code> or <code>app.css</code>, refresh and see it —
-              no repacking needed.
-            </li>
-            <li>
-              <strong>The manifest, the icon and the backend come from the package</strong>: the window title and size are projections of
-              <code>app.ts</code>, and the backend process runs <strong>the package's</strong> <code>backend.js</code> — the one the packing
-              pipeline just compiled from <code>src/backend.ts</code>. So after editing <code>app.ts</code> or
-              <code>src/backend.ts</code> you must <strong>rerun <code>dev</code></strong> (it repacks at startup); refreshing the UI alone does
-              nothing.
-            </li>
-            <li>
-              The dev port defaults to <code>5177</code> and <strong>must not silently switch</strong>: to run two apps' dev at once, give the
-              second one <code>npm run dev -- --port 5178</code> (everything after <code>--</code> is passed through to the script verbatim).
-            </li>
-          </ul>
-          <h2 class="sub" id="devstart">Direct run and installed take the same road</h2>
-          <p>
-            To see the "identical to installed" path, use <code>npm run start</code>: the document loads from the package
-            (<code>airship://&lt;id&gt;/index.html</code>) and no dev server starts. The three backend log lines from Step 1 came out of exactly
-            this path — the backend process exits with the window and the in-memory count resets to zero; what stays is whatever was written into
-            <code>AIRSHIP_DATA_DIR</code>.
+          <p class="doc-foot">
+            Commands and outputs on this page were run with the current CLI on this machine on 2026-12-17; long paths
+            and the installer hash are shortened with <code>…</code>.
           </p>
-
-          <h2 class="part-head" id="nsis">Step 4 · Ship it!</h2>
-          <p>Producing the installer needs NSIS on this machine (neither packing nor dev needs it). Without it, the first command says it to your face:</p>
-          <pre><code>$ npm run installer
-<span class="k">makensis not found: install NSIS (e.g. winget install nsis.nsis — or have an AI do it: install NSIS and put makensis on PATH),
-or point at it with --makensis &lt;path&gt; / the AIRSHIP_MAKENSIS environment variable.</span></code></pre>
-          <p>Three roads: <code>winget install nsis.nsis</code> (or let an AI install it), set <code>AIRSHIP_MAKENSIS</code>, or pass <code>--makensis</code> each time. Pointing at one already on the machine works too:</p>
-          <pre><code>$ npm run installer -- --makensis "C:\Users\xyzwp\AppData\Local\tauri\NSIS\makensis.exe"
-installer built: C:\Users\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
-SHA256 26bf86dab56782fcf170c4c25286b30fe2fe2b417caae3045b3917b05cb701f9
-installer ready: C:\Users\…\release\apps\my-todo-Setup-0.1.0.exe (before distributing: the first run will trip SmartScreen — there is no code signing)</code></pre>
-
-          <h2 class="sub" id="ico">icon.ico is on you</h2>
-          <p>
-            The taskbar and shortcut shell icon only accepts a <code>.ico</code> on disk — the runtime never converts formats on the spot. Each
-            template ships a placeholder <code>icon.ico</code>; before releasing, replace it with your own
-            <strong>multi-size</strong> <code>.ico</code> (16 / 32 / 48 / 256 all present). The source image is only ever that
-            <code>icon.png</code> (svg / jpg / webp retired on 2026-11-26 — leaving one around gets you named and rejected at packing time), and
-            <code>.ico</code> is not a source image: sitting beside it at the package root is the normal shape. Miss it and packing fails loudly:
-          </p>
-          <pre><code>no icon.ico at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico</code></pre>
-
-          <h2 class="sub" id="installer">What the installer does</h2>
-          <ul>
-            <li>
-              <strong>Per-user, no administrator</strong>: installs into <code>~\.airship\apps\my-todo\</code> (the runtime sits under
-              <code>runtime\</code> in the same tree), leaving one shortcut each on the desktop and in the Start menu (target: the runtime's
-              <code>airship.exe</code> + the quoted package path).
-              It first looks for the runtime and aborts out loud if it cannot find one — installing an app never re-ships the runtime.
-            </li>
-            <li>
-              <strong>No confirmation gate at runtime</strong>: the welcome page reads out the install location; a package whose root carries
-              <code>backend.js</code> also reads one more line, "runs its bundled backend program" (<code>BACKEND_PHRASE</code> — read from the
-              package shape, the wording lives in the contract layer). After installing, double-clicking the shortcut opens the window directly.
-            </li>
-            <li>
-              The version number comes from the project root <code>package.json</code>'s <code>version</code> (override once with
-              <code>--version</code>); a matching <code>.sha256</code> lands beside the <code>.exe</code>; old packages are deleted before
-              producing new ones — <strong>better a loud error of "none" than an old package posing as a new one</strong>.
-            </li>
-            <li>No code signing, so SmartScreen blocks the first run.</li>
-          </ul>
-
-          <h2 class="sub" id="ship">After you hand it out</h2>
-          <p>Whoever receives <code>my-todo-Setup-0.1.0.exe</code> only needs the runtime installed. Their data sits at <code>~\.airship\data\my-todo\todos.json</code>; uninstalling the app does not delete it, and reinstalling brings the todos back.</p>
-
-          <h2 class="sub" id="errors">Error reference table</h2>
-          <p>Hit while actually walking this tutorial; the texts are quoted verbatim from the current sources (the runtime, contract and scaffold lines are already English; a few <code>@airship/cli</code> lines have not finished their English migration yet and stay as they print):</p>
-          <table>
-            <thead><tr><th>What it reads</th><th>Why</th><th>What to do</th></tr></thead>
-            <tbody>
-              <tr>
-                <td><code>This package cannot run: &lt;file name&gt;</code>, followed by one indented line per archive — "which reason: why"</td>
-                <td>The unified report for a registration check that failed (missing manifest, broken JSON, a reference escaping the package… all start from this line).</td>
-                <td>The reasons are listed right below it; fix the manifest or the build output per line, then rerun <code>pack</code>.</td>
-              </tr>
-              <tr>
-                <td><code>makensis not found: install NSIS (e.g. winget install nsis.nsis …)</code></td>
-                <td>This machine has no NSIS (packing never needs it; only the installer does).</td>
-                <td>The three roads are in Step 4: winget, <code>AIRSHIP_MAKENSIS</code>, <code>--makensis</code>.</td>
-              </tr>
-              <tr>
-                <td><code>no icon.ico at the package root: the shell icon for the taskbar and the shortcut is read from disk as a real .ico</code></td>
-                <td>Checked at packing time (an external author's package will not have its icon format converted for them).</td>
-                <td>Put a multi-size <code>icon.ico</code> in the app directory and repack; the <code>.ico</code> is a prepared artifact, not a second icon.</td>
-              </tr>
-              <tr>
-                <td><code>exactly one backend entry: both backend.ts and backend.js exist — keep one; this file organizes its own directory</code></td>
-                <td>Two backend entries sit side by side under <code>src/</code> and the packing pipeline cannot pick — having a backend is convention, and the convention honors exactly one place.</td>
-                <td>Keep one (the template's is called <code>backend.ts</code>), delete the other, then repack.</td>
-              </tr>
-              <tr>
-                <td><code>The backend exited mid-flight; &lt;method&gt; never got an answer (the next call starts a fresh one)</code></td>
-                <td>The backend process died before replying: it crashed on its own, or the installed runtime predates the backend channel.</td>
-                <td>First check whether <code>backend.ts</code> throws before announcing readiness; if the runtime is old, install the latest package.</td>
-              </tr>
-              <tr>
-                <td><code>airship pack takes no id: the id is the project's package.json name — just drop "my-todo"</code></td>
-                <td>None of the four verbs take an id — the id's single source of truth is the project root <code>package.json</code>'s <code>name</code>.</td>
-                <td>Drop the id from the command line and just run <code>npm run pack</code>.</td>
-              </tr>
-              <tr>
-                <td><code>no C:\…\package.json: airship commands must run from the app project's root directory</code></td>
-                <td>The command ran outside the project root, so that <code>package.json</code> is not there.</td>
-                <td><code>cd</code> into the project root and rerun.</td>
-              </tr>
-              <tr>
-                <td><code>…\src\app.ts should not declare id: the packager injects the manifest's id from package.json's name (the single source of truth) — delete this line</code></td>
-                <td>The id may only be spoken for in one place — writing it twice creates a chance to write it wrong, so the packager injects <code>manifest.json</code> straight from the root <code>package.json</code>'s <code>name</code>.</td>
-                <td>Delete the <code>id</code> line from <code>app.ts</code> and repack.</td>
-              </tr>
-              <tr>
-                <td><code>no C:\…\dist-apps\my-todo.airship: run airship pack first</code></td>
-                <td>The installer eats an already-produced package, and no package exists yet.</td>
-                <td><code>npm run pack</code> first, then <code>npm run installer</code>.</td>
-              </tr>
-              <tr>
-                <td><code>Directory name "My_Todo" cannot be the app id: 1 to 32 characters, starting with a lowercase letter, then lowercase letters, digits and hyphens only. …</code></td>
-                <td>The directory name becomes the id — packing, registration and the data directory all share that one name.</td>
-                <td>Start over with a compliant directory name; the display name accepts any characters in <code>src/app.ts</code>.</td>
-              </tr>
-              <tr>
-                <td><code>C:\…\my-todo already exists and is not an empty directory; the scaffold will not write into it</code></td>
-                <td>To avoid clobbering changes you already have there.</td>
-                <td>Pick another directory name, or empty that one first.</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <h2 class="sub" id="next">What to read next</h2>
-          <div class="cards">
-            <a class="card i1" href="./docs.html">
-              <div class="tag">Docs</div>
-              <h3>Why it is built this way, and what the rules are</h3>
-              <p>The system's composition, the dependency direction, the package-format criteria, the layering-and-boundary diagram, and the way spec books and tests pin each other down.</p>
-              <span class="more">Read the docs →</span>
-            </a>
-            <a class="card i2" href="./apps.html">
-              <div class="tag">Bundled apps</div>
-              <h3>See how eight real apps are written</h3>
-              <p>Each with its window screenshot and its boundary list. Want to see what starting with an empty list looks like — read airship-life-game; want to see how an external program is found and launched — read airship-ffmpeg and airship-wsld.</p>
-              <span class="more">See the apps →</span>
-            </a>
-          </div>
-          <a class="backtop" href="#walk">↑ Back to the top of this page</a>
         </article>
       </div>
     </main>
 
     <footer class="site-footer">
       <div class="wrap cols">
-        <span>The commands, outputs and error texts on this page come from actual runs on this machine on 2026-11-22/23/24 (long paths and a few irrelevant lines are elided as "…"; the two <code>npm run</code> echo lines are kept only at their first occurrence, everything else is verbatim; the direct-run screen was captured on an instance in an isolated data directory, avoiding the runtime in daily use). The example project was deleted after the walk-through.</span>
-        <span><a href="./index.html">Home</a> · <a href="./docs.html">Docs</a> · <a href="./apps.html">Bundled apps</a></span>
+        <span>Airship · MIT licensed</span>
+        <span><a href="./index.html">Home</a> · <a href="./develop.html">Tutorial</a></span>
       </div>
     </footer>
 

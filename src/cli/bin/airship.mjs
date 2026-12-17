@@ -44,7 +44,7 @@ const USAGE = `airship — pack a standard Electron app into an airship package
 
 The app id is the app directory's package.json name; there is no id argument.
 The only optional airship input in the app directory is airship.json: { "platforms": [...] }.
-A multi-size icon.ico at the app directory root is required (taskbar + shortcut icon).`
+An icon.ico at the app directory root is optional; when present it is reused as the taskbar and shortcut icon.`
 
 function parseArgv(argv) {
   const [command, ...rest] = argv

@@ -8,7 +8,7 @@ import { PACKAGE_SUFFIX } from '@airship/contract'
  * All apps run under the shared `Airship Runtime.exe`, so without this every window would group
  * under one taskbar identity with one icon. `win.setAppDetails()` is called per window
  * (browser-window-created hook, before the app's main creates its windows) with the app's
- * own AUMID, its `icon.ico` flattened to `~/.airship/icons/<id>.ico`, and a relaunch
+ * own AUMID, its optional `icon.ico` flattened to `~/.airship/icons/<id>.ico`, and a relaunch
  * command shaped like the shortcut (`Airship Runtime.exe "<absolute archive path>"`).
  */
 

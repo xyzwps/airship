@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
-import { ensureExtracted, readArchiveManifest, resolveMainEntry } from '../main/archive'
+import { ensureExtracted, extractTaskbarIcon, readArchiveManifest, resolveMainEntry } from '../main/archive'
 
 function makeArchive(entries: Record<string, string | Uint8Array>): string {
   const dir = mkdtempSync(join(tmpdir(), 'airship-archive-'))
@@ -64,6 +64,21 @@ describe('archive', () => {
     const loaded = readArchiveManifest(file)
     expect(() => ensureExtracted(file, loaded)).toThrow(/unsafe entry path/)
     expect(existsSync(join(home, 'apps', 'demo-app', 'evil.txt'))).toBe(false)
+  })
+
+  it('flattens icon.ico when present and clears the flattened copy when absent', () => {
+    const withIcon = makeArchive({
+      'airship.json': JSON.stringify(manifest),
+      'package.json': '{}',
+      'icon.ico': new Uint8Array([0, 0, 1, 0])
+    })
+    const flattened = join(home, 'icons', 'demo-app.ico')
+    expect(extractTaskbarIcon(readArchiveManifest(withIcon))).toBe(flattened)
+    expect(existsSync(flattened)).toBe(true)
+
+    const withoutIcon = makeArchive({ 'airship.json': JSON.stringify(manifest), 'package.json': '{}' })
+    expect(extractTaskbarIcon(readArchiveManifest(withoutIcon))).toBeNull()
+    expect(existsSync(flattened)).toBe(false)
   })
 
   it('resolves the app main entry and refuses escapes', () => {

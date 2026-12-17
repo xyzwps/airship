@@ -2,8 +2,9 @@ import { useDict, useTheme } from '@airship/app-kit'
 import { AppShell } from '@airship/app-kit/shell'
 import { useMemo, useState, type JSX } from 'react'
 import type { AppApi } from '@airship/app-kit'
-import { Button, Input, Textarea } from '@airship/components'
+import { Button, Textarea } from '@airship/components'
 import { buildIco, describeIco, frameSizesPhrase, ICON_FRAME_SIZES } from './ico.ts'
+import { buildIcns, ICNS_ENTRIES, ICNS_FRAME_SIZES } from './icns.ts'
 import { readSvg, writeIcon } from './fileBridge.ts'
 import { svgToFrames } from './rasterize.ts'
 import { looksLikeSvg, svgBox } from './svgFit.ts'
@@ -11,7 +12,8 @@ import { speak, STR } from './lang.ts'
 import './airship-icon.css'
 
 /**
- * Icon Helper: one SVG in, `icon.png` and `icon.ico` out (standard: docs/apps/icons.md).
+ * Icon Helper: one SVG in, standard Electron icons out — `icon.ico` (Windows), `icon.icns`
+ * (macOS) and a 512 px `icon.png` (Linux / general).
  *
  * The three constraints hold: import only sdk and contract (AP-013), touch the system only via
  * `api.`, and use the host's color variables throughout.
@@ -26,10 +28,8 @@ import './airship-icon.css'
  * {key, vars} (dictionary) or {raw} (a pure module's thrown sentence), never as finished text.
  */
 
-/** The preview row: 15 is the real size of the title-bar mark, the rest are the ico frames */
-const PREVIEW_SIZES = [15, 16, 32, 64, 128, 256]
-const PNG_MIN = 8
-const PNG_MAX = 1024
+/** The Linux / general Electron icon best practice: one 512 × 512 PNG */
+const PNG_SIZE = 512
 
 /** The pasted source is labeled by the dictionary, so the language can change after the paste */
 const PASTED = '__pasted__'
@@ -41,7 +41,6 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
   const { lang, t } = useDict(STR)
   const [svg, setSvg] = useState('')
   const [source, setSource] = useState('')
-  const [pngSize, setPngSize] = useState('256')
   const [note, setNote] = useState<Msg>({ key: 'note.initial' })
   const [error, setError] = useState<Msg | null>(null)
   const [busy, setBusy] = useState(false)
@@ -104,20 +103,10 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     accept(text, file.name)
   }
 
-  function pngEdge(): number | null {
-    const n = Math.round(Number(pngSize))
-    return Number.isFinite(n) && n >= PNG_MIN && n <= PNG_MAX ? n : null
-  }
-
   /** Render → ask for a target → hand the bytes to our own backend to write */
-  async function emit(kind: 'png' | 'ico'): Promise<void> {
+  async function emit(kind: 'png' | 'ico' | 'icns'): Promise<void> {
     if (!usable) {
       setError({ key: svg.trim() ? 'err.notSvg' : 'err.noSource' })
-      return
-    }
-    const edge = pngEdge()
-    if (edge === null) {
-      setError({ key: 'err.range', vars: { min: PNG_MIN, max: PNG_MAX } })
       return
     }
     setBusy(true)
@@ -125,12 +114,20 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
     try {
       const bytes =
         kind === 'png'
-          ? (await svgToFrames(svg, [edge]))[0]!.png
-          : buildIco(await svgToFrames(svg, [...ICON_FRAME_SIZES]))
+          ? (await svgToFrames(svg, [PNG_SIZE]))[0]!.png
+          : kind === 'ico'
+            ? buildIco(await svgToFrames(svg, [...ICON_FRAME_SIZES]))
+            : buildIcns(await svgToFrames(svg, [...ICNS_FRAME_SIZES]))
+      const save =
+        kind === 'png'
+          ? { title: t('dlg.savePng'), defaultPath: 'icon.png', name: 'PNG', extensions: ['png'] }
+          : kind === 'ico'
+            ? { title: t('dlg.saveIco'), defaultPath: 'icon.ico', name: 'ICO', extensions: ['ico'] }
+            : { title: t('dlg.saveIcns'), defaultPath: 'icon.icns', name: 'ICNS', extensions: ['icns'] }
       const target = await api.dialog.saveFile({
-        title: kind === 'png' ? t('dlg.savePng') : t('dlg.saveIco'),
-        defaultPath: kind === 'png' ? 'icon.png' : 'icon.ico',
-        filters: [{ name: kind === 'png' ? 'PNG' : 'ICO', extensions: [kind] }]
+        title: save.title,
+        defaultPath: save.defaultPath,
+        filters: [{ name: save.name, extensions: save.extensions }]
       })
       if (!target) {
         setError({ key: 'err.noTarget' })
@@ -140,8 +137,10 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
       const kb = (bytes.length / 1024).toFixed(1)
       setNote(
         kind === 'png'
-          ? { key: 'note.pngWritten', vars: { path: target, edge, kb } }
-          : { key: 'note.icoWritten', vars: { path: target, frames: frameSizesPhrase(describeIco(bytes)), kb } }
+          ? { key: 'note.pngWritten', vars: { path: target, edge: PNG_SIZE, kb } }
+          : kind === 'ico'
+            ? { key: 'note.icoWritten', vars: { path: target, frames: frameSizesPhrase(describeIco(bytes)), kb } }
+            : { key: 'note.icnsWritten', vars: { path: target, entries: ICNS_ENTRIES.length, kb } }
       )
       setError(null)
     } catch (e) {
@@ -186,7 +185,7 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
 
       <div className="preview" aria-label={t('preview.aria')}>
         {box &&
-          PREVIEW_SIZES.map((size) => (
+          ICON_FRAME_SIZES.map((size) => (
             <span className="preview-cell" key={size}>
               <img src={previewUrl} width={size} height={size} alt={t('preview.alt', { size })} />
               <em>{size}px</em>
@@ -196,25 +195,14 @@ export default function AirshipIconApp({ api }: { api: AppApi }): JSX.Element {
       </div>
 
       <div className="row out">
-        <label className="edge">
-          <span>{t('png.edge')}</span>
-          <Input
-            className="w-[78px]"
-            type="number"
-            aria-label={t('png.edge')}
-            min={PNG_MIN}
-            max={PNG_MAX}
-            step={1}
-            value={pngSize}
-            onChange={(e) => setPngSize(e.target.value)}
-          />
-          <em>{t('png.unit', { min: PNG_MIN, max: PNG_MAX })}</em>
-        </label>
         <Button type="button" variant="outline" disabled={!usable || busy} onClick={() => void emit('png')}>
-          {t('btn.png')}
+          {t('btn.png', { edge: PNG_SIZE })}
         </Button>
         <Button type="button" variant="outline" disabled={!usable || busy} onClick={() => void emit('ico')}>
           {t('btn.ico', { n: ICON_FRAME_SIZES.length })}
+        </Button>
+        <Button type="button" variant="outline" disabled={!usable || busy} onClick={() => void emit('icns')}>
+          {t('btn.icns', { n: ICNS_ENTRIES.length })}
         </Button>
       </div>
       {busy && <p className="note">{t('busy.rendering')}</p>}

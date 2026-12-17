@@ -114,8 +114,12 @@ export function ensureExtracted(archivePath: string, loaded: LoadedPackage): str
 export function extractTaskbarIcon(loaded: LoadedPackage): string | null {
   const { manifest, archiveBytes } = loaded
   const entry = unzipSync(archiveBytes, { filter: (f) => f.name === WINDOWS_ICON_NAME })[WINDOWS_ICON_NAME]
-  if (!entry) return null
   const file = taskbarIconFile(manifest.id)
+  if (!entry) {
+    // drop a stale flattened icon from an earlier package that had one
+    rmSync(file, { force: true })
+    return null
+  }
   mkdirSync(dirname(file), { recursive: true })
   const want = Buffer.from(entry)
   if (existsSync(file) && Buffer.compare(readFileSync(file), want) === 0) return file

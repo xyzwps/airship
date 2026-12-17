@@ -1,17 +1,16 @@
 /**
  * The ICO container: this one place is the only one that knows the byte layout.
  *
- * The shape follows the standard in `docs/apps/icons.md`, and the field values come from measuring
- * the 12 real icos in this repo (books / wsld / templates read frame by frame:
- * `reserved=0 type=1 colors=0 reserved=0 planes=0 bits=32`, frames in ascending size order, first
- * frame at offset 118 = 6 + 7×16) — not written from memory.
+ * The field values come from measuring the real Windows .ico files this repo already ships
+ * (read frame by frame: `reserved=0 type=1 colors=0 reserved=0 planes=0 bits=32`, frames in
+ * ascending size order, first frame at offset 118 = 6 + 7×16) — not written from memory.
  *
  * Frames are always PNG (the post-Vista ICO form): what the renderer's
  * `canvas.toBlob('image/png')` produces is already RGBA 32-bit, which matches the standard's
  * "32-bit color per frame, PNG-compressed inside" — no transcoding step needed.
  */
 
-/** The standard's 7 frames; the author-facing floor (16/32/48/256) is a subset */
+/** The standard Windows frames Electron apps ship: 16/24/32/48/64/128/256 (PNG-compressed) */
 export const ICON_FRAME_SIZES = [16, 24, 32, 48, 64, 128, 256]
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>教程 · 打包你的 Electron 应用</title>
+    <meta name="description" content="做一个标准 Electron 应用，用一条 CLI 打成 .airship 包，再包成每用户安装器。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="../assets/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到正文</a>
+
+    <header class="site-header">
+      <div class="wrap bar">
+        <a class="brand" href="./index.html">
+          <svg class="mark" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="0" y="0" width="16" height="16" rx="4.2" fill="#e2e1f1" />
+            <rect x="3.4" y="3" width="4.6" height="4.6" rx="1.3" fill="#f86e51" />
+            <rect x="8.9" y="3" width="4.6" height="4.6" rx="1.3" fill="#80b6a8" />
+            <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
+            <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
+          </svg>
+          <span class="zh">Airship</span>
+        </a>
+        <nav class="site-nav" aria-label="主导航">
+          <a href="./index.html">首页</a>
+          <a href="./develop.html" aria-current="page">教程</a>
+          <a class="lang" href="../develop.html" hreflang="en">English</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="wrap docs-layout">
+        <nav class="toc" aria-label="本页目录">
+          <a href="#prep">开始之前</a>
+          <a href="#what">Airship 应用是什么</a>
+          <a href="#app">第 1 步 · 做一个能跑的 Electron 应用</a>
+          <a href="#pack">第 2 步 · 打包</a>
+          <a href="#installer">第 3 步 · 生成并运行安装器</a>
+          <a href="#launch">第 4 步 · 运行时在启动时做什么</a>
+          <a href="#rules">参考</a>
+        </nav>
+
+        <article class="doc">
+          <div class="part-head" id="walk">
+            <div class="part-kicker">教程</div>
+            <h2>打包你的 Electron 应用</h2>
+          </div>
+
+          <p>
+            这篇教程从一个最小的 Electron 应用开始，用一条 CLI 把它打成 <code>.airship</code> 包，再包成每个用户都能装的
+            安装器。Airship 不改变你写 Electron 的方式：应用里的每一行都是普通的 Electron 代码。
+          </p>
+
+          <h2 class="sub" id="prep">开始之前</h2>
+          <ul>
+            <li>
+              装好 Airship Runtime：<code>airship-runtime-Setup-&lt;version&gt;-x64.exe</code>（下载地址：待补）。
+              它是每用户安装，落在 <code>%USERPROFILE%\.airship\runtime</code>，不需要管理员权限。
+            </li>
+            <li>
+              目前运行时和安装器只支持 Windows，因为开发只在 Windows 上做过；Linux 和 macOS 支持还在开发中。
+              本篇用的是 Windows 路径和 NSIS。
+            </li>
+            <li>Node.js <code>^20.19.0 || &gt;=22.12.0</code>（CLI 需要）。</li>
+            <li>只有生成安装器那一步需要 NSIS（<code>winget install nsis.nsis</code>）。</li>
+          </ul>
+
+          <h2 class="sub" id="what">Airship 应用是什么</h2>
+          <p>
+            一个能直接运行的 Electron 应用目录——也就是 <code>electron &lt;dir&gt;</code> 能拉起的那个目录。
+            Airship 没有额外要求你写什么：唯一的可选输入是源目录里的 <code>airship.json</code>，写
+            <code>{ "platforms": ["windows"] }</code>（<code>windows</code> / <code>macos</code> /
+            <code>linux</code>；不写表示所有平台）。
+          </p>
+          <p>
+            应用 id 就是 <code>package.json</code> 的 <code>name</code>（1–32 个字符：小写字母开头，之后只能是小写
+            字母、数字和连字符），所以所有命令都不需要另传 id。如果应用目录根上本来就有多尺寸
+            <code>icon.ico</code>，Airship 直接原样复用为任务栏和快捷方式图标；没有也能打包运行，用运行时默认图标。
+            <code>airship pack</code> 读 <code>package.json</code>、检查目录、在归档根写一份清单，然后把所有文件
+            打进 zip。它不会替你构建项目，也不会改你的代码。
+          </p>
+
+          <h2 class="sub" id="app">第 1 步 · 做一个能跑的 Electron 应用</h2>
+          <p>
+            用你现有的 Electron 方案就行——electron-vite、Electron Forge，或者手写 <code>main.js</code>。如果你的
+            工具会把构建产物放到输出目录（比如 <code>dist/</code> 或 <code>out/</code>），先跑它的生产构建，再把
+            那个目录交给打包器。
+          </p>
+          <p>为了走通流程，下面是一个最小的纯 JS 应用：</p>
+          <pre><code>my-todo/
+  package.json
+  main.js
+  index.html</code></pre>
+          <p>Airship 关心的是 <code>package.json</code> 里的身份字段：</p>
+          <pre><code>{
+  "name": "my-todo",
+  "productName": "My Todo",
+  "version": "0.1.0",
+  "main": "main.js"
+}</code></pre>
+          <p>
+            真正要发出去的项目还会带自己的脚本、<code>electron</code> 开发依赖、运行所需的 <code>node_modules</code>
+            等等。这些 Airship 一概不碰。
+          </p>
+          <p>普通的 Electron 主进程——里面没有任何 airship 专属的东西：</p>
+          <pre><code>const { app, BrowserWindow } = require('electron')
+const path = require('node:path')
+
+function createWindow() {
+  const win = new BrowserWindow({ width: 720, height: 520 })
+  win.loadFile(path.join(__dirname, 'index.html'))
+}
+
+app.whenReady().then(createWindow)
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})</code></pre>
+          <p>
+            打包之前先确认目录自己能跑：<code>npx electron .</code>（或你自己的启动脚本）能打开窗口。Airship 打的
+            就是这个目录，也就是 <code>electron &lt;dir&gt;</code> 能拉起的目录。
+          </p>
+
+          <h2 class="sub" id="pack">第 2 步 · 打包</h2>
+          <p>在应用目录里运行打包器：</p>
+          <pre><code>$ npx @airship/cli pack
+packed my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo.airship</code></pre>
+          <p>
+            也可以指定别的目录和输出位置：<code>npx @airship/cli pack &lt;app-dir&gt; --out dist-apps</code>。包会写到
+            <code>&lt;out&gt;/&lt;id&gt;.airship</code>，默认输出目录是 <code>dist-apps</code>。
+          </p>
+          <p>
+            <code>my-todo.airship</code> 就是一个换了扩展名的 zip：把应用目录平铺进去，再在归档根放一份打包器写的
+            <code>airship.json</code>：
+          </p>
+          <pre><code>{
+  "schemaVersion": 1,
+  "id": "my-todo",
+  "name": "My Todo",
+  "version": "0.1.0"
+}</code></pre>
+          <p>
+            不要手写这份清单。改 <code>package.json</code>（或可选的源 <code>airship.json</code>）再重新打包。
+            检查是全有或全无的：id 形状不对、缺 <code>main</code>，或者源 <code>airship.json</code> 里有多余
+            字段，都会直接停下并一次列出所有原因。
+          </p>
+
+          <h2 class="sub" id="installer">第 3 步 · 生成并运行安装器</h2>
+          <p>
+            把包裹成每用户 NSIS 安装器。CLI 在 <code>PATH</code> 里找 <code>makensis</code>；也可以用
+            <code>--makensis &lt;path&gt;</code> 或环境变量 <code>AIRSHIP_MAKENSIS</code> 指过去。
+          </p>
+          <pre><code>$ winget install nsis.nsis
+$ npx @airship/cli installer dist-apps/my-todo.airship
+installer built: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
+SHA256 …
+installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre>
+          <p>
+            默认输出：<code>release/apps/&lt;id&gt;-Setup-&lt;version&gt;.exe</code>，旁边有一个 <code>.sha256</code>
+            文件。
+          </p>
+          <p>也可以先不生成安装器，直接用运行时跑这个包：</p>
+          <pre><code>"%USERPROFILE%\.airship\runtime\Airship Runtime.exe" dist-apps\my-todo.airship</code></pre>
+          <p>安装器做这几件事：</p>
+          <ul>
+            <li>
+              在 <code>%USERPROFILE%\.airship\runtime</code>（或 <code>AIRSHIP_PATH</code>）找运行时，找不到就直接报错
+              停下——应用安装器永远不会再附带一份运行时。
+            </li>
+            <li>
+              每用户安装，不需要管理员：把 <code>my-todo.airship</code> 复制到
+              <code>%USERPROFILE%\.airship\apps\my-todo\</code>。如果应用目录根上有 <code>icon.ico</code>，
+              安装器也把它复用到向导、快捷方式和卸载项上。
+            </li>
+            <li>
+              在桌面和开始菜单各留一枚快捷方式，目标都是 <code>Airship Runtime.exe</code>，参数是这个包的路径。
+            </li>
+            <li>
+              卸载时只删 <code>%USERPROFILE%\.airship\apps\my-todo\</code> 和快捷方式；
+              <code>%USERPROFILE%\.airship\data\my-todo\</code> 原样保留。
+            </li>
+          </ul>
+          <p>
+            双击快捷方式会直接打开窗口，没有确认关卡。因为还没有代码签名，Windows SmartScreen 可能在第一次运行时
+            拦一次——点「仍要运行」。
+          </p>
+
+          <h2 class="sub" id="launch">第 4 步 · 运行时在启动时做什么</h2>
+          <p>
+            运行时是一份共享的 Electron 安装，加一个很薄的启动器。包启动时，在运行你自己的 <code>main</code>
+            之前，它会做五件事：
+          </p>
+          <ol>
+            <li>读包根上的 <code>airship.json</code> 并校验；平台不匹配就拒绝启动。</li>
+            <li>
+              设置应用名，并把 <code>app.getPath('userData')</code> 指到
+              <code>%USERPROFILE%\.airship\data\&lt;id&gt;</code>——标准应用照常读 <code>userData</code>，不需要
+              知道 Airship 的存在。
+            </li>
+            <li>
+              把包解到 <code>%USERPROFILE%\.airship\apps\&lt;id&gt;\app</code>；这份副本会一直复用，直到归档变了。
+            </li>
+            <li>
+              给每个窗口设置这个应用自己的 Windows 任务栏身份；应用带 <code>icon.ico</code> 时顺便用上它。
+            </li>
+            <li>运行你 <code>package.json</code> 里的 <code>main</code>。</li>
+          </ol>
+          <p>
+            什么都不注入：没有 DOM、没有 preload、没有 CSP、没有主题、没有菜单。窗口、进程和外观都是你的。一次启动
+            一个包，一个应用一棵进程树——应用之间只共享已安装的运行时文件，别的都不共享。
+          </p>
+          <div class="note">
+            <b>一个注意点：</b><code>app.getAppPath()</code> 指向的是运行时，不是解包后的应用。定位自己的文件请用
+            <code>__dirname</code>（或 <code>import.meta.url</code>），就像上面的 <code>main.js</code> 那样。
+          </div>
+
+          <h2 class="sub" id="rules">参考</h2>
+          <p>用户目录下的布局：</p>
+          <pre><code>%USERPROFILE%\.airship\
+  runtime\                     共享运行时（Airship Runtime.exe）
+  apps\&lt;id&gt;\&lt;id&gt;.airship        已安装的包
+  apps\&lt;id&gt;\app\                解包后的应用目录（复用直到归档变化）
+  data\&lt;id&gt;\                    应用的 userData —— 卸载后保留
+  icons\&lt;id&gt;.ico                展平后的任务栏图标（仅当应用带 icon.ico）</code></pre>
+          <p>
+            CLI 还有 <code>airship build</code> 和 <code>airship dev</code>，那是给 airship 仓库内的 React 应用项目用的
+            （它们依赖我们的私有包 <code>@airship/app-kit</code>）。对标准 Electron 应用来说，<code>pack</code> 和
+            <code>installer</code> 就是全部流程。
+          </p>
+
+          <p class="doc-foot">
+            本页的命令和输出是 2026-12-17 用当时的 CLI 在这台机器上实际跑出来的；长路径和安装器哈希用 <code>…</code>
+            省略。
+          </p>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap cols">
+        <span>Airship · MIT 许可</span>
+        <span><a href="./index.html">首页</a> · <a href="./develop.html">教程</a> · <a href="../develop.html" hreflang="en">English</a></span>
+      </div>
+    </footer>
+
+    <script src="../assets/site.js"></script>
+  </body>
+</html>

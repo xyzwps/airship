@@ -10,7 +10,7 @@ import type { AppMeta } from '@airship/app-kit'
  */
 export const app: AppMeta = {
   name: 'Airship Icon Helper',
-  description: 'One SVG in, an icons-standard icon.png and a 7-frame icon.ico out',
+  description: 'One SVG in, standard Electron icons out: icon.ico, icon.icns and a 512 px icon.png',
   // dialog asks for targets and picks files; reading the SVG and writing both outputs go to the bundled backend (the target comes from saveFile)
   frameless: true,
   defaultWidth: 720,

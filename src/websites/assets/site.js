@@ -1,43 +1,9 @@
 /*
- * The website's two interactions: the theme preference and the docs pages' active-section highlight.
+ * The website's interactions: code-block highlighting/copy and the tutorial's active-section highlight.
  * Content does not depend on JS: with the script not running, the pages still read and still navigate.
  */
 
 (function () {
-  var root = document.documentElement;
-
-  /* ---------- Theme: cycles light / dark / follow-system, the result is stored in localStorage ---------- */
-
-  var ORDER = ['system', 'light', 'dark'];
-  var LABEL = { system: 'Follow system', light: 'Light', dark: 'Dark' };
-  var ICON = { system: '◐', light: '☀', dark: '☾' };
-  var btn = document.getElementById('theme-toggle');
-
-  function stored() {
-    try { return localStorage.getItem('airship-site-theme') || 'system'; } catch (e) { return 'system'; }
-  }
-  function save(mode) {
-    try { localStorage.setItem('airship-site-theme', mode); } catch (e) { /* storage may fail in private mode; the choice still applies */ }
-  }
-  function apply(mode) {
-    if (mode === 'system') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', mode);
-    if (btn) {
-      btn.textContent = ICON[mode];
-      btn.title = 'Theme: ' + LABEL[mode] + ' (click to switch to ' + LABEL[ORDER[(ORDER.indexOf(mode) + 1) % 3]] + ')';
-      btn.setAttribute('aria-label', btn.title);
-    }
-  }
-  var current = stored();
-  apply(current);
-  if (btn) {
-    btn.addEventListener('click', function () {
-      current = ORDER[(ORDER.indexOf(current) + 1) % 3];
-      save(current);
-      apply(current);
-    });
-  }
-
   /* ---------- Code blocks: lightweight highlighting (no external deps) and a hover copy button ---------- */
 
   // One combined regex per dialect; numbers borrow a leading "non-word" capture slot so runs of digits inside SHAs, timestamps and version numbers are left alone.

@@ -100,18 +100,3 @@
 .airship-icon .out {
   margin-top: 4px;
 }
-
-.airship-icon .edge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--fg-dim);
-}
-
-.airship-icon .edge em {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--fg-faint);
-}
-

@@ -4,8 +4,8 @@
  * the production node_modules it needs) and packs it into one `<id>.airship` archive.
  *
  * No framework build runs here and no app code is touched: the packer only validates
- * the app's own package.json, projects the archive-root `airship.json`, moves the
- * `icon.ico` already stored at the app directory root, and zips everything.
+ * the app's own package.json, projects the archive-root `airship.json`, keeps an
+ * `icon.ico` at the app directory root if the app carries one, and zips everything.
  * The rules live in `@airship/contract` — the same functions the runtime calls.
  */
 
@@ -21,12 +21,7 @@ import {
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
-import {
-  MANIFEST_NAME,
-  PACKAGE_SUFFIX,
-  WINDOWS_ICON_NAME,
-  sourceAppProblems
-} from '@airship/contract'
+import { MANIFEST_NAME, PACKAGE_SUFFIX, sourceAppProblems } from '@airship/contract'
 
 /** Rename with retries: on Windows a file just written is briefly held by Defender or the indexer */
 export function renameWithRetry(from, to, attempts = 3) {
@@ -116,13 +111,6 @@ export function packApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
   if (check.problems.length > 0) {
     throw new Error(`the app cannot be packed:\n${check.problems.map((r) => '  · ' + r).join('\n')}`)
   }
-  if (!(WINDOWS_ICON_NAME in entries)) {
-    throw new Error(
-      `no ${WINDOWS_ICON_NAME} at the app directory root: the taskbar and shortcut icon is read from disk as a real .ico. ` +
-        `Put a multi-size (16~256) icon.ico into the app directory before packing`
-    )
-  }
-
   const manifest = check.manifest
   entries[MANIFEST_NAME] = strToU8(`${JSON.stringify(manifest, null, 2)}\n`)
 

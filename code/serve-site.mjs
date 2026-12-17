@@ -6,8 +6,8 @@ import { extname, join, normalize, resolve, sep } from 'node:path'
  * Local preview of the official site: `node code/serve-site.mjs [port]` (entry recipe `just site [port]`)
  *
  * src/websites is purely static with no build step — this script does one thing only: serve those files
- * as an http site, so relative links, CSP-independent fonts and theme switching behave in the browser
- * exactly as in a real deployment (under file://, localStorage and cross-page behavior can differ).
+ * as an http site, so relative links, CSP-independent fonts and cross-page behavior behave in the browser
+ * exactly as in a real deployment (under file://, paths and fetch behavior can differ).
  *
  * Three hard rules:
  *   bind to 127.0.0.1 only — the preview is a local matter, the repo directory must not be exposed to the LAN;
@@ -44,12 +44,13 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8'
 }
 
-/** Map a URL path to a real file inside the site directory; out-of-bounds or directories return null */
+/** Map a URL path to a real file inside the site directory; out-of-bounds or missing returns null */
 function fileFor(urlPath) {
   const clean = decodeURIComponent(urlPath.split('?')[0].split('#')[0])
   let rel = normalize(clean.replace(/^\/+/, '')).replace(/^(\.\.[\\/])+/, '')
   if (rel === '' || rel === '.') rel = 'index.html'
-  const abs = resolve(SITE, rel)
+  let abs = resolve(SITE, rel)
+  if (existsSync(abs) && statSync(abs).isDirectory()) abs = join(abs, 'index.html')
   // The escape judgment: the result must still be under SITE (separator included, so a same-prefix directory like src/websites-evil cannot sneak through)
   if (abs !== SITE && !abs.startsWith(SITE + sep)) return null
   if (!existsSync(abs) || !statSync(abs).isFile()) return null
@@ -64,7 +65,7 @@ const server = createServer((req, res) => {
       '<!doctype html><meta charset="utf-8"><title>Page not found</title>' +
         '<p style="font:16px/1.7 system-ui;padding:40px">No such page in the preview: <code>' +
         String(req.url ?? '/').replace(/[<>&]/g, '') +
-        '</code><br><a href="/">Home</a> · <a href="/docs.html">Docs</a> · <a href="/develop.html">Developer guide</a></p>'
+        '</code><br><a href="/">Home</a> · <a href="/develop.html">Tutorial</a></p>'
     )
     console.log(`404  ${req.url}`)
     return
@@ -89,9 +90,9 @@ server.on('error', (err) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`site preview: http://127.0.0.1:${PORT}/`)
-  console.log(`  home    http://127.0.0.1:${PORT}/`)
-  console.log(`  docs    http://127.0.0.1:${PORT}/docs.html`)
-  console.log(`  develop http://127.0.0.1:${PORT}/develop.html`)
+  console.log(`  home     http://127.0.0.1:${PORT}/`)
+  console.log(`  tutorial http://127.0.0.1:${PORT}/develop.html`)
+  console.log(`  中文     http://127.0.0.1:${PORT}/zh/`)
   console.log(`  root    ${SITE}`)
   console.log('Ctrl+C to stop')
 })

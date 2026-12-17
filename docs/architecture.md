@@ -9,7 +9,7 @@ scaffold. Apps could only be developed inside that frame. 0.5 removes all of it:
   own. If `electron <dir>` runs it, airship can pack it — no code changes, no SDK import, no airship-specific
   manifest in the source beyond an optional `platforms` list.
 - **The packer is dumb on purpose.** It validates the app directory, projects the archive-root manifest,
-  requires `icon.ico`, and zips everything else untouched.
+  keeps an `icon.ico` at the app root if the app carries one, and zips everything else untouched.
 - **The runtime is a shared Electron install with a launcher.** It gives an app only what Electron itself cannot
   know: per-app identity, per-app `userData`, a stable unpack location, Windows taskbar grouping, and an
   optional screenshot hook. Everything else is the app's own Electron.
@@ -68,8 +68,9 @@ runtime; the runtime never imports or names an app; cli and runtime both read `@
 - `platforms` is optional; the source app directory may carry an `airship.json` containing only `platforms`,
   which the packer projects into the full manifest. The runtime validates the archive manifest strictly
   (unknown fields rejected) and refuses to launch on a platform not listed.
-- `icon.ico` (multi-size 16~256) must exist at the app directory root; there is no icon conversion anywhere in
-  the pipeline. It becomes both the taskbar identity icon and the shortcut icon.
+- `icon.ico` is optional. When a multi-size 16~256 file sits at the app directory root it is reused as-is (there
+  is no icon conversion anywhere in the pipeline) as the taskbar identity icon and the shortcut icon; an app
+  without one still packs, runs and installs, falling back to Electron's / the runtime's default icon.
 - `main` from `package.json` (default `index.js`) must stay inside the app directory and exist.
 - Entry paths are checked with `isInsidePackagePath` at pack time and again at extraction: no leading slash, no
   `..` segment, none of `< > : " | ? * % #`.
@@ -89,7 +90,8 @@ One package per launch, one process tree per app (no single-instance forwarding,
    `size + mtimeMs + id + version`. Extraction goes to `app.tmp-*` and is swapped into place; the old directory
    is moved aside and restored if the swap fails, so a broken archive never leaves a half-extracted app that
    looks ready.
-5. Flatten `icon.ico` to `~/.airship/icons/<id>.ico` (written only when bytes changed).
+5. Flatten `icon.ico` to `~/.airship/icons/<id>.ico` when the package carries one (written only when bytes
+   changed; a stale flattened copy is removed when a new package has none).
 6. Resolve the extracted `package.json` `main` (inside the app dir, must be a file), rewrite `process.argv` to
    `[execPath, ...appArgs]`, set the Windows AUMID `dev.xyzwp.airship.<id>`.
 7. `await import(pathToFileURL(mainPath).href)`. From here the app's own Electron code runs: it creates its
@@ -97,7 +99,8 @@ One package per launch, one process tree per app (no single-instance forwarding,
    CSP, no theme, no menus.
 
 Windows taskbar identity is applied through a `browser-window-created` hook (`setAppDetails` with the app's
-AUMID, its `icons/<id>.ico`, and a relaunch command shaped like its shortcut). All apps execute under the shared
+AUMID, its `icons/<id>.ico` when the package carries `icon.ico`, and a relaunch command shaped like its shortcut).
+All apps execute under the shared
 `Airship Runtime.exe`, so without this they would share one taskbar group. On other platforms the hook is a no-op.
 
 ### Known caveat
@@ -114,10 +117,11 @@ One tree, `airshipHome()` = `AIRSHIP_HOME` or `~/.airship` (source: `src/runtime
 ~/.airship/
   runtime/            installed runtime (installer.nsh)
   apps/<id>/<id>.airship   installed package (installer)
+  apps/<id>/icon.ico       copied shell icon (installer, only when the package carries one)
   apps/<id>/app/           unpacked app directory (runtime)
   apps/<id>/app.stamp.json extraction reuse stamp
   data/<id>/               app userData (settings, cookies, caches, app files)
-  icons/<id>.ico           flattened taskbar icon
+  icons/<id>.ico           flattened taskbar icon (only when the package carries icon.ico)
   logs/
 ```
 
@@ -130,7 +134,7 @@ data.
   only. It carries no packages.
 - App installer (`airship installer <pkg.airship>`): per-user NSIS, installs the package to
   `~/.airship/apps/<id>/`, creates Desktop + Start Menu shortcuts targeting the runtime's `Airship Runtime.exe` with the
-  archive path and `icons/<id>.ico`, and checks the runtime exists at install time (`AIRSHIP_PATH` or
+  archive path (plus its `icon.ico` when the package carries one), and checks the runtime exists at install time (`AIRSHIP_PATH` or
   `~/.airship/runtime`). Uninstall leaves `data/<id>` alone.
 - No code signing yet, so the first run is stopped once by SmartScreen.
 

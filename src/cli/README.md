@@ -24,8 +24,8 @@ npx @airship/cli installer <package.airship> [--out <dir>] [--makensis <path>] [
   main/preload/backend rebuild). A plain Electron app directory without `main.tsx` is launched directly.
 - **`id`** is the app's `package.json` `name` (`^[a-z][a-z0-9-]{0,31}$`); display name is
   `productName` (fallback `name`).
-- **`icon.ico`** at the app directory root is required — the taskbar/shortcut icon, moved
-  as-is, never converted.
+- **`icon.ico`** at the app directory root is optional — when present it is reused as the
+  taskbar/shortcut icon, moved as-is, never converted; without it the pack still succeeds.
 - **`airship.json`** in the app directory is optional and only carries `{ "platforms": [...] }`
   (`windows` / `macos` / `linux`; omitted = all platforms).
 - Output is `<out>/<id>.airship` = zip of the app directory + the projected archive-root

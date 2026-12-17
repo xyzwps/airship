@@ -16,7 +16,7 @@ export const MANIFEST_NAME = 'airship.json'
 /** The one package-format version the runtime recognizes */
 export const SCHEMA_VERSION = 1
 
-/** Multi-size Windows shell icon at the archive root (taskbar / shortcut) */
+/** Optional multi-size Windows shell icon at the app directory / archive root (taskbar / shortcut) */
 export const WINDOWS_ICON_NAME = 'icon.ico'
 
 /** The one and only shape of an app id; it is the app's package.json name */

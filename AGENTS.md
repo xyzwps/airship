@@ -77,7 +77,8 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @ai
 
 - `package.json`：`name`（= 应用 id，`^[a-z][a-z0-9-]{0,31}$`）、`productName`（显示名，缺省用 `name`）、
   `version`、`main`（入口，缺省 `index.js`）；生产需要的 `node_modules` 要在目录里。
-- `icon.ico`：**必须在应用目录根上**，多尺寸 16~256；任务栏与快捷方式图标直接读它，产包期不转换格式。
+- `icon.ico`：**可选**，放在应用目录根上就原样复用为任务栏与快捷方式图标（多尺寸 16~256，产包期不转换格式）；
+  不放也不影响打包和运行。
 - 可选的 `airship.json`（源目录里）：**只允许 `platforms`**（`windows` / `macos` / `linux`）。
   打包器会把它投影成包根上的完整清单，源目录那份不会原样留进包里。
 - 窗口、主题、语言、导航全由应用自己决定（自己 `new BrowserWindow`、自己画顶栏）。
@@ -95,9 +96,9 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @ai
 2. `app.setName(name)`、`app.setPath('userData', ~/.airship/data/<id>)`（应用照常调 `app.getPath('userData')`）。
 3. 把包解到 `~/.airship/apps/<id>/app`（按 `size + mtimeMs + id + version` 戳复用；先解到临时目录再换名；
    每个条目路径都过 `isInsidePackagePath`，逃逸条目拒绝且不落盘）。
-4. 把包根 `icon.ico` 展到 `~/.airship/icons/<id>.ico`。
+4. 包根有 `icon.ico` 就展到 `~/.airship/icons/<id>.ico`（没有就跳过，并清掉旧副本）。
 5. 用 `browser-window-created` 钩子给每个窗口 `setAppDetails`（AUMID `dev.xyzwp.airship.<id>`、relaunch
-   命令、图标），Windows 任务栏因此按应用分组；其他平台此处为空操作。
+   命令、有 `icon.ico` 时带上图标），Windows 任务栏因此按应用分组；其他平台此处为空操作。
 6. 解析应用自己的 `package.json` 的 `main`（同样禁止越出应用目录且必须存在），
    `process.argv` 改成 `[execPath, ...应用参数]`，然后 `await import(入口)`——之后就是应用自己的
    `whenReady` → `new BrowserWindow(...)`，与标准 Electron 完全一样。

@@ -12,7 +12,6 @@ import { join, resolve } from 'node:path'
 import { build as viteBuild } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { WINDOWS_ICON_NAME } from '@airship/contract'
 import { packApp } from './pack.mjs'
 import { bundleNodeEntries, cspPlugin, nodeEntryPoints, readJson, writeDistApp } from './app-project.mjs'
 
@@ -39,14 +38,6 @@ export async function buildApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
       return { ...packed, builtDir: staged }
     }
     return packApp({ appDir: source, outRoot })
-  }
-
-  const icon = join(source, WINDOWS_ICON_NAME)
-  if (!existsSync(icon)) {
-    throw new Error(
-      `no ${WINDOWS_ICON_NAME} at ${source}: the taskbar and shortcut icon is read from disk as a real .ico. ` +
-        `Put a multi-size (16~256) icon.ico into the app directory before building`
-    )
   }
 
   const built = join(source, 'dist')

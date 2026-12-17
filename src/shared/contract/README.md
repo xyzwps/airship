@@ -25,5 +25,5 @@ app directory plus `airship.json`:
 - `name` is `productName` (fallback `name`), `version` is `version`.
 - `platforms` is optional (omitted = every platform); it is the only airship-specific
   input and comes from an optional `airship.json` in the app directory.
-- `icon.ico` at the app directory root is the shell icon (taskbar + shortcut, read from
-  disk as-is; the packer only moves it).
+- `icon.ico` at the app directory root is optional: when present it is the shell icon
+  (taskbar + shortcut, read from disk as-is; the packer only moves it).
