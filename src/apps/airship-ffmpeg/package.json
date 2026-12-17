@@ -1,0 +1,22 @@
+{
+  "name": "airship-ffmpeg",
+  "productName": "Airship FFmpeg",
+  "version": "0.3.0",
+  "private": true,
+  "description": "FFmpeg: video subtitle and transcoding orchestration",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "airship dev",
+    "build": "airship build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@airship/app-kit": "workspace:*",
+    "@airship/cli": "workspace:*",
+    "@airship/components": "workspace:*",
+    "@airship/textdecode": "workspace:*",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "airship-svg-editor",
+  "productName": "Airship SVG Editor",
+  "version": "0.3.0",
+  "private": true,
+  "description": "SVG Editor: an SVG editing workbench",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "airship dev",
+    "build": "airship build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@airship/app-kit": "workspace:*",
+    "@airship/cli": "workspace:*",
+    "@types/opentype.js": "catalog:",
+    "electron": "catalog:",
+    "opentype.js": "catalog:",
+    "paper": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

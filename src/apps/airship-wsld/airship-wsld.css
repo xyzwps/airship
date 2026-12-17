@@ -1,0 +1,706 @@
+/* wsld — pages: Containers (list left + detail/logs right), Images (a column of images + pull).
+   Colors and radii reuse the host's CSS variables and shared classes; this file only adds layout.
+   The one exception is the three tones of the container status dots. */
+
+.wsld {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 10px;
+  padding: 10px 14px 12px;
+}
+
+/* Tab strip at the top of the page body. */
+.wsld__nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Plain text items with a light fill for the selected one; the two data-slot hooks exposed by the
+   library re-skin its default pill/white-card shape, colors through the shared CSS variables. */
+.wsld__nav [data-slot='tabs-list'] {
+  height: auto;
+  gap: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.wsld__nav [data-slot='tabs-trigger'] {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 0;
+  color: var(--fg-dim);
+  box-shadow: none;
+}
+
+.wsld__nav [data-slot='tabs-trigger']:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
+.wsld__nav [data-slot='tabs-trigger'][data-state='active'] {
+  color: var(--fg);
+  background: var(--bg-active);
+  box-shadow: none;
+}
+
+.wsld__pages,
+.wsld__pages > div {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.wsld__page {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+  min-height: 0;
+}
+
+.wsld__toolbar,
+.wsld__logbar {
+  flex: none;
+}
+
+.wsld__search {
+  /* The only stretching thing on the toolbar: it gets all the leftover width */
+  flex: 1;
+  min-width: 0;
+}
+
+/* Label sits left of the control on the same line */
+.wsld__field {
+  color: var(--fg-dim);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.wsld__refreshed {
+  font-variant-numeric: tabular-nums;
+}
+
+.wsld__bar {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  flex: none;
+  user-select: text;
+}
+
+.wsld__bar--error {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+
+.wsld__bar--ok {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+}
+
+/* ---------- Containers page: list left, detail right ---------- */
+
+.wsld__split {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.wsld__list {
+  width: 330px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  /* The hairline down the right edge is what makes 330px read as a column: without it the action
+     key at the end of a row floats over the empty detail pane. */
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
+}
+
+.wsld__empty {
+  padding: 14px 10px;
+}
+
+.wsld__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: default;
+  min-width: 0;
+}
+
+.wsld__row:hover {
+  background: var(--bg-hover);
+}
+
+.wsld__row--on {
+  background: var(--bg-active);
+  border-color: var(--border-strong);
+}
+
+/* Status dots: three tones recognizable at a glance; the host's --ok / --danger are too grey, so a vivid set is pinned here.
+   silver still reads on the dark background, and both themes share the same set. */
+.wsld__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: silver;
+  flex: none;
+}
+
+.wsld__dot--running {
+  background: #22c55e;
+}
+
+.wsld__dot--error {
+  background: #ef4444;
+}
+
+.wsld__row-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
+.wsld__row-ports {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wsld__row-action {
+  flex: none;
+}
+
+.wsld__detail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow-y: auto;
+}
+
+.wsld__detail-head {
+  flex: none;
+}
+
+.wsld__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wsld__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-active);
+  color: var(--fg-dim);
+  font-size: 11.5px;
+}
+
+.wsld__badge--on {
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+  color: var(--ok);
+}
+
+.wsld__tabs {
+  gap: 2px;
+  flex: none;
+}
+
+.wsld__pane {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.wsld__pane .card {
+  padding: 11px 14px;
+}
+
+/* Fields: one grid per field group; labels share one column width (not hardcoded — it follows the longest label in the group) */
+.wsld__fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: baseline;
+}
+
+.wsld__fields dt {
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+
+.wsld__fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.wsld__labels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wsld__label-key {
+  color: var(--fg-dim);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.wsld__label-value {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* ---------- logs ---------- */
+
+.wsld__logs-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.wsld__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--fg-dim);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.wsld__logs {
+  flex: 1;
+  min-height: 180px;
+  max-height: 46vh;
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  overflow: auto;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.wsld__logfoot {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  flex: none;
+}
+
+.wsld__notice {
+  font-size: 12.5px;
+  color: var(--fg-dim);
+  user-select: text;
+}
+
+/* ---------- Images page ---------- */
+
+.wsld__images {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wsld__image {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+}
+
+.wsld__image:hover {
+  background: var(--bg-hover);
+}
+
+.wsld__image-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 460px;
+}
+
+.wsld__image-size,
+.wsld__image-usage {
+  flex: none;
+}
+
+.wsld__image-sub {
+  font-size: 11.5px;
+  color: var(--fg-faint);
+  overflow-wrap: anywhere;
+}
+
+/* Status bar at the foot of a page: the counts and the last read, with the read itself at the end */
+.wsld__status {
+  flex: none;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+/* ---------- Pull dialog: one modal over the Images page holding the box and, while it runs, the
+   second-by-second timer and the output; "in progress" has nothing else truly moving ---------- */
+
+/* The overlay, the fixed centering and the reset come from the shared dialog parts; these lines are
+   the panel's own measure, kept above the utility layer so it stays as wide as it always was. */
+.wsld__modal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(calc(100vw - 32px), 620px);
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  padding: 14px 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+}
+
+.wsld__card-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The busy sentence and its spinner stay on one line; the action sits at the right end */
+.wsld__pull-foot .hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wsld__card-line {
+  flex: none;
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.wsld__card-log {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.wsld__card-log p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- wslc run page: form on the left, generated command / output / history on the right ---------- */
+
+.wsld__run-cols {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.wsld__run-form {
+  flex: 5;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-right: 2px;
+}
+
+.wsld__run-side {
+  flex: 4;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wsld__run-h {
+  margin: 0 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* One field per row: the name takes the section's left column, so every control starts at the same
+   edge and the option it writes gets a faint line of its own under the control. */
+.wsld__run-sec {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 7px 12px;
+  align-items: start;
+}
+
+/* The two dense sections fit two fields per row; each half keeps its own name column. */
+.wsld__run-sec--2 {
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  column-gap: 22px;
+}
+
+.wsld__run-sec > .wsld__run-h,
+.wsld__run-sec > .wsld__run-area,
+.wsld__run-sec > .wsld__run-rowblock,
+.wsld__run-sec > .wsld__run-adds {
+  grid-column: 1 / -1;
+}
+
+/* The line that grows a list: buttons keep their own width and sit together on one line */
+.wsld__run-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The name is one control-line tall (h-9 = 36px), so its words sit centred against whatever it labels. */
+.wsld__fld-name {
+  color: var(--fg-dim);
+  font-size: 12.5px;
+  line-height: 36px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wsld__fld-ctl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* A tick box carries its option on the same line: the band is one control tall, so it still
+   centres against the name in the left column. */
+.wsld__fld-ctl--row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.wsld__fld-flag {
+  color: var(--fg-faint);
+  font-size: 11px;
+  line-height: 1.3;
+  padding-left: 1px;
+}
+
+/* One cell inside a row: the same two parts, boxed so neighbours can share the line. */
+.wsld__cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1 1 165px;
+  min-width: 0;
+}
+
+.wsld__cell .wsld__fld-ctl {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One row of a list: its cells on top, then the option the whole row writes and its remove key
+   underneath — the content is what gets read, the bookkeeping sits at the foot. */
+.wsld__run-rowblock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+
+.wsld__row-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.wsld__row-cells {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 14px;
+}
+
+.wsld__row-sep {
+  color: var(--fg-faint);
+  font-size: 13px;
+  line-height: 36px;
+}
+
+.wsld__run-area {
+  resize: vertical;
+}
+
+/* The generated command: the line itself, a hairline, then the actions — secondary left, run right. */
+.wsld__run-cmd {
+  padding: 12px 14px 14px;
+  gap: 10px;
+  flex: none;
+}
+
+.wsld__run-cmd-head {
+  padding: 0;
+}
+
+.wsld__run-cmd-body {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wsld__run-text {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 54px;
+  max-height: 110px;
+  overflow: auto;
+}
+
+.wsld__run-rule {
+  margin: 2px 0;
+}
+
+.wsld__run-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.wsld__run-btns .spacer {
+  flex: 1;
+  min-width: 4px;
+}
+
+.wsld__run-issues {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font-size: 12.5px;
+  flex: none;
+  user-select: text;
+}
+
+.wsld__run-issues-head {
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.wsld__run-issue {
+  padding-left: 10px;
+}
+
+.wsld__run-out {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The output box eats the leftover height of the right column and stays pinned to the newest line */
+.wsld__run-pre {
+  flex: 1;
+  min-height: 120px;
+  max-height: none;
+}
+
+.wsld__run-history {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: none;
+}
+
+.wsld__run-hlist {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.wsld__run-hrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.wsld__run-hrow:hover {
+  background: var(--bg-hover);
+}
+
+.wsld__run-htime {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.wsld__run-hcmd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.wsld__missing {
+  max-width: 520px;
+  text-align: center;
+  line-height: 1.7;
+}
+
+/* The pane not in view takes no space: author styles would override hidden's default display, so restore it here */
+[hidden] {
+  display: none !important;
+}

@@ -1,27 +1,19 @@
 {
   "name": "airship",
-  "version": "0.4.0",
+  "version": "0.5.0-rc1",
   "private": true,
-  "description": "飞船 —— airship runtime 与 vcp、墨读、打勾勾等自用应用",
+  "description": "飞船 —— Airship Runtime 与构建工具：把标准 Electron 应用装进共享运行时",
   "author": "xyzwps",
   "license": "MIT",
   "devDependencies": {
-    "@resvg/resvg-js": "^2.6.2",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.2.1",
-    "jsdom": "^29.1.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "typescript": "^5.9.3",
-    "vite": "^8.3.5",
-    "vitest": "^4.1.12"
-  },
-  "workspaces": [
-    "src/shared/*",
-    "src/sdk",
-    "src/runtime",
-    "src/apps/*"
-  ]
+    "@airship/cli": "workspace:*",
+    "@airship/contract": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "fflate": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
 }

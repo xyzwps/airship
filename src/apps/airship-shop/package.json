@@ -1,0 +1,23 @@
+{
+  "name": "airship-shop",
+  "productName": "Airship Shop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shop: browse, install and manage airship apps from the tap",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "airship dev",
+    "build": "airship build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@airship/app-kit": "workspace:*",
+    "@airship/cli": "workspace:*",
+    "@airship/components": "workspace:*",
+    "@airship/contract": "workspace:*",
+    "electron": "catalog:",
+    "fflate": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

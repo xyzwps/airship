@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Airship SVG Editor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      No CSP here: that one is injected at build time by @airship/sdk (src/sdk/csp.ts is the single
+      source of truth).
+      If every app copies its own permission string, the sixth version quietly loses a worker-src.
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Must stay relative: in dev this document lives under /apps/airship-svg-editor/, after packaging under airship://airship-svg-editor/ -->
+
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

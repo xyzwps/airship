@@ -1,0 +1,223 @@
+/* Dago: layout only; colors come from the host's shared theme variables. */
+
+.dagogo {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.dagogo__bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.dagogo__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.dagogo__inner {
+  position: relative;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 26px 26px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dagogo__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.dagogo__date {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dagogo__enc {
+  margin-top: 4px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--fg-dim);
+  font-size: 13px;
+  text-align: left;
+  cursor: default;
+}
+
+.dagogo__enc:hover {
+  color: var(--fg);
+  text-decoration: underline dotted;
+}
+
+.dagogo__enc-input {
+  width: 240px;
+}
+
+.dagogo__count {
+  font-size: 12.5px;
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.dagogo__panel {
+  padding: 15px 17px; /* the Card part only pads vertically; the old host card padded both ways */
+  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  border-color: var(--border);
+}
+
+.dagogo__notice {
+  padding: 7px 11px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
+  font-size: 12.5px;
+}
+
+.dagogo__notice--bad {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.dagogo__add-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-elev);
+  border-color: var(--border);
+  color: var(--fg);
+  padding: 9px 12px;
+}
+
+.dagogo__empty {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--fg-faint);
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+}
+
+.dagogo__lists {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dagogo__section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.dagogo__section-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--fg-dim);
+}
+
+.dagogo__rule {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.dagogo__section-count {
+  font-size: 11.5px;
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.dagogo__card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
+  overflow: hidden;
+}
+
+.dagogo__row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+}
+
+.dagogo__row--divided {
+  border-top: 1px solid var(--border);
+}
+
+.dagogo__row:hover {
+  background: var(--bg-hover);
+}
+
+/* The shared Checkbox (Radix): the unlayered rules here beat the
+   Tailwind utilities the part carries, state comes from data-state, not a second class. */
+.dagogo__check {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-on-accent);
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+
+.dagogo__check[data-state='checked'] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.dagogo__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.dagogo__title {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dagogo__title--done {
+  color: var(--fg-dim);
+  text-decoration: line-through;
+}
+
+.dagogo__meta {
+  font-size: 11.5px;
+  color: var(--fg-faint);
+}
+
+.dagogo__actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.dagogo__row:hover .dagogo__actions,
+.dagogo__actions:focus-within {
+  opacity: 1;
+}
+
+.dagogo__del:hover {
+  color: var(--danger);
+}

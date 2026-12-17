@@ -1,24 +1,26 @@
 /**
- * 中文文本解码——一个按外部依赖规则管理的共享包。
+ * Chinese text decoding — a shared package managed under the external-dependency rules.
  *
- * 为什么在共享层：墨读解 TXT 正文要用，vcp 解 srt/ass 字幕也要用，
- * 两个消费者、同一套坑（GBK、UTF-16 BOM）。放在任何一个应用里都会逼另一个复制一份。
+ * Why it lives in the shared layer: the reader needs it for TXT bodies and vcp needs
+ * it for srt/ass subtitles — two consumers, the same set of pitfalls (GBK, UTF-16 BOM).
+ * Hosting it inside either app would force the other to copy it.
  *
- * 顺序：BOM → UTF-8 严格 → GBK → UTF-8 容错。
- * BOM 必须先判：UTF-16 的中文字节常常能被 UTF-8 严格解"成功"，
- * 于是吐出一串乱码还轮不到 UTF-16——把 UTF-16 排在最后兜底是错的。
+ * Order: BOM → strict UTF-8 → GBK → lenient UTF-8.
+ * BOM must be checked first: UTF-16 Chinese bytes often "succeed" under strict UTF-8,
+ * so a run of mojibake is returned before UTF-16 ever gets a turn — leaving UTF-16 as
+ * the last fallback is wrong.
  */
 
 export const TEXTDECODE_API_VERSION = 1
 
-/** 解一段可能是 GBK / UTF-8 / UTF-16 的中文文本 */
+/** Decode a chunk of text that may be GBK / UTF-8 / UTF-16 Chinese. */
 export function decodeText(bytes: Uint8Array): string {
   // UTF-16LE BOM
   if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
     try {
       return new TextDecoder('utf-16le').decode(bytes.subarray(2))
     } catch {
-      /* 内核不支持就往下走 */
+      /* kernel without utf-16le support: fall through */
     }
   }
   // UTF-16BE BOM
@@ -26,10 +28,10 @@ export function decodeText(bytes: Uint8Array): string {
     try {
       return new TextDecoder('utf-16be').decode(bytes.subarray(2))
     } catch {
-      /* 同上 */
+      /* same as above */
     }
   }
-  // UTF-8 BOM：要剥掉，否则正文开头带一个不可见字符
+  // UTF-8 BOM: strip it, otherwise the body starts with an invisible character
   const body =
     bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
       ? bytes.subarray(3)
@@ -43,7 +45,7 @@ export function decodeText(bytes: Uint8Array): string {
     const gbk = new TextDecoder('gbk').decode(body)
     if (!bad.test(gbk)) return gbk
   } catch {
-    /* 该内核不支持 gbk */
+    /* this kernel does not support gbk */
   }
   return utf8
 }

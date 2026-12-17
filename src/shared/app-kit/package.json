@@ -1,0 +1,22 @@
+{
+  "name": "@airship/app-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared app-side plumbing for airship apps: renderer host, system theme/language, IPC bridge, settings, dialogs and backend process",
+  "type": "module",
+  "exports": {
+    ".": "./index.tsx",
+    "./shell": "./shell.tsx",
+    "./main": "./main.ts",
+    "./preload": "./preload.ts",
+    "./styles.css": "./styles.css",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@airship/components": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

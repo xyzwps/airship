@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Airship · 一个 Electron app runtime</title>
-    <meta name="description" content="Airship 是一个 Electron app runtime：运行时装一次，应用是各自独立安装的包。" />
+    <title>Airship · an Electron app runtime</title>
+    <meta name="description" content="Airship installs the Electron runtime once and installs any standard Electron app as a small per-user app." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
   <body>
-    <a class="skip" href="#main">跳到正文</a>
+    <a class="skip" href="#main">Skip to content</a>
 
     <header class="site-header">
       <div class="wrap bar">
@@ -21,67 +21,211 @@
             <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
             <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
           </svg>
-          <span class="zh">Airship</span>
+          <span>Airship</span>
         </a>
-        <nav class="site-nav" aria-label="主导航">
-          <a href="./index.html" aria-current="page">首页</a>
-          <a href="./docs.html">文档</a>
-          <a href="./apps.html">预置应用</a>
-          <a href="./develop.html">开发教程</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="./index.html" aria-current="page">Home</a>
+          <a href="./develop.html">Tutorial</a>
+          <a class="lang" href="./zh/index.html" hreflang="zh-CN" lang="zh-CN">中文</a>
         </nav>
-        <button class="theme-btn" id="theme-toggle" type="button">◐</button>
       </div>
     </header>
 
     <main id="main">
-      <div class="wrap">
-        <section class="hero" style="border: 0">
-          <span class="eyebrow">Electron app runtime · Windows · MIT</span>
-          <h1>Airship 是一个 Electron app runtime</h1>
-          <p class="lede">
-            自己写的小工具，每一个都得重搭一套 Electron 壳：窗口、标题栏、主题、留白、能力授权、打包安装。
-            Airship 把这一层沉进一个装一次大家共用的 runtime——应用只剩清单、一个组件、一张图标，
-            八个预置应用和外面写的应用跑的是同一份 runtime。
+      <section class="hero">
+        <div class="wrap">
+          <span class="badge reveal"><span class="dot" aria-hidden="true"></span>Electron runtime · 0.5</span>
+          <h1 class="reveal" style="--d: .06s">Install Electron once.<br /><span class="grad">Ship apps as tiny installers.</span></h1>
+          <p class="lede reveal" style="--d: .12s">
+            Every Electron app carries its own copy of Chromium, Node.js and V8 — a hundred megabytes of runtime repeated
+            by every little tool. Airship moves that shared layer into a runtime installed once. Your app keeps only its
+            own code and dependencies — still a standard Electron app, with no SDK to import.
           </p>
-          <pre class="entry-code"><code><span class="c">// src/apps/life/main.tsx —— 一个应用入口脚本的全文</span>
-import { createAirshipApp } from <span class="k">'@airship/sdk'</span>
-import { app } from <span class="k">'./app'</span>
-import LifeApp from <span class="k">'./LifeApp'</span>
+          <div class="cta reveal" style="--d: .18s">
+            <a class="btn primary" href="./develop.html">Build your first app →</a>
+            <a class="btn ghost" href="#how">See how it works</a>
+          </div>
+          <p class="platform-note reveal" style="--d: .24s">Windows today — Linux and macOS support is in development.</p>
+        </div>
+      </section>
 
-createAirshipApp({ meta: app, component: LifeApp, icon: <span class="k">'./icon.svg'</span> })</code></pre>
-          <div class="installs">
-            <div><span class="lab">runtime</span><code>just build-runtime</code><i>→</i><code>airship-runtime-Setup-&lt;版本&gt;-x64.exe</code><em>每机一份，装进 Program Files</em></div>
-            <div><span class="lab">一个应用</span><code>just app-installer &lt;id&gt;</code><i>→</i><code>&lt;id&gt;-Setup-&lt;版本&gt;.exe</code><em>每用户，装完双击快捷方式直接开窗口</em></div>
+      <section class="band" id="how">
+        <div class="wrap">
+          <div class="sec-head reveal">
+            <span class="eyebrow">How it works</span>
+            <h2 class="sec">One Chromium, shared by every app</h2>
+            <p class="sec-lead">
+              An Electron app is your code (and its dependencies) plus a full copy of Electron itself: Chromium, Node.js,
+              V8 and Electron's own APIs. Airship moves that shared layer into one runtime installed once per user, and
+              leaves each app with just its code.
+            </p>
           </div>
-          <div class="cards entries">
-            <a class="card i1" href="./docs.html">
-              <div class="tag">文档</div>
-              <h3>架构与开发方式</h3>
-              <p>为什么这么分层、七条不许破的不变量、能力与边界那张图；以及怎样从范本造出自己的一个应用。</p>
-              <span class="more">读文档 →</span>
-            </a>
-            <a class="card i2" href="./apps.html">
-              <div class="tag">预置应用</div>
-              <h3>八个跑在这上面的应用</h3>
-              <p>墨读 · PDF · 打勾勾 · 生命游戏 · vcp · wsld · Albedo · S3，附各自的窗口实拍与能力声明。</p>
-              <span class="more">看应用 →</span>
-            </a>
-            <a class="card i3" href="./develop.html">
-              <div class="tag">开发教程</div>
-              <h3>手把手做一个应用</h3>
-              <p>从范本造出 hello，一路走到窗口、契约、用例、<code>&lt;id&gt;.airship</code> 包与安装器；命令与报错原文都是本机实走出来的。</p>
-              <span class="more">跟着走 →</span>
-            </a>
+
+          <div class="compare reveal" style="--d: .08s">
+            <div class="panel bad">
+              <div class="panel-head">
+                <span class="kicker">Without Airship</span>
+                <b>Every app ships its own runtime</b>
+              </div>
+              <div class="towers">
+                <div class="tower">
+                  <span class="tower-name">app 1</span>
+                  <span class="blk code">your code</span>
+                  <span class="blk engine"><b>Electron</b><small>Chromium · Node.js · V8</small></span>
+                </div>
+                <div class="tower">
+                  <span class="tower-name">app 2</span>
+                  <span class="blk code">your code</span>
+                  <span class="blk engine"><b>Electron</b><small>Chromium · Node.js · V8</small></span>
+                </div>
+                <div class="tower">
+                  <span class="tower-name">app 3</span>
+                  <span class="blk code">your code</span>
+                  <span class="blk engine"><b>Electron</b><small>Chromium · Node.js · V8</small></span>
+                </div>
+              </div>
+              <p class="panel-foot">Three apps = three copies of Electron.</p>
+            </div>
+
+            <div class="compare-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
+            </div>
+
+            <div class="panel good">
+              <div class="panel-head">
+                <span class="kicker">With Airship</span>
+                <b>One runtime, three tiny apps</b>
+              </div>
+              <div class="tiny-apps">
+                <div class="tiny-app">
+                  <span class="blk code">app 1 code</span>
+                  <small>~200 KB</small>
+                </div>
+                <div class="tiny-app">
+                  <span class="blk code">app 2 code</span>
+                  <small>~200 KB</small>
+                </div>
+                <div class="tiny-app">
+                  <span class="blk code">app 3 code</span>
+                  <small>~200 KB</small>
+                </div>
+              </div>
+              <div class="shared-runtime">
+                <span class="runtime-label">Airship Runtime · installed once</span>
+                <span class="blk engine wide"><b>Electron</b><small>Chromium · Node.js · V8 · Electron APIs</small></span>
+              </div>
+              <p class="panel-foot">Three apps = one runtime + three small apps.</p>
+            </div>
           </div>
-        </section>
-      </div>
+
+          <p class="how-note reveal" style="--d: .12s">
+            The first app pays for the runtime; every app after it is a rounding error: measured on the eight apps in
+            this repo, the runtime installer is 116 MB and each app installer is 148–624 KB.
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="pack">
+        <div class="wrap">
+          <div class="sec-head reveal">
+            <span class="eyebrow">Build as-is</span>
+            <h2 class="sec">Your Electron app, built as-is</h2>
+            <p class="sec-lead">
+              An Airship app is a standard Electron app. Write it with electron-vite, Electron Forge, or plain
+              <code>main.js</code> — your main process, preload, renderer, window and build stay yours. If
+              <code>electron &lt;dir&gt;</code> launches it, Airship can build and install it. There is no SDK to import and no preload
+              bridge to adopt.
+            </p>
+          </div>
+
+          <div class="term reveal" style="--d: .08s">
+            <div class="term-bar">
+              <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="term-title">my-todo — terminal</span>
+            </div>
+            <pre><code><span class="c"># in your Electron app directory — the one `electron .` launches</span>
+npx @airship/cli build
+<span class="c"># → dist-apps/my-todo/</span>
+
+npx @airship/cli installer dist-apps/my-todo
+<span class="c"># → release/apps/my-todo-Setup-0.1.0.exe</span></code></pre>
+          </div>
+
+          <div class="cards">
+            <div class="card reveal" style="--d: .05s">
+              <div class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z" /><path d="M3 7.5 12 12l9-4.5" /><path d="M12 12v9" /></svg>
+              </div>
+              <div class="tag">App directory</div>
+              <h3>No archive layer</h3>
+              <p><code>dist-apps/&lt;id&gt;/</code> is your runnable app directory copied as-is, with a small <code>airship.json</code> manifest the builder projects from your <code>package.json</code>.</p>
+            </div>
+            <div class="card reveal" style="--d: .1s">
+              <div class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" /><path d="M7 6.5h.01M10 6.5h.01" /></svg>
+              </div>
+              <div class="tag">Window</div>
+              <h3>Still your Electron</h3>
+              <p>The app runs its own main process, preload and renderer. The runtime injects no DOM, no theme and no menus.</p>
+            </div>
+            <div class="card reveal" style="--d: .15s">
+              <div class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+              </div>
+              <div class="tag">Identity</div>
+              <h3>Per-app data and icon</h3>
+              <p>The runtime points <code>userData</code> at <code>~\.airship\data\&lt;id&gt;</code> and gives the window its own taskbar icon and identity.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="start">
+        <div class="wrap">
+          <div class="cta-panel reveal">
+            <h2>Build your first app</h2>
+            <p>Start from a minimal standard Electron app: write your own code, hand it to <code>airship build</code> and <code>airship installer</code>, and leave the rest to the shared runtime.</p>
+            <div class="cta">
+              <a class="btn primary" href="./develop.html">Read the tutorial →</a>
+              <a class="btn ghost" href="#how">Back to how it works</a>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
-      <div class="wrap cols">
-        <span>Airship · MIT 许可</span>
-        <span>仓库内真源：<code>docs/architecture.md</code>、<code>docs/specs/index.md</code>、<code>src/apps/&lt;id&gt;/app.ts</code></span>
-        <span><a href="./docs.html">文档</a> · <a href="./apps.html">预置应用</a> · <a href="./develop.html">开发教程</a></span>
+      <div class="wrap">
+        <div class="foot-grid">
+          <div class="foot-brand">
+            <a class="brand" href="./index.html">
+              <svg class="mark" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="0" y="0" width="16" height="16" rx="4.2" fill="#e2e1f1" />
+                <rect x="3.4" y="3" width="4.6" height="4.6" rx="1.3" fill="#f86e51" />
+                <rect x="8.9" y="3" width="4.6" height="4.6" rx="1.3" fill="#80b6a8" />
+                <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
+                <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
+              </svg>
+              <span>Airship</span>
+            </a>
+            <p>Installs the Electron runtime once and installs any standard Electron app as a small per-user app.</p>
+          </div>
+          <div class="foot-cols">
+            <div class="foot-col">
+              <h4>Pages</h4>
+              <a href="./index.html">Home</a>
+              <a href="./develop.html">Tutorial</a>
+            </div>
+            <div class="foot-col">
+              <h4>Language</h4>
+              <a href="./zh/index.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+            </div>
+          </div>
+        </div>
+        <div class="foot-bottom">
+          <span>Airship · MIT licensed</span>
+          <span>Electron runtime · Windows preview</span>
+        </div>
       </div>
     </footer>
 
