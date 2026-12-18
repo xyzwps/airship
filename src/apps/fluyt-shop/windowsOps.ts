@@ -5,9 +5,9 @@ import { join } from 'node:path'
 
 /**
  * Windows shell integration for shop-managed installs: desktop + Start Menu shortcuts and
- * the per-user uninstall registry entry, mirroring what the CLI's NSIS app installer leaves
- * behind. All PowerShell is fed a JSON spec file (no string interpolation), so display names
- * and paths survive quoting and non-ASCII text.
+ * the per-user uninstall registry entry for installed apps (the runtime installer writes
+ * only Fluyt Shop's own shortcuts). All PowerShell is fed a JSON spec file (no string
+ * interpolation), so display names and paths survive quoting and non-ASCII text.
  */
 
 const POWERSHELL = 'powershell.exe'

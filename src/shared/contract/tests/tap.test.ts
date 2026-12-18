@@ -51,25 +51,48 @@ describe('tapAppsProblems', () => {
 })
 
 describe('tapRuntimeProblems', () => {
-  it('accepts a valid runtime entry', () => {
+  it('accepts a valid runtime entry with per-platform assets', () => {
     expect(
       tapRuntimeProblems({
         version: '0.5.0',
-        url: 'https://github.com/xyzwps/fluyt/releases/download/runtime-v0.5.0/fluyt-runtime-Setup-0.5.0-x64.exe',
-        sha256: sha('b'),
-        size: 99
+        assets: {
+          windows: {
+            url: 'https://github.com/xyzwps/fluyt/releases/download/runtime-v0.5.0/fluyt-runtime-Setup-0.5.0-x64.exe',
+            sha256: sha('b'),
+            size: 99
+          },
+          linux: {
+            url: 'https://github.com/xyzwps/fluyt/releases/download/runtime-v0.5.0/fluyt-runtime_0.5.0_amd64.deb',
+            sha256: sha('c'),
+            size: 77
+          }
+        }
       })
     ).toEqual([])
   })
 
   it('rejects a non-object and bad fields', () => {
     expect(tapRuntimeProblems([]).join('\n')).toContain('must be a JSON object')
-    const problems = tapRuntimeProblems({ version: '', url: 'nope', sha256: 'A'.repeat(64), size: -1, platform: 'windows' }).join('\n')
+    const problems = tapRuntimeProblems({
+      version: '',
+      url: 'nope',
+      assets: {
+        windows: { url: 'nope', sha256: 'A'.repeat(64), size: -1, extra: 1 },
+        solaris: { url: 'https://x/y', sha256: sha('d'), size: 1 }
+      }
+    }).join('\n')
     expect(problems).toContain('unknown entry field')
     expect(problems).toContain('no version')
-    expect(problems).toContain('url')
-    expect(problems).toContain('sha256')
-    expect(problems).toContain('size')
+    expect(problems).toContain('unknown platform')
+    expect(problems).toContain('assets.windows: unknown field')
+    expect(problems).toContain('assets.windows: url')
+    expect(problems).toContain('assets.windows: sha256')
+    expect(problems).toContain('assets.windows: size')
+  })
+
+  it('rejects entries without any platform asset', () => {
+    const problems = tapRuntimeProblems({ version: '0.5.0', assets: {} }).join('\n')
+    expect(problems).toContain('at least one platform asset')
   })
 })
 

@@ -16,6 +16,9 @@ export const SCHEMA_VERSION = 1
 /** Optional multi-size Windows shell icon at the app directory root (taskbar / shortcut) */
 export const WINDOWS_ICON_NAME = 'icon.ico'
 
+/** Optional Linux desktop icon at the app directory root (512x512 PNG general practice) */
+export const LINUX_ICON_NAME = 'icon.png'
+
 /** The one and only shape of an app id; it is the app's package.json name */
 export const APP_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 

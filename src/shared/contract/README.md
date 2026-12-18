@@ -25,8 +25,9 @@ An fluyt app is a standard Electron app (no SDK): the runnable app directory plu
 - `name` is `productName` (fallback `name`), `version` is `version`.
 - `platforms` is optional (omitted = every platform); it is the only fluyt-specific
   input and comes from an optional `fluyt.json` in the app directory.
-- `icon.ico` at the app directory root is optional: when present it is the shell icon
-  (taskbar + shortcut, read from disk as-is; the builder only moves it).
+- `icon.ico` at the app directory root is optional: when present it is the Windows shell icon
+  (taskbar + shortcut, read from disk as-is; the builder only moves it). `icon.png` is the
+  optional Linux desktop icon counterpart.
 
 ## The tap (software source)
 
@@ -56,11 +57,25 @@ writes it. Two files plus an icon folder:
 ```json
 {
   "version": "0.5.0",
-  "url": "https://github.com/xyzwps/fluyt/releases/download/runtime-v0.5.0/fluyt-runtime-Setup-0.5.0-x64.exe",
-  "sha256": "<64 lowercase hex>",
-  "size": 12345678
+  "assets": {
+    "windows": {
+      "url": "https://github.com/xyzwps/fluyt/releases/download/runtime-v0.5.0/fluyt-runtime-Setup-0.5.0-x64.exe",
+      "sha256": "<64 lowercase hex>",
+      "size": 12345678
+    },
+    "linux": {
+      "url": "https://github.com/xyzwps/fluyt/releases/download/runtime-v0.5.0/fluyt-runtime_0.5.0_amd64.deb",
+      "sha256": "<64 lowercase hex>",
+      "size": 12345678
+    }
+  }
 }
 ```
 
+`assets` is keyed by platform (`windows` / `macos` / `linux`); at least one platform asset is
+required, and a platform without an asset is simply not served there. `runtimeAssetFor(entry,
+platform)` returns that platform's asset or `null`.
+
 `tapAppsProblems`, `tapRuntimeProblems`, `tapEntryMatchProblems` (downloaded app manifest
-vs its entry) and `compareVersions` are the shared judgement for publisher and shop.
+vs its entry), `runtimeAssetFor` and `compareVersions` are the shared judgement for publisher
+and shop.

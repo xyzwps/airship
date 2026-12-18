@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { platformIdOf, platformIssue } from '@fluyt/contract'
-import { readAppManifest, resolveMainEntry, syncTaskbarIcon } from './app'
+import { readAppManifest, resolveMainEntry, syncLinuxIcon, syncTaskbarIcon } from './app'
 import { appDataDir } from './paths'
 import { recordRuntimeVersion } from './runtimeInfo'
 import { applyTaskbarIdentity } from './taskbar'
@@ -24,11 +24,13 @@ import { applyTaskbarIdentity } from './taskbar'
  * window chrome. One app per launch, one process tree per app.
  */
 
+const RUNTIME_NAME = process.platform === 'win32' ? 'Fluyt Runtime.exe' : 'fluyt-runtime'
+
 const USAGE = `Fluyt Runtime: run one fluyt app
 
-  Fluyt Runtime.exe <app-dir>
+  ${RUNTIME_NAME} <app-dir>
 
-Install the runtime once; each app is installed by its own installer and opened by its shortcut.`
+Install the runtime once; each app is installed by Fluyt Shop and opened by its launcher.`
 
 function parseArgv(
   argv: readonly string[],
@@ -121,6 +123,7 @@ async function boot(): Promise<void> {
   app.setPath('userData', dataDir)
 
   const iconPath = syncTaskbarIcon(appDir, manifest)
+  if (process.platform === 'linux') syncLinuxIcon(appDir, manifest)
 
   const appPkgFile = join(appDir, 'package.json')
   if (!existsSync(appPkgFile)) {
@@ -137,6 +140,10 @@ async function boot(): Promise<void> {
   // present standard app argv: [execPath, ...args that were meant for the app]
   process.argv = [process.argv[0] as string, ...appArgs]
   if (process.platform === 'win32') app.setAppUserModelId(`dev.xyzwp.fluyt.${manifest.id}`)
+  if (process.platform === 'linux') {
+    const setDesktopName = (app as unknown as { setDesktopName?: (name: string) => void }).setDesktopName
+    if (typeof setDesktopName === 'function') setDesktopName.call(app, `fluyt-${manifest.id}.desktop`)
+  }
 
   app.on('browser-window-created', (_event, window) => {
     applyTaskbarIdentity(window, { id: manifest.id, name: manifest.name, appDir, iconPath, runtimeDir })

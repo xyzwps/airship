@@ -9,15 +9,14 @@
 #   just dev <app>        以开发模式跑应用（Vite dev server + Electron；app 是 src/apps/fluyt-<app>）
 #   just start <id>       用 runtime 跑构建好的包（最接近装好的 runtime）
 #   just shot [id]        用 runtime 的 --shot 截一帧（验"产物真能跑起来"）
-#   just build-runtime    打 runtime 安装包并自检
-#   just app-installer <id>  裹那一应用的每用户安装器
-#   just installers       全部应用的安装器
+#   just build-runtime    打 runtime 安装包并自检（Windows NSIS / Linux .deb；包里内嵌 Fluyt Shop 首次安装载荷）
 #   just release-payload  runtime 包 + 全部应用 → 安装包、release/zips 与 tap payload
 #   just merge-tap <dir>  把 release/tap-payload 合并进一个 tap 仓库检出
 #   just publish-missing  只把 npm 上还没有的版本推上去
 #   just check            提交前一轮（类型 + 单测）
 
-set shell := ["C:/Program Files/Git/bin/bash.exe", "-cu"]
+set shell := ["bash", "-cu"]
+set windows-shell := ["C:/Program Files/Git/bin/bash.exe", "-cu"]
 
 bin := "./node_modules/.bin"
 runtimeBin := "src/runtime/node_modules/.bin"
@@ -50,6 +49,10 @@ build-apps: clean-apps build-libs
 
 clean-apps:
     rm -rf dist-apps
+
+# 构建 Fluyt Shop：runtime 包会带上它，首次安装 runtime 时一并装进 apps/fluyt-shop
+build-shop: build-libs
+    node src/cli/bin/fluyt.mjs build src/apps/fluyt-shop --out dist-apps
 
 # 编译 runtime（只有 main 一个目标；runtime 没有自己的 preload / renderer）
 compile: build-libs
@@ -88,24 +91,25 @@ check: typecheck test
 clean-release:
     rm -rf release
 
-# 打 runtime 安装包并自检：清场 → 编译 → NSIS → 验包 + 写 .sha256
-build-runtime: clean-release compile
-    ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
-    ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ \
-    {{builder}} --projectDir src/runtime --win nsis
+# 打 runtime 包并自检：清场 → 构建 Shop 载荷 → 编译 → NSIS（Windows）或 unpacked + .deb（Linux）→ 验包 + 写 .sha256
+build-runtime: clean-release build-shop compile
+    case "$(uname -s)" in \
+      MINGW*|MSYS*|CYGWIN*) \
+        ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
+        ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ \
+        {{builder}} --projectDir src/runtime --win nsis ;; \
+      *) \
+        ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
+        ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ \
+        {{builder}} --projectDir src/runtime --linux dir && \
+        node code/make-deb.mjs ;; \
+    esac
     node code/verify-installer.mjs
 
-clean-app-installers:
-    node code/clean-installer.mjs apps
+clean: clean-apps clean-release
 
-# 全部应用的安装器（先构建，再清旧安装器，再逐个裹）
-installers: build-apps clean-app-installers
-    node code/make-app-installer.mjs
-
-clean: clean-apps clean-release clean-app-installers
-
-# 三样一起出：runtime 安装包 + 各应用的构建目录 + 各应用的安装器
-build: clean build-runtime installers
+# 出一份可发布的 runtime 安装包（Windows NSIS / Linux .deb，内嵌 Fluyt Shop 首次安装载荷）
+build: clean build-runtime
 
 verify-installer:
     node code/verify-installer.mjs
@@ -115,11 +119,6 @@ release-payload: build-runtime build-apps
     node code/make-release.mjs runtime-entry
     node code/make-release.mjs apps-payload
 
-# 把 release/tap-payload 合并进一个 tap 仓库检出（apps.json 数组按 id 合并，runtime.json 覆盖，icons 复制）
+# 把 release/tap-payload 合并进一个 tap 仓库检出（apps.json 数组按 id 合并，runtime.json 同版本合并平台资产，icons 复制）
 merge-tap dir:
     node code/make-release.mjs merge-tap --tap "{{dir}}" --payload release/tap-payload
-
-# 产一个应用的安装器：just app-installer fluyt-hello
-app-installer id: build-libs
-    node src/cli/bin/fluyt.mjs build src/apps/{{id}} --out dist-apps
-    node code/make-app-installer.mjs {{id}}

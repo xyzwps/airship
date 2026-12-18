@@ -40,9 +40,42 @@
 !macro customWelcomePage
   LangString FLUYT_WELCOME_TITLE 1033 "Install Fluyt Runtime"
   LangString FLUYT_WELCOME_TITLE 2052 "安装 Fluyt Runtime"
-  LangString FLUYT_WELCOME_TEXT 1033 "Fluyt Runtime is your per-user runtime: install once, every app you own shares it (no admin required).$\r$\n$\r$\nInstall directory (fixed, cannot be changed):$\r$\n$INSTDIR$\r$\n$\r$\nEach app is installed by its own installer into apps\<id> inside the same tree; double-clicking an app shortcut runs it with the Fluyt Runtime.exe installed here.$\r$\n$\r$\nClick Next to start the installation."
-  LangString FLUYT_WELCOME_TEXT 2052 "Fluyt Runtime 是你这台机器按用户共用的运行时：装一次，你名下的所有应用都共用它（不需要管理员）。$\r$\n$\r$\n安装目录（固定，不可更改）：$\r$\n$INSTDIR$\r$\n$\r$\n每个应用由它自己的安装器装进同一棵树里的 apps\<id>；双击应用快捷方式，就会用装在这里的 Fluyt Runtime.exe 运行它。$\r$\n$\r$\n点击「下一步」开始安装。"
+  LangString FLUYT_WELCOME_TEXT 1033 "Fluyt Runtime is your per-user runtime: install once, every app you own shares it (no admin required).$\r$\n$\r$\nInstall directory (fixed, cannot be changed):$\r$\n$INSTDIR$\r$\n$\r$\nFluyt Shop is installed with it into apps\fluyt-shop (an existing Shop is kept); open Fluyt Shop to browse and install other apps, and double-click any app shortcut to run it with the Fluyt Runtime.exe installed here.$\r$\n$\r$\nClick Next to start the installation."
+  LangString FLUYT_WELCOME_TEXT 2052 "Fluyt Runtime 是你这台机器按用户共用的运行时：装一次，你名下的所有应用都共用它（不需要管理员）。$\r$\n$\r$\n安装目录（固定，不可更改）：$\r$\n$INSTDIR$\r$\n$\r$\nFluyt Shop 会一并装进 apps\fluyt-shop（已有的 Shop 会保留）；打开 Fluyt Shop 可以浏览并安装其他应用，双击应用快捷方式就会用装在这里的 Fluyt Runtime.exe 运行它。$\r$\n$\r$\n点击「下一步」开始安装。"
   !define MUI_WELCOMEPAGE_TITLE "$(FLUYT_WELCOME_TITLE)"
   !define MUI_WELCOMEPAGE_TEXT "$(FLUYT_WELCOME_TEXT)"
   !insertmacro MUI_PAGE_WELCOME
+!macroend
+
+; First install of Fluyt Shop: the built Shop directory rides along in the runtime package
+; (win.extraFiles → $INSTDIR\fluyt-shop) and is moved into %USERPROFILE%\.fluyt\apps\fluyt-shop
+; when no Shop is installed yet. An existing Shop is kept (Shop updates itself) and the payload
+; is removed from the runtime directory so apps stay solely under apps\. Shop's shortcuts use
+; the same target and argument shape as shop-managed apps; only the runtime's own NSIS
+; shortcuts stay off (electron-builder.yml).
+!macro customInstall
+  CreateDirectory "$PROFILE\.fluyt\apps"
+  IfFileExists "$INSTDIR\fluyt-shop\fluyt.json" 0 fluyt_shop_cleanup
+  IfFileExists "$PROFILE\.fluyt\apps\fluyt-shop\fluyt.json" fluyt_shop_cleanup 0
+  RMDir /r "$PROFILE\.fluyt\apps\fluyt-shop"
+  Rename "$INSTDIR\fluyt-shop" "$PROFILE\.fluyt\apps\fluyt-shop"
+fluyt_shop_cleanup:
+  RMDir /r "$INSTDIR\fluyt-shop"
+
+  IfFileExists "$PROFILE\.fluyt\apps\fluyt-shop\fluyt.json" 0 fluyt_shop_shortcuts_done
+  IfFileExists "$PROFILE\.fluyt\apps\fluyt-shop\icon.ico" 0 fluyt_shop_noicon
+  CreateShortcut "$DESKTOP\Fluyt Shop.lnk" "$INSTDIR\Fluyt Runtime.exe" '"$PROFILE\.fluyt\apps\fluyt-shop"' "$PROFILE\.fluyt\apps\fluyt-shop\icon.ico"
+  CreateShortcut "$SMPROGRAMS\Fluyt Shop.lnk" "$INSTDIR\Fluyt Runtime.exe" '"$PROFILE\.fluyt\apps\fluyt-shop"' "$PROFILE\.fluyt\apps\fluyt-shop\icon.ico"
+  Goto fluyt_shop_shortcuts_done
+fluyt_shop_noicon:
+  CreateShortcut "$DESKTOP\Fluyt Shop.lnk" "$INSTDIR\Fluyt Runtime.exe" '"$PROFILE\.fluyt\apps\fluyt-shop"'
+  CreateShortcut "$SMPROGRAMS\Fluyt Shop.lnk" "$INSTDIR\Fluyt Runtime.exe" '"$PROFILE\.fluyt\apps\fluyt-shop"'
+fluyt_shop_shortcuts_done:
+!macroend
+
+; Uninstalling the runtime removes Shop's shortcuts (apps\fluyt-shop and data stay put, like
+; every other app directory). Reinstalling the runtime restores the shortcuts.
+!macro customUnInstall
+  Delete "$DESKTOP\Fluyt Shop.lnk"
+  Delete "$SMPROGRAMS\Fluyt Shop.lnk"
 !macroend

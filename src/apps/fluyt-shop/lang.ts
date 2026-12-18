@@ -41,7 +41,7 @@ export const STR: Dict = {
     'notice.selfRestarting': '正在把 Fluyt Shop 升级到 {version}，应用即将重启…',
     'notice.runtimeRestarting': 'Fluyt Runtime 即将升级到 {version}，安装完成后商店会自动重新打开…',
     'confirm.uninstall': '卸载「{name}」？\n应用目录和快捷方式会被删除，应用数据（data/{id}）保留。',
-    'confirm.runtime': '把 Fluyt Runtime 从 {from} 升级到 {to}？\n静默安装完成后，商店会自动重新打开。'
+    'confirm.runtime': '把 Fluyt Runtime 从 {from} 升级到 {to}？\n安装新的 runtime 包（Linux 上会请求管理员授权）完成后，商店会自动重新打开。'
   },
   en: {
     'nav.store': 'Store',
@@ -83,6 +83,6 @@ export const STR: Dict = {
     'notice.selfRestarting': 'Updating Fluyt Shop to {version}; the app is restarting…',
     'notice.runtimeRestarting': 'Fluyt Runtime is updating to {version}; the shop reopens when it finishes…',
     'confirm.uninstall': 'Uninstall "{name}"?\nThe app directory and shortcuts are removed; app data (data/{id}) is kept.',
-    'confirm.runtime': 'Upgrade Fluyt Runtime from {from} to {to}?\nThe shop reopens after the silent install finishes.'
+    'confirm.runtime': 'Upgrade Fluyt Runtime from {from} to {to}?\nThe shop reopens after the new runtime package is installed (Linux asks for admin authorization).'
   }
 }

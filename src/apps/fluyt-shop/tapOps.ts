@@ -21,7 +21,7 @@ import {
 export interface BackendEnv {
   cacheDir: string
   home: string
-  /** Ask the main process to start a PowerShell helper script with a JSON spec; it must outlive the app */
+  /** Ask the main process to start a detached helper script with a spec file; it must outlive the app */
   spawnDetached: (scriptFile: string, specFile: string) => Promise<void>
 }
 
