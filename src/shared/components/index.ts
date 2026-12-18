@@ -1,10 +1,10 @@
 /**
- * @x-tron/components - base UI parts shared by the x-tron apps.
+ * @fluyt/components - base UI parts shared by the fluyt apps.
  *
  * Vendored shadcn/ui sources (new-york-v4) over Radix primitives, styled through Tailwind
  * utilities whose color tokens are mapped onto the palette the SDK already ships
  * (./styles.css). Nothing here owns wording: every visible or accessible string arrives as a prop,
- * and the package imports neither x-tron-sdk nor @x-tron/runtime.
+ * and the package imports neither fluyt-sdk nor @fluyt/runtime.
  *
  * Apps reach for these before writing a control themselves — see AGENTS.md「写界面的规矩」.
  * The raw parts (Select*, Dialog*, Tabs*, …) stay exported for the shapes the thin wrappers

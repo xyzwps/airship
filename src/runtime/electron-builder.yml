@@ -3,15 +3,15 @@
 # installer lands in release/ at the repo root.
 #
 # The runtime installs one copy per user: perMachine: false (no admin), location pinned to
-# ~\.x-tron\runtime (the single source of truth for the directory is customInit in
+# ~\.fluyt\runtime (the single source of truth for the directory is customInit in
 # build/installer.nsh). Artifact naming follows the runtime:
-# x-tron-runtime-Setup-<version>-x64.exe, and the main exe is X-Tron Runtime.exe (the target of
+# fluyt-runtime-Setup-<version>-x64.exe, and the main exe is Fluyt Runtime.exe (the target of
 # every app shortcut). The wizard and its own welcome prose are bilingual (language dialog,
 # auto-defaulted by the system UI language; zh_CN first = the silent default); the
 # runtime has no UI of its own, leaves no shortcuts, and keeps only the Control Panel uninstall entry.
 
-appId: dev.xyzwp.x-tron
-productName: X-Tron Runtime
+appId: dev.xyzwp.fluyt
+productName: Fluyt Runtime
 copyright: © 2026 xyzwp
 
 directories:
@@ -35,18 +35,18 @@ win:
   icon: assets/icon.ico
   target:
     - nsis
-  # artifact name: x-tron-runtime-Setup-<version>-x64.exe
-  artifactName: x-tron-runtime-Setup-${version}-x64.exe
+  # artifact name: fluyt-runtime-Setup-<version>-x64.exe
+  artifactName: fluyt-runtime-Setup-${version}-x64.exe
 
 nsis:
   oneClick: false
   # No "run" checkbox on the finish page, clicking Finish closes the wizard (2026-11-19):
-  # the runtime has no UI, so it should not pop a "run x-tron?" prompt — double-clicking the
+  # the runtime has no UI, so it should not pop a "run fluyt?" prompt — double-clicking the
   # runtime with no app directory just prints usage.
   # false → electron-builder defines HIDE_RUN_AFTER_FINISH, removing StartApp from the finish page.
   runAfterFinish: false
   # The runtime installs into the current user's home (moved from Program Files on 2026-11-26):
-  # ~\.x-tron\runtime, no admin. "One copy per machine, everyone shares it" gave way to "one
+  # ~\.fluyt\runtime, no admin. "One copy per machine, everyone shares it" gave way to "one
   # copy per user": it skips UAC and writes nothing into Program Files.
   # The single source of truth for the directory is customInit in build/installer.nsh; this
   # file only avoids elevation and drops the change-directory page.
@@ -58,8 +58,8 @@ nsis:
   # Control Panel uninstall entry stays here.
   createDesktopShortcut: false
   createStartMenuShortcut: false
-  uninstallDisplayName: X-Tron Runtime
-  # Uninstall leaves user data alone: under ~\.x-tron, data/ and shared/ hold bookshelves
+  uninstallDisplayName: Fluyt Runtime
+  # Uninstall leaves user data alone: under ~\.fluyt, data/ and shared/ hold bookshelves
   # and settings — deleting them would be too harsh.
   deleteAppDataOnUninstall: false
   installerLanguages:

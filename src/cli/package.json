@@ -1,11 +1,11 @@
 {
-  "name": "@x-tron/cli",
+  "name": "@fluyt/cli",
   "version": "0.5.0-rc1",
-  "description": "X-Tron app builder: build a standard Electron app into an installable app directory and wrap it into a per-user installer",
+  "description": "Fluyt app builder: build a standard Electron app into an installable app directory and wrap it into a per-user installer",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "x-tron": "./bin/x-tron.mjs"
+    "fluyt": "./bin/fluyt.mjs"
   },
   "exports": {
     ".": "./index.mjs",
@@ -21,7 +21,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@x-tron/contract": "workspace:^",
+    "@fluyt/contract": "workspace:^",
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "esbuild": "catalog:",

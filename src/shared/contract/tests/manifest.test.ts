@@ -5,7 +5,7 @@ import {
   platformIdOf,
   platformIssue,
   sourceAppProblems
-} from '@x-tron/contract'
+} from '@fluyt/contract'
 
 describe('manifestProblems', () => {
   it('accepts a minimal manifest', () => {
@@ -51,10 +51,10 @@ describe('sourceAppProblems', () => {
     expect(r.main).toBe('out/main.js')
   })
 
-  it('reads platforms from optional x-tron.json and rejects other keys', () => {
+  it('reads platforms from optional fluyt.json and rejects other keys', () => {
     const ok = sourceAppProblems({
       packageJson: pkg,
-      xTronJson: { platforms: ['windows'] },
+      fluytJson: { platforms: ['windows'] },
       entries: ['out/main.js']
     })
     expect(ok.problems).toEqual([])
@@ -62,7 +62,7 @@ describe('sourceAppProblems', () => {
 
     const bad = sourceAppProblems({
       packageJson: pkg,
-      xTronJson: { platform: ['windows'] },
+      fluytJson: { platform: ['windows'] },
       entries: ['out/main.js']
     })
     expect(bad.manifest).toBeNull()

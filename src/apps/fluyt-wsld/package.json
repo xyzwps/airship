@@ -1,0 +1,21 @@
+{
+  "name": "fluyt-wsld",
+  "productName": "Fluyt Wsld",
+  "version": "0.3.1",
+  "private": true,
+  "description": "WSLD: container and image views over wslc",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "fluyt dev",
+    "build": "fluyt build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@fluyt/app-kit": "workspace:*",
+    "@fluyt/cli": "workspace:*",
+    "@fluyt/components": "workspace:*",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

@@ -39,7 +39,7 @@ const FAMILIES = {
   runtime: {
     dir: release,
     label: 'release/',
-    pattern: /^x-tron-runtime-Setup-.*-x64\.exe(\.blockmap|\.sha256)?$/,
+    pattern: /^fluyt-runtime-Setup-.*-x64\.exe(\.blockmap|\.sha256)?$/,
     redo: 'just build-runtime'
   },
   apps: {
@@ -78,7 +78,7 @@ for (const name of stale) {
   } catch (e) {
     console.error(
       `✗ cannot delete ${family.label}${name}: ${e.message}\n` +
-        '  most likely the x-tron from a previous run is still alive, or the installer is held by the indexer/antivirus. ' +
+        '  most likely the fluyt from a previous run is still alive, or the installer is held by the indexer/antivirus. ' +
         `Close it and run ${family.redo} once more — better a loud error of absence than an old package passing itself off as new.`
     )
     process.exit(1)

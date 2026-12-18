@@ -1,4 +1,4 @@
-; The runtime's install location is nailed down (moved to the per-user home directory on 2026-11-26): %USERPROFILE%\.x-tron\runtime.
+; The runtime's install location is nailed down (moved to the per-user home directory on 2026-11-26): %USERPROFILE%\.fluyt\runtime.
 ; It installs its own copy, no admin required (perMachine: false, PK-035);
 ; customInit is inserted after initMultiUser (which assigns $INSTDIR per perMachine), so the override here takes effect;
 ; allowToChangeInstallationDirectory: false removes the directory-picker page, making this line the single source of the directory.
@@ -6,14 +6,14 @@
 ; But writing only this line is not enough (hit in practice on 2026-11-26): the assisted wizard's install-mode page
 ; runs setInstallModePerUser (multiUser.nsh) in its pre-function, and that **reassigns $INSTDIR** — it first reads
 ; InstallLocation from ${INSTALL_REGISTRY_KEY} (= HKCU\Software\<guid derived from the appId>), and when the key is
-; missing it falls back to the default $LOCALAPPDATA\Programs\x-tron. It runs after customInit, so the welcome page
-; read ~\.x-tron\runtime while the files all landed in AppData\Local\Programs\x-tron.
+; missing it falls back to the default $LOCALAPPDATA\Programs\fluyt. It runs after customInit, so the welcome page
+; read ~\.fluyt\runtime while the files all landed in AppData\Local\Programs\fluyt.
 ; So pin the value it reads as well: this registry key is what the template uses to remember the install path
 ; (include/installer.nsh writes InstallLocation $INSTDIR after installing); here it is merely pre-written to a fixed value,
 ; upgrades and history do not count — "it definitely installs into this directory" holds only with these two lines together.
 !macro customInit
-  StrCpy $INSTDIR "$PROFILE\.x-tron\runtime"
-  WriteRegStr HKCU "${INSTALL_REGISTRY_KEY}" "InstallLocation" "$PROFILE\.x-tron\runtime"
+  StrCpy $INSTDIR "$PROFILE\.fluyt\runtime"
+  WriteRegStr HKCU "${INSTALL_REGISTRY_KEY}" "InstallLocation" "$PROFILE\.fluyt\runtime"
 !macroend
 
 ; Keep only the "current user" tier (2026-11-26): under perMachine: false the assisted wizard always inserts a page
@@ -38,11 +38,11 @@
 ; electron-builder template expands this macro before the !insertmacro MUI_LANGUAGE lines, where those
 ; constants do not exist yet (the builder's own messages.nsh generator emits numeric lcid for the same reason).
 !macro customWelcomePage
-  LangString XTRON_WELCOME_TITLE 1033 "Install X-Tron Runtime"
-  LangString XTRON_WELCOME_TITLE 2052 "安装 X-Tron Runtime"
-  LangString XTRON_WELCOME_TEXT 1033 "X-Tron Runtime is your per-user runtime: install once, every app you own shares it (no admin required).$\r$\n$\r$\nInstall directory (fixed, cannot be changed):$\r$\n$INSTDIR$\r$\n$\r$\nEach app is installed by its own installer into apps\<id> inside the same tree; double-clicking an app shortcut runs it with the X-Tron Runtime.exe installed here.$\r$\n$\r$\nClick Next to start the installation."
-  LangString XTRON_WELCOME_TEXT 2052 "X-Tron Runtime 是你这台机器按用户共用的运行时：装一次，你名下的所有应用都共用它（不需要管理员）。$\r$\n$\r$\n安装目录（固定，不可更改）：$\r$\n$INSTDIR$\r$\n$\r$\n每个应用由它自己的安装器装进同一棵树里的 apps\<id>；双击应用快捷方式，就会用装在这里的 X-Tron Runtime.exe 运行它。$\r$\n$\r$\n点击「下一步」开始安装。"
-  !define MUI_WELCOMEPAGE_TITLE "$(XTRON_WELCOME_TITLE)"
-  !define MUI_WELCOMEPAGE_TEXT "$(XTRON_WELCOME_TEXT)"
+  LangString FLUYT_WELCOME_TITLE 1033 "Install Fluyt Runtime"
+  LangString FLUYT_WELCOME_TITLE 2052 "安装 Fluyt Runtime"
+  LangString FLUYT_WELCOME_TEXT 1033 "Fluyt Runtime is your per-user runtime: install once, every app you own shares it (no admin required).$\r$\n$\r$\nInstall directory (fixed, cannot be changed):$\r$\n$INSTDIR$\r$\n$\r$\nEach app is installed by its own installer into apps\<id> inside the same tree; double-clicking an app shortcut runs it with the Fluyt Runtime.exe installed here.$\r$\n$\r$\nClick Next to start the installation."
+  LangString FLUYT_WELCOME_TEXT 2052 "Fluyt Runtime 是你这台机器按用户共用的运行时：装一次，你名下的所有应用都共用它（不需要管理员）。$\r$\n$\r$\n安装目录（固定，不可更改）：$\r$\n$INSTDIR$\r$\n$\r$\n每个应用由它自己的安装器装进同一棵树里的 apps\<id>；双击应用快捷方式，就会用装在这里的 Fluyt Runtime.exe 运行它。$\r$\n$\r$\n点击「下一步」开始安装。"
+  !define MUI_WELCOMEPAGE_TITLE "$(FLUYT_WELCOME_TITLE)"
+  !define MUI_WELCOMEPAGE_TEXT "$(FLUYT_WELCOME_TEXT)"
   !insertmacro MUI_PAGE_WELCOME
 !macroend

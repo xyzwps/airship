@@ -6,7 +6,7 @@ import {
   tapRuntimeProblems,
   type PackageManifest,
   type TapAppEntry
-} from '@x-tron/contract'
+} from '@fluyt/contract'
 
 const sha = (c: string) => c.repeat(64)
 
@@ -15,7 +15,7 @@ const appEntry = (over: Record<string, unknown> = {}) => ({
   name: 'My App',
   description: 'does things',
   version: '1.0.0',
-  url: 'https://github.com/xyzwps/airship/releases/download/app-my-app-v1.0.0/my-app-1.0.0.zip',
+  url: 'https://github.com/xyzwps/fluyt/releases/download/app-my-app-v1.0.0/my-app-1.0.0.zip',
   sha256: sha('a'),
   size: 1234,
   ...over
@@ -55,7 +55,7 @@ describe('tapRuntimeProblems', () => {
     expect(
       tapRuntimeProblems({
         version: '0.5.0',
-        url: 'https://github.com/xyzwps/airship/releases/download/runtime-v0.5.0/x-tron-runtime-Setup-0.5.0-x64.exe',
+        url: 'https://github.com/xyzwps/fluyt/releases/download/runtime-v0.5.0/fluyt-runtime-Setup-0.5.0-x64.exe',
         sha256: sha('b'),
         size: 99
       })

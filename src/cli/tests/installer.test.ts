@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { installerScript, readAppManifest, readWindowsIcon } from '../lib/installer.mjs'
 
-const base = { id: 'demo-app', name: 'Demo', version: '1.0.0', publisher: 'x-tron' }
+const base = { id: 'demo-app', name: 'Demo', version: '1.0.0', publisher: 'fluyt' }
 
 describe('installerScript', () => {
   it('omits every icon line when the app carries no icon.ico', () => {
@@ -12,7 +12,7 @@ describe('installerScript', () => {
     expect(script).not.toMatch(/MUI_(UN)?ICON/)
     expect(script).not.toContain('$INSTDIR\\icon.ico')
     expect(script).toContain('File /r "app\\*.*"')
-    expect(script).toContain('CreateShortcut "$DESKTOP\\Demo.lnk" "$RuntimeDir\\X-Tron Runtime.exe" \'"$INSTDIR"\'')
+    expect(script).toContain('CreateShortcut "$DESKTOP\\Demo.lnk" "$RuntimeDir\\Fluyt Runtime.exe" \'"$INSTDIR"\'')
   })
 
   it('wires icon.ico into the wizard, the shortcuts and the uninstall entry when present', () => {
@@ -26,7 +26,7 @@ describe('installerScript', () => {
 
 describe('readWindowsIcon', () => {
   it('returns null when the app directory has no icon.ico and the path when present', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'x-tron-icon-'))
+    const dir = mkdtempSync(join(tmpdir(), 'fluyt-icon-'))
     expect(readWindowsIcon(dir)).toBeNull()
 
     const icon = join(dir, 'icon.ico')
@@ -37,10 +37,10 @@ describe('readWindowsIcon', () => {
 
 describe('readAppManifest', () => {
   it('reads the projected manifest and rejects a directory without one', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'x-tron-manifest-'))
-    expect(() => readAppManifest(dir)).toThrow(/no x-tron\.json/)
+    const dir = mkdtempSync(join(tmpdir(), 'fluyt-manifest-'))
+    expect(() => readAppManifest(dir)).toThrow(/no fluyt\.json/)
     writeFileSync(
-      join(dir, 'x-tron.json'),
+      join(dir, 'fluyt.json'),
       JSON.stringify({ schemaVersion: 1, id: 'demo-app', name: 'Demo', version: '1.0.0' })
     )
     expect(readAppManifest(dir)).toEqual({ schemaVersion: 1, id: 'demo-app', name: 'Demo', version: '1.0.0' })

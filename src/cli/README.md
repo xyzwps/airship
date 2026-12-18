@@ -1,32 +1,32 @@
-# @x-tron/cli
+# @fluyt/cli
 
 Builds a standard Electron app into an installable app directory and wraps that directory
 into a per-user installer.
 
 ```
-npx @x-tron/cli build [app-dir] [--out <dir>]
-npx @x-tron/cli dev [app-dir]
-npx @x-tron/cli installer <app-dir> [--out <dir>] [--makensis <path>] [--publisher <name>]
+npx @fluyt/cli build [app-dir] [--out <dir>]
+npx @fluyt/cli dev [app-dir]
+npx @fluyt/cli installer <app-dir> [--out <dir>] [--makensis <path>] [--publisher <name>]
 ```
 
 - **`build`** is for our React app projects (main.tsx + main.ts + optional backend.ts, importing
-  `@x-tron/app-kit`): it builds the renderer with Vite, bundles main/preload/backend with
+  `@fluyt/app-kit`): it builds the renderer with Vite, bundles main/preload/backend with
   esbuild into `<app-dir>/dist` (a runnable Electron app directory), then stages that directory
-  at `<out>/<id>/` with the projected `x-tron.json` manifest. An app directory without `main.tsx`
+  at `<out>/<id>/` with the projected `fluyt.json` manifest. An app directory without `main.tsx`
   is validated and staged as-is; if it declares no runtime `dependencies`, `node_modules` (and
   `dist/`, `.git`) are left out of the staged copy.
 - **`dev`** runs a React app project with a Vite dev server for the renderer (HMR), watched esbuild
   bundles for main/preload/backend and an Electron process pointed at the dev server (restarts on
   main/preload/backend rebuild). A plain Electron app directory without `main.tsx` is launched directly.
-- **`installer`** takes a built app directory (it must contain `x-tron.json` at its root) and
+- **`installer`** takes a built app directory (it must contain `fluyt.json` at its root) and
   wraps it into `<out>/<id>-Setup-<version>.exe`; the installer lays the directory directly into
-  `~/.x-tron/apps/<id>/`.
+  `~/.fluyt/apps/<id>/`.
 - **`id`** is the app's `package.json` `name` (`^[a-z][a-z0-9-]{0,31}$`); display name is
   `productName` (fallback `name`).
 - **`icon.ico`** at the app directory root is optional — when present it is reused as the
   taskbar/shortcut icon, moved as-is, never converted; without it the build still succeeds.
-- **`x-tron.json`** in the app directory is optional and only carries `{ "platforms": [...] }`
-  (`windows` / `macos` / `linux`; omitted = all platforms). The build output's `x-tron.json` is the
+- **`fluyt.json`** in the app directory is optional and only carries `{ "platforms": [...] }`
+  (`windows` / `macos` / `linux`; omitted = all platforms). The build output's `fluyt.json` is the
   full manifest projected by the builder.
-- Output of `build` is `<out>/<id>/`: the runnable app directory plus the projected `x-tron.json`.
+- Output of `build` is `<out>/<id>/`: the runnable app directory plus the projected `fluyt.json`.
   There is no archive and no runtime unpacking — the installed app directory is the build output.

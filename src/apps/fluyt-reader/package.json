@@ -1,0 +1,22 @@
+{
+  "name": "fluyt-reader",
+  "productName": "Fluyt Reader",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Reader: a local EPUB and MOBI reader",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "fluyt dev",
+    "build": "fluyt build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@fluyt/app-kit": "workspace:*",
+    "@fluyt/cli": "workspace:*",
+    "@fluyt/components": "workspace:*",
+    "electron": "catalog:",
+    "foliate-js": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

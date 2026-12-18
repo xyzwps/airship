@@ -98,10 +98,10 @@ importers:
 
   .:
     devDependencies:
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:src/cli
-      '@x-tron/contract':
+      '@fluyt/contract':
         specifier: workspace:*
         version: link:src/shared/contract
       '@types/node':
@@ -126,15 +126,15 @@ importers:
         specifier: 'catalog:'
         version: 4.1.12(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  src/apps/x-tron-dago:
+  src/apps/fluyt-dago:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -147,18 +147,18 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/x-tron-ffmpeg:
+  src/apps/fluyt-ffmpeg:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../../shared/components
-      '@x-tron/textdecode':
+      '@fluyt/textdecode':
         specifier: workspace:*
         version: link:../../shared/textdecode
       electron:
@@ -171,24 +171,24 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/x-tron-hello:
+  src/apps/fluyt-hello:
     devDependencies:
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
       electron:
         specifier: 'catalog:'
         version: 45.2.3
 
-  src/apps/x-tron-icon:
+  src/apps/fluyt-icon:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -201,15 +201,15 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/x-tron-life-game:
+  src/apps/fluyt-life-game:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -222,15 +222,15 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/x-tron-reader:
+  src/apps/fluyt-reader:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -246,18 +246,18 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/x-tron-s3:
+  src/apps/fluyt-s3:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../../shared/components
-      '@x-tron/textdecode':
+      '@fluyt/textdecode':
         specifier: workspace:*
         version: link:../../shared/textdecode
       '@aws-sdk/client-s3':
@@ -279,18 +279,18 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/x-tron-shop:
+  src/apps/fluyt-shop:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../../shared/components
-      '@x-tron/contract':
+      '@fluyt/contract':
         specifier: workspace:*
         version: link:../../shared/contract
       electron:
@@ -306,12 +306,12 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/x-tron-svg-editor:
+  src/apps/fluyt-svg-editor:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
       '@types/opentype.js':
@@ -333,15 +333,15 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
-  src/apps/x-tron-wsld:
+  src/apps/fluyt-wsld:
     devDependencies:
-      '@x-tron/app-kit':
+      '@fluyt/app-kit':
         specifier: workspace:*
         version: link:../../shared/app-kit
-      '@x-tron/cli':
+      '@fluyt/cli':
         specifier: workspace:*
         version: link:../../cli
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../../shared/components
       electron:
@@ -356,7 +356,7 @@ importers:
 
   src/cli:
     dependencies:
-      '@x-tron/contract':
+      '@fluyt/contract':
         specifier: workspace:^
         version: link:../shared/contract
       '@tailwindcss/vite':
@@ -374,7 +374,7 @@ importers:
 
   src/runtime:
     dependencies:
-      '@x-tron/contract':
+      '@fluyt/contract':
         specifier: workspace:^
         version: link:../shared/contract
     devDependencies:
@@ -390,7 +390,7 @@ importers:
 
   src/shared/app-kit:
     dependencies:
-      '@x-tron/components':
+      '@fluyt/components':
         specifier: workspace:*
         version: link:../components
       react:

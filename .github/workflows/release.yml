@@ -5,13 +5,13 @@ name: release
 # exist), and merge the entries into the tap repository.
 #
 # Secrets:
-#   NPM_TOKEN      npmjs automation token for @x-tron/contract + @x-tron/cli
-#   TAP_PUSH_TOKEN PAT with contents:write on xyzwps/airship-tap
+#   NPM_TOKEN      npmjs automation token for @fluyt/contract + @fluyt/cli
+#   TAP_PUSH_TOKEN PAT with contents:write on xyzwps/fluyt-tap
 #
 # Release tags (never overwritten; a re-run skips the ones that exist):
-#   runtime-v<version>        x-tron-runtime-Setup-<version>-x64.exe (+ .sha256)
-#   app-<id>-v<version>       <id>-<version>.zip (+ .sha256); x-tron-shop also ships its
-#                             NSIS bootstrap installer x-tron-shop-Setup-<version>.exe
+#   runtime-v<version>        fluyt-runtime-Setup-<version>-x64.exe (+ .sha256)
+#   app-<id>-v<version>       <id>-<version>.zip (+ .sha256); fluyt-shop also ships its
+#                             NSIS bootstrap installer fluyt-shop-Setup-<version>.exe
 #
 # The steps call the repo scripts and binaries directly; `just` is a local-dev convenience
 # and is not installed on GitHub runners.
@@ -59,14 +59,14 @@ jobs:
           node code/build-libs.mjs
           node code/publish-missing.mjs
 
-      - name: Build the X-Tron Runtime installer
+      - name: Build the Fluyt Runtime installer
         shell: bash
         run: |
           set -euo pipefail
           node code/build-libs.mjs
           rm -rf release src/runtime/out
-          pnpm --filter @x-tron/runtime exec electron-vite build
-          pnpm --filter @x-tron/runtime exec electron-builder --win nsis
+          pnpm --filter @fluyt/runtime exec electron-vite build
+          pnpm --filter @fluyt/runtime exec electron-builder --win nsis
           node code/verify-installer.mjs
 
       - name: Build apps and assemble the release payload
@@ -75,17 +75,17 @@ jobs:
           set -euo pipefail
           rm -rf dist-apps
           for dir in src/apps/*/; do
-            node src/cli/bin/x-tron.mjs build "$dir" --out dist-apps
+            node src/cli/bin/fluyt.mjs build "$dir" --out dist-apps
           done
           node code/make-release.mjs runtime-entry
           node code/make-release.mjs apps-payload
 
-      - name: Build the X-Tron Shop bootstrap installer
+      - name: Build the Fluyt Shop bootstrap installer
         shell: bash
         run: |
           set -euo pipefail
-          node src/cli/bin/x-tron.mjs build src/apps/x-tron-shop --out dist-apps
-          node code/make-app-installer.mjs x-tron-shop
+          node src/cli/bin/fluyt.mjs build src/apps/fluyt-shop --out dist-apps
+          node code/make-app-installer.mjs fluyt-shop
 
       - name: Publish GitHub Releases (skip existing tags)
         shell: bash
@@ -99,17 +99,17 @@ jobs:
             echo "skip $runtime_tag: release already exists"
           else
             gh release create "$runtime_tag" --draft \
-              --title "X-Tron Runtime v${runtime_version}" \
-              --notes "X-Tron Runtime ${runtime_version}"
+              --title "Fluyt Runtime v${runtime_version}" \
+              --notes "Fluyt Runtime ${runtime_version}"
             gh release upload "$runtime_tag" \
-              "release/x-tron-runtime-Setup-${runtime_version}-x64.exe" \
-              "release/x-tron-runtime-Setup-${runtime_version}-x64.exe.sha256"
+              "release/fluyt-runtime-Setup-${runtime_version}-x64.exe" \
+              "release/fluyt-runtime-Setup-${runtime_version}-x64.exe.sha256"
             gh release edit "$runtime_tag" --draft=false
           fi
 
           for dir in dist-apps/*/; do
             id=$(basename "$dir")
-            version=$(node -p "require('./dist-apps/${id}/x-tron.json').version")
+            version=$(node -p "require('./dist-apps/${id}/fluyt.json').version")
             tag="app-${id}-v${version}"
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "skip $tag: release already exists"
@@ -117,12 +117,12 @@ jobs:
             fi
             gh release create "$tag" --draft \
               --title "${id} v${version}" \
-              --notes "x-tron app ${id} ${version}"
+              --notes "fluyt app ${id} ${version}"
             assets=("release/zips/${id}-${version}.zip" "release/zips/${id}-${version}.zip.sha256")
-            if [ "$id" = "x-tron-shop" ]; then
+            if [ "$id" = "fluyt-shop" ]; then
               assets+=(
-                "release/apps/x-tron-shop-Setup-${version}.exe"
-                "release/apps/x-tron-shop-Setup-${version}.exe.sha256"
+                "release/apps/fluyt-shop-Setup-${version}.exe"
+                "release/apps/fluyt-shop-Setup-${version}.exe.sha256"
               )
             fi
             gh release upload "$tag" "${assets[@]}"
@@ -139,10 +139,10 @@ jobs:
             echo "TAP_PUSH_TOKEN secret is missing" >&2
             exit 1
           fi
-          rm -rf ../airship-tap
-          git clone "https://x-access-token:${TAP_PUSH_TOKEN}@github.com/xyzwps/airship-tap.git" ../airship-tap
-          node code/make-release.mjs merge-tap --tap ../airship-tap --payload release/tap-payload
-          cd ../airship-tap
+          rm -rf ../fluyt-tap
+          git clone "https://x-access-token:${TAP_PUSH_TOKEN}@github.com/xyzwps/fluyt-tap.git" ../fluyt-tap
+          node code/make-release.mjs merge-tap --tap ../fluyt-tap --payload release/tap-payload
+          cd ../fluyt-tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A

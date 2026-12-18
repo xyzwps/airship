@@ -3,7 +3,7 @@
  * In-repo installer generator: wraps the built app directory `dist-apps/<id>` into a per-user
  * setup.exe (`release/apps/<id>-Setup-<version>.exe` + same-named .sha256).
  *
- * The pipeline lives in @x-tron/cli (same code external authors run); this file only
+ * The pipeline lives in @fluyt/cli (same code external authors run); this file only
  * supplies the repo-specific bits: roster from code/app-dirs.mjs, makensis from the
  * electron-builder cache, output into release/apps.
  */
@@ -12,8 +12,8 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appIds, appDirFor } from './app-dirs.mjs'
-import { APP_ID_PATTERN } from '@x-tron/contract'
-import { buildInstaller } from '@x-tron/cli'
+import { APP_ID_PATTERN } from '@fluyt/contract'
+import { buildInstaller } from '@fluyt/cli'
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)))
 
@@ -39,7 +39,7 @@ function findMakensisInCache() {
 function installerFor(id) {
   appDirFor(id) // confirms the app exists on the roster
   const appDir = join(repo, 'dist-apps', id)
-  if (!existsSync(join(appDir, 'x-tron.json'))) throw new Error(`no built app for ${id}: run just build-apps first`)
+  if (!existsSync(join(appDir, 'fluyt.json'))) throw new Error(`no built app for ${id}: run just build-apps first`)
   buildInstaller({
     appDir,
     publisher: 'xyzwp',

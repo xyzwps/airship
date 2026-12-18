@@ -1,8 +1,8 @@
 {
-  "name": "@x-tron/runtime",
+  "name": "@fluyt/runtime",
   "version": "0.5.0-rc1",
   "private": true,
-  "description": "X-Tron Runtime: a shared Electron install that launches a standard Electron app from its installed app directory",
+  "description": "Fluyt Runtime: a shared Electron install that launches a standard Electron app from its installed app directory",
   "main": "out/main/index.js",
   "author": "xyzwps",
   "devDependencies": {
@@ -11,6 +11,6 @@
     "electron-vite": "catalog:"
   },
   "dependencies": {
-    "@x-tron/contract": "workspace:^"
+    "@fluyt/contract": "workspace:^"
   }
 }

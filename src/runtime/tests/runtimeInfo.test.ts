@@ -6,16 +6,16 @@ import { recordRuntimeVersion } from '../main/runtimeInfo'
 
 let home: string
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'x-tron-home-'))
-  process.env.XTRON_HOME = home
+  home = mkdtempSync(join(tmpdir(), 'fluyt-home-'))
+  process.env.FLUYT_HOME = home
 })
 afterEach(() => {
-  delete process.env.XTRON_HOME
+  delete process.env.FLUYT_HOME
   rmSync(home, { recursive: true, force: true })
 })
 
 describe('recordRuntimeVersion', () => {
-  it('writes the version marker at the x-tron home root', () => {
+  it('writes the version marker at the fluyt home root', () => {
     const file = recordRuntimeVersion('0.5.0')
     expect(file).toBe(join(home, 'runtime.json'))
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: '0.5.0' })

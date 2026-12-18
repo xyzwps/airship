@@ -1,0 +1,698 @@
+/* S3 — the object-storage console's page furniture.
+   Fluent-tier dimensions: controls 30–32 tall, corner radii from the host's 5/8,
+   spacing on 4-8-12-16, selection marked by a left accent bar rather than painting the
+   whole row. Colors all come from the variables the host provides — no palette of our
+   own here (the three theme modes are switched by the title-bar button, remembered per
+   app); buttons, inputs and icon buttons come from @fluyt/components, and this file
+   only adjusts their size and color where the dense console layout asks for it. */
+
+.s3 {
+  /* The left rail's width: the source button and its popup are both pinned to it (2026-11-22, he named it: "width same as the left column") */
+  --s3-rail: 208px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: 13px;
+}
+
+/* ---------- Top bar (command strip) ---------- */
+
+.s3__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  flex-shrink: 0;
+  /* No padding on the left: the source button is the head of the left rail, and its two vertical edges must line up with the column below */
+  padding: 0 12px 0 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+
+/* The busy/note sentence holds the bar's right end; the language switcher moved into the settings view */
+.s3__busy {
+  margin-left: auto;
+  color: var(--fg-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Sources: one combobox button + one popup ---------- */
+
+.s3__menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.s3__menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  /* Pinned to the left rail's width: button and popup both align with that column */
+  width: var(--s3-rail);
+  padding: 0 8px 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: default;
+}
+
+.s3__menu-btn:hover {
+  background: var(--bg-hover);
+}
+
+.s3__menu-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.s3__menu-btn svg {
+  flex-shrink: 0;
+  color: var(--fg-dim);
+}
+
+.s3__menu-current {
+  /* Fills the remaining width so the arrow is pushed to the button's right edge; buttons default to centered — pinned back to left */
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* The open column is a Radix portal under document.body: the position is the popper's, and
+   the rail's width must be spelled out here (--s3-rail does not reach into the portal). */
+.s3__menu-panel {
+  width: 208px;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+}
+
+.s3__menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: default;
+  transition: background 90ms ease-out;
+}
+
+.s3__menu-row:hover {
+  background: var(--bg-hover);
+}
+
+.s3__menu-row--on {
+  background: var(--bg-active);
+  font-weight: 600;
+}
+
+.s3__menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s3__menu-add {
+  margin-top: 3px;
+  padding-top: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 4px 4px;
+  color: var(--fg-dim);
+  font-weight: 400;
+}
+
+/* ---------- The new-bucket row ---------- */
+
+.s3__newbucket {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+
+.s3__newbucket label {
+  color: var(--fg-dim);
+  font-size: 12.5px;
+}
+
+.s3__newbucket input {
+  width: 260px;
+  font-family: var(--mono);
+}
+
+/* ---------- Connection card (inside the centered modal) ---------- */
+
+/* The shared modal draws the frame, the backdrop and the centering; this only keeps a long card
+   inside the window */
+.s3__modal-panel {
+  width: min(100%, 520px);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.s3__card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+/* The card title reads 「Add source」 or 「Edit source」: new versus existing at a glance (criterion OS-062) */
+.s3__card-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* All five fields share this one grid: the label column hugs its content, the input column swallows the rest.
+   The error strip and the button row stay out of it — they run across the whole card, and putting them in the
+   grid would stretch the label column and squash the inputs. */
+.s3__fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.s3__field {
+  display: contents;
+}
+
+.s3__field label {
+  text-align: right;
+  color: var(--fg-dim);
+  font-size: 12.5px;
+}
+
+.s3__field input {
+  width: 100%;
+  font-family: var(--mono);
+}
+
+.s3__card-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The delete button stands far left; the other two (cancel first, save after) hug the right */
+.s3__card-del {
+  margin-right: auto;
+}
+
+/* Rename modal's first line: reads out the full key of "which one is being renamed", so row and field cannot be mismatched even when far apart */
+.s3__rename-from {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: 12.5px;
+  font-family: var(--mono);
+  word-break: break-all;
+}
+
+/* The error strip inside the card left-aligns with the five fields, no extra outer margin */
+.s3__card .s3__error {
+  margin: 0;
+}
+
+/* ---------- Error strip ---------- */
+
+.s3__error {
+  margin: 10px 12px 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+/* ---------- Three columns ---------- */
+
+.s3__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.s3__pane-title {
+  padding: 10px 12px 5px;
+  color: var(--fg-faint);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+/* Left rail: a column of buckets, on the host's navigation tier */
+.s3__buckets {
+  width: var(--s3-rail);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  overflow-y: auto;
+}
+
+.s3__bucket-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.s3__bucket {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: default;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background 90ms ease-out;
+}
+
+.s3__bucket:hover {
+  background: var(--bg-hover);
+}
+
+.s3__bucket:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Selection is not a full-row paint: a base tint plus a left accent bar — that is "currently inside this bucket" */
+.s3__bucket--on {
+  background: var(--bg-active);
+  font-weight: 600;
+}
+
+.s3__bucket--on::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* Middle: breadcrumb + object table */
+.s3__objects {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  /* The whole column does not scroll — only the table in .s3__scroll scrolls; the paging footer is pinned to the bottom of the column */
+  overflow: hidden;
+}
+
+.s3__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 4px 14px;
+  font-size: 12.5px;
+}
+
+.s3__crumb-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.s3__crumb-sep {
+  color: var(--fg-faint);
+  padding: 0 1px;
+}
+
+.s3__crumb {
+  padding: 3px 7px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-dim);
+  font: inherit;
+  cursor: default;
+}
+
+.s3__crumb:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.s3__crumb--here {
+  color: var(--fg);
+  font-weight: 600;
+  cursor: default;
+}
+
+.s3__crumb--here:hover {
+  background: transparent;
+}
+
+/* 「Upload」 and 「New directory」 at the breadcrumb row's end: they act on the current level, so they follow this level's head, pushed to the row's end right-aligned */
+.s3__crumb-acts {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+
+/* Commit-class icon buttons (Create/Apply/Connect/Save): same shape as any icon button, but the accent color says "this is the primary action" */
+.s3__ibtn--go {
+  color: var(--accent);
+}
+
+.s3__ibtn--go:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.s3__empty {
+  margin: 0;
+  padding: 16px 14px;
+  color: var(--fg-dim);
+  font-size: 12.5px;
+}
+
+.s3__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.s3__table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 32px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg-faint);
+  font-weight: 400;
+  text-align: left;
+}
+
+.s3__table th:nth-child(3),
+.s3__table th:nth-child(4) {
+  text-align: right;
+}
+
+.s3__table td {
+  height: 34px;
+  padding: 0 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s3__table tbody tr {
+  cursor: default;
+  transition: background 90ms ease-out;
+}
+
+.s3__table tbody tr:hover td {
+  background: var(--bg-hover);
+}
+
+.s3__row--on td {
+  background: var(--bg-active);
+}
+
+.s3__row--on .s3__name {
+  font-weight: 600;
+}
+
+.s3__folder {
+  font-weight: 600;
+}
+
+/* The row-number column: counts from 1 per batch, dim and monospaced — must not compete with the name */
+.s3__table th.s3__idx,
+.s3__table td.s3__idx {
+  width: 44px;
+  padding-right: 0;
+  text-align: right;
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.s3__num,
+.s3__time {
+  text-align: right;
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.s3__acts-h {
+  width: 100px;
+}
+
+.s3__acts {
+  text-align: right;
+  white-space: nowrap;
+  width: 100px;
+}
+
+.s3__icon {
+  /* The row-end icon button rides the library's icon size down a notch: three side by
+     side must not stretch the 34px row */
+  width: 26px;
+  height: 26px;
+  margin-left: 1px;
+}
+
+/* The table stage: the spinner's positioning parent; the footer is outside this layer, so it is never covered */
+.s3__stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+}
+
+.s3__scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* The late spinner (looks only, not in the book): covers only once listing runs past 200ms, so it never appears on a fast network */
+.s3__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+
+/* The shared Spinner turns on its own (the library's animate-spin); this only sizes it and
+   keeps the accent color from the old ring */
+.s3__spinner {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s3__spinner {
+    animation-duration: 1.2s;
+  }
+}
+
+/* Footer: a strip pinned to the bottom of the column — the path sentence on the left, the paging row on the right (Previous/Next + rows in this page) */
+.s3__foot {
+  flex-shrink: 0;
+  margin: 0 14px;
+  padding: 6px 0 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--bg);
+}
+
+.s3__hint {
+  margin: 0;
+  color: var(--fg-faint);
+  font-size: 11.5px;
+}
+
+.s3__pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.s3__page {
+  color: var(--fg-faint);
+  font-size: 11.5px;
+  margin: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Right: details and preview of the selected object */
+.s3__pane {
+  width: 336px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elev);
+  overflow-y: auto;
+}
+
+.s3__pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.s3__pane-head .s3__pane-title {
+  padding: 0;
+  font-size: 13.5px;
+  letter-spacing: 0;
+  color: var(--fg);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s3__meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 12px;
+}
+
+.s3__meta dt {
+  color: var(--fg-faint);
+}
+
+.s3__meta dd {
+  margin: 0;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.s3__key {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.s3__status {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+
+.s3__preview-img {
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.s3__preview-text {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 440px;
+  overflow-y: auto;
+  user-select: text;
+}
+
+/* Thin scrollbars: no popups or lists on the Fluent side should have their view stolen by a fat track */
+.s3 ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.s3 ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 28%, transparent) padding-box;
+}
+
+.s3 ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- The landing-spot sentence while a drag has not been released ---------- */
+
+/* A dashed ring over the whole window: content follows the theme, pointer-events off —
+   the drop is listened on the window, so this layer just must not block the view. */
+.s3__dropzone {
+  position: fixed;
+  inset: 10px;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 0 16px;
+  pointer-events: none;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg-elev) 62%, transparent);
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}

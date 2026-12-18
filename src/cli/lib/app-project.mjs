@@ -1,5 +1,5 @@
 /**
- * Shared bits of `x-tron build` / `x-tron dev` for React app projects:
+ * Shared bits of `fluyt build` / `fluyt dev` for React app projects:
  * the CSP for production HTML, esbuild options for the Electron-side entry
  * points (main / preload / optional backend), and the `dist/` package.json writer.
  */
@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { build as esbuild } from 'esbuild'
-import { WINDOWS_ICON_NAME } from '@x-tron/contract'
+import { WINDOWS_ICON_NAME } from '@fluyt/contract'
 
 export const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' blob: 'unsafe-inline'; " +
@@ -17,7 +17,7 @@ export const CSP =
 
 export function cspPlugin() {
   return {
-    name: 'x-tron-csp',
+    name: 'fluyt-csp',
     transformIndexHtml(html) {
       return html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`)
     }
@@ -53,10 +53,10 @@ export function preloadEntryFor(appDir) {
   const local = join(appDir, 'preload.ts')
   if (existsSync(local)) return local
   try {
-    return createRequire(join(appDir, 'package.json')).resolve('@x-tron/app-kit/preload')
+    return createRequire(join(appDir, 'package.json')).resolve('@fluyt/app-kit/preload')
   } catch {
     throw new Error(
-      `cannot resolve @x-tron/app-kit/preload from ${appDir}: add @x-tron/app-kit to the app's dependencies, or put a preload.ts in the app directory`
+      `cannot resolve @fluyt/app-kit/preload from ${appDir}: add @fluyt/app-kit to the app's dependencies, or put a preload.ts in the app directory`
     )
   }
 }
@@ -83,5 +83,5 @@ export function writeDistApp(source, srcPkg, built) {
   if (existsSync(icon)) copyFileSync(icon, join(built, WINDOWS_ICON_NAME))
   const titlebarIcon = join(source, 'icon.png')
   if (existsSync(titlebarIcon)) copyFileSync(titlebarIcon, join(built, 'icon.png'))
-  if (existsSync(join(source, 'x-tron.json'))) copyFileSync(join(source, 'x-tron.json'), join(built, 'x-tron.json'))
+  if (existsSync(join(source, 'fluyt.json'))) copyFileSync(join(source, 'fluyt.json'), join(built, 'fluyt.json'))
 }

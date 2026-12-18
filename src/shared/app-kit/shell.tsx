@@ -18,7 +18,7 @@ import {
   SettingsGroup,
   SettingsItem,
   SettingsMeta
-} from '@x-tron/components'
+} from '@fluyt/components'
 import {
   LANG_LABEL,
   LANG_MODE_LABEL,
@@ -66,7 +66,7 @@ function WindowControls({ say }: { say: (key: string) => string }): JSX.Element 
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
-    const bridge = typeof window !== 'undefined' ? window.xtron : undefined
+    const bridge = typeof window !== 'undefined' ? window.fluyt : undefined
     if (!bridge) return
     let alive = true
     void bridge.window
@@ -91,7 +91,7 @@ function WindowControls({ say }: { say: (key: string) => string }): JSX.Element 
         className="app-titlebar__btn"
         aria-label={say('minimize')}
         title={say('minimize')}
-        onClick={() => void window.xtron?.window.minimize()}
+        onClick={() => void window.fluyt?.window.minimize()}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M0 5h10" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" />
@@ -102,7 +102,7 @@ function WindowControls({ say }: { say: (key: string) => string }): JSX.Element 
         className="app-titlebar__btn"
         aria-label={maximized ? say('restore') : say('maximize')}
         title={maximized ? say('restore') : say('maximize')}
-        onClick={() => void window.xtron?.window.toggleMaximize()}
+        onClick={() => void window.fluyt?.window.toggleMaximize()}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           {maximized ? (
@@ -144,7 +144,7 @@ function WindowControls({ say }: { say: (key: string) => string }): JSX.Element 
         className="app-titlebar__btn app-titlebar__btn--close"
         aria-label={say('close')}
         title={say('close')}
-        onClick={() => void window.xtron?.window.close()}
+        onClick={() => void window.fluyt?.window.close()}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M0 0l10 10M10 0L0 10" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" />
@@ -174,7 +174,7 @@ export function AppShell({ children, settingsOpen, onSettingsOpenChange, version
   useEffect(() => {
     if (version !== undefined) return
     let alive = true
-    const bridge = typeof window !== 'undefined' ? window.xtron : undefined
+    const bridge = typeof window !== 'undefined' ? window.fluyt : undefined
     if (!bridge) return
     void bridge.paths()
       .then((paths) => {

@@ -18,7 +18,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path'
 const ROOT = resolve(import.meta.dirname, '..')
 const SITE = join(ROOT, 'src', 'websites')
 
-const PORT = Number(process.argv[2] ?? process.env.XTRON_SITE_PORT ?? 4321)
+const PORT = Number(process.argv[2] ?? process.env.FLUYT_SITE_PORT ?? 4321)
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
   console.error(`port "${process.argv[2]}" is not an integer in 1-65535`)
   process.exit(1)

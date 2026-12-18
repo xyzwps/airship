@@ -1,0 +1,23 @@
+{
+  "name": "fluyt-shop",
+  "productName": "Fluyt Shop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shop: browse, install and manage Fluyt apps from the tap",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "fluyt dev",
+    "build": "fluyt build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@fluyt/app-kit": "workspace:*",
+    "@fluyt/cli": "workspace:*",
+    "@fluyt/components": "workspace:*",
+    "@fluyt/contract": "workspace:*",
+    "electron": "catalog:",
+    "fflate": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}
