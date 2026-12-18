@@ -1,0 +1,102 @@
+/* Icon Helper's layout. Colors all come from the host's variables (--fg / --bg-elev / --border / --danger …); nothing hardcoded here. */
+
+.fluyt-icon {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 700px;
+  overflow: auto;
+  padding: 4px 2px 20px;
+}
+
+.fluyt-icon h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--fg);
+}
+
+.fluyt-icon .hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fg-dim);
+}
+
+.fluyt-icon .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fluyt-icon .src {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  overflow-wrap: anywhere;
+}
+
+.fluyt-icon .svg-src {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.fluyt-icon .note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-dim);
+  overflow-wrap: anywhere;
+}
+
+.fluyt-icon .error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.fluyt-icon .error:empty {
+  display: none;
+}
+
+/* The preview row: images at true pixel sizes; the cell border holds up the edge of transparent PNGs */
+.fluyt-icon .preview {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sidebar);
+}
+
+.fluyt-icon .preview-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.fluyt-icon .preview-cell img {
+  display: block;
+  image-rendering: pixelated;
+  border: 1px solid var(--border);
+}
+
+.fluyt-icon .preview-cell em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+
+.fluyt-icon .preview-empty {
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+
+.fluyt-icon .out {
+  margin-top: 4px;
+}

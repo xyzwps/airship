@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Compile `@x-tron/contract` into JS + d.ts (dist/).
+ * Compile `@fluyt/contract` into JS + d.ts (dist/).
  *
  * Both the packer and the runtime read the contract through this compiled dist (the
  * package's `exports` points there), so the in-repo resolution and what an external
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..')
 const TSC_ENTRY = join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc')
-const TARGETS = [{ pkg: '@x-tron/contract', dir: join(ROOT, 'src', 'shared', 'contract') }]
+const TARGETS = [{ pkg: '@fluyt/contract', dir: join(ROOT, 'src', 'shared', 'contract') }]
 
 for (const { pkg, dir } of TARGETS) {
   const dist = join(dir, 'dist')

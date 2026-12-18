@@ -1,9 +1,9 @@
 /**
- * The build command of `@x-tron/cli`: build an x-tron React app source directory
- * (main.tsx + main.ts + optional backend.ts, using `@x-tron/app-kit`) into a runnable
+ * The build command of `@fluyt/cli`: build an fluyt React app source directory
+ * (main.tsx + main.ts + optional backend.ts, using `@fluyt/app-kit`) into a runnable
  * Electron app directory at `<app-dir>/dist`, then stage it into `<out>/<id>/`.
  *
- * A plain Electron app directory (no main.tsx, e.g. x-tron-hello) is validated and
+ * A plain Electron app directory (no main.tsx, e.g. fluyt-hello) is validated and
  * staged directly — no framework build, no archive.
  */
 

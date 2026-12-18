@@ -21,7 +21,7 @@
             <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
             <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
           </svg>
-          <span>X-Tron</span>
+          <span>Fluyt</span>
         </a>
         <nav class="site-nav" aria-label="Main navigation">
           <a href="./index.html">Home</a>
@@ -48,7 +48,7 @@
       <div class="wrap docs-layout">
         <nav class="toc" aria-label="On this page">
           <a href="#prep">Before you start</a>
-          <a href="#what">What an X-Tron app is</a>
+          <a href="#what">What an Fluyt app is</a>
           <a href="#app">Step 1 · Make a runnable Electron app</a>
           <a href="#build">Step 2 · Build it</a>
           <a href="#installer">Step 3 · Build and run the installer</a>
@@ -59,15 +59,15 @@
         <article class="doc">
           <p>
             This walkthrough builds a minimal Electron app, stages it as an installable app directory with one CLI,
-            and wraps that directory in a per-user installer. X-Tron does not change how you write Electron: everything
+            and wraps that directory in a per-user installer. Fluyt does not change how you write Electron: everything
             in the app is ordinary Electron code.
           </p>
 
           <h2 class="sub" id="prep">Before you start</h2>
           <ul>
             <li>
-              Install the X-Tron Runtime: <code>x-tron-runtime-Setup-&lt;version&gt;-x64.exe</code>
-              (download address: TBD). It installs per-user into <code>%USERPROFILE%\.x-tron\runtime</code>; no admin
+              Install the Fluyt Runtime: <code>fluyt-runtime-Setup-&lt;version&gt;-x64.exe</code>
+              (download address: TBD). It installs per-user into <code>%USERPROFILE%\.fluyt\runtime</code>; no admin
               rights.
             </li>
             <li>
@@ -78,20 +78,20 @@
             <li>For the installer step only: NSIS (<code>winget install nsis.nsis</code>).</li>
           </ul>
 
-          <h2 class="sub" id="what">What an X-Tron app is</h2>
+          <h2 class="sub" id="what">What an Fluyt app is</h2>
           <p>
             A runnable Electron app directory — exactly the directory <code>electron &lt;dir&gt;</code> launches.
-            X-Tron adds nothing you have to write: its only optional input is a source <code>x-tron.json</code>
+            Fluyt adds nothing you have to write: its only optional input is a source <code>fluyt.json</code>
             carrying <code>{ "platforms": ["windows"] }</code> (<code>windows</code> / <code>macos</code> /
             <code>linux</code>; omitted means all platforms).
           </p>
           <p>
             The app id is the <code>package.json</code> <code>name</code> (1–32 characters: starts with a lowercase
             letter, then lowercase letters, digits and hyphens only), so no command takes an id argument. If the app
-            already puts a multi-size <code>icon.ico</code> at its directory root, X-Tron reuses it as-is for the
+            already puts a multi-size <code>icon.ico</code> at its directory root, Fluyt reuses it as-is for the
             taskbar and shortcut icons; without one the app still builds, installs and runs with the runtime default icon.
-            <code>x-tron build</code> reads <code>package.json</code>, checks the directory, copies it to
-            <code>dist-apps/&lt;id&gt;/</code> and writes the projected <code>x-tron.json</code> at that directory's
+            <code>fluyt build</code> reads <code>package.json</code>, checks the directory, copies it to
+            <code>dist-apps/&lt;id&gt;/</code> and writes the projected <code>fluyt.json</code> at that directory's
             root. It never builds a plain Electron project and never edits your code.
           </p>
 
@@ -99,7 +99,7 @@
           <p>
             Use whatever Electron setup you already have — electron-vite, Electron Forge, or a hand-written
             <code>main.js</code>. If your tooling builds into an output directory (such as <code>dist/</code> or
-            <code>out/</code>), run its production build first and hand that directory to <code>x-tron build</code>.
+            <code>out/</code>), run its production build first and hand that directory to <code>fluyt build</code>.
           </p>
           <p>For the walkthrough, here is a minimal plain-JS app:</p>
           <pre><code>my-todo/
@@ -107,7 +107,7 @@
   main.js
   index.html</code></pre>
           <p>
-            The parts X-Tron cares about are the identity fields in <code>package.json</code>:
+            The parts Fluyt cares about are the identity fields in <code>package.json</code>:
           </p>
           <pre><code>{
   "name": "my-todo",
@@ -117,9 +117,9 @@
 }</code></pre>
           <p>
             A real project also carries its own scripts, its <code>electron</code> dev dependency, the production
-            <code>node_modules</code> it needs and so on. X-Tron leaves all of that alone.
+            <code>node_modules</code> it needs and so on. Fluyt leaves all of that alone.
           </p>
-          <p>An ordinary Electron main process — nothing x-tron-specific in it:</p>
+          <p>An ordinary Electron main process — nothing fluyt-specific in it:</p>
           <pre><code>const { app, BrowserWindow } = require('electron')
 const path = require('node:path')
 
@@ -136,21 +136,21 @@ app.on('window-all-closed', () => {
           <p>
             Before building, check that the directory runs on its own: <code>npx electron .</code> (or your own start
             script) should open your window. That directory — the one <code>electron &lt;dir&gt;</code> launches — is
-            what X-Tron stages and installs.
+            what Fluyt stages and installs.
           </p>
 
           <h2 class="sub" id="build">Step 2 · Build it</h2>
           <p>Run the builder inside the app directory:</p>
-          <pre><code>$ npx @x-tron/cli build
+          <pre><code>$ npx @fluyt/cli build
 built my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo</code></pre>
           <p>
             Or pass another directory and output folder:
-            <code>npx @x-tron/cli build &lt;app-dir&gt; --out dist-apps</code>. The staged app directory is written to
+            <code>npx @fluyt/cli build &lt;app-dir&gt; --out dist-apps</code>. The staged app directory is written to
             <code>&lt;out&gt;/&lt;id&gt;</code>; the default output folder is <code>dist-apps</code>.
           </p>
           <p>
             There is no archive: <code>dist-apps/my-todo/</code> is your runnable app directory copied as-is, with one
-            projected <code>x-tron.json</code> written at its root:
+            projected <code>fluyt.json</code> written at its root:
           </p>
           <pre><code>{
   "schemaVersion": 1,
@@ -160,8 +160,8 @@ built my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo</code></pre>
 }</code></pre>
           <p>
             Do not hand-write that manifest. Change <code>package.json</code> (or the optional source
-            <code>x-tron.json</code>) and build again. The checks are all-or-nothing: a bad id shape, a missing
-            <code>main</code> or an unknown field in the source <code>x-tron.json</code> stops the build with every
+            <code>fluyt.json</code>) and build again. The checks are all-or-nothing: a bad id shape, a missing
+            <code>main</code> or an unknown field in the source <code>fluyt.json</code> stops the build with every
             reason listed.
           </p>
 
@@ -169,10 +169,10 @@ built my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo</code></pre>
           <p>
             Wrap the staged app directory in a per-user NSIS installer. The CLI looks for <code>makensis</code> on <code>PATH</code>;
             you can also point at it with <code>--makensis &lt;path&gt;</code> or the
-            <code>XTRON_MAKENSIS</code> environment variable.
+            <code>FLUYT_MAKENSIS</code> environment variable.
           </p>
           <pre><code>$ winget install nsis.nsis
-$ npx @x-tron/cli installer dist-apps/my-todo
+$ npx @fluyt/cli installer dist-apps/my-todo
 installer built: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
 SHA256 …
 installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre>
@@ -181,26 +181,26 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
             <code>.sha256</code> file beside it.
           </p>
           <p>You can run the staged app directory directly with the runtime before making an installer:</p>
-          <pre><code>"%USERPROFILE%\.x-tron\runtime\X-Tron Runtime.exe" dist-apps\my-todo</code></pre>
+          <pre><code>"%USERPROFILE%\.fluyt\runtime\Fluyt Runtime.exe" dist-apps\my-todo</code></pre>
           <p>What the installer does:</p>
           <ul>
             <li>
-              Looks for the runtime at <code>%USERPROFILE%\.x-tron\runtime</code> (or <code>XTRON_PATH</code>) and
+              Looks for the runtime at <code>%USERPROFILE%\.fluyt\runtime</code> (or <code>FLUYT_PATH</code>) and
               stops loudly if it is missing — an app installer never re-ships the runtime.
             </li>
             <li>
               Per-user, no admin: lays the app directory directly into
-              <code>%USERPROFILE%\.x-tron\apps\my-todo\</code> (replacing any previous install wholesale). If the
+              <code>%USERPROFILE%\.fluyt\apps\my-todo\</code> (replacing any previous install wholesale). If the
               app carries <code>icon.ico</code> at its directory root, the installer reuses it for the wizard, the
               shortcuts and the uninstall entry.
             </li>
             <li>
               Leaves one shortcut on the Desktop and one in the Start Menu, targeting
-              <code>X-Tron Runtime.exe</code> with that installed app directory as the argument.
+              <code>Fluyt Runtime.exe</code> with that installed app directory as the argument.
             </li>
             <li>
-              On uninstall removes only <code>%USERPROFILE%\.x-tron\apps\my-todo\</code> and the shortcuts;
-              <code>%USERPROFILE%\.x-tron\data\my-todo\</code> is left alone.
+              On uninstall removes only <code>%USERPROFILE%\.fluyt\apps\my-todo\</code> and the shortcuts;
+              <code>%USERPROFILE%\.fluyt\data\my-todo\</code> is left alone.
             </li>
           </ul>
           <p>
@@ -214,19 +214,19 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
             before your own <code>main</code> runs:
           </p>
           <ol>
-            <li>Reads <code>x-tron.json</code> from the app directory root and validates it; refuses an app built for another platform.</li>
+            <li>Reads <code>fluyt.json</code> from the app directory root and validates it; refuses an app built for another platform.</li>
             <li>
               Sets the app name and points <code>app.getPath('userData')</code> at
-              <code>%USERPROFILE%\.x-tron\data\&lt;id&gt;</code> — a standard app reading <code>userData</code> lands
-              there without knowing X-Tron exists.
+              <code>%USERPROFILE%\.fluyt\data\&lt;id&gt;</code> — a standard app reading <code>userData</code> lands
+              there without knowing Fluyt exists.
             </li>
             <li>
-              Flattens the optional <code>icon.ico</code> to <code>%USERPROFILE%\.x-tron\icons\&lt;id&gt;.ico</code>
+              Flattens the optional <code>icon.ico</code> to <code>%USERPROFILE%\.fluyt\icons\&lt;id&gt;.ico</code>
               and gives every window the app's own Windows taskbar identity.
             </li>
             <li>
               Runs your <code>package.json</code> <code>main</code> straight from
-              <code>%USERPROFILE%\.x-tron\apps\&lt;id&gt;</code>.
+              <code>%USERPROFILE%\.fluyt\apps\&lt;id&gt;</code>.
             </li>
             <li>
               Nothing is unpacked at launch: the installed app directory is the build output itself, so startup only
@@ -245,14 +245,14 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
 
           <h2 class="sub" id="rules">Reference</h2>
           <p>Where things live under the user's profile:</p>
-          <pre><code>%USERPROFILE%\.x-tron\
-  runtime\                     the shared runtime (X-Tron Runtime.exe)
+          <pre><code>%USERPROFILE%\.fluyt\
+  runtime\                     the shared runtime (Fluyt Runtime.exe)
   apps\&lt;id&gt;\                   installed app directory (the staged build output)
   data\&lt;id&gt;\                    your app's userData — survives uninstall
   icons\&lt;id&gt;.ico                flattened taskbar icon (only when the app carries icon.ico)</code></pre>
           <p>
-            For the React app projects inside this repository itself, <code>x-tron build</code> also runs the
-            Vite/esbuild build (they import our private <code>@x-tron/app-kit</code>), and <code>x-tron dev</code> runs
+            For the React app projects inside this repository itself, <code>fluyt build</code> also runs the
+            Vite/esbuild build (they import our private <code>@fluyt/app-kit</code>), and <code>fluyt dev</code> runs
             them in development. For a standard Electron app, <code>build</code> and <code>installer</code> are the whole
             workflow.
           </p>
@@ -277,7 +277,7 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
                 <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
                 <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
               </svg>
-              <span>X-Tron</span>
+              <span>Fluyt</span>
             </a>
             <p>Installs the Electron runtime once and installs any standard Electron app as a small per-user app.</p>
           </div>
@@ -294,7 +294,7 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
           </div>
         </div>
         <div class="foot-bottom">
-          <span>X-Tron · MIT licensed</span>
+          <span>Fluyt · MIT licensed</span>
           <span>Electron runtime · Windows preview</span>
         </div>
       </div>

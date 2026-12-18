@@ -1,15 +1,15 @@
-# @x-tron/contract
+# @fluyt/contract
 
-The x-tron shape contract (0.5 model): one implementation of "what an x-tron app
+The fluyt shape contract (0.5 model): one implementation of "what an fluyt app
 looks like", called by both sides:
 
-- the builder (`@x-tron/cli`): validates a runnable Electron app directory and projects
+- the builder (`@fluyt/cli`): validates a runnable Electron app directory and projects
   the app-root manifest;
-- the runtime (`@x-tron/runtime`): validates the app-root manifest at launch and refuses
+- the runtime (`@fluyt/runtime`): validates the app-root manifest at launch and refuses
   entries that escape the app directory.
 
-An x-tron app is a standard Electron app (no SDK): the runnable app directory plus
-`x-tron.json` at its root. There is no archive layer.
+An fluyt app is a standard Electron app (no SDK): the runnable app directory plus
+`fluyt.json` at its root. There is no archive layer.
 
 ```json
 {
@@ -23,8 +23,8 @@ An x-tron app is a standard Electron app (no SDK): the runnable app directory pl
 
 - `id` is the app's `package.json` `name` (`^[a-z][a-z0-9-]{0,31}$`).
 - `name` is `productName` (fallback `name`), `version` is `version`.
-- `platforms` is optional (omitted = every platform); it is the only x-tron-specific
-  input and comes from an optional `x-tron.json` in the app directory.
+- `platforms` is optional (omitted = every platform); it is the only fluyt-specific
+  input and comes from an optional `fluyt.json` in the app directory.
 - `icon.ico` at the app directory root is optional: when present it is the shell icon
   (taskbar + shortcut, read from disk as-is; the builder only moves it).
 
@@ -44,7 +44,7 @@ writes it. Two files plus an icon folder:
     "version": "1.0.0",
     "platforms": ["windows"],
     "icon": "icons/my-app.ico",
-    "url": "https://github.com/xyzwps/airship/releases/download/app-my-app-v1.0.0/my-app-1.0.0.zip",
+    "url": "https://github.com/xyzwps/fluyt/releases/download/app-my-app-v1.0.0/my-app-1.0.0.zip",
     "sha256": "<64 lowercase hex>",
     "size": 123456
   }
@@ -56,7 +56,7 @@ writes it. Two files plus an icon folder:
 ```json
 {
   "version": "0.5.0",
-  "url": "https://github.com/xyzwps/airship/releases/download/runtime-v0.5.0/x-tron-runtime-Setup-0.5.0-x64.exe",
+  "url": "https://github.com/xyzwps/fluyt/releases/download/runtime-v0.5.0/fluyt-runtime-Setup-0.5.0-x64.exe",
   "sha256": "<64 lowercase hex>",
   "size": 12345678
 }

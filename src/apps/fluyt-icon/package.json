@@ -1,0 +1,21 @@
+{
+  "name": "fluyt-icon",
+  "productName": "Fluyt Icon Helper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Icon Helper: one SVG in, standard Electron icons out (icon.ico, icon.icns, 512 px icon.png)",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "fluyt dev",
+    "build": "fluyt build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@fluyt/app-kit": "workspace:*",
+    "@fluyt/cli": "workspace:*",
+    "@fluyt/components": "workspace:*",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

@@ -3,11 +3,11 @@ import { app, type BrowserWindow } from 'electron'
 /**
  * Per-app taskbar identity (Windows).
  *
- * All apps run under the shared `X-Tron Runtime.exe`, so without this every window would group
+ * All apps run under the shared `Fluyt Runtime.exe`, so without this every window would group
  * under one taskbar identity with one icon. `win.setAppDetails()` is called per window
  * (browser-window-created hook, before the app's main creates its windows) with the app's
- * own AUMID, its optional `icon.ico` flattened to `~/.x-tron/icons/<id>.ico`, and a relaunch
- * command shaped like the shortcut (`X-Tron Runtime.exe "<absolute app directory>"`).
+ * own AUMID, its optional `icon.ico` flattened to `~/.fluyt/icons/<id>.ico`, and a relaunch
+ * command shaped like the shortcut (`Fluyt Runtime.exe "<absolute app directory>"`).
  */
 
 export interface TaskbarIdentityInput {
@@ -33,7 +33,7 @@ export function relaunchCommandFor(input: {
 export function applyTaskbarIdentity(window: BrowserWindow, input: TaskbarIdentityInput): void {
   if (process.platform !== 'win32') return
   const details: Electron.AppDetailsOptions = {
-    appId: `dev.xyzwp.x-tron.${input.id}`,
+    appId: `dev.xyzwp.fluyt.${input.id}`,
     relaunchCommand: relaunchCommandFor({
       execPath: process.execPath,
       runtimeDir: input.runtimeDir,

@@ -6,7 +6,7 @@ import type { AppMeta, ShellEvent } from './index.tsx'
 import type { OpenFilesOptions, SaveFileOptions } from './index.tsx'
 
 function fatal(message: string): never {
-  dialog.showErrorBox('x-tron', message)
+  dialog.showErrorBox('fluyt', message)
   app.exit(1)
   throw new Error(message)
 }
@@ -81,7 +81,7 @@ function createBackend(options: { dataDir: string; cacheDir: string; sendEvent: 
     }
     starting = new Promise<void>((resolve, reject) => {
       const proc = utilityProcess.fork(backendFile, [], {
-        env: { ...process.env, XTRON_DATA_DIR: options.dataDir, XTRON_CACHE_DIR: options.cacheDir },
+        env: { ...process.env, FLUYT_DATA_DIR: options.dataDir, FLUYT_CACHE_DIR: options.cacheDir },
         stdio: 'pipe'
       })
       child = proc
@@ -127,14 +127,14 @@ function createBackend(options: { dataDir: string; cacheDir: string; sendEvent: 
             const launcher = join(options.cacheDir, 'detach-launch.cmd')
             writeFileSync(
               launcher,
-              '@echo off\r\nstart "" /b powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%XTRON_DETACH_SCRIPT%" "%XTRON_DETACH_SPEC%"\r\n',
+              '@echo off\r\nstart "" /b powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%FLUYT_DETACH_SCRIPT%" "%FLUYT_DETACH_SPEC%"\r\n',
               'ascii'
             )
             const helper = spawn('cmd.exe', ['/d', '/c', launcher], {
               detached: false,
               stdio: 'ignore',
               windowsHide: true,
-              env: { ...process.env, XTRON_DETACH_SCRIPT: script, XTRON_DETACH_SPEC: spec }
+              env: { ...process.env, FLUYT_DETACH_SCRIPT: script, FLUYT_DETACH_SPEC: spec }
             })
             helper.once('error', (err) => reply(false, err.message))
             helper.once('spawn', () => {
@@ -336,7 +336,7 @@ export function startApp({ meta }: { meta: AppMeta }): void {
 
     win.on('closed', () => backend.stop())
     app.on('before-quit', () => backend.stop())
-    const devServerUrl = process.env.XTRON_DEV_SERVER_URL
+    const devServerUrl = process.env.FLUYT_DEV_SERVER_URL
     if (devServerUrl) {
       win.loadURL(devServerUrl).catch((err) => fatal(String(err)))
     } else {

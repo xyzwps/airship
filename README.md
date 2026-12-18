@@ -1,57 +1,57 @@
-# X-Tron
+# Fluyt
 
-x-tron is a set of tools that live on your own computer: one shared **X-Tron Runtime** (an Electron runtime
+fluyt is a set of tools that live on your own computer: one shared **Fluyt Runtime** (an Electron runtime
 you install once and all of this user's apps share, like a JVM / .NET) plus a small **builder** that turns a
 standard Electron app into an installable app directory wrapped in a per-user installer.
 
 It addresses the age-old problem with personal tools: every new little tool means installing another Electron,
 opening another repo, configuring the build again — and after two uses you can't be bothered to open it. In
-x-tron, the runtime is installed once, and each tool is **a small app that installs itself and leaves a
+fluyt, the runtime is installed once, and each tool is **a small app that installs itself and leaves a
 shortcut behind**.
 
 ## The 0.5 model
 
-**An x-tron app is a standard Electron app.** You develop it with whatever Electron scaffolding you already
-use (electron-vite, Electron Forge, or plain JS like the sample `x-tron-hello`). There is no x-tron SDK, no
+**An fluyt app is a standard Electron app.** You develop it with whatever Electron scaffolding you already
+use (electron-vite, Electron Forge, or plain JS like the sample `fluyt-hello`). There is no fluyt SDK, no
 host DOM, no preload bridge: your main process, preload, renderer and window chrome are your own. If
-`electron <dir>` runs it, x-tron can build and install it — without changing a line of app code.
+`electron <dir>` runs it, fluyt can build and install it — without changing a line of app code.
 
-**The builder only builds and stages.** `x-tron build` validates the app directory, copies it into
-`<out>/<id>/` and writes `x-tron.json` at that directory's root (projected from your `package.json` + an
+**The builder only builds and stages.** `fluyt build` validates the app directory, copies it into
+`<out>/<id>/` and writes `fluyt.json` at that directory's root (projected from your `package.json` + an
 optional `platforms` field). There is no archive layer and no extraction at launch: the installed app directory
 is the build output itself.
 
 **The runtime is a shared Electron install with a thin launcher.** It installs once, to
-`~\.x-tron\runtime` (inside your own profile, no admin rights). When you double-click an app shortcut it
-validates the app-root `x-tron.json`, points `app.getPath('userData')` at `~\.x-tron\data\<id>`, gives the
+`~\.fluyt\runtime` (inside your own profile, no admin rights). When you double-click an app shortcut it
+validates the app-root `fluyt.json`, points `app.getPath('userData')` at `~\.fluyt\data\<id>`, gives the
 window its own Windows taskbar identity and icon, and then runs the app's own main entry straight from the
-installed directory `~\.x-tron\apps\<id>`. The runtime knows no specific app and carries no app code.
+installed directory `~\.fluyt\apps\<id>`. The runtime knows no specific app and carries no app code.
 
 **One app, one process tree.** Each launched app is its own Electron app (no cross-app shared process, no
 single-instance forwarding). Multiple apps share the installed runtime files and nothing else.
 
-Data lives under `~\.x-tron\data\<id>\`; uninstalling an app removes only its install directory, shortcuts and
+Data lives under `~\.fluyt\data\<id>\`; uninstalling an app removes only its install directory, shortcuts and
 uninstall entry — this data is **left alone**.
 
 ## What's inside
 
 | | Name | What it does |
 | --- | --- | --- |
-| `src/apps/*` | apps | Explicit Electron projects (`package.json` with `electron`, `@x-tron/cli`, app deps and `build`/`start` scripts): React apps built by `x-tron build` into `dist/`, plus the plain-JS sample `x-tron-hello` |
-| `src/cli` | `@x-tron/cli` | `x-tron build` (React app build + stage) and `x-tron installer` |
-| `src/runtime` | `@x-tron/runtime` | Shared runtime / launcher |
-| `src/shared/contract` | `@x-tron/contract` | App shape rules shared by builder and runtime |
-| `src/shared/app-kit` | `@x-tron/app-kit` | Private shared app-side shell for our own apps (renderer host, auto theme/language, IPC bridge, settings, dialogs, backend process) |
-| `src/shared/components` | `@x-tron/components` | Private shared component library (Radix + Tailwind) |
-| `src/shared/textdecode` | `@x-tron/textdecode` | Private shared text-decoding helper |
+| `src/apps/*` | apps | Explicit Electron projects (`package.json` with `electron`, `@fluyt/cli`, app deps and `build`/`start` scripts): React apps built by `fluyt build` into `dist/`, plus the plain-JS sample `fluyt-hello` |
+| `src/cli` | `@fluyt/cli` | `fluyt build` (React app build + stage) and `fluyt installer` |
+| `src/runtime` | `@fluyt/runtime` | Shared runtime / launcher |
+| `src/shared/contract` | `@fluyt/contract` | App shape rules shared by builder and runtime |
+| `src/shared/app-kit` | `@fluyt/app-kit` | Private shared app-side shell for our own apps (renderer host, auto theme/language, IPC bridge, settings, dialogs, backend process) |
+| `src/shared/components` | `@fluyt/components` | Private shared component library (Radix + Tailwind) |
+| `src/shared/textdecode` | `@fluyt/textdecode` | Private shared text-decoding helper |
 
 ## How to use it
 
-1. **Install the runtime**: double-click `x-tron-runtime-Setup-<version>-x64.exe`; it installs into
-   `~\.x-tron\runtime` (no admin rights, per Windows user). It has no UI and no shortcut of its own.
+1. **Install the runtime**: double-click `fluyt-runtime-Setup-<version>-x64.exe`; it installs into
+   `~\.fluyt\runtime` (no admin rights, per Windows user). It has no UI and no shortcut of its own.
 2. **Install an app**: double-click the app's `<id>-Setup-<version>.exe`. It looks for the runtime
-   (`XTRON_PATH`, otherwise `~\.x-tron\runtime`), lays the built app directory into `~\.x-tron\apps\<id>\`
-   and creates Desktop + Start Menu shortcuts pointing at `X-Tron Runtime.exe` with that directory and the
+   (`FLUYT_PATH`, otherwise `~\.fluyt\runtime`), lays the built app directory into `~\.fluyt\apps\<id>\`
+   and creates Desktop + Start Menu shortcuts pointing at `Fluyt Runtime.exe` with that directory and the
    app's `icon.ico`.
 3. **Open an app**: double-click the shortcut — the window opens directly, no confirmation gates.
 
@@ -62,21 +62,21 @@ There is no code signing, so the first run gets stopped once by SmartScreen — 
 Build a normal Electron app directory that `electron <dir>` (or your built production output) can launch:
 `package.json` with `name` (the app id, lowercase letters/digits/hyphens), `productName`, `version`, `main`,
 your built main/preload/renderer, the production `node_modules` it needs, and an optional multi-size `icon.ico`
-at the directory root. Optionally add an `x-tron.json` with only `platforms` (`windows` / `macos` / `linux`).
+at the directory root. Optionally add an `fluyt.json` with only `platforms` (`windows` / `macos` / `linux`).
 
 Then build and wrap it — in this repo or from npm:
 
 ```bash
-x-tron build <app-dir> --out dist-apps       # stages dist-apps/<id>/ with the projected x-tron.json
-x-tron installer dist-apps/<id>              # wraps that directory in an NSIS installer
+fluyt build <app-dir> --out dist-apps       # stages dist-apps/<id>/ with the projected fluyt.json
+fluyt installer dist-apps/<id>              # wraps that directory in an NSIS installer
 ```
 
 In this repo the sample app runs with:
 
 ```bash
 just build-apps                            # builds and stages src/apps/* into dist-apps/<id>/
-just shot x-tron-hello                    # launches the staged app under the runtime and screenshots it
-just app-installer x-tron-hello           # produces release/apps/x-tron-hello-Setup-<version>.exe
+just shot fluyt-hello                    # launches the staged app under the runtime and screenshots it
+just app-installer fluyt-hello           # produces release/apps/fluyt-hello-Setup-<version>.exe
 ```
 
 No file on the runtime side changes when you add an app.
@@ -90,14 +90,14 @@ pnpm install
 just build-apps    # builds and stages the sample app into dist-apps/
 just compile       # builds the runtime main process
 just dev dago              # Vite dev server + Electron for a React app
-just start x-tron-hello   # runs the staged app under the runtime
+just start fluyt-hello   # runs the staged app under the runtime
 just check         # typecheck + unit tests
 just build         # runtime installer + app installers
 ```
 
 `just` with no argument lists all recipes; [justfile](justfile) is the single source of truth for repo commands
 (the root `package.json` has no `scripts`; each app's own `package.json` carries standard Electron `build` / `start`
-scripts and depends on `@x-tron/cli`). Third-party dependency versions live in the `catalog` section of
+scripts and depends on `@fluyt/cli`). Third-party dependency versions live in the `catalog` section of
 [pnpm-workspace.yaml](pnpm-workspace.yaml); workspace manifests reference them as `catalog:` and internal packages
 as `workspace:*` / `workspace:^`.
 

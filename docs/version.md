@@ -4,7 +4,7 @@ The project currently has three groups of versions:
 
 1. Runtime: the root `package.json` and `src/runtime/package.json` stay in lockstep — they are the same
    release artifact and must read the same number.
-2. Base packages on the npm line: `@x-tron/contract` and `@x-tron/cli`. They evolve together with a shared
+2. Base packages on the npm line: `@fluyt/contract` and `@fluyt/cli`. They evolve together with a shared
    version number.
 3. App packages: each directory under `src/apps` keeps its own version and evolves independently; shipping one
    app must not bump the runtime or the base packages.

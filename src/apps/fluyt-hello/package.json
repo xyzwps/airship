@@ -1,0 +1,16 @@
+{
+  "name": "fluyt-hello",
+  "productName": "Fluyt Hello",
+  "version": "0.1.0",
+  "description": "A minimal standard Electron app packaged by Fluyt",
+  "main": "main.js",
+  "scripts": {
+    "dev": "fluyt dev",
+    "build": "fluyt build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@fluyt/cli": "workspace:*",
+    "electron": "catalog:"
+  }
+}

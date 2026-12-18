@@ -1,0 +1,25 @@
+{
+  "name": "fluyt-s3",
+  "productName": "Fluyt S3",
+  "version": "0.2.1",
+  "private": true,
+  "description": "An application for interacting with AWS S3.",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "fluyt dev",
+    "build": "fluyt build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@fluyt/app-kit": "workspace:*",
+    "@fluyt/cli": "workspace:*",
+    "@fluyt/components": "workspace:*",
+    "@fluyt/textdecode": "workspace:*",
+    "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/s3-request-presigner": "catalog:",
+    "@iconify/react": "catalog:",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

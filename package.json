@@ -1,13 +1,13 @@
 {
-  "name": "x-tron",
+  "name": "fluyt",
   "version": "0.5.0-rc1",
   "private": true,
-  "description": "X-Tron —— 共享运行时与构建工具：把标准 Electron 应用装进共享运行时",
+  "description": "Fluyt —— 共享运行时与构建工具：把标准 Electron 应用装进共享运行时",
   "author": "xyzwps",
   "license": "MIT",
   "devDependencies": {
-    "@x-tron/cli": "workspace:*",
-    "@x-tron/contract": "workspace:*",
+    "@fluyt/cli": "workspace:*",
+    "@fluyt/contract": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

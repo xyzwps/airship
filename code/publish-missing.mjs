@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Publish @x-tron/contract and @x-tron/cli to npm only when their version is not on the
+ * Publish @fluyt/contract and @fluyt/cli to npm only when their version is not on the
  * registry yet (safe to re-run in CI). Auth comes from the environment: write
  * `//registry.npmjs.org/:_authToken=<token>` into ~/.npmrc before calling this.
  */
@@ -13,8 +13,8 @@ import { spawnSync } from 'node:child_process'
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const publishAll = process.argv.includes('--all')
 const targets = [
-  { name: '@x-tron/contract', dir: join(repo, 'src', 'shared', 'contract') },
-  { name: '@x-tron/cli', dir: join(repo, 'src', 'cli') }
+  { name: '@fluyt/contract', dir: join(repo, 'src', 'shared', 'contract') },
+  { name: '@fluyt/cli', dir: join(repo, 'src', 'cli') }
 ]
 
 function run(cmd, args, cwd, capture) {

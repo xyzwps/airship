@@ -1,8 +1,8 @@
 {
-  "name": "@x-tron/components",
+  "name": "@fluyt/components",
   "version": "0.1.0",
   "private": true,
-  "description": "Shared base UI components for X-Tron apps: vendored shadcn/ui sources over Radix, styled with Tailwind tokens mapped onto the SDK palette",
+  "description": "Shared base UI components for Fluyt apps: vendored shadcn/ui sources over Radix, styled with Tailwind tokens mapped onto the SDK palette",
   "type": "module",
   "exports": {
     ".": "./index.ts",

@@ -1,5 +1,5 @@
 /**
- * Shape rules for the x-tron tap (0.5 model).
+ * Shape rules for the fluyt tap (0.5 model).
  *
  * The tap is a git repository holding `apps.json` (an array of app entries),
  * `runtime.json` (the runtime release entry) and `icons/<id>.ico` files.

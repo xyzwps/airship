@@ -1,0 +1,21 @@
+{
+  "name": "fluyt-life-game",
+  "productName": "Fluyt Life Game",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Life Game: Conway's Game of Life",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "fluyt dev",
+    "build": "fluyt build --out ../../../dist-apps",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@fluyt/app-kit": "workspace:*",
+    "@fluyt/cli": "workspace:*",
+    "@fluyt/components": "workspace:*",
+    "electron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

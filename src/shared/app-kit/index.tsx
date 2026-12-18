@@ -40,7 +40,7 @@ export type ShellEvent =
 
 export type ShellEventListener = (event: ShellEvent) => void
 
-export interface XTronBridge {
+export interface FluytBridge {
   paths(): Promise<AppPaths>
   settings: {
     get<T>(key: string, fallback: T): Promise<T>
@@ -68,32 +68,32 @@ export interface XTronBridge {
   on(listener: ShellEventListener): () => void
 }
 
-export type AppApi = XTronBridge & { id: string }
+export type AppApi = FluytBridge & { id: string }
 
 declare global {
   interface Window {
-    xtron: XTronBridge
+    fluyt: FluytBridge
   }
 }
 
 function createApi(): AppApi {
-  const bridge = window.xtron
-  if (!bridge) throw new Error('window.xtron is missing: the preload script did not load')
+  const bridge = window.fluyt
+  if (!bridge) throw new Error('window.fluyt is missing: the preload script did not load')
   return { id: document.title, ...bridge }
 }
 
-export interface XTronAppOptions {
+export interface FluytAppOptions {
   meta: AppMeta
   component: ComponentType<{ api: AppApi }>
   id?: string
 }
 
-export function createXTronApp(options: XTronAppOptions): void {
+export function createFluytApp(options: FluytAppOptions): void {
   const container = document.getElementById('root')
   if (!container) throw new Error('#root is missing')
   createRoot(container).render(
     <StrictMode>
-      <XTronRoot {...options} />
+      <FluytRoot {...options} />
     </StrictMode>
   )
 }
@@ -110,7 +110,7 @@ export function useAppWindow(): AppWindowInfo {
   return useContext(AppWindowContext)
 }
 
-export function XTronRoot({ meta, component: Component, id }: XTronAppOptions): JSX.Element {
+export function FluytRoot({ meta, component: Component, id }: FluytAppOptions): JSX.Element {
   useTheme()
   const [docTitle, setDocTitle] = useState<string | null>(null)
   const [titlebarSlot, setTitlebarSlot] = useState<HTMLDivElement | null>(null)
@@ -195,8 +195,8 @@ function publishTheme(snapshot: ThemeSnapshot): void {
   for (const fn of [...themeSubscribers]) fn(snapshot)
 }
 
-function settingsBridge(): XTronBridge | undefined {
-  return typeof window !== 'undefined' ? window.xtron : undefined
+function settingsBridge(): FluytBridge | undefined {
+  return typeof window !== 'undefined' ? window.fluyt : undefined
 }
 
 function persistSetting(key: string, value: unknown): void {

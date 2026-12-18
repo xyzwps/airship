@@ -1,5 +1,5 @@
 {
-  "name": "@x-tron/textdecode",
+  "name": "@fluyt/textdecode",
   "version": "0.3.1",
   "private": true,
   "description": "Chinese text decoding: BOM → strict UTF-8 → GBK",

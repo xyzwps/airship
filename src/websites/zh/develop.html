@@ -21,7 +21,7 @@
             <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
             <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
           </svg>
-          <span>X-Tron</span>
+          <span>Fluyt</span>
         </a>
         <nav class="site-nav" aria-label="主导航">
           <a href="./index.html">首页</a>
@@ -48,7 +48,7 @@
       <div class="wrap docs-layout">
         <nav class="toc" aria-label="本页目录">
           <a href="#prep">开始之前</a>
-          <a href="#what">X-Tron 应用是什么</a>
+          <a href="#what">Fluyt 应用是什么</a>
           <a href="#app">第 1 步 · 做一个能跑的 Electron 应用</a>
           <a href="#build">第 2 步 · 构建</a>
           <a href="#installer">第 3 步 · 生成并运行安装器</a>
@@ -58,15 +58,15 @@
 
         <article class="doc">
           <p>
-            这篇教程从一个最小的 Electron 应用起步，用一条 CLI 把它打成可安装的目录，再裹成每用户安装器。X-Tron
+            这篇教程从一个最小的 Electron 应用起步，用一条 CLI 把它打成可安装的目录，再裹成每用户安装器。Fluyt
             不改你写 Electron 的方式——应用里每一行都是普通 Electron 代码。
           </p>
 
           <h2 class="sub" id="prep">开始之前</h2>
           <ul>
             <li>
-              先装好 X-Tron Runtime：<code>x-tron-runtime-Setup-&lt;version&gt;-x64.exe</code>（下载地址：待补）。
-              每用户安装，落在 <code>%USERPROFILE%\.x-tron\runtime</code>，不用管理员权限。
+              先装好 Fluyt Runtime：<code>fluyt-runtime-Setup-&lt;version&gt;-x64.exe</code>（下载地址：待补）。
+              每用户安装，落在 <code>%USERPROFILE%\.fluyt\runtime</code>，不用管理员权限。
             </li>
             <li>
               目前运行时和安装器只支持 Windows（开发只在 Windows 上做过），Linux 和 macOS 还在开发中。本篇用 Windows
@@ -76,31 +76,31 @@
             <li>只有生成安装器那一步需要 NSIS（<code>winget install nsis.nsis</code>）。</li>
           </ul>
 
-          <h2 class="sub" id="what">X-Tron 应用是什么</h2>
+          <h2 class="sub" id="what">Fluyt 应用是什么</h2>
           <p>
-            就是一个能直接跑的 Electron 应用目录——<code>electron &lt;dir&gt;</code> 拉得起来的那个。X-Tron
-            不要求你多写什么，唯一的可选输入是源目录里的 <code>x-tron.json</code>：<code>{ "platforms": ["windows"] }</code>
+            就是一个能直接跑的 Electron 应用目录——<code>electron &lt;dir&gt;</code> 拉得起来的那个。Fluyt
+            不要求你多写什么，唯一的可选输入是源目录里的 <code>fluyt.json</code>：<code>{ "platforms": ["windows"] }</code>
             （<code>windows</code> / <code>macos</code> / <code>linux</code>，不写就是全平台）。
           </p>
           <p>
             应用 id 就是 <code>package.json</code> 的 <code>name</code>（1–32 个字符，小写字母开头，后面只能是小写字母、数字和
-            连字符），所以命令都不用另传 id。目录根上有多尺寸 <code>icon.ico</code>，X-Tron 直接拿来当任务栏和快捷方式图标；
-            没有也能构建、安装、运行，用运行时默认图标。<code>x-tron build</code> 读 <code>package.json</code>、检查目录、原样复制到
-            <code>dist-apps/&lt;id&gt;/</code>，再在根上写一份投影出来的 <code>x-tron.json</code>。它不会替你构建普通 Electron
+            连字符），所以命令都不用另传 id。目录根上有多尺寸 <code>icon.ico</code>，Fluyt 直接拿来当任务栏和快捷方式图标；
+            没有也能构建、安装、运行，用运行时默认图标。<code>fluyt build</code> 读 <code>package.json</code>、检查目录、原样复制到
+            <code>dist-apps/&lt;id&gt;/</code>，再在根上写一份投影出来的 <code>fluyt.json</code>。它不会替你构建普通 Electron
             项目，也不碰你的代码。
           </p>
 
           <h2 class="sub" id="app">第 1 步 · 做一个能跑的 Electron 应用</h2>
           <p>
             用你顺手的 Electron 方案就行——electron-vite、Electron Forge，或者手写 <code>main.js</code>。工具会产出到
-            <code>dist/</code>、<code>out/</code> 这类目录的话，先跑生产构建，再把那个目录交给 <code>x-tron build</code>。
+            <code>dist/</code>、<code>out/</code> 这类目录的话，先跑生产构建，再把那个目录交给 <code>fluyt build</code>。
           </p>
           <p>为了把流程走通，下面是一个最小的纯 JS 应用：</p>
           <pre><code>my-todo/
   package.json
   main.js
   index.html</code></pre>
-          <p>X-Tron 关心的是 <code>package.json</code> 里的身份字段：</p>
+          <p>Fluyt 关心的是 <code>package.json</code> 里的身份字段：</p>
           <pre><code>{
   "name": "my-todo",
   "productName": "My Todo",
@@ -109,9 +109,9 @@
 }</code></pre>
           <p>
             真要发出去的项目还会带自己的脚本、<code>electron</code> 开发依赖、运行时需要的 <code>node_modules</code>
-            等等，这些 X-Tron 一概不碰。
+            等等，这些 Fluyt 一概不碰。
           </p>
-          <p>普通的 Electron 主进程——里面没有任何 x-tron 专属的东西：</p>
+          <p>普通的 Electron 主进程——里面没有任何 fluyt 专属的东西：</p>
           <pre><code>const { app, BrowserWindow } = require('electron')
 const path = require('node:path')
 
@@ -126,21 +126,21 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })</code></pre>
           <p>
-            构建前先确认目录自己能跑：<code>npx electron .</code>（或你自己的启动脚本）能弹出窗口。X-Tron 打包装上的就是
+            构建前先确认目录自己能跑：<code>npx electron .</code>（或你自己的启动脚本）能弹出窗口。Fluyt 打包装上的就是
             这个目录。
           </p>
 
           <h2 class="sub" id="build">第 2 步 · 构建</h2>
           <p>在应用目录里运行构建器：</p>
-          <pre><code>$ npx @x-tron/cli build
+          <pre><code>$ npx @fluyt/cli build
 built my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo</code></pre>
           <p>
-            也可以指定别的目录和输出位置：<code>npx @x-tron/cli build &lt;app-dir&gt; --out dist-apps</code>。构建好的
+            也可以指定别的目录和输出位置：<code>npx @fluyt/cli build &lt;app-dir&gt; --out dist-apps</code>。构建好的
             应用目录会写到 <code>&lt;out&gt;/&lt;id&gt;</code>，默认输出目录是 <code>dist-apps</code>。
           </p>
           <p>
             没有归档这回事：<code>dist-apps/my-todo/</code> 就是可运行的应用目录原样复制，根上多一份构建器写的
-            <code>x-tron.json</code>：
+            <code>fluyt.json</code>：
           </p>
           <pre><code>{
   "schemaVersion": 1,
@@ -149,17 +149,17 @@ built my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo</code></pre>
   "version": "0.1.0"
 }</code></pre>
           <p>
-            别手写这份清单，改 <code>package.json</code>（或可选的源 <code>x-tron.json</code>）再构建一次。检查是全有或全无：id
-            形状不对、缺 <code>main</code>、源 <code>x-tron.json</code> 有多余字段，都会直接停下，把所有原因一次列出来。
+            别手写这份清单，改 <code>package.json</code>（或可选的源 <code>fluyt.json</code>）再构建一次。检查是全有或全无：id
+            形状不对、缺 <code>main</code>、源 <code>fluyt.json</code> 有多余字段，都会直接停下，把所有原因一次列出来。
           </p>
 
           <h2 class="sub" id="installer">第 3 步 · 生成并运行安装器</h2>
           <p>
             把构建好的应用目录裹成每用户 NSIS 安装器。CLI 在 <code>PATH</code> 里找 <code>makensis</code>；也可以用
-            <code>--makensis &lt;path&gt;</code> 或环境变量 <code>XTRON_MAKENSIS</code> 指过去。
+            <code>--makensis &lt;path&gt;</code> 或环境变量 <code>FLUYT_MAKENSIS</code> 指过去。
           </p>
           <pre><code>$ winget install nsis.nsis
-$ npx @x-tron/cli installer dist-apps/my-todo
+$ npx @fluyt/cli installer dist-apps/my-todo
 installer built: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
 SHA256 …
 installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre>
@@ -168,22 +168,22 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
             文件。
           </p>
           <p>也可以先不生成安装器，直接用运行时跑这个构建好的应用目录：</p>
-          <pre><code>"%USERPROFILE%\.x-tron\runtime\X-Tron Runtime.exe" dist-apps\my-todo</code></pre>
+          <pre><code>"%USERPROFILE%\.fluyt\runtime\Fluyt Runtime.exe" dist-apps\my-todo</code></pre>
           <p>安装器干这几件事：</p>
           <ul>
             <li>
-              先找 <code>%USERPROFILE%\.x-tron\runtime</code>（或 <code>XTRON_PATH</code>）里的运行时，找不到就报错停下——应用安装器从不自带运行时。
+              先找 <code>%USERPROFILE%\.fluyt\runtime</code>（或 <code>FLUYT_PATH</code>）里的运行时，找不到就报错停下——应用安装器从不自带运行时。
             </li>
             <li>
-              每用户安装，不要管理员：应用目录直接铺到 <code>%USERPROFILE%\.x-tron\apps\my-todo\</code>（旧安装先整体清掉）。根上有
+              每用户安装，不要管理员：应用目录直接铺到 <code>%USERPROFILE%\.fluyt\apps\my-todo\</code>（旧安装先整体清掉）。根上有
               <code>icon.ico</code> 的话，向导、快捷方式和卸载项也用它。
             </li>
             <li>
-              在桌面和开始菜单各留一枚快捷方式，目标都是 <code>X-Tron Runtime.exe</code>，参数是这个安装目录。
+              在桌面和开始菜单各留一枚快捷方式，目标都是 <code>Fluyt Runtime.exe</code>，参数是这个安装目录。
             </li>
             <li>
-              卸载时只删 <code>%USERPROFILE%\.x-tron\apps\my-todo\</code> 和快捷方式；
-              <code>%USERPROFILE%\.x-tron\data\my-todo\</code> 原样保留。
+              卸载时只删 <code>%USERPROFILE%\.fluyt\apps\my-todo\</code> 和快捷方式；
+              <code>%USERPROFILE%\.fluyt\data\my-todo\</code> 原样保留。
             </li>
           </ul>
           <p>
@@ -195,17 +195,17 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
             运行时就是一份共享的 Electron 安装加一个很薄的启动器。应用启动时，在你的 <code>main</code> 跑起来之前，它先做五件事：
           </p>
           <ol>
-            <li>读应用目录根上的 <code>x-tron.json</code> 并校验；平台不匹配就拒绝启动。</li>
+            <li>读应用目录根上的 <code>fluyt.json</code> 并校验；平台不匹配就拒绝启动。</li>
             <li>
-              设好应用名，把 <code>app.getPath('userData')</code> 指到 <code>%USERPROFILE%\.x-tron\data\&lt;id&gt;</code>——标准应用照常读
-              <code>userData</code>，压根不用知道 X-Tron 存在。
+              设好应用名，把 <code>app.getPath('userData')</code> 指到 <code>%USERPROFILE%\.fluyt\data\&lt;id&gt;</code>——标准应用照常读
+              <code>userData</code>，压根不用知道 Fluyt 存在。
             </li>
             <li>
-              把可选的 <code>icon.ico</code> 展到 <code>%USERPROFILE%\.x-tron\icons\&lt;id&gt;.ico</code>，再给每个窗口设上这个应用自己的
+              把可选的 <code>icon.ico</code> 展到 <code>%USERPROFILE%\.fluyt\icons\&lt;id&gt;.ico</code>，再给每个窗口设上这个应用自己的
               Windows 任务栏身份。
             </li>
             <li>
-              直接从 <code>%USERPROFILE%\.x-tron\apps\&lt;id&gt;</code> 运行你 <code>package.json</code> 里的
+              直接从 <code>%USERPROFILE%\.fluyt\apps\&lt;id&gt;</code> 运行你 <code>package.json</code> 里的
               <code>main</code>。
             </li>
             <li>
@@ -222,14 +222,14 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
 
           <h2 class="sub" id="rules">参考</h2>
           <p>用户目录下长这样：</p>
-          <pre><code>%USERPROFILE%\.x-tron\
-  runtime\                     共享运行时（X-Tron Runtime.exe）
+          <pre><code>%USERPROFILE%\.fluyt\
+  runtime\                     共享运行时（Fluyt Runtime.exe）
   apps\&lt;id&gt;\                   已安装的应用目录（构建好的输出）
   data\&lt;id&gt;\                    应用的 userData —— 卸载后保留
   icons\&lt;id&gt;.ico                展平后的任务栏图标（仅当应用带 icon.ico）</code></pre>
           <p>
-            仓库里自带的 React 应用项目（依赖私有包 <code>@x-tron/app-kit</code>）稍微特殊：<code>x-tron build</code>
-            会顺带跑 Vite/esbuild 构建，<code>x-tron dev</code> 用来开发调试。标准 Electron 应用只需要
+            仓库里自带的 React 应用项目（依赖私有包 <code>@fluyt/app-kit</code>）稍微特殊：<code>fluyt build</code>
+            会顺带跑 Vite/esbuild 构建，<code>fluyt dev</code> 用来开发调试。标准 Electron 应用只需要
             <code>build</code> 和 <code>installer</code> 两步。
           </p>
 
@@ -252,7 +252,7 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
                 <circle cx="5.7" cy="10.6" r="2.3" fill="#98a5e9" />
                 <rect x="8.9" y="8.3" width="4.6" height="4.6" rx="2" fill="#eba6b8" />
               </svg>
-              <span>X-Tron</span>
+              <span>Fluyt</span>
             </a>
             <p>Electron 运行时只装一次，任何标准 Electron 应用都能装成很小的每用户应用。</p>
           </div>
@@ -269,7 +269,7 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
           </div>
         </div>
         <div class="foot-bottom">
-          <span>X-Tron · MIT 许可</span>
+          <span>Fluyt · MIT 许可</span>
           <span>Electron 运行时 · Windows 预览</span>
         </div>
       </div>

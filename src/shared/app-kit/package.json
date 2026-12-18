@@ -1,8 +1,8 @@
 {
-  "name": "@x-tron/app-kit",
+  "name": "@fluyt/app-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "Shared app-side plumbing for X-Tron apps: renderer host, system theme/language, IPC bridge, settings, dialogs and backend process",
+  "description": "Shared app-side plumbing for Fluyt apps: renderer host, system theme/language, IPC bridge, settings, dialogs and backend process",
   "type": "module",
   "exports": {
     ".": "./index.tsx",
@@ -13,7 +13,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@x-tron/components": "workspace:*"
+    "@fluyt/components": "workspace:*"
   },
   "peerDependencies": {
     "react": "catalog:",
