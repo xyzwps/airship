@@ -62,7 +62,7 @@ compile: build-libs
 # 开发模式跑应用：just dev dago（只接受 src/apps/fluyt-<app> 的短名）
 dev app: build-libs
     test -d "src/apps/fluyt-{{app}}" || { echo "unknown app: {{app}} (available: $(ls src/apps | sed 's/^fluyt-//' | tr '\n' ' '))" >&2; exit 1; }
-    pnpm --filter fluyt-{{app}} run dev
+    node src/cli/bin/fluyt.mjs dev "src/apps/fluyt-{{app}}"
 
 # 用 runtime 跑构建好的应用目录：just start fluyt-hello
 start id: compile build-apps

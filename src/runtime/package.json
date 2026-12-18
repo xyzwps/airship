@@ -1,6 +1,6 @@
 {
   "name": "@fluyt/runtime",
-  "version": "0.5.0-rc1",
+  "version": "0.5.0-rc2",
   "private": true,
   "description": "Fluyt Runtime: a shared Electron install that launches a standard Electron app from its installed app directory",
   "main": "out/main/index.js",

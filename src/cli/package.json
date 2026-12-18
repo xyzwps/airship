@@ -1,6 +1,6 @@
 {
   "name": "@fluyt/cli",
-  "version": "0.5.0-rc1",
+  "version": "0.5.0-rc2",
   "description": "Fluyt app builder: build and stage a standard Electron app into an installable app directory",
   "license": "MIT",
   "type": "module",

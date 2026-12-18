@@ -1,6 +1,6 @@
 {
   "name": "fluyt",
-  "version": "0.5.0-rc1",
+  "version": "0.5.0-rc2",
   "private": true,
   "description": "Fluyt —— 共享运行时与构建工具：把标准 Electron 应用装进共享运行时",
   "author": "xyzwps",
