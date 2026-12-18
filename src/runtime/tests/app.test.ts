@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readAppManifest, resolveMainEntry, syncTaskbarIcon } from '../main/app'
+import { readAppManifest, resolveMainEntry, syncLinuxIcon, syncTaskbarIcon } from '../main/app'
 
 const manifest = { schemaVersion: 1, id: 'demo-app', name: 'Demo', version: '1.0.0' }
 
@@ -53,6 +53,20 @@ describe('app', () => {
 
     const withoutIcon = makeAppDir({ 'fluyt.json': JSON.stringify(manifest) })
     expect(syncTaskbarIcon(withoutIcon, manifest)).toBeNull()
+    expect(existsSync(flattened)).toBe(false)
+  })
+
+  it('flattens icon.png for Linux and clears the flattened copy when absent', () => {
+    const withIcon = makeAppDir({
+      'fluyt.json': JSON.stringify(manifest),
+      'icon.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+    })
+    const flattened = join(home, 'icons', 'demo-app.png')
+    expect(syncLinuxIcon(withIcon, manifest)).toBe(flattened)
+    expect(readFileSync(flattened)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+
+    const withoutIcon = makeAppDir({ 'fluyt.json': JSON.stringify(manifest) })
+    expect(syncLinuxIcon(withoutIcon, manifest)).toBeNull()
     expect(existsSync(flattened)).toBe(false)
   })
 

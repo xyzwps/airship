@@ -36,5 +36,6 @@ catalog:
   vitest: "^4.1.12"
 
 onlyBuiltDependencies:
+  - electron
   - esbuild
   - electron-winstaller

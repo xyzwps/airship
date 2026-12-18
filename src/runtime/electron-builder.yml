@@ -1,4 +1,4 @@
-# Packaging config (Windows installer) — **this file belongs to the runtime package**: the
+# Packaging config (Windows installer + Linux unpacked dir for make-deb) — **this file belongs to the runtime package**: the
 # project root is src/runtime, the version comes from src/runtime/package.json, and the
 # installer lands in release/ at the repo root.
 #
@@ -7,8 +7,10 @@
 # build/installer.nsh). Artifact naming follows the runtime:
 # fluyt-runtime-Setup-<version>-x64.exe, and the main exe is Fluyt Runtime.exe (the target of
 # every app shortcut). The wizard and its own welcome prose are bilingual (language dialog,
-# auto-defaulted by the system UI language; zh_CN first = the silent default); the
-# runtime has no UI of its own, leaves no shortcuts, and keeps only the Control Panel uninstall entry.
+# auto-defaulted by the system UI language; zh_CN first = the silent default); the runtime
+# itself has no UI of its own. The package also carries the built Fluyt Shop payload: the
+# installer lays it into ~\.fluyt\apps\fluyt-shop on first install (keeping any existing
+# Shop) and creates its shortcuts; all other apps are installed through Shop.
 
 appId: dev.xyzwp.fluyt
 productName: Fluyt Runtime
@@ -25,9 +27,10 @@ files:
   - package.json
   - assets/icon.png
 
-# The installer is **pure runtime**: it carries no apps. Apps are installed by
-# their own installers into per-user directories (code/make-app-installer.mjs); verify-installer
-# pins the inverse — "resources/ must contain no app".
+# The installer keeps the runtime payload pure: resources/ carries app.asar only. The built
+# Fluyt Shop directory is bundled next to the runtime only as a first-install payload (moved
+# into ~\.fluyt\apps\fluyt-shop by customInstall in build/installer.nsh; no app lives inside
+# resources/). verify-installer pins both sides of that boundary.
 
 compression: maximum
 
@@ -37,6 +40,9 @@ win:
     - nsis
   # artifact name: fluyt-runtime-Setup-<version>-x64.exe
   artifactName: fluyt-runtime-Setup-${version}-x64.exe
+  extraFiles:
+    - from: ../../dist-apps/fluyt-shop
+      to: fluyt-shop
 
 nsis:
   oneClick: false
@@ -53,9 +59,10 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: false
   include: installer.nsh
-  # The runtime has no UI of its own: no desktop/Start Menu shortcuts (double-clicking a bare
-  # runtime only prints usage). Shortcuts are the app installers' job; only the
-  # Control Panel uninstall entry stays here.
+  # The runtime itself gets no desktop/Start Menu shortcuts (double-clicking a bare runtime
+  # only prints usage); customInstall in build/installer.nsh writes only Fluyt Shop's shortcuts
+  # after moving the bundled payload into apps\fluyt-shop. The Control Panel uninstall entry
+  # stays here for the runtime.
   createDesktopShortcut: false
   createStartMenuShortcut: false
   uninstallDisplayName: Fluyt Runtime
@@ -65,3 +72,13 @@ nsis:
   installerLanguages:
     - zh_CN
     - en
+
+# Linux (Debian family) runtime: electron-builder only produces the unpacked directory
+# (release/linux-unpacked); code/make-deb.mjs wraps it into a system-level .deb with the
+# runtime in /opt/fluyt, /usr/bin/fluyt-runtime, the Fluyt Shop first-launch seed under
+# /usr/share/fluyt and the /usr/bin/fluyt-shop bootstrap wrapper. Per-user apps and data
+# stay under ~/.fluyt; all other apps are installed through Shop.
+linux:
+  executableName: fluyt-runtime
+  target:
+    - dir

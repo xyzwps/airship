@@ -32,12 +32,14 @@ export interface TapAppEntry extends TapAsset {
   icon?: string
 }
 
-export interface TapRuntimeEntry extends TapAsset {
+export interface TapRuntimeEntry {
   version: string
+  /** Per-platform runtime artifacts; a platform without an asset is not served there */
+  assets: Partial<Record<PlatformId, TapAsset>>
 }
 
 const APP_ENTRY_KEYS = ['id', 'name', 'description', 'version', 'platforms', 'icon', 'url', 'sha256', 'size'] as const
-const RUNTIME_ENTRY_KEYS = ['version', 'url', 'sha256', 'size'] as const
+const RUNTIME_ENTRY_KEYS = ['version', 'assets'] as const
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/
 
@@ -138,8 +140,41 @@ export function tapRuntimeProblems(runtime: unknown): string[] {
     out.push(`${p}unknown entry field(s): ${unknown.join(', ')} (allowed: ${RUNTIME_ENTRY_KEYS.join(', ')})`)
   }
   if (!nonEmptyString(m.version)) out.push(`${p}no version`)
-  out.push(...assetProblems(m, p))
+  if (typeof m.assets !== 'object' || m.assets === null || Array.isArray(m.assets)) {
+    out.push(`${p}assets must be an object keyed by platform (${PLATFORM_IDS.join(', ')})`)
+    return out
+  }
+  const assets = m.assets as Record<string, unknown>
+  const keys = Object.keys(assets)
+  const badPlatforms = keys.filter((k) => !(PLATFORM_IDS as readonly string[]).includes(k))
+  if (badPlatforms.length > 0) {
+    out.push(
+      `${p}assets contains unknown platform(s): ${badPlatforms.join(', ')} (allowed: ${PLATFORM_IDS.join(', ')})`
+    )
+  }
+  const known = keys.filter((k) => (PLATFORM_IDS as readonly string[]).includes(k))
+  if (known.length === 0) {
+    out.push(`${p}assets must contain at least one platform asset (${PLATFORM_IDS.join(' / ')})`)
+  }
+  for (const platform of known) {
+    const asset = assets[platform]
+    if (typeof asset !== 'object' || asset === null || Array.isArray(asset)) {
+      out.push(`${p}assets.${platform}: must be a JSON object`)
+      continue
+    }
+    const a = asset as Record<string, unknown>
+    const extra = unknownKeys(a, ['url', 'sha256', 'size'])
+    if (extra.length > 0) {
+      out.push(`${p}assets.${platform}: unknown field(s): ${extra.join(', ')} (allowed: url, sha256, size)`)
+    }
+    out.push(...assetProblems(a, `${p}assets.${platform}: `))
+  }
   return out
+}
+
+/** The runtime artifact for one platform, or null when the tap does not serve that platform */
+export function runtimeAssetFor(entry: TapRuntimeEntry, platform: PlatformId): TapAsset | null {
+  return entry.assets?.[platform] ?? null
 }
 
 /** The downloaded app directory vs its tap entry: id, version and platforms must agree */

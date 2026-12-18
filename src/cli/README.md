@@ -1,12 +1,11 @@
 # @fluyt/cli
 
-Builds a standard Electron app into an installable app directory and wraps that directory
-into a per-user installer.
+Builds a standard Electron app into an installable app directory (`~/.fluyt/apps/<id>/`
+once installed by Fluyt Shop).
 
 ```
 npx @fluyt/cli build [app-dir] [--out <dir>]
 npx @fluyt/cli dev [app-dir]
-npx @fluyt/cli installer <app-dir> [--out <dir>] [--makensis <path>] [--publisher <name>]
 ```
 
 - **`build`** is for our React app projects (main.tsx + main.ts + optional backend.ts, importing
@@ -18,13 +17,11 @@ npx @fluyt/cli installer <app-dir> [--out <dir>] [--makensis <path>] [--publishe
 - **`dev`** runs a React app project with a Vite dev server for the renderer (HMR), watched esbuild
   bundles for main/preload/backend and an Electron process pointed at the dev server (restarts on
   main/preload/backend rebuild). A plain Electron app directory without `main.tsx` is launched directly.
-- **`installer`** takes a built app directory (it must contain `fluyt.json` at its root) and
-  wraps it into `<out>/<id>-Setup-<version>.exe`; the installer lays the directory directly into
-  `~/.fluyt/apps/<id>/`.
 - **`id`** is the app's `package.json` `name` (`^[a-z][a-z0-9-]{0,31}$`); display name is
   `productName` (fallback `name`).
-- **`icon.ico`** at the app directory root is optional — when present it is reused as the
-  taskbar/shortcut icon, moved as-is, never converted; without it the build still succeeds.
+- **`icon.ico`** (Windows taskbar/shortcut) and **`icon.png`** (Linux desktop launcher) at the
+  app directory root are optional — when present they are reused as-is, never converted; without
+  them the build still succeeds.
 - **`fluyt.json`** in the app directory is optional and only carries `{ "platforms": [...] }`
   (`windows` / `macos` / `linux`; omitted = all platforms). The build output's `fluyt.json` is the
   full manifest projected by the builder.

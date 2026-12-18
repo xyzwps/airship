@@ -122,25 +122,34 @@ function createBackend(options: { dataDir: string; cacheDir: string; sendEvent: 
           }
           try {
             mkdirSync(options.cacheDir, { recursive: true })
-            // A plain detached PowerShell exits immediately on Windows (DETACHED_PROCESS) and a direct
-            // child is killed with the app, so route through `cmd /c start /b`; paths go via env vars.
-            const launcher = join(options.cacheDir, 'detach-launch.cmd')
-            writeFileSync(
-              launcher,
-              '@echo off\r\nstart "" /b powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%FLUYT_DETACH_SCRIPT%" "%FLUYT_DETACH_SPEC%"\r\n',
-              'ascii'
-            )
-            const helper = spawn('cmd.exe', ['/d', '/c', launcher], {
-              detached: false,
-              stdio: 'ignore',
-              windowsHide: true,
-              env: { ...process.env, FLUYT_DETACH_SCRIPT: script, FLUYT_DETACH_SPEC: spec }
-            })
-            helper.once('error', (err) => reply(false, err.message))
-            helper.once('spawn', () => {
-              helper.unref()
-              reply(true)
-            })
+            if (process.platform === 'win32') {
+              // A plain detached PowerShell exits immediately on Windows (DETACHED_PROCESS) and a direct
+              // child is killed with the app, so route through `cmd /c start /b`; paths go via env vars.
+              const launcher = join(options.cacheDir, 'detach-launch.cmd')
+              writeFileSync(
+                launcher,
+                '@echo off\r\nstart "" /b powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%FLUYT_DETACH_SCRIPT%" "%FLUYT_DETACH_SPEC%"\r\n',
+                'ascii'
+              )
+              const helper = spawn('cmd.exe', ['/d', '/c', launcher], {
+                detached: false,
+                stdio: 'ignore',
+                windowsHide: true,
+                env: { ...process.env, FLUYT_DETACH_SCRIPT: script, FLUYT_DETACH_SPEC: spec }
+              })
+              helper.once('error', (err) => reply(false, err.message))
+              helper.once('spawn', () => {
+                helper.unref()
+                reply(true)
+              })
+            } else {
+              const helper = spawn('bash', [script, spec], { detached: true, stdio: 'ignore' })
+              helper.once('error', (err) => reply(false, err.message))
+              helper.once('spawn', () => {
+                helper.unref()
+                reply(true)
+              })
+            }
           } catch (err) {
             reply(false, err instanceof Error ? err.message : String(err))
           }
@@ -238,7 +247,9 @@ export function startApp({ meta }: { meta: AppMeta }): void {
     const lastResolved = settings.get<string>('lastResolved', '')
     const darkBackground = lastResolved === 'dark' || (lastResolved !== 'light' && nativeTheme.shouldUseDarkColors)
 
-    const iconPath = join(__dirname, 'icon.ico')
+    const iconPng = join(__dirname, 'icon.png')
+    const iconIco = join(__dirname, 'icon.ico')
+    const iconPath = process.platform === 'win32' ? iconIco : existsSync(iconPng) ? iconPng : iconIco
     const win = new BrowserWindow({
       width: meta.defaultWidth ?? 960,
       height: meta.defaultHeight ?? 720,

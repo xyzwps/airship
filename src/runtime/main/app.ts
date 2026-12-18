@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
+  LINUX_ICON_NAME,
   MANIFEST_NAME,
   WINDOWS_ICON_NAME,
   isInsideAppPath,
@@ -8,7 +9,7 @@ import {
   manifestRejected,
   type PackageManifest
 } from '@fluyt/contract'
-import { taskbarIconFile } from './paths'
+import { linuxIconFile, taskbarIconFile } from './paths'
 
 export interface LoadedApp {
   manifest: PackageManifest
@@ -40,10 +41,7 @@ export function readAppManifest(appDir: string): LoadedApp {
   return { manifest: manifest as PackageManifest }
 }
 
-/** Flatten the app-root `icon.ico` to `icons/<id>.ico` when its bytes changed; null when the app has none */
-export function syncTaskbarIcon(appDir: string, manifest: PackageManifest): string | null {
-  const source = join(appDir, WINDOWS_ICON_NAME)
-  const file = taskbarIconFile(manifest.id)
+function syncIcon(source: string, file: string): string | null {
   if (!existsSync(source) || !statSync(source).isFile()) {
     // drop a stale flattened icon from an earlier version that had one
     rmSync(file, { force: true })
@@ -54,6 +52,16 @@ export function syncTaskbarIcon(appDir: string, manifest: PackageManifest): stri
   if (existsSync(file) && Buffer.compare(readFileSync(file), want) === 0) return file
   writeFileSync(file, want)
   return file
+}
+
+/** Flatten the app-root `icon.ico` to `icons/<id>.ico` when its bytes changed; null when the app has none */
+export function syncTaskbarIcon(appDir: string, manifest: PackageManifest): string | null {
+  return syncIcon(join(appDir, WINDOWS_ICON_NAME), taskbarIconFile(manifest.id))
+}
+
+/** Flatten the app-root `icon.png` to `icons/<id>.png` when its bytes changed; null when the app has none */
+export function syncLinuxIcon(appDir: string, manifest: PackageManifest): string | null {
+  return syncIcon(join(appDir, LINUX_ICON_NAME), linuxIconFile(manifest.id))
 }
 
 /** Resolve the app's `package.json` main entry; refuses escapes and missing files loudly */

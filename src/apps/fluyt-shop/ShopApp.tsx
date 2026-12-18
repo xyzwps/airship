@@ -4,6 +4,7 @@ import { AppShell } from '@fluyt/app-kit/shell'
 import {
   compareVersions,
   platformIdOf,
+  runtimeAssetFor,
   type PlatformId,
   type TapAppEntry,
   type TapRuntimeEntry
@@ -250,7 +251,10 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
   }, [tap, query])
 
   const runtimeInstalled = inventory?.runtimeVersion ?? null
-  const tapRuntime = tap?.runtime ?? null
+  const tapRuntime =
+    tap?.runtime != null && platform !== 'unknown' && runtimeAssetFor(tap.runtime, platform) !== null
+      ? tap.runtime
+      : null
   const runtimeCmp =
     runtimeInstalled !== null && tapRuntime !== null ? compareVersions(tapRuntime.version, runtimeInstalled) : null
   const runtimeUpgradable = tapRuntime !== null && (runtimeInstalled === null || (runtimeCmp !== null && runtimeCmp > 0))

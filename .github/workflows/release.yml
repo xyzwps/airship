@@ -1,17 +1,20 @@
 name: release
 
 # Manual release: publish the npm base packages if their version is new, build the runtime
-# installer + every app, publish per-artifact GitHub Releases (skipping tags that already
-# exist), and merge the entries into the tap repository.
+# (bundling Fluyt Shop for first install) on Windows and Linux, publish per-artifact GitHub
+# Releases (skipping tags that already exist), and merge the entries into the tap repository.
 #
 # Secrets:
 #   NPM_TOKEN      npmjs automation token for @fluyt/contract + @fluyt/cli
 #   TAP_PUSH_TOKEN PAT with contents:write on xyzwps/fluyt-tap
 #
 # Release tags (never overwritten; a re-run skips the ones that exist):
-#   runtime-v<version>        fluyt-runtime-Setup-<version>-x64.exe (+ .sha256)
-#   app-<id>-v<version>       <id>-<version>.zip (+ .sha256); fluyt-shop also ships its
-#                             NSIS bootstrap installer fluyt-shop-Setup-<version>.exe
+#   runtime-v<version>        fluyt-runtime-Setup-<version>-x64.exe
+#                             fluyt-runtime_<debian-version>_amd64.deb (+ .sha256 each,
+#                             Debian versions turn semver prerelease '-' into '~');
+#                             installing the runtime also seeds its bundled Fluyt Shop
+#   app-<id>-v<version>       <id>-<version>.zip (+ .sha256); all other apps are installed
+#                             through Fluyt Shop
 #
 # The steps call the repo scripts and binaries directly; `just` is a local-dev convenience
 # and is not installed on GitHub runners.
@@ -27,8 +30,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +56,72 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
+      - name: Build the Fluyt Runtime package
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          node code/build-libs.mjs
+          rm -rf release dist-apps src/runtime/out
+          node src/cli/bin/fluyt.mjs build src/apps/fluyt-shop --out dist-apps
+          pnpm --filter @fluyt/runtime exec electron-vite build
+          if [ "$PLATFORM" = "windows" ]; then
+            pnpm --filter @fluyt/runtime exec electron-builder --win nsis
+          else
+            pnpm --filter @fluyt/runtime exec electron-builder --linux dir
+            node code/make-deb.mjs
+          fi
+          node code/verify-installer.mjs
+
+      - name: Stage artifacts for upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf release-upload
+          mkdir -p release-upload/runtime
+          cp release/fluyt-runtime* release-upload/runtime/
+
+      - name: Upload runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ matrix.platform }}
+          path: release-upload/runtime
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp artifacts/runtime-windows/* release/
+          cp artifacts/runtime-linux/* release/
+          ls -l release
+
       - name: Publish npm packages not yet on the registry
         shell: bash
         env:
@@ -59,33 +136,17 @@ jobs:
           node code/build-libs.mjs
           node code/publish-missing.mjs
 
-      - name: Build the Fluyt Runtime installer
-        shell: bash
-        run: |
-          set -euo pipefail
-          node code/build-libs.mjs
-          rm -rf release src/runtime/out
-          pnpm --filter @fluyt/runtime exec electron-vite build
-          pnpm --filter @fluyt/runtime exec electron-builder --win nsis
-          node code/verify-installer.mjs
-
       - name: Build apps and assemble the release payload
         shell: bash
         run: |
           set -euo pipefail
+          node code/build-libs.mjs
           rm -rf dist-apps
           for dir in src/apps/*/; do
             node src/cli/bin/fluyt.mjs build "$dir" --out dist-apps
           done
           node code/make-release.mjs runtime-entry
           node code/make-release.mjs apps-payload
-
-      - name: Build the Fluyt Shop bootstrap installer
-        shell: bash
-        run: |
-          set -euo pipefail
-          node src/cli/bin/fluyt.mjs build src/apps/fluyt-shop --out dist-apps
-          node code/make-app-installer.mjs fluyt-shop
 
       - name: Publish GitHub Releases (skip existing tags)
         shell: bash
@@ -94,6 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           runtime_version=$(node -p "require('./src/runtime/package.json').version")
+          runtime_deb_version=$(node -p "require('./src/runtime/package.json').version.replace(/-/g, '~')")
           runtime_tag="runtime-v${runtime_version}"
           if gh release view "$runtime_tag" >/dev/null 2>&1; then
             echo "skip $runtime_tag: release already exists"
@@ -103,7 +165,9 @@ jobs:
               --notes "Fluyt Runtime ${runtime_version}"
             gh release upload "$runtime_tag" \
               "release/fluyt-runtime-Setup-${runtime_version}-x64.exe" \
-              "release/fluyt-runtime-Setup-${runtime_version}-x64.exe.sha256"
+              "release/fluyt-runtime-Setup-${runtime_version}-x64.exe.sha256" \
+              "release/fluyt-runtime_${runtime_deb_version}_amd64.deb" \
+              "release/fluyt-runtime_${runtime_deb_version}_amd64.deb.sha256"
             gh release edit "$runtime_tag" --draft=false
           fi
 
@@ -118,14 +182,9 @@ jobs:
             gh release create "$tag" --draft \
               --title "${id} v${version}" \
               --notes "fluyt app ${id} ${version}"
-            assets=("release/zips/${id}-${version}.zip" "release/zips/${id}-${version}.zip.sha256")
-            if [ "$id" = "fluyt-shop" ]; then
-              assets+=(
-                "release/apps/fluyt-shop-Setup-${version}.exe"
-                "release/apps/fluyt-shop-Setup-${version}.exe.sha256"
-              )
-            fi
-            gh release upload "$tag" "${assets[@]}"
+            gh release upload "$tag" \
+              "release/zips/${id}-${version}.zip" \
+              "release/zips/${id}-${version}.zip.sha256"
             gh release edit "$tag" --draft=false
           done
 

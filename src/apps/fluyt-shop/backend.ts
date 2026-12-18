@@ -20,8 +20,8 @@ const detachPending = new Map<number, { resolve: () => void; reject: (error: Err
 let detachSeq = 0
 
 /**
- * Utility processes cannot spawn children that outlive the app on Windows (they sit in the
- * app's job object), so detached helpers are spawned by the main process on our behalf.
+ * Utility processes cannot reliably spawn children that outlive the app (on Windows they sit
+ * in the app's job object), so detached helpers are spawned by the main process on our behalf.
  */
 function spawnDetached(scriptFile: string, specFile: string): Promise<void> {
   return new Promise((resolve, reject) => {

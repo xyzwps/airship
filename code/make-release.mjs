@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Release payload tooling for the tap:
- *   node code/make-release.mjs runtime-entry [--exe <setup.exe>] [--version <v>] [--repo owner/repo] [--payload <dir>]
+ *   node code/make-release.mjs runtime-entry [--exe <setup.exe>] [--deb <runtime.deb>] [--version <v>] [--repo owner/repo] [--payload <dir>]
  *   node code/make-release.mjs apps-payload  [--dist-apps <dir>] [--zips <dir>] [--repo owner/repo] [--payload <dir>]
  *   node code/make-release.mjs merge-tap --tap <dir> [--payload <dir>]
  *
- * `runtime-entry` writes release/tap-payload/runtime.json from the built runtime installer;
+ * `runtime-entry` writes release/tap-payload/runtime.json from the built runtime packages;
  * `apps-payload` zips every dist-apps/<id> into release/zips/<id>-<version>.zip (+ .sha256)
  * and writes release/tap-payload/apps.json + icons/; `merge-tap` merges that payload into a
  * tap checkout (apps.json is a JSON array keyed by id, runtime.json is overwritten, icons
@@ -17,6 +17,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { zipSync } from 'fflate'
+import { debFileName } from './runtime-artifact.mjs'
 import {
   MANIFEST_NAME,
   TAP_APPS_FILE,
@@ -80,25 +81,74 @@ function collectFiles(dir, base = dir, out = {}) {
   return out
 }
 
+function runtimeAsset(ghRepo, version, file) {
+  const fileName = file.split(/[\\/]/).pop()
+  return {
+    url: releaseUrl(ghRepo, `runtime-v${version}`, fileName),
+    sha256: sha256File(file),
+    size: statSync(file).size
+  }
+}
+
 function runtimeEntry(flags) {
   const runtimePkg = readJsonFile(join(repo, 'src', 'runtime', 'package.json'), 'src/runtime/package.json')
   const version = flags.version ?? runtimePkg.version
-  const exe = resolve(flags.exe ?? join(repo, 'release', `fluyt-runtime-Setup-${version}-x64.exe`))
-  if (!existsSync(exe)) fail(`runtime installer not found: ${exe} (run just build-runtime first)`)
-  const fileName = exe.split(/[\\/]/).pop()
   const ghRepo = flags.repo ?? DEFAULT_GITHUB_REPO
-  const entry = {
-    version,
-    url: releaseUrl(ghRepo, `runtime-v${version}`, fileName),
-    sha256: sha256File(exe),
-    size: statSync(exe).size
+  const payloadDir = resolve(flags.payload ?? join(repo, 'release', 'tap-payload'))
+  const payloadFile = join(payloadDir, TAP_RUNTIME_FILE)
+
+  let existingAssets = {}
+  if (existsSync(payloadFile)) {
+    const existing = readJsonFile(payloadFile, payloadFile)
+    if (
+      existing &&
+      existing.version === version &&
+      existing.assets &&
+      typeof existing.assets === 'object' &&
+      !Array.isArray(existing.assets)
+    ) {
+      existingAssets = existing.assets
+    }
   }
+
+  const assets = { ...existingAssets }
+  let found = false
+  const windowsFile = flags.exe
+    ? resolve(flags.exe)
+    : flags['win-exe']
+      ? resolve(flags['win-exe'])
+      : join(repo, 'release', `fluyt-runtime-Setup-${version}-x64.exe`)
+  if (flags.exe || flags['win-exe'] || existsSync(windowsFile)) {
+    if (!existsSync(windowsFile)) fail(`runtime installer not found: ${windowsFile}`)
+    assets.windows = runtimeAsset(ghRepo, version, windowsFile)
+    found = true
+  }
+  const linuxFile = flags.deb
+    ? resolve(flags.deb)
+    : flags['linux-deb']
+      ? resolve(flags['linux-deb'])
+      : join(repo, 'release', debFileName(version))
+  if (flags.deb || flags['linux-deb'] || existsSync(linuxFile)) {
+    if (!existsSync(linuxFile)) fail(`runtime package not found: ${linuxFile}`)
+    assets.linux = runtimeAsset(ghRepo, version, linuxFile)
+    found = true
+  }
+  if (!found) {
+    fail(
+      `no runtime artifact found for version ${version} under release/ (expected fluyt-runtime-Setup-${version}-x64.exe ` +
+        `or ${debFileName(version)}); run just build-runtime first`
+    )
+  }
+
+  const entry = { version, assets }
   const problems = tapRuntimeProblems(entry)
   if (problems.length > 0) fail(`runtime entry is invalid:\n${problems.join('\n')}`)
-  const payloadDir = resolve(flags.payload ?? join(repo, 'release', 'tap-payload'))
   mkdirSync(payloadDir, { recursive: true })
-  writeFileSync(join(payloadDir, TAP_RUNTIME_FILE), JSON.stringify(entry, null, 2) + '\n', 'utf8')
-  console.log(`✓ runtime entry ${entry.version} (${entry.url})`)
+  writeFileSync(payloadFile, JSON.stringify(entry, null, 2) + '\n', 'utf8')
+  const urls = Object.entries(entry.assets)
+    .map(([platform, asset]) => `${platform}=${asset.url}`)
+    .join(', ')
+  console.log(`✓ runtime entry ${entry.version} (${urls})`)
 }
 
 function appsPayload(flags) {
@@ -201,8 +251,25 @@ function mergeTap(flags) {
     const runtime = readJsonFile(payloadRuntime, payloadRuntime)
     const runtimeProblems = tapRuntimeProblems(runtime)
     if (runtimeProblems.length > 0) fail(`${payloadRuntime} is invalid:\n${runtimeProblems.join('\n')}`)
-    writeFileSync(join(tapDir, TAP_RUNTIME_FILE), JSON.stringify(runtime, null, 2) + '\n', 'utf8')
-    console.log(`✓ runtime.json → ${runtime.version}`)
+    const tapRuntimeFile = join(tapDir, TAP_RUNTIME_FILE)
+    let mergedRuntime = runtime
+    if (existsSync(tapRuntimeFile)) {
+      const current = readJsonFile(tapRuntimeFile, tapRuntimeFile)
+      if (
+        current &&
+        current.version === runtime.version &&
+        current.assets &&
+        typeof current.assets === 'object' &&
+        !Array.isArray(current.assets)
+      ) {
+        mergedRuntime = { version: runtime.version, assets: { ...current.assets, ...runtime.assets } }
+        const mergedProblems = tapRuntimeProblems(mergedRuntime)
+        if (mergedProblems.length > 0) fail(`merged runtime.json is invalid:\n${mergedProblems.join('\n')}`)
+      }
+    }
+    writeFileSync(tapRuntimeFile, JSON.stringify(mergedRuntime, null, 2) + '\n', 'utf8')
+    const platforms = Object.keys(mergedRuntime.assets).join(', ')
+    console.log(`✓ runtime.json → ${mergedRuntime.version} (${platforms})`)
   }
 
   console.log(`✓ apps.json → ${merged.length} app(s) in ${tapDir}`)

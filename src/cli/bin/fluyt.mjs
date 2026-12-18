@@ -4,19 +4,14 @@
  *
  * An fluyt app is a standard Electron app: you develop and build it with your own
  * Electron tooling, then stage the runnable app directory (the one `electron <dir>`
- * launches) with a projected `fluyt.json` and wrap it in an installer. Nothing in the
- * app's code changes.
+ * launches) with a projected `fluyt.json`. Nothing in the app's code changes.
  *
  *   fluyt build [app-dir] [--out <dir>]       build an fluyt React app into <app-dir>/dist, then stage it
  *   fluyt dev [app-dir]                       run an fluyt React app in dev mode (Vite HMR + Electron)
- *   fluyt installer <app-dir> [--out <dir>] [--makensis <path>] [--publisher <name>]
  */
 
-import { existsSync, statSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { buildApp } from '../lib/build.mjs'
 import { devApp } from '../lib/dev.mjs'
-import { buildInstaller, findMakensis } from '../lib/installer.mjs'
 
 const USAGE = `fluyt — build a standard Electron app into an fluyt-installable directory
 
@@ -33,13 +28,10 @@ const USAGE = `fluyt — build a standard Electron app into an fluyt-installable
       (restarts when main/preload/backend rebuild). A plain Electron app directory is
       launched directly. Default app-dir: current directory.
 
-  fluyt installer <app-dir> [--out <dir>] [--makensis <path>] [--publisher <name>]
-      Wrap a built app directory (contains the projected fluyt.json) into a per-user
-      installer exe that lays the directory into ~/.fluyt/apps/<id>. Default out: release/apps.
-
 The app id is the app directory's package.json name; there is no id argument.
 The only optional fluyt input in the app directory is fluyt.json: { "platforms": [...] }.
-An icon.ico at the app directory root is optional; when present it is reused as the taskbar and shortcut icon.`
+An icon.ico (Windows taskbar) and icon.png (Linux desktop) at the app directory root
+are optional; when present they are reused as-is.`
 
 function parseArgv(argv) {
   const [command, ...rest] = argv
@@ -58,10 +50,6 @@ function parseArgv(argv) {
     i += 1
   }
   return { command, positionals, flags }
-}
-
-function isDirectory(path) {
-  return existsSync(path) && statSync(path).isDirectory()
 }
 
 async function main() {
@@ -83,24 +71,6 @@ async function main() {
   if (command === 'dev') {
     if (positionals.length > 1) throw new Error('usage: fluyt dev [app-dir]')
     await devApp({ appDir: positionals[0] ?? '.' })
-    return
-  }
-
-  if (command === 'installer') {
-    if (positionals.length !== 1) {
-      throw new Error('usage: fluyt installer <app-dir> [--out <dir>] [--makensis <path>] [--publisher <name>]')
-    }
-    const appDir = resolve(positionals[0])
-    if (!isDirectory(appDir)) throw new Error(`no such app directory: ${appDir}`)
-    const makensis = findMakensis({ flag: flags.makensis })
-    const { file } = buildInstaller({
-      appDir,
-      publisher: flags.publisher ?? 'fluyt',
-      outDir: resolve(flags.out ?? 'release/apps'),
-      makensis,
-      log: (line) => console.log(line)
-    })
-    console.log(`installer ready: ${file}`)
     return
   }
 
